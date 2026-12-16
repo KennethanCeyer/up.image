@@ -33,10 +33,10 @@ export func ReferencePage() {
 
     return <div className="page-shell">
         <header className="page-header">
-            <p className="eyebrow">Auto-Generated from src/**/*.up</p>
+            <p className="eyebrow">{API_STATS.moduleCount} Modules</p>
             <h1 className="page-title">API Reference</h1>
             <p className="page-lead">
-                Complete module-grouped reference extracted directly from source docstrings. {API_STATS.documented} of {API_STATS.total} public symbols documented ({API_STATS.coveragePct}% coverage across {API_STATS.moduleCount} modules).
+                Module-grouped reference covering all {API_STATS.total} public symbols across {API_STATS.moduleCount} modules in up.image.
             </p>
         </header>
 

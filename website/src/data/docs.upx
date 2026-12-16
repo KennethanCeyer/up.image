@@ -60,49 +60,48 @@ export const DOC_CHAPTERS = [
         slug: "install",
         group: "Start Here",
         title: "Installation and Setup",
-        subtitle: "Install the standalone up toolchain on Linux, macOS, or Windows and add up.image to your project.",
-        description: "Platform-specific installation instructions for Linux, macOS, and Windows, upkg.toml manifest configuration, verification commands, and troubleshooting.",
+        subtitle: "Add up.image to your project with upkg and verify your build.",
+        description: "Install up.image using up pkg add up.image or upkg.toml, verify your first program, and troubleshoot common runtime issues.",
         sections: [
             {
-                id: "toolchain-install",
-                heading: "Install the up Toolchain",
-                body: "Install up v0.2.0 or newer for your operating system. Linux x86_64 and Windows x86_64 ship with the embedded libLLVM 18 backend requiring zero external C compiler. On macOS arm64, install Zig 0.13.0 if the driver backend is active.",
-                codeTitle: "Linux and macOS",
+                id: "add-package",
+                heading: "Install via upkg",
+                body: "With the up toolchain installed (see uplang.dev), add up.image to any project using the upkg package manager (upkg.uplang.dev).",
+                codeTitle: "Add up.image with up pkg",
                 codeLang: "bash",
-                code: "curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/main/install.sh | sh\nexport PATH=\"$HOME/.local/bin:$PATH\"\nup version --verbose",
+                code: "up pkg add up.image",
                 callout: {
                     type: "info",
-                    title: "Windows PowerShell",
-                    body: "Run `irm https://raw.githubusercontent.com/KennethanCeyer/up/main/install.ps1 | iex` in PowerShell 7+, then restart your terminal and verify with `up version --verbose`."
+                    title: "Requirements",
+                    body: "up.image compiles as pure up with zero external C dependencies. Requires the up toolchain from uplang.dev."
                 }
             },
             {
-                id: "add-package",
-                heading: "Add up.image to Your Project",
-                body: "Register up.image with upkg or declare it directly in your upkg.toml manifest file.",
-                codeTitle: "upkg CLI and upkg.toml",
+                id: "manifest-config",
+                heading: "Declare in upkg.toml",
+                body: "You can also declare up.image directly under [dependencies] in your project's upkg.toml manifest.",
+                codeTitle: "upkg.toml",
                 codeLang: "toml",
-                code: "# CLI installation\n# upkg add up.image\n\n[package]\nname = \"my-graphics-app\"\nversion = \"0.1.0\"\n\n[dependencies]\nup.image = \"0.1.0\""
+                code: "[package]\nname = \"my-graphics-app\"\nversion = \"0.1.0\"\n\n[dependencies]\nup.image = \"0.1.0\""
             },
             {
                 id: "verify-install",
-                heading: "Verify Your Installation",
-                body: "Clone or test the package directly to verify native compilation, coverage, and zero memory leaks.",
-                codeTitle: "Run test suite and quickstart example",
-                codeLang: "bash",
-                code: "up test --no-cache tests/\nup build -O3 -o /tmp/quickstart examples/quickstart.up\n/tmp/quickstart"
+                heading: "Verify in Your Project",
+                body: "Create a minimal program to confirm up.image imports and encodes a PNG image cleanly.",
+                codeTitle: "main.up",
+                codeLang: "up",
+                code: "import mod\n\nfunc main() {\n    img = genMandelbrot(320, 240, 64)\n    written = savePng(\"check.png\", img)\n    print(\"Wrote check.png:\", written, \"bytes\")\n}"
             },
             {
                 id: "troubleshooting",
                 heading: "Troubleshooting",
-                body: "Common setup issues and exact fixes across Linux, macOS, and Windows.",
+                body: "Common usage issues and quick fixes.",
                 table: {
                     headers: ["Symptom", "Cause", "Resolution"],
                     rows: [
-                        ["command not found: up", "~/.local/bin is not in PATH", "Add `export PATH=\"$HOME/.local/bin:$PATH\"` to ~/.bashrc or ~/.zshrc"],
-                        ["driver (zig cc) missing zig", "macOS arm64 binary uses Zig driver backend", "Install Zig 0.13.0 (`brew install zig` or download zig-macos-aarch64-0.13.0.tar.xz)"],
                         ["pngDecode: only 8-bit PNG supported", "Input PNG uses 16 bit channels", "Convert input to 8 bit RGBA or RGB before decoding"],
-                        ["Slow debug builds on 4K images", "Running without optimization flags", "Compile production pipelines with `up build -O3`"]
+                        ["Slow throughput on large images", "Running without optimization flags", "Compile production pipelines with `up build -O3`"],
+                        ["Blank output when drawing on Canvas", "Active clip rectangle excludes draw coordinates", "Call `cv.resetClip()` or expand `cv.setClip(x, y, w, h)`"]
                     ]
                 }
             }
@@ -138,7 +137,7 @@ export const DOC_CHAPTERS = [
                         ["flipH() / flipV()", "width x height", "Horizontal or vertical mirror"],
                         ["rotate90() / 180() / 270()", "swapped / same", "Lossless orthogonal rotation"],
                         ["rotate(deg, bg)", "width x height", "Arbitrary angle bilinear rotation"],
-                        ["resizeNearest(nw, nh)", "nw x nh", "Fast pixel-art scaling (7.45 MP/s)"],
+                        ["resizeNearest(nw, nh)", "nw x nh", "Fast pixel-art scaling (284.6 MP/s)"],
                         ["resizeBilinear(nw, nh)", "nw x nh", "Smooth center-aligned resampling"],
                         ["resizeBicubic(nw, nh)", "nw x nh", "4x4 Catmull-Rom cubic interpolation"],
                         ["resizeLanczos(nw, nh)", "nw x nh", "2 pass separable Lanczos3 windowed sinc"]
@@ -289,17 +288,17 @@ export const DOC_CHAPTERS = [
             {
                 id: "png-qoi",
                 heading: "Measured Codec Comparison",
-                body: "pngEncode writes RFC 2083 RGBA8 streams using Sub scanline filtering and zlib level 6 compression. qoiEncode runs at 10.27 MP/s on 512x512 frames and beats PNG size on smooth fractal images like mandelbrot.png.",
+                body: "pngEncode writes RFC 2083 RGBA8 streams using Sub scanline filtering and zlib level 6 compression. qoiEncode runs at 40.05 MP/s on 512x512 frames and beats PNG size on smooth fractal images like mandelbrot.png.",
                 codeTitle: "Roundtrip PNG, QOI, and PGM",
                 codeLang: "up",
                 code: "img = genPlasma(512, 512, 4.0)\n_ = savePng(\"frame.png\", img)\n_ = saveQoi(\"frame.qoi\", img)\n_ = savePgm(\"frame_gray.pgm\", img)\nreloaded = loadQoi(\"frame.qoi\")\nprint(reloaded.width, reloaded.height)",
                 table: {
                     headers: ["Format", "Alpha", "Mandelbrot 640x360", "Poster 640x360", "512x512 Enc / Dec"],
                     rows: [
-                        ["PNG", "Yes (RGBA8)", "55.3 KB", "103.1 KB", "3.77 / 2.38 MP/s"],
-                        ["QOI", "Yes (RGBA8)", "44.1 KB", "142.1 KB", "10.27 / 8.36 MP/s"],
-                        ["BMP", "Yes (32 bit)", "900.1 KB", "900.1 KB", "6.98 / 7.53 MP/s"],
-                        ["TGA", "Yes (32 bit)", "900.0 KB", "900.0 KB", "7.50 / 7.30 MP/s"],
+                        ["PNG", "Yes (RGBA8)", "55.3 KB", "103.1 KB", "7.06 / 21.37 MP/s"],
+                        ["QOI", "Yes (RGBA8)", "44.1 KB", "142.1 KB", "40.05 / 19.47 MP/s"],
+                        ["BMP", "Yes (32 bit)", "900.1 KB", "900.1 KB", "38.06 / 42.36 MP/s"],
+                        ["TGA", "Yes (32 bit)", "900.0 KB", "900.0 KB", "37.53 / 45.10 MP/s"],
                         ["PPM (P6)", "No (RGB24)", "675.0 KB", "675.0 KB", "Uncompressed RGB"],
                         ["PGM (P5)", "No (Luma8)", "225.0 KB", "225.0 KB", "Uncompressed Gray"],
                         ["SVG", "CSS opacity", "N/A (Vector)", "0.7 KB (vector_scene)", "XML Vector Export"]

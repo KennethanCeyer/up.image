@@ -2,8 +2,9 @@
 name = "up.image"
 version = "0.1.0"
 edition = "2026"
-description = "Official 2D vector & raster graphics rendering, image processing, filters, typography, and PNG/JPEG/BMP/TGA/QOI/SVG codec library for up"
+description = "Official 2D vector and raster graphics library for up with RGBA8 buffers, spatial filters, SDF canvas rendering, and PNG, QOI, BMP, TGA, PPM, PGM, and SVG codecs"
 license = "Apache-2.0"
+homepage = "https://image.uplang.dev"
 entry = "src/mod.up"
 
 [dependencies]

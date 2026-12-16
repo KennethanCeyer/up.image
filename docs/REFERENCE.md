@@ -1,6 +1,6 @@
 # up.image API Reference
 
-Generated directly from `src/**/*.up` docstrings (147/147 public symbols documented, 100% coverage across 7 modules).
+Complete API reference for `up.image` across 7 modules (147 public symbols).
 
 ## Modules
 

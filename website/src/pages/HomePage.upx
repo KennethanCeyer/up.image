@@ -108,15 +108,15 @@ export func HomePage({ navigate, theme }) {
         <section className="hero-section">
             <div className="hero-grid">
                 <div className="hero-copy">
-                    <p className="eyebrow">up.image {API_STATS.coveragePct}% documented API</p>
+                    <p className="eyebrow">2D Graphics Library for up</p>
                     <h1 className="hero-title">2D vector and raster graphics for up.</h1>
                     <p className="hero-lead">
                         Contiguous RGBA8 buffers, Lanczos3 resampling, Canny edge detection, anti-aliased SDF canvas primitives, and native PNG, QOI, BMP, TGA, PPM, PGM, and SVG codecs with zero C dependencies.
                     </p>
 
                     <div className="install-pill">
-                        <code className="install-cmd">upkg add up.image</code>
-                        <CopyButton text="upkg add up.image" label="Copy" />
+                        <code className="install-cmd">up pkg add up.image</code>
+                        <CopyButton text="up pkg add up.image" label="Copy" />
                     </div>
 
                     <div className="hero-actions">
@@ -129,7 +129,7 @@ export func HomePage({ navigate, theme }) {
                             <span>Open Studio</span>
                         </button>
                         <button type="button" className="btn-ghost" onClick={() => navigate("/reference")}>
-                            <span>API ({API_STATS.total})</span>
+                            <span>API Reference</span>
                         </button>
                     </div>
                 </div>
@@ -164,7 +164,7 @@ export func HomePage({ navigate, theme }) {
             <div className="section-head">
                 <div>
                     <p className="eyebrow">Pipeline Architecture</p>
-                    <h2 className="section-title">{API_STATS.moduleCount} modules, {API_STATS.total} documented APIs</h2>
+                    <h2 className="section-title">{API_STATS.moduleCount} modules, {API_STATS.total} public APIs</h2>
                 </div>
                 <button type="button" className="link-btn" onClick={() => navigate("/docs/install")}>
                     <span>Installation & Setup</span>

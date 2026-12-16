@@ -19,7 +19,7 @@
 
 ## Overview
 
-`up.image` provides a complete 2D imaging pipeline written directly in up with zero external C dependencies. It targets the same practical workflows as Pillow, Sharp, and the Rust `image` crate, compiling to native machine code via LLVM with 0 byte verified memory leaks and 100 percent docstring coverage across all 144 public symbols in 7 modules.
+`up.image` provides a 2D imaging and vector rendering pipeline written directly in up with zero external C dependencies. It covers pixel buffer manipulation, color space conversion, Porter-Duff alpha compositing, anti-aliased 2D canvas drawing, spatial filters, and native raster and vector codecs.
 
 <p align="center">
   <picture>
@@ -31,24 +31,7 @@
 
 ## Installation
 
-Install the standalone `up` v0.2.0 toolchain for your operating system, then add `up.image` to your project.
-
-### Linux and macOS
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/main/install.sh | sh
-export PATH="$HOME/.local/bin:$PATH"
-up version --verbose
-```
-
-### Windows (PowerShell)
-
-```powershell
-irm https://raw.githubusercontent.com/KennethanCeyer/up/main/install.ps1 | iex
-up version --verbose
-```
-
-### Add the Package
+Add `up.image` to your project through [upkg](https://upkg.uplang.dev) (requires the `up` toolchain from [uplang.dev](https://uplang.dev)):
 
 ```bash
 up pkg add up.image
@@ -65,26 +48,9 @@ version = "0.1.0"
 up.image = "0.1.0"
 ```
 
-Verify your setup by running the test suite and quickstart example:
-
-```bash
-up test --no-cache tests/
-up build -O3 -o /tmp/quickstart examples/quickstart.up
-/tmp/quickstart
-```
-
-### Troubleshooting
-
-| Symptom | Cause | Resolution |
-| --- | --- | --- |
-| `command not found: up` | `~/.local/bin` is not in `PATH` | Add `export PATH="$HOME/.local/bin:$PATH"` to your shell profile |
-| `driver (zig cc)` missing `zig` | macOS arm64 binary uses the Zig driver backend | Install Zig 0.13.0 via Homebrew (`brew install zig`) or the official macOS arm64 archive |
-| `pngDecode: only 8-bit PNG supported` | Input PNG uses 16 bit channels | Convert the input asset to 8 bit RGB or RGBA before decoding |
-| Slow throughput on large frames | Built without optimization flags | Compile production pipelines with `up build -O3` |
-
 ## Quick Start
 
-Save the following program as `pipeline.up`. It loads a PNG, resizes it with Lanczos3, equalizes contrast, runs 4 stage Canny edge detection, composes a horizontal filmstrip, and saves both PNG and QOI outputs.
+Save the following program as `pipeline.up`. It generates a Mandelbrot fractal, equalizes contrast, runs 4 stage Canny edge detection, resizes a thumbnail with Lanczos3, composes a horizontal filmstrip, and saves both PNG and QOI outputs.
 
 ```up
 import mod
@@ -144,7 +110,7 @@ Every image below is rendered directly by `up.image` via [`examples/generate_gal
 
 ## Codec Comparison
 
-Sizes below were measured directly by `up.image` on 640x360 RGBA8 assets (921,600 bytes raw) and 512x512 benchmark frames (1,048,576 bytes raw).
+Sizes below were measured on 640x360 RGBA8 assets (921,600 bytes raw) and 512x512 benchmark frames (1,048,576 bytes raw).
 
 | Format | Type | Alpha | `mandelbrot.png` (640x360) | `vector_poster.png` (640x360) | 512x512 Encode / Decode (`-O3`) |
 | --- | --- | --- | ---: | ---: | ---: |
@@ -158,7 +124,7 @@ Sizes below were measured directly by `up.image` on 640x360 RGBA8 assets (921,60
 
 ## Benchmarks
 
-Reproducible cross-language benchmarks execute identical deterministic pixel inputs and algorithms across `up.image` (`up build -O3`, libLLVM 18), C++20 (`zig c++ -O3 -march=native`), Rust (`rustc -C opt-level=3 -C target-cpu=native`), Go (`go build`, stdlib `image`), and Java 21 (Temurin HotSpot JIT) on Intel Xeon 2.20 GHz (4 cores, Linux x64, 3 warmup runs and 9 timed iterations with output checksum verification). Reproduce locally with `node benchmarks/compare/run_compare.mjs`.
+Cross-language benchmarks run identical deterministic pixel inputs across `up.image` (`up build -O3`), C++20 (`-O3 -march=native`), Rust (`--release`), Go (`stdlib`), and Java 21 (HotSpot JIT) on Intel Xeon 2.20 GHz (4 cores, Linux x64, 3 warmup and 9 timed runs with checksum verification).
 
 | Workload | Input | `up.image` (`-O3`) | C++20 (`-O3`) | Rust (`--release`) | Go (`stdlib`) | Java 21 (JIT) | `up` Throughput |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -171,13 +137,21 @@ Reproducible cross-language benchmarks execute identical deterministic pixel inp
 | PNG Encode | 512x512 RGBA8 | 22.07 ms | -- | -- | 18.45 ms | 43.24 ms | 11.88 MP/s |
 | PNG Decode | 512x512 RGBA8 | 11.68 ms | -- | -- | 8.09 ms | 14.56 ms | 22.45 MP/s |
 
-Full machine-readable benchmark telemetry is stored in [`benchmarks/results.json`](./benchmarks/results.json) and charted interactively at [image.uplang.dev/benchmarks](https://image.uplang.dev/benchmarks).
+Full benchmark data is stored in [`benchmarks/results.json`](./benchmarks/results.json) and charted interactively at [image.uplang.dev/benchmarks](https://image.uplang.dev/benchmarks).
 
 ## Documentation
 
-- Live website and interactive studio: [image.uplang.dev](https://image.uplang.dev)
+- Live documentation and interactive studio: [image.uplang.dev](https://image.uplang.dev)
 - User guide: [`docs/GUIDE.md`](./docs/GUIDE.md)
-- Complete 100 percent docstring-generated API reference (147 symbols): [`docs/REFERENCE.md`](./docs/REFERENCE.md)
+- API reference: [`docs/REFERENCE.md`](./docs/REFERENCE.md)
+
+## Contributing
+
+To run the test suite locally while developing `up.image`:
+
+```bash
+up test tests/
+```
 
 ## License
 

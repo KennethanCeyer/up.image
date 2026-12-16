@@ -29,7 +29,7 @@ export func Header({ route, navigate, theme, toggleTheme, onOpenSearch }) {
         docsGroups={DOC_GROUPS}
         defaultDocSlug="getting-started"
         extraDocsLinks={[
-            { title: "API Reference", subtitle: "147 documented symbols across 7 modules", href: "/reference" },
+            { title: "API Reference", subtitle: "147 public symbols across 7 modules", href: "/reference" },
             { title: "Benchmarks", subtitle: "up.image vs C++, Rust, Go, and Java", href: "/benchmarks" }
         ]}
         route={route}

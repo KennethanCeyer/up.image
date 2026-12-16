@@ -1,10 +1,25 @@
 # up.image User Guide
 
-This guide walks through the core APIs of `up.image` for developers building image pipelines, procedural textures, and 2D graphics in `up`. Every example compiles directly against the package with zero external native dependencies.
+This guide walks through the core APIs of `up.image` for developers building image pipelines, procedural textures, and 2D graphics in `up`.
+
+## Installation
+
+Add `up.image` to your project with [upkg](https://upkg.uplang.dev):
+
+```bash
+up pkg add up.image
+```
+
+Or add it to `upkg.toml`:
+
+```toml
+[dependencies]
+up.image = "0.1.0"
+```
 
 ## Pixel Buffers and Geometric Transforms
 
-An `Image` stores pixels in a contiguous RGBA8 `Bytes` buffer of length `width * height * 4`. Allocate a new buffer with `imgNew`, read or write pixels with bounds-safe accessors, and chain immutable transforms such as `crop`, `flipH`, `rotate90`, and `resizeBilinear`.
+An `Image` stores pixels in a contiguous packed RGBA8 buffer. Allocate a new buffer with `imgNew`, read or write pixels with bounds-safe accessors, and chain immutable transforms such as `crop`, `pad`, `flipH`, `rotate90`, `rotate`, `resizeBilinear`, `resizeBicubic`, and `resizeLanczos`.
 
 ```up
 import mod
@@ -12,17 +27,17 @@ import mod
 func main() {
     src = genPlasma(512, 512, 4.0)
     thumb = src.resizeBilinear(256, 256)
-    rotated = thumb.rotateAngle(15.0, rgb(12, 14, 18))
+    rotated = thumb.rotate(15.0, rgb(12, 14, 18))
     bw = rotated.threshold(rotated.otsuThreshold())
     _ = savePng("processed.png", bw)
 }
 ```
 
-Use `resizeNearest` when pixel art crispness or raw speed matters, and `resizeBilinear` when downsampling photographs or gradients.
+Use `resizeNearest` for pixel art or maximum speed, `resizeBilinear` for fast previews, and `resizeBicubic` or `resizeLanczos` for sharp photographic downscaling.
 
 ## Color Spaces and Blending
 
-`Color` clamps every RGBA channel to `[0, 255]` on construction and converts cleanly between RGB, hex strings (`#rrggbb` or `#rrggbbaa`), HSL, and HSV.
+`Color` clamps every RGBA channel to `[0, 255]` on construction and converts cleanly between RGB, hex strings (`#rrggbb` or `#rrggbbaa`), HSL, HSV, and Linear RGB.
 
 ```up
 import mod
@@ -35,11 +50,11 @@ func main() {
 }
 ```
 
-`Image.composite` and `Image.blendAt` support all 8 `BlendMode` variants: `Normal`, `Multiply`, `Screen`, `Overlay`, `Darken`, `Lighten`, `Difference`, and `Add`.
+`Image.composite`, `Image.compositeWithOpacity`, and `Image.blendAt` support all 8 `BlendMode` variants: `Normal`, `Multiply`, `Screen`, `Overlay`, `Darken`, `Lighten`, `Difference`, and `Add`.
 
 ## 2D Vector Canvas and Typography
 
-`Canvas` wraps an `Image` with an active clip rectangle and signed-distance-field anti-aliasing for crisp sub-pixel edges on circles, rounded rectangles, lines, and Bezier curves.
+`Canvas` wraps an `Image` with an active clip rectangle and signed-distance-field anti-aliasing for crisp sub-pixel edges on circles, rounded rectangles, lines, polygons, and Bezier curves.
 
 ```up
 import mod
@@ -59,7 +74,7 @@ Call `measureTextWidth(text, scale)` before `drawText` to center or right-align 
 
 ## Image Processing Filters and Kernels
 
-The `filter` module provides separable blurs, 3x3 spatial convolution, edge detectors, bilateral denoising, morphological operations, and Floyd-Steinberg error diffusion dithering.
+The `filter` module provides separable blurs, 3x3 spatial convolution, Sobel, Laplacian, and Canny edge detectors, median and bilateral denoising, morphological operations, and Floyd-Steinberg error diffusion dithering.
 
 ```up
 import mod
@@ -68,7 +83,7 @@ func main() {
     img = genMandelbrot(512, 384, 64)
     soft = gaussianBlur(img, 2.0)
     crisp = unsharpMask(img, 1.5, 1.2)
-    edges = sobelEdges(soft)
+    edges = cannyEdges(img, 30.0, 90.0)
     dithered = ditherFloydSteinberg(img, 4)
     _ = savePng("edges.png", edges)
     _ = savePng("dithered.png", dithered)
@@ -79,13 +94,13 @@ For custom kernels, pass a 9 element row-major weight list to `convolve3x3(img, 
 
 ## Codecs and Batch Pipelines
 
-`up.image` includes pure `up` encoders and decoders for 5 raster formats alongside `SvgDoc` for scalable vector export.
+`up.image` includes pure `up` encoders and decoders for 6 raster formats alongside `SvgDoc` for scalable vector export and `createFilmstrip` for multi-frame strips.
 
-- **PNG** (`pngEncode`, `pngDecode`, `savePng`, `loadPng`): RFC 2083 lossless compression using Sub scanline filtering and `compress.zlibCompressBytes`.
-- **QOI** (`qoiEncode`, `qoiDecode`, `saveQoi`, `loadQoi`): Fast lossless encoding with a 64 entry pixel hash table and run-length encoding.
+- **PNG** (`pngEncode`, `pngDecode`, `savePng`, `loadPng`): RFC 2083 lossless compression using Sub scanline filtering and zlib.
+- **QOI** (`qoiEncode`, `qoiDecode`, `saveQoi`, `loadQoi`): Fast lossless encoding with a 64 entry pixel hash table, run-length encoding, and luma diffs.
 - **BMP** (`bmpEncode`, `bmpDecode`, `saveBmp`, `loadBmp`): Uncompressed 32 bit BGRA (decodes both 24 bit and 32 bit inputs).
 - **TGA** (`tgaEncode`, `tgaDecode`, `saveTga`, `loadTga`): Uncompressed 32 bit BGRA with top-left origin support.
-- **PPM** (`ppmEncode`, `ppmDecode`, `savePpm`, `loadPpm`): Binary Netpbm P6 RGB format for simple interop with Unix pipelines.
+- **PPM and PGM** (`ppmEncode`, `pgmEncode`, `savePpm`, `savePgm`): Binary Netpbm P6 RGB and P5 grayscale formats.
 - **SVG** (`SvgDoc`): Lightweight XML vector emitter for rectangles, circles, lines, and monospace text.
 
-See [docs/REFERENCE.md](./REFERENCE.md) for the complete generated signature and parameter reference for all 116 public symbols.
+See [docs/REFERENCE.md](./REFERENCE.md) for the complete API reference across all 7 modules.

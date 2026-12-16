@@ -294,7 +294,7 @@ function generateMarkdown(modules, stats) {
   out.push("# up.image API Reference");
   out.push("");
   out.push(
-    `Generated directly from \`src/**/*.up\` docstrings (${stats.documented}/${stats.total} public symbols documented, ${stats.coveragePct}% coverage across ${stats.moduleCount} modules).`
+    `Complete API reference for \`up.image\` across ${stats.moduleCount} modules (${stats.total} public symbols).`
   );
   out.push("");
   out.push("## Modules");

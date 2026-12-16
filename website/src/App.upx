@@ -30,7 +30,7 @@ export func getRouteMeta(route) {
     if p === "/reference" {
         return {
             title: "API Reference | up.image",
-            description: "Complete 100% docstring-generated API reference for all 7 modules and 147 public symbols in up.image."
+            description: "Complete API reference for all 7 modules and 147 public symbols in up.image."
         }
     }
     if p === "/benchmarks" {
@@ -90,7 +90,7 @@ export func App({ initialPath }) {
                 },
                 {
                     title: "API Reference",
-                    subtitle: "147 documented symbols across 7 modules",
+                    subtitle: "147 public symbols across 7 modules",
                     body: "Color Image Canvas SvgDoc BlendMode gaussianBlur sobelEdges pngEncode qoiEncode",
                     href: "/reference",
                     group: "Reference"
