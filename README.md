@@ -51,7 +51,7 @@ up version --verbose
 ### Add the Package
 
 ```bash
-upkg add up.image
+up pkg add up.image
 ```
 
 Or declare the dependency directly in `upkg.toml`:
