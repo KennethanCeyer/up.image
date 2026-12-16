@@ -245,19 +245,22 @@ try {
   const cpuModel = (os.cpus()[0]?.model || "x86_64 CPU").trim();
   const vcpus = os.cpus().length;
   const memGb = Math.round(os.totalmem() / (1024 * 1024 * 1024));
-  const runUrl = process.env.GITHUB_RUN_ID
-    ? `https://github.com/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`
-    : "https://github.com/KennethanCeyer/up.image/actions/workflows/benchmark-libraries.yml";
+  const machineType = process.env.BENCH_MACHINE || `${vcpus}-vCPU Linux`;
+  const cpuPlatform = process.env.BENCH_CPU_PLATFORM || cpuModel;
+  const runUrl = process.env.BENCH_RUN_URL
+    || (process.env.GITHUB_RUN_ID
+      ? `https://github.com/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`
+      : "https://github.com/KennethanCeyer/up/actions/workflows/bench-n2-gcp.yml");
 
   const payload = {
     environment: {
-      machineType: process.env.BENCH_MACHINE || `${vcpus}-vCPU Linux Runner`,
-      cpuPlatform: cpuModel,
+      machineType,
+      cpuPlatform,
       cpu: cpuModel,
       vcpus,
       memoryGb: memGb,
       os: `${os.type()} ${os.release()} (${os.arch()})`,
-      methodology: "Head-to-head real image library benchmark (in-process library APIs, zero CLI spawn overhead, warmup + median of timed iterations).",
+      methodology: "Isolated ephemeral GCP n2-standard-8 VM (OS page caches dropped before every suite), head-to-head in-process image library APIs (zero CLI spawn overhead), warmup + median of timed iterations.",
       runUrl,
       compilers: {
         up: "up 0.2.0 (-O3, embedded libLLVM 18 + SWAR + parallel upflows)",
@@ -274,14 +277,14 @@ try {
       },
     },
     package: "up.image",
-    headline: "up.image vs. Pillow, ImageMagick, Rust image, and Go imaging",
+    headline: "up.image vs. Pillow, ImageMagick, Rust image, and Go imaging on GCP n2-standard-8",
     sourceUrl: "https://github.com/KennethanCeyer/up.image/tree/main/benchmarks/libraries",
     suites,
   };
 
   if (process.argv.includes("--write")) {
     fs.writeFileSync(path.join(rootDir, "benchmarks/results.json"), JSON.stringify(payload, null, 2) + "\n", "utf8");
-    const envLabel = `${payload.environment.machineType} (${cpuModel}, ${vcpus} vCPU)`;
+    const envLabel = `GCP ${machineType} (${cpuPlatform}, ${vcpus} vCPU, ${memGb} GB RAM)`;
     fs.writeFileSync(path.join(rootDir, "docs/assets/bench_n2_dark.svg"), renderMonochromeSvg(suites, "dark", envLabel), "utf8");
     fs.writeFileSync(path.join(rootDir, "docs/assets/bench_n2_light.svg"), renderMonochromeSvg(suites, "light", envLabel), "utf8");
 

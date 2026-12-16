@@ -116,8 +116,10 @@ export func BenchmarksPage() {
                 code={`# Run locally against installed Pillow, ImageMagick, Rust image, and Go imaging
 node benchmarks/libraries/run_library_benchmarks.mjs --write
 
-# Or dispatch the GitHub Actions library benchmark workflow
-gh workflow run benchmark-libraries.yml -R KennethanCeyer/up.image`}
+# Run on isolated ephemeral GCP n2-standard-8 (Intel Ice Lake, 8 vCPU, 32 GB RAM)
+gh workflow run bench-n2-gcp.yml -R KennethanCeyer/up --ref main \\
+  -f suite=repo -f target_repo=up.image -f bench_profile=image-libs \\
+  -f bench_script=benchmarks/libraries/run_library_benchmarks.mjs`}
             />
         </div>
     </div>
