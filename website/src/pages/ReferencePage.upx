@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CodeBlock, Tabs } from 'wrapup'
+import { CodeBlock, Tabs, highlightCode } from 'wrapup'
 import { API_MODULES, API_STATS } from '../data/reference.upx'
 
 export func ReferencePage() {
@@ -86,7 +86,7 @@ export func ReferencePage() {
                             <h3 className="ref-symbol-name">{sym.name}</h3>
                             <span className="ref-line-num tnum">{sym.file}:{sym.line}</span>
                         </div>
-                        <pre className="ref-sig"><code>{sym.signature}</code></pre>
+                        <pre className="ref-sig"><code>{highlightCode(sym.signature, "up")}</code></pre>
                         <p className="ref-summary">{sym.summary}</p>
 
                         {sym.members && sym.members.length > 0 && <div className="ref-meta-block">
