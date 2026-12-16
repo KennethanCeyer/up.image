@@ -1,0 +1,187 @@
+# up.image: RFC 2083 PNG encoder & decoder built directly on up's built-in compress module
+
+import bytes
+import compress
+import file
+import Color from color
+import Image, imgNew from image
+
+func paethPredictor(a: int, b: int, c: int) -> int {
+    p = a + b - c
+    pa = abs(p - a)
+    pb = abs(p - b)
+    pc = abs(p - c)
+    if pa <= pb && pa <= pc { return a }
+    if pb <= pc { return b }
+    return c
+}
+
+func pngAppendChunk(chunks: List<Bytes>, tag: str, data: Bytes) -> nil {
+    dlen = data.len()
+    chunk = bytes.alloc(12 + dlen)
+    _ = chunk.writeU32Be(0, dlen)
+    tbytes = bytes.fromStr(tag)
+    _ = chunk.copyFrom(4, tbytes, 0, 4)
+    if dlen > 0 { _ = chunk.copyFrom(8, data, 0, dlen) }
+    crcInput = chunk.slice(4, 8 + dlen)
+    crc = compress.crc32Bytes(crcInput)
+    _ = chunk.writeU32Be(8 + dlen, crc)
+    chunks.push(chunk)
+}
+
+func pngEncode(img: Image) -> Bytes {
+    w = img.width
+    h = img.height
+    chunks = List<Bytes>()
+
+    # 8-byte PNG signature
+    sig = bytes.alloc(8)
+    _ = sig.set(0, 137); _ = sig.set(1, 80); _ = sig.set(2, 78); _ = sig.set(3, 71)
+    _ = sig.set(4, 13);  _ = sig.set(5, 10); _ = sig.set(6, 26); _ = sig.set(7, 10)
+    chunks.push(sig)
+
+    # IHDR: 8-bit RGBA (color type 6)
+    ihdr = bytes.alloc(13)
+    _ = ihdr.writeU32Be(0, w)
+    _ = ihdr.writeU32Be(4, h)
+    _ = ihdr.set(8, 8)  # bit depth
+    _ = ihdr.set(9, 6)  # RGBA
+    _ = ihdr.set(10, 0) # deflate
+    _ = ihdr.set(11, 0) # filter method 0
+    _ = ihdr.set(12, 0) # no interlace
+    pngAppendChunk(chunks, "IHDR", ihdr)
+
+    # Build filtered scanlines using Sub filter (type 1) for strong compression on smooth images
+    rowStride = w * 4
+    raw = bytes.alloc(h * (rowStride + 1))
+    for y in range(h) {
+        dstRow = y * (rowStride + 1)
+        srcRow = y * rowStride
+        _ = raw.set(dstRow, 1) # Sub filter
+        for x in range(rowStride) {
+            cur = img.pixels.get(srcRow + x)
+            left = 0
+            if x >= 4 { left = img.pixels.get(srcRow + x - 4) }
+            _ = raw.set(dstRow + 1 + x, (cur - left) & 255)
+        }
+    }
+    idatData = compress.zlibCompressBytes(raw, 6)
+    pngAppendChunk(chunks, "IDAT", idatData)
+    pngAppendChunk(chunks, "IEND", bytes.alloc(0))
+
+    total = 0
+    for i in range(len(chunks)) { total += chunks[i].len() }
+    out = bytes.alloc(total)
+    pos = 0
+    for i in range(len(chunks)) {
+        ck = chunks[i]
+        _ = out.copyFrom(pos, ck, 0, ck.len())
+        pos += ck.len()
+    }
+    return out
+}
+
+func pngDecode(data: Bytes) -> Image {
+    n = data.len()
+    if n < 33 { throw Error("pngDecode: file too short") }
+    if data.get(0) != 137 || data.get(1) != 80 || data.get(2) != 78 || data.get(3) != 71 {
+        throw Error("pngDecode: invalid PNG signature")
+    }
+    w = 0; h = 0; bitDepth = 8; colorType = 6
+    plte = bytes.alloc(0)
+    idatParts = List<Bytes>()
+    pos = 8
+    while pos + 12 <= n {
+        clen = data.readU32Be(pos)
+        if pos + 12 + clen > n { throw Error("pngDecode: truncated chunk") }
+        tag = data.slice(pos + 4, pos + 8).toStr()
+        payload = data.slice(pos + 8, pos + 8 + clen)
+        if tag == "IHDR" {
+            w = payload.readU32Be(0)
+            h = payload.readU32Be(4)
+            bitDepth = payload.get(8)
+            colorType = payload.get(9)
+            if bitDepth != 8 { throw Error("pngDecode: only 8-bit PNG supported") }
+        } else if tag == "PLTE" {
+            plte = payload
+        } else if tag == "IDAT" {
+            idatParts.push(payload)
+        } else if tag == "IEND" {
+            break
+        }
+        pos += 12 + clen
+    }
+    if w <= 0 || h <= 0 { throw Error("pngDecode: missing IHDR") }
+    idatLen = 0
+    for i in range(len(idatParts)) { idatLen += idatParts[i].len() }
+    idatAll = bytes.alloc(idatLen)
+    off = 0
+    for i in range(len(idatParts)) {
+        p = idatParts[i]
+        _ = idatAll.copyFrom(off, p, 0, p.len())
+        off += p.len()
+    }
+    raw = compress.zlibDecompress(idatAll)
+    bpp = 4
+    if colorType == 0 { bpp = 1 }
+    else if colorType == 2 { bpp = 3 }
+    else if colorType == 3 { bpp = 1 }
+    else if colorType == 4 { bpp = 2 }
+    else if colorType == 6 { bpp = 4 }
+    else { throw Error("pngDecode: unsupported color type") }
+
+    stride = w * bpp
+    if raw.len() < h * (stride + 1) { throw Error("pngDecode: truncated scanline data") }
+    recon = bytes.alloc(h * stride)
+    for y in range(h) {
+        srcRow = y * (stride + 1)
+        dstRow = y * stride
+        ftype = raw.get(srcRow)
+        for x in range(stride) {
+            cur = raw.get(srcRow + 1 + x)
+            a = 0
+            if x >= bpp { a = recon.get(dstRow + x - bpp) }
+            b = 0
+            if y > 0 { b = recon.get(dstRow - stride + x) }
+            c = 0
+            if x >= bpp && y > 0 { c = recon.get(dstRow - stride + x - bpp) }
+            val = cur
+            if ftype == 1 { val = (cur + a) & 255 }
+            else if ftype == 2 { val = (cur + b) & 255 }
+            else if ftype == 3 { val = (cur + ((a + b) >> 1)) & 255 }
+            else if ftype == 4 { val = (cur + paethPredictor(a, b, c)) & 255 }
+            _ = recon.set(dstRow + x, val)
+        }
+    }
+    out = imgNew(w, h, Color(0, 0, 0, 255))
+    for y in range(h) {
+        for x in range(w) {
+            ro = y * stride + x * bpp
+            if colorType == 6 {
+                out.setPixel(x, y, Color(recon.get(ro), recon.get(ro + 1), recon.get(ro + 2), recon.get(ro + 3)))
+            } else if colorType == 2 {
+                out.setPixel(x, y, Color(recon.get(ro), recon.get(ro + 1), recon.get(ro + 2), 255))
+            } else if colorType == 0 {
+                g = recon.get(ro)
+                out.setPixel(x, y, Color(g, g, g, 255))
+            } else if colorType == 4 {
+                g = recon.get(ro)
+                out.setPixel(x, y, Color(g, g, g, recon.get(ro + 1)))
+            } else if colorType == 3 {
+                idx = recon.get(ro) * 3
+                if idx + 2 < plte.len() {
+                    out.setPixel(x, y, Color(plte.get(idx), plte.get(idx + 1), plte.get(idx + 2), 255))
+                }
+            }
+        }
+    }
+    return out
+}
+
+func savePng(path: str, img: Image) -> int {
+    return file.writeBytes(path, pngEncode(img))
+}
+
+func loadPng(path: str) -> Image {
+    return pngDecode(file.readBytes(path))
+}

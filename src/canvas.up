@@ -1,0 +1,367 @@
+# up.image: 2D anti-aliased vector/raster Canvas, Bezier curves, gradients, polygons, and built-in typography
+
+import math
+import Color, BlendMode, rgba, clampByte, clamp01 from color
+import Image, imgNew from image
+
+func sdfSegmentDist(px: float, py: float, x0: float, y0: float, x1: float, y1: float) -> float {
+    vx = x1 - x0
+    vy = y1 - y0
+    wx = px - x0
+    wy = py - y0
+    c1 = vx * wx + vy * wy
+    if c1 <= 0.0 { return sqrt(wx * wx + wy * wy) }
+    c2 = vx * vx + vy * vy
+    if c2 <= c1 {
+        dx = px - x1
+        dy = py - y1
+        return sqrt(dx * dx + dy * dy)
+    }
+    b = c1 / c2
+    bx = x0 + b * vx
+    by = y0 + b * vy
+    dx = px - bx
+    dy = py - by
+    return sqrt(dx * dx + dy * dy)
+}
+
+func glyphBits5x7(ch: int) -> List<int> {
+    # Compact 7-row x 5-bit bitmap font for crisp built-in rendering
+    c = ch
+    if c >= 97 && c <= 122 { c -= 32 }
+    match c {
+        65 => return [14, 17, 17, 31, 17, 17, 17] # A
+        66 => return [30, 17, 17, 30, 17, 17, 30] # B
+        67 => return [14, 17, 16, 16, 16, 17, 14] # C
+        68 => return [28, 18, 17, 17, 17, 18, 28] # D
+        69 => return [31, 16, 16, 30, 16, 16, 31] # E
+        70 => return [31, 16, 16, 30, 16, 16, 16] # F
+        71 => return [14, 17, 16, 23, 17, 17, 14] # G
+        72 => return [17, 17, 17, 31, 17, 17, 17] # H
+        73 => return [14, 4, 4, 4, 4, 4, 14]      # I
+        74 => return [7, 2, 2, 2, 2, 18, 12]      # J
+        75 => return [17, 18, 20, 24, 20, 18, 17] # K
+        76 => return [16, 16, 16, 16, 16, 16, 31] # L
+        77 => return [17, 27, 21, 21, 17, 17, 17] # M
+        78 => return [17, 25, 21, 19, 17, 17, 17] # N
+        79 => return [14, 17, 17, 17, 17, 17, 14] # O
+        80 => return [30, 17, 17, 30, 16, 16, 16] # P
+        81 => return [14, 17, 17, 17, 21, 18, 13] # Q
+        82 => return [30, 17, 17, 30, 20, 18, 17] # R
+        83 => return [15, 16, 16, 14, 1, 1, 30]   # S
+        84 => return [31, 4, 4, 4, 4, 4, 4]       # T
+        85 => return [17, 17, 17, 17, 17, 17, 14] # U
+        86 => return [17, 17, 17, 17, 17, 10, 4]  # V
+        87 => return [17, 17, 17, 21, 21, 27, 17] # W
+        88 => return [17, 17, 10, 4, 10, 17, 17]  # X
+        89 => return [17, 17, 10, 4, 4, 4, 4]     # Y
+        90 => return [31, 1, 2, 4, 8, 16, 31]     # Z
+        48 => return [14, 17, 19, 21, 25, 17, 14] # 0
+        49 => return [4, 12, 4, 4, 4, 4, 14]      # 1
+        50 => return [14, 17, 1, 6, 8, 16, 31]    # 2
+        51 => return [30, 1, 1, 14, 1, 1, 30]     # 3
+        52 => return [2, 6, 10, 18, 31, 2, 2]     # 4
+        53 => return [31, 16, 30, 1, 1, 17, 14]   # 5
+        54 => return [14, 16, 30, 17, 17, 17, 14] # 6
+        55 => return [31, 1, 2, 4, 8, 8, 8]       # 7
+        56 => return [14, 17, 17, 14, 17, 17, 14] # 8
+        57 => return [14, 17, 17, 15, 1, 1, 14]   # 9
+        46 => return [0, 0, 0, 0, 0, 12, 12]      # .
+        45 => return [0, 0, 0, 31, 0, 0, 0]       # -
+        58 => return [0, 12, 12, 0, 12, 12, 0]    # :
+        47 => return [1, 2, 2, 4, 8, 8, 16]       # /
+        33 => return [4, 4, 4, 4, 4, 0, 4]        # !
+        43 => return [0, 4, 4, 31, 4, 4, 0]       # +
+        _ => return [0, 0, 0, 0, 0, 0, 0]
+    }
+}
+
+class Canvas {
+    img: Image
+    clipX: int
+    clipY: int
+    clipW: int
+    clipH: int
+
+    func init(w: int, h: int, bg: Color) {
+        this.img = imgNew(w, h, bg)
+        this.clipX = 0
+        this.clipY = 0
+        this.clipW = w
+        this.clipH = h
+    }
+
+    func setClip(x: int, y: int, w: int, h: int) -> nil {
+        this.clipX = max(0, x)
+        this.clipY = max(0, y)
+        this.clipW = min(this.img.width - this.clipX, w)
+        this.clipH = min(this.img.height - this.clipY, h)
+    }
+
+    func resetClip() -> nil {
+        this.clipX = 0
+        this.clipY = 0
+        this.clipW = this.img.width
+        this.clipH = this.img.height
+    }
+
+    func plotAA(x: int, y: int, c: Color, cov: float) -> nil {
+        if cov <= 0.0 { return }
+        if x < this.clipX || y < this.clipY || x >= this.clipX + this.clipW || y >= this.clipY + this.clipH { return }
+        a = clampByte(int(round(float(c.a) * clamp01(cov))))
+        if a <= 0 { return }
+        this.img.blendAt(x, y, Color(c.r, c.g, c.b, a), BlendMode.Normal)
+    }
+
+    func fillRect(x: int, y: int, w: int, h: int, c: Color) -> nil {
+        x0 = max(this.clipX, x)
+        y0 = max(this.clipY, y)
+        x1 = min(this.clipX + this.clipW, x + w)
+        y1 = min(this.clipY + this.clipH, y + h)
+        for py in range(y0, y1) {
+            for px in range(x0, x1) {
+                this.img.blendAt(px, py, c, BlendMode.Normal)
+            }
+        }
+    }
+
+    func strokeRect(x: int, y: int, w: int, h: int, c: Color, thickness: float) -> nil {
+        fx0 = float(x); fy0 = float(y)
+        fx1 = float(x + w); fy1 = float(y + h)
+        this.drawLine(fx0, fy0, fx1, fy0, c, thickness)
+        this.drawLine(fx1, fy0, fx1, fy1, c, thickness)
+        this.drawLine(fx1, fy1, fx0, fy1, c, thickness)
+        this.drawLine(fx0, fy1, fx0, fy0, c, thickness)
+    }
+
+    func fillRoundedRect(x: float, y: float, w: float, h: float, radius: float, c: Color) -> nil {
+        r = min(radius, min(w * 0.5, h * 0.5))
+        cx = x + w * 0.5
+        cy = y + h * 0.5
+        bx = w * 0.5 - r
+        by = h * 0.5 - r
+        x0 = max(this.clipX, int(floor(x - 1.0)))
+        y0 = max(this.clipY, int(floor(y - 1.0)))
+        x1 = min(this.clipX + this.clipW - 1, int(ceil(x + w + 1.0)))
+        y1 = min(this.clipY + this.clipH - 1, int(ceil(y + h + 1.0)))
+        for py in range(y0, y1 + 1) {
+            qy = abs(float(py) + 0.5 - cy) - by
+            for px in range(x0, x1 + 1) {
+                qx = abs(float(px) + 0.5 - cx) - bx
+                ox = max(qx, 0.0)
+                oy = max(qy, 0.0)
+                dist = sqrt(ox * ox + oy * oy) + min(max(qx, qy), 0.0) - r
+                if dist <= -0.5 {
+                    this.img.blendAt(px, py, c, BlendMode.Normal)
+                } else if dist < 0.5 {
+                    this.plotAA(px, py, c, 0.5 - dist)
+                }
+            }
+        }
+    }
+
+    func fillCircle(cx: float, cy: float, r: float, c: Color) -> nil {
+        x0 = max(this.clipX, int(floor(cx - r - 1.0)))
+        y0 = max(this.clipY, int(floor(cy - r - 1.0)))
+        x1 = min(this.clipX + this.clipW - 1, int(ceil(cx + r + 1.0)))
+        y1 = min(this.clipY + this.clipH - 1, int(ceil(cy + r + 1.0)))
+        for py in range(y0, y1 + 1) {
+            dy = float(py) + 0.5 - cy
+            for px in range(x0, x1 + 1) {
+                dx = float(px) + 0.5 - cx
+                dist = sqrt(dx * dx + dy * dy) - r
+                if dist <= -0.5 {
+                    this.img.blendAt(px, py, c, BlendMode.Normal)
+                } else if dist < 0.5 {
+                    this.plotAA(px, py, c, 0.5 - dist)
+                }
+            }
+        }
+    }
+
+    func strokeCircle(cx: float, cy: float, r: float, c: Color, thickness: float) -> nil {
+        halfW = thickness * 0.5
+        pad = r + halfW + 1.5
+        x0 = max(this.clipX, int(floor(cx - pad)))
+        y0 = max(this.clipY, int(floor(cy - pad)))
+        x1 = min(this.clipX + this.clipW - 1, int(ceil(cx + pad)))
+        y1 = min(this.clipY + this.clipH - 1, int(ceil(cy + pad)))
+        for py in range(y0, y1 + 1) {
+            dy = float(py) + 0.5 - cy
+            for px in range(x0, x1 + 1) {
+                dx = float(px) + 0.5 - cx
+                dist = abs(sqrt(dx * dx + dy * dy) - r) - halfW
+                if dist < 0.5 {
+                    this.plotAA(px, py, c, clamp01(0.5 - dist))
+                }
+            }
+        }
+    }
+
+    func fillEllipse(cx: float, cy: float, rx: float, ry: float, c: Color) -> nil {
+        if rx <= 0.0 || ry <= 0.0 { return }
+        x0 = max(this.clipX, int(floor(cx - rx - 1.0)))
+        y0 = max(this.clipY, int(floor(cy - ry - 1.0)))
+        x1 = min(this.clipX + this.clipW - 1, int(ceil(cx + rx + 1.0)))
+        y1 = min(this.clipY + this.clipH - 1, int(ceil(cy + ry + 1.0)))
+        for py in range(y0, y1 + 1) {
+            ny = (float(py) + 0.5 - cy) / ry
+            for px in range(x0, x1 + 1) {
+                nx = (float(px) + 0.5 - cx) / rx
+                d = sqrt(nx * nx + ny * ny)
+                if d <= 1.0 {
+                    cov = clamp01((1.0 - d) * min(rx, ry))
+                    this.plotAA(px, py, c, cov)
+                }
+            }
+        }
+    }
+
+    func drawLine(x0: float, y0: float, x1: float, y1: float, c: Color, thickness: float) -> nil {
+        halfW = max(0.5, thickness * 0.5)
+        minX = max(this.clipX, int(floor(min(x0, x1) - halfW - 1.0)))
+        minY = max(this.clipY, int(floor(min(y0, y1) - halfW - 1.0)))
+        maxX = min(this.clipX + this.clipW - 1, int(ceil(max(x0, x1) + halfW + 1.0)))
+        maxY = min(this.clipY + this.clipH - 1, int(ceil(max(y0, y1) + halfW + 1.0)))
+        for py in range(minY, maxY + 1) {
+            for px in range(minX, maxX + 1) {
+                d = sdfSegmentDist(float(px) + 0.5, float(py) + 0.5, x0, y0, x1, y1) - halfW
+                if d < 0.5 {
+                    this.plotAA(px, py, c, clamp01(0.5 - d))
+                }
+            }
+        }
+    }
+
+    func drawQuadBezier(x0: float, y0: float, cx: float, cy: float, x1: float, y1: float, c: Color, thickness: float) -> nil {
+        steps = 28
+        px = x0
+        py = y0
+        for i in range(1, steps + 1) {
+            t = float(i) / float(steps)
+            mt = 1.0 - t
+            nx = mt * mt * x0 + 2.0 * mt * t * cx + t * t * x1
+            ny = mt * mt * y0 + 2.0 * mt * t * cy + t * t * y1
+            this.drawLine(px, py, nx, ny, c, thickness)
+            px = nx; py = ny
+        }
+    }
+
+    func drawCubicBezier(x0: float, y0: float, c1x: float, c1y: float, c2x: float, c2y: float, x1: float, y1: float, c: Color, thickness: float) -> nil {
+        steps = 36
+        px = x0
+        py = y0
+        for i in range(1, steps + 1) {
+            t = float(i) / float(steps)
+            mt = 1.0 - t
+            nx = mt * mt * mt * x0 + 3.0 * mt * mt * t * c1x + 3.0 * mt * t * t * c2x + t * t * t * x1
+            ny = mt * mt * mt * y0 + 3.0 * mt * mt * t * c1y + 3.0 * mt * t * t * c2y + t * t * t * y1
+            this.drawLine(px, py, nx, ny, c, thickness)
+            px = nx; py = ny
+        }
+    }
+
+    func fillPolygon(xs: List<float>, ys: List<float>, c: Color) -> nil {
+        n = len(xs)
+        if n < 3 || len(ys) != n { return }
+        minX = xs[0]; maxX = xs[0]
+        minY = ys[0]; maxY = ys[0]
+        for i in range(1, n) {
+            if xs[i] < minX { minX = xs[i] }
+            if xs[i] > maxX { maxX = xs[i] }
+            if ys[i] < minY { minY = ys[i] }
+            if ys[i] > maxY { maxY = ys[i] }
+        }
+        ix0 = max(this.clipX, int(floor(minX)))
+        iy0 = max(this.clipY, int(floor(minY)))
+        ix1 = min(this.clipX + this.clipW - 1, int(ceil(maxX)))
+        iy1 = min(this.clipY + this.clipH - 1, int(ceil(maxY)))
+        # 2x2 supersampled scanline point-in-polygon
+        offs = [0.25, 0.75]
+        for py in range(iy0, iy1 + 1) {
+            for px in range(ix0, ix1 + 1) {
+                hits = 0
+                for sy in range(2) {
+                    fy = float(py) + offs[sy]
+                    for sx in range(2) {
+                        fx = float(px) + offs[sx]
+                        inside = false
+                        j = n - 1
+                        for i in range(n) {
+                            yi = ys[i]; yj = ys[j]
+                            if (yi > fy) != (yj > fy) {
+                                xi = xs[i]; xj = xs[j]
+                                xInt = (xj - xi) * (fy - yi) / (yj - yi) + xi
+                                if fx < xInt { inside = !inside }
+                            }
+                            j = i
+                        }
+                        if inside { hits += 1 }
+                    }
+                }
+                if hits > 0 {
+                    this.plotAA(px, py, c, float(hits) * 0.25)
+                }
+            }
+        }
+    }
+
+    func fillLinearGradient(x: int, y: int, w: int, h: int, c0: Color, c1: Color, horizontal: bool) -> nil {
+        x0 = max(this.clipX, x)
+        y0 = max(this.clipY, y)
+        x1 = min(this.clipX + this.clipW, x + w)
+        y1 = min(this.clipY + this.clipH, y + h)
+        denom = float(max(1, h - 1))
+        if horizontal { denom = float(max(1, w - 1)) }
+        for py in range(y0, y1) {
+            for px in range(x0, x1) {
+                t = float(py - y) / denom
+                if horizontal { t = float(px - x) / denom }
+                this.img.blendAt(px, py, c0.lerp(c1, t), BlendMode.Normal)
+            }
+        }
+    }
+
+    func fillRadialGradient(cx: float, cy: float, r: float, cInner: Color, cOuter: Color) -> nil {
+        if r <= 0.0 { return }
+        x0 = max(this.clipX, int(floor(cx - r)))
+        y0 = max(this.clipY, int(floor(cy - r)))
+        x1 = min(this.clipX + this.clipW - 1, int(ceil(cx + r)))
+        y1 = min(this.clipY + this.clipH - 1, int(ceil(cy + r)))
+        for py in range(y0, y1 + 1) {
+            dy = float(py) + 0.5 - cy
+            for px in range(x0, x1 + 1) {
+                dx = float(px) + 0.5 - cx
+                d = sqrt(dx * dx + dy * dy) / r
+                if d <= 1.0 {
+                    this.img.blendAt(px, py, cInner.lerp(cOuter, d), BlendMode.Normal)
+                }
+            }
+        }
+    }
+
+    func measureTextWidth(text: str, scale: int) -> int {
+        sc = max(1, scale)
+        if len(text) == 0 { return 0 }
+        return len(text) * 6 * sc - sc
+    }
+
+    func drawText(text: str, x: int, y: int, scale: int, c: Color) -> nil {
+        sc = max(1, scale)
+        curX = x
+        for i in range(len(text)) {
+            ch = text.byteAt(i)
+            bits = glyphBits5x7(ch)
+            for row in range(7) {
+                mask = bits[row]
+                if mask == 0 { continue }
+                for col in range(5) {
+                    if ((mask >> (4 - col)) & 1) != 0 {
+                        this.fillRect(curX + col * sc, y + row * sc, sc, sc, c)
+                    }
+                }
+            }
+            curX += 6 * sc
+        }
+    }
+}

@@ -1,0 +1,30 @@
+import time
+import os
+import mod
+
+func main() {
+    im = genPlasma(512, 512, 4.0)
+    t0 = time.nowUs()
+    r = im.resizeBilinear(256, 256)
+    for i in range(4) { r = im.resizeBilinear(256, 256) }
+    t1 = time.nowUs()
+    g = gaussianBlur(r, 2.0)
+    for i in range(4) { g = gaussianBlur(r, 2.0) }
+    t2 = time.nowUs()
+    e = sobelEdges(r)
+    for i in range(4) { e = sobelEdges(r) }
+    t3 = time.nowUs()
+    png = pngEncode(r)
+    for i in range(4) { png = pngEncode(r) }
+    t4 = time.nowUs()
+    dec = pngDecode(png)
+    for i in range(4) { dec = pngDecode(png) }
+    t5 = time.nowUs()
+    rss = float(os.rssBytes()) / (1024.0 * 1024.0)
+    print("UP_IMG_RESIZE_MS", formatFloat(float(t1 - t0) / 5000.0, 2))
+    print("UP_IMG_GAUSS_MS", formatFloat(float(t2 - t1) / 5000.0, 2))
+    print("UP_IMG_SOBEL_MS", formatFloat(float(t3 - t2) / 5000.0, 2))
+    print("UP_IMG_PNG_ENC_MS", formatFloat(float(t4 - t3) / 5000.0, 2))
+    print("UP_IMG_PNG_DEC_MS", formatFloat(float(t5 - t4) / 5000.0, 2))
+    print("UP_IMG_RSS_MB", formatFloat(rss, 1), "W", dec.width)
+}

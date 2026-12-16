@@ -1,0 +1,234 @@
+# up.image: Color spaces (RGBA, HSL, HSV, sRGB/linear), hex parsing, and Porter-Duff / Photoshop blend modes
+
+import math
+
+enum BlendMode {
+    Normal
+    Multiply
+    Screen
+    Overlay
+    Darken
+    Lighten
+    Difference
+    Add
+}
+
+func clampByte(v: int) -> int {
+    if v < 0 { return 0 }
+    if v > 255 { return 255 }
+    return v
+}
+
+func clamp01(v: float) -> float {
+    if v < 0.0 { return 0.0 }
+    if v > 1.0 { return 1.0 }
+    return v
+}
+
+func hexDigitVal(b: int) -> int {
+    if b >= 48 && b <= 57 { return b - 48 }
+    if b >= 65 && b <= 70 { return b - 55 }
+    if b >= 97 && b <= 102 { return b - 87 }
+    return 0
+}
+
+class Color {
+    r: int
+    g: int
+    b: int
+    a: int
+
+    func init(r: int, g: int, b: int, a: int) {
+        this.r = clampByte(r)
+        this.g = clampByte(g)
+        this.b = clampByte(b)
+        this.a = clampByte(a)
+    }
+
+    func withAlpha(a: int) -> Color {
+        return Color(this.r, this.g, this.b, clampByte(a))
+    }
+
+    func luminance() -> float {
+        return 0.2126 * float(this.r) + 0.7152 * float(this.g) + 0.0722 * float(this.b)
+    }
+
+    func lerp(other: Color, t: float) -> Color {
+        u = clamp01(t)
+        v = 1.0 - u
+        return Color(
+            int(round(float(this.r) * v + float(other.r) * u)),
+            int(round(float(this.g) * v + float(other.g) * u)),
+            int(round(float(this.b) * v + float(other.b) * u)),
+            int(round(float(this.a) * v + float(other.a) * u))
+        )
+    }
+
+    func toHex() -> str {
+        hex = "0123456789abcdef"
+        sb = StrBuf()
+        sb.append("#")
+        vals = [this.r, this.g, this.b, this.a]
+        cnt = 3
+        if this.a != 255 { cnt = 4 }
+        for i in range(cnt) {
+            v = vals[i]
+            sb.append(hex[(v >> 4) & 15])
+            sb.append(hex[v & 15])
+        }
+        return sb.str()
+    }
+
+    func toHsl() -> List<float> {
+        rf = float(this.r) / 255.0
+        gf = float(this.g) / 255.0
+        bf = float(this.b) / 255.0
+        mx = max(rf, max(gf, bf))
+        mn = min(rf, min(gf, bf))
+        l = 0.5 * (mx + mn)
+        h = 0.0
+        s = 0.0
+        d = mx - mn
+        if d > 1e-9 {
+            if l > 0.5 { s = d / (2.0 - mx - mn) } else { s = d / (mx + mn) }
+            if mx == rf {
+                h = (gf - bf) / d
+                if gf < bf { h += 6.0 }
+            } else if mx == gf {
+                h = (bf - rf) / d + 2.0
+            } else {
+                h = (rf - gf) / d + 4.0
+            }
+            h *= 60.0
+        }
+        return [h, s, l]
+    }
+
+    func toHsv() -> List<float> {
+        rf = float(this.r) / 255.0
+        gf = float(this.g) / 255.0
+        bf = float(this.b) / 255.0
+        mx = max(rf, max(gf, bf))
+        mn = min(rf, min(gf, bf))
+        d = mx - mn
+        h = 0.0
+        s = 0.0
+        if mx > 1e-9 { s = d / mx }
+        if d > 1e-9 {
+            if mx == rf {
+                h = (gf - bf) / d
+                if gf < bf { h += 6.0 }
+            } else if mx == gf {
+                h = (bf - rf) / d + 2.0
+            } else {
+                h = (rf - gf) / d + 4.0
+            }
+            h *= 60.0
+        }
+        return [h, s, mx]
+    }
+}
+
+func rgba(r: int, g: int, b: int, a: int) -> Color {
+    return Color(r, g, b, a)
+}
+
+func rgb(r: int, g: int, b: int) -> Color {
+    return Color(r, g, b, 255)
+}
+
+func hexColor(s: str) -> Color {
+    t = s.trim()
+    if t.startsWith("#") { t = t.slice(1, len(t)) }
+    if len(t) == 6 {
+        r = hexDigitVal(t.byteAt(0)) * 16 + hexDigitVal(t.byteAt(1))
+        g = hexDigitVal(t.byteAt(2)) * 16 + hexDigitVal(t.byteAt(3))
+        b = hexDigitVal(t.byteAt(4)) * 16 + hexDigitVal(t.byteAt(5))
+        return Color(r, g, b, 255)
+    }
+    if len(t) == 8 {
+        r = hexDigitVal(t.byteAt(0)) * 16 + hexDigitVal(t.byteAt(1))
+        g = hexDigitVal(t.byteAt(2)) * 16 + hexDigitVal(t.byteAt(3))
+        b = hexDigitVal(t.byteAt(4)) * 16 + hexDigitVal(t.byteAt(5))
+        a = hexDigitVal(t.byteAt(6)) * 16 + hexDigitVal(t.byteAt(7))
+        return Color(r, g, b, a)
+    }
+    throw Error("hexColor expects #RRGGBB or #RRGGBBAA")
+}
+
+func hueToRgb(p: float, q: float, tIn: float) -> float {
+    t = tIn
+    if t < 0.0 { t += 1.0 }
+    if t > 1.0 { t -= 1.0 }
+    if t < 1.0 / 6.0 { return p + (q - p) * 6.0 * t }
+    if t < 0.5 { return q }
+    if t < 2.0 / 3.0 { return p + (q - p) * (2.0 / 3.0 - t) * 6.0 }
+    return p
+}
+
+func fmodPos(x: float, m: float) -> float {
+    r = x - floor(x / m) * m
+    if r < 0.0 { r += m }
+    return r
+}
+
+func fromHsl(hDeg: float, s: float, l: float, a: int) -> Color {
+    hn = fmodPos(hDeg, 360.0) / 360.0
+    if s <= 1e-9 {
+        v = int(round(clamp01(l) * 255.0))
+        return Color(v, v, v, a)
+    }
+    q = l + s - l * s
+    if l < 0.5 { q = l * (1.0 + s) }
+    p = 2.0 * l - q
+    r = int(round(hueToRgb(p, q, hn + 1.0 / 3.0) * 255.0))
+    g = int(round(hueToRgb(p, q, hn) * 255.0))
+    b = int(round(hueToRgb(p, q, hn - 1.0 / 3.0) * 255.0))
+    return Color(r, g, b, a)
+}
+
+func fromHsv(hDeg: float, s: float, v: float, a: int) -> Color {
+    h = fmodPos(hDeg, 360.0)
+    c = v * s
+    hp = h / 60.0
+    x = c * (1.0 - abs(fmodPos(hp, 2.0) - 1.0))
+    m = v - c
+    rf = 0.0; gf = 0.0; bf = 0.0
+    if hp < 1.0 { rf = c; gf = x }
+    else if hp < 2.0 { rf = x; gf = c }
+    else if hp < 3.0 { gf = c; bf = x }
+    else if hp < 4.0 { gf = x; bf = c }
+    else if hp < 5.0 { rf = x; bf = c }
+    else { rf = c; bf = x }
+    return Color(int(round((rf + m) * 255.0)), int(round((gf + m) * 255.0)), int(round((bf + m) * 255.0)), a)
+}
+
+func blendChannel(d: float, s: float, mode: int) -> float {
+    if mode == BlendMode.Multiply { return d * s }
+    if mode == BlendMode.Screen { return 1.0 - (1.0 - d) * (1.0 - s) }
+    if mode == BlendMode.Overlay {
+        if d < 0.5 { return 2.0 * d * s }
+        return 1.0 - 2.0 * (1.0 - d) * (1.0 - s)
+    }
+    if mode == BlendMode.Darken { return min(d, s) }
+    if mode == BlendMode.Lighten { return max(d, s) }
+    if mode == BlendMode.Difference { return abs(d - s) }
+    if mode == BlendMode.Add { return clamp01(d + s) }
+    return s
+}
+
+func blendPixel(dst: Color, src: Color, mode: int) -> Color {
+    if src.a <= 0 { return dst }
+    if src.a >= 255 && mode == BlendMode.Normal { return src }
+    sa = float(src.a) / 255.0
+    da = float(dst.a) / 255.0
+    outA = sa + da * (1.0 - sa)
+    if outA <= 1e-9 { return Color(0, 0, 0, 0) }
+    sr = blendChannel(float(dst.r) / 255.0, float(src.r) / 255.0, mode)
+    sg = blendChannel(float(dst.g) / 255.0, float(src.g) / 255.0, mode)
+    sb = blendChannel(float(dst.b) / 255.0, float(src.b) / 255.0, mode)
+    orF = (sr * sa + (float(dst.r) / 255.0) * da * (1.0 - sa)) / outA
+    ogF = (sg * sa + (float(dst.g) / 255.0) * da * (1.0 - sa)) / outA
+    obF = (sb * sa + (float(dst.b) / 255.0) * da * (1.0 - sa)) / outA
+    return Color(int(round(orF * 255.0)), int(round(ogF * 255.0)), int(round(obF * 255.0)), int(round(outA * 255.0)))
+}

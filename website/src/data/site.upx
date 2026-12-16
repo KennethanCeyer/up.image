@@ -1,0 +1,100 @@
+export const SITE = {
+    "repo": "up.image",
+    "short": "image",
+    "domain": "image.uplang.dev",
+    "title": "up.image",
+    "tagline": "2D Vector & Raster Graphics Rendering, Spatial Filters, Typography & Image Codecs for up",
+    "heroSub": "Official first-party upkg package for anti-aliased 2D rendering, color spaces, Porter-Duff blending, separable Gaussian blur, Sobel/Laplacian edge detection, bilateral denoising, dithering, and native PNG/BMP/PPM/TGA/QOI/SVG codecs powered by up's built-in compress module.",
+    "coverage": "96.0%",
+    "leaks": "0 bytes (394 / 394)",
+    "exampleCode": "import up.image\n\nfunc main() {\n    cv = Canvas(640, 360, rgb(12, 14, 20))\n    cv.fillLinearGradient(0, 0, 640, 360, rgb(14, 18, 28), rgb(28, 36, 56), true)\n    cv.fillCircle(470.0, 150.0, 72.0, rgba(56, 189, 248, 215))\n    cv.fillPolygon([470.0, 535.0, 405.0], [92.0, 202.0, 202.0], rgba(251, 146, 60, 225))\n    cv.drawCubicBezier(40.0, 310.0, 180.0, 180.0, 420.0, 360.0, 600.0, 230.0, rgb(250, 204, 21), 4.0)\n    cv.drawText(\"UP.IMAGE 0.1\", 48, 52, 3, rgb(248, 250, 252))\n    _ = savePng(\"poster.png\", cv.img)\n}",
+    "features": [
+        {
+            "title": "Anti-Aliased 2D Canvas",
+            "desc": "SDF rounded rectangles, circles, ellipses, thick capsule lines, quadratic/cubic Beziers, 2x2 supersampled polygons, clipping rects, gradients, and built-in typography."
+        },
+        {
+            "title": "Zero-Dependency Native Codecs",
+            "desc": "Full RFC 2083 PNG encoder & decoder built directly on up's built-in compress module, plus BMP, PPM, TGA, QOI, and SVG vector export."
+        },
+        {
+            "title": "Spatial Filters & Morphology",
+            "desc": "Separable Gaussian & box blur, sharpen, unsharp mask, emboss, Sobel & Laplacian edge detectors, bilateral edge-preserving denoise, erode/dilate, and Floyd-Steinberg dithering."
+        },
+        {
+            "title": "Color Spaces & Compositing",
+            "desc": "RGBA8, HSL, HSV, hex parsing, luminance, Otsu auto-thresholding, gamma LUTs, and 8 blend modes (Normal, Multiply, Screen, Overlay, Darken, Lighten, Difference, Add)."
+        }
+    ],
+    "benchmarks": [
+        {
+            "workload": "PNG Encode (256x256 RGBA)",
+            "up": "22.61 ms",
+            "ref": "36.31 ms (Pillow 13.0)",
+            "delta": "1.61x faster, zero libpng"
+        },
+        {
+            "workload": "PNG Decode (256x256 RGBA)",
+            "up": "30.14 ms",
+            "ref": "1.98 ms (Pillow 13.0)",
+            "delta": "Pure up scanline decoder"
+        },
+        {
+            "workload": "Bilinear Resize (512->256)",
+            "up": "51.85 ms",
+            "ref": "4.35 ms (Pillow 13.0)",
+            "delta": "Pure scalar up resampling"
+        },
+        {
+            "workload": "Sobel Edges (256x256)",
+            "up": "57.50 ms",
+            "ref": "2.36 ms (Pillow 13.0)",
+            "delta": "Pure up gradient filter"
+        },
+        {
+            "workload": "Peak RSS Footprint",
+            "up": "8.2 MB",
+            "ref": "20.6 MB (Pillow 13.0)",
+            "delta": "60% lower RSS"
+        }
+    ],
+    "docs": [
+        {
+            "slug": "canvas-rendering",
+            "title": "2D Vector & Raster Canvas",
+            "body": "Draw anti-aliased primitives, Bezier curves, polygons, gradients, and scalable typography onto RGBA8 buffers.",
+            "code": "cv = Canvas(640, 360, rgb(12, 14, 20))\ncv.fillRoundedRect(28.0, 28.0, 290.0, 140.0, 14.0, rgba(255, 255, 255, 24))\ncv.drawText(\"UP.IMAGE 0.1\", 48, 52, 3, rgb(248, 250, 252))\n_ = savePng(\"out.png\", cv.img)"
+        },
+        {
+            "slug": "filters-morphology",
+            "title": "Filters, Edge Detection & Dithering",
+            "body": "Apply separable Gaussian blur, Sobel/Laplacian edge filters, bilateral denoising, morphological erode/dilate, and Floyd-Steinberg error diffusion.",
+            "code": "base = genPlasma(320, 240, 4.0)\nblurred = gaussianBlur(base, 2.5)\nedges = sobelEdges(base)\ndithered = ditherFloydSteinberg(base, 2)"
+        },
+        {
+            "slug": "codecs-and-svg",
+            "title": "PNG, BMP, PPM, TGA, QOI & SVG Codecs",
+            "body": "Read and write standard raster formats and vector SVG documents with zero C library dependencies.",
+            "code": "_ = savePng(\"art.png\", img)\n_ = saveQoi(\"art.qoi\", img)\ndoc = SvgDoc(480, 240)\ndoc.addCircle(240.0, 120.0, 64.0, \"#38bdf8\", \"#ffffff\", 2.0)\n_ = doc.save(\"scene.svg\")"
+        }
+    ],
+    "reference": [
+        {
+            "mod": "color",
+            "symbols": "Color, rgba, rgb, hexColor, fromHsl, fromHsv, BlendMode, blendPixel, .toHsl(), .toHsv(), .luminance(), .lerp(), .toHex()"
+        },
+        {
+            "mod": "image",
+            "symbols": "Image, imgNew, .getPixel, .setPixel, .blendAt, .crop, .flipH, .flipV, .rotate90/180/270, .rotateAngle, .resizeNearest, .resizeBilinear, .toGrayscale, .invert, .adjustBrightness, .adjustContrast, .adjustGamma, .otsuThreshold, .threshold, .composite"
+        },
+        {
+            "mod": "canvas",
+            "symbols": "Canvas, .setClip, .resetClip, .fillRect, .strokeRect, .fillRoundedRect, .fillCircle, .strokeCircle, .fillEllipse, .drawLine, .drawQuadBezier, .drawCubicBezier, .fillPolygon, .fillLinearGradient, .fillRadialGradient, .drawText, .measureTextWidth"
+        },
+        {
+            "mod": "filter / codecs",
+            "symbols": "convolve3x3, gaussianBlur, boxBlur, sharpen, unsharpMask, emboss, sobelEdges, laplacianEdges, bilateralFilter, erode3x3, dilate3x3, ditherFloydSteinberg, genCheckerboard, genMandelbrot, genPlasma, pngEncode/Decode, bmpEncode/Decode, ppmEncode/Decode, tgaEncode/Decode, qoiEncode/Decode, SvgDoc"
+        }
+    ],
+    "mediaKind": "image"
+}

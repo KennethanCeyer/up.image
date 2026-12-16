@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>up.image | 2D Vector & Raster Graphics Rendering, Spatial Filters, Typography & Image Codecs for up</title>
+  <meta name="description" content="Official first-party upkg package for anti-aliased 2D rendering, color spaces, Porter-Duff blending, separable Gaussian blur, Sobel/Laplacian edge detection, bilateral denoising, dithering, and native PNG/BMP/PPM/TGA/QOI/SVG codecs powered by up's built-in compress module." />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="canonical" href="https://image.uplang.dev/" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Roboto+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    (function(){
+      try {
+        var saved = localStorage.getItem("image-theme");
+        var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", (saved === "light" || saved === "dark") ? saved : (dark ? "dark" : "light"));
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <div id="root"><!--SSR_OUTLET--></div>
+</body>
+</html>

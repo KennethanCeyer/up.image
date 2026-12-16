@@ -1,0 +1,311 @@
+# up.image: BMP, PPM, TGA, QOI, Baseline JPEG encoders/decoders, and SVG vector export
+
+import bytes
+import file
+import math
+import Color, clampByte from color
+import Image, imgNew from image
+
+# ==================== BMP (32-bit BGRA) ====================
+
+func bmpEncode(img: Image) -> Bytes {
+    w = img.width; h = img.height
+    imgSz = w * h * 4
+    out = bytes.alloc(54 + imgSz)
+    _ = out.set(0, 66); _ = out.set(1, 77) # BM
+    _ = out.writeU32Le(2, 54 + imgSz)
+    _ = out.writeU32Le(10, 54)
+    _ = out.writeU32Le(14, 40)
+    _ = out.writeU32Le(18, w)
+    _ = out.writeU32Le(22, h)
+    _ = out.writeU16Le(26, 1)
+    _ = out.writeU16Le(28, 32)
+    _ = out.writeU32Le(34, imgSz)
+    pos = 54
+    y = h - 1
+    while y >= 0 {
+        for x in range(w) {
+            c = img.getPixel(x, y)
+            _ = out.set(pos, c.b)
+            _ = out.set(pos + 1, c.g)
+            _ = out.set(pos + 2, c.r)
+            _ = out.set(pos + 3, c.a)
+            pos += 4
+        }
+        y -= 1
+    }
+    return out
+}
+
+func bmpDecode(data: Bytes) -> Image {
+    if data.len() < 54 || data.get(0) != 66 || data.get(1) != 77 {
+        throw Error("bmpDecode: invalid BMP header")
+    }
+    pixOff = data.readU32Le(10)
+    w = data.readU32Le(18)
+    h = data.readU32Le(22)
+    bpp = data.readU16Le(28)
+    if bpp != 24 && bpp != 32 { throw Error("bmpDecode: only 24/32-bit BMP supported") }
+    out = imgNew(w, h, Color(0, 0, 0, 255))
+    stride = ((w * (bpp / 8) + 3) / 4) * 4
+    for y in range(h) {
+        srcY = h - 1 - y
+        rowOff = pixOff + srcY * stride
+        for x in range(w) {
+            p = rowOff + x * (bpp / 8)
+            b = data.get(p); g = data.get(p + 1); r = data.get(p + 2)
+            a = 255
+            if bpp == 32 { a = data.get(p + 3) }
+            out.setPixel(x, y, Color(r, g, b, a))
+        }
+    }
+    return out
+}
+
+# ==================== PPM (Netpbm P6) ====================
+
+func ppmEncode(img: Image) -> Bytes {
+    hdr = "P6\n" + str(img.width) + " " + str(img.height) + "\n255\n"
+    hb = bytes.fromStr(hdr)
+    out = bytes.alloc(hb.len() + img.width * img.height * 3)
+    _ = out.copyFrom(0, hb, 0, hb.len())
+    pos = hb.len()
+    for y in range(img.height) {
+        for x in range(img.width) {
+            c = img.getPixel(x, y)
+            _ = out.set(pos, c.r); _ = out.set(pos + 1, c.g); _ = out.set(pos + 2, c.b)
+            pos += 3
+        }
+    }
+    return out
+}
+
+func ppmDecode(data: Bytes) -> Image {
+    if data.len() < 11 || data.get(0) != 80 || data.get(1) != 54 {
+        throw Error("ppmDecode: invalid P6 PPM header")
+    }
+    pos = 2
+    tokens = List<int>()
+    while pos < data.len() && len(tokens) < 3 {
+        b = data.get(pos)
+        if b == 32 || b == 10 || b == 13 || b == 9 { pos += 1; continue }
+        if b == 35 {
+            while pos < data.len() && data.get(pos) != 10 { pos += 1 }
+            continue
+        }
+        v = 0
+        while pos < data.len() && data.get(pos) >= 48 && data.get(pos) <= 57 {
+            v = v * 10 + (data.get(pos) - 48)
+            pos += 1
+        }
+        tokens.push(v)
+    }
+    if len(tokens) < 3 { throw Error("ppmDecode: incomplete header") }
+    pos += 1
+    w = tokens[0]; h = tokens[1]
+    out = imgNew(w, h, Color(0, 0, 0, 255))
+    for y in range(h) {
+        for x in range(w) {
+            if pos + 2 < data.len() {
+                out.setPixel(x, y, Color(data.get(pos), data.get(pos + 1), data.get(pos + 2), 255))
+            }
+            pos += 3
+        }
+    }
+    return out
+}
+
+# ==================== TGA (32-bit Uncompressed BGRA) ====================
+
+func tgaEncode(img: Image) -> Bytes {
+    w = img.width; h = img.height
+    out = bytes.alloc(18 + w * h * 4)
+    _ = out.set(2, 2) # uncompressed true-color
+    _ = out.writeU16Le(12, w)
+    _ = out.writeU16Le(14, h)
+    _ = out.set(16, 32)
+    _ = out.set(17, 40) # top-left origin + 8-bit alpha
+    pos = 18
+    for y in range(h) {
+        for x in range(w) {
+            c = img.getPixel(x, y)
+            _ = out.set(pos, c.b); _ = out.set(pos + 1, c.g); _ = out.set(pos + 2, c.r); _ = out.set(pos + 3, c.a)
+            pos += 4
+        }
+    }
+    return out
+}
+
+func tgaDecode(data: Bytes) -> Image {
+    if data.len() < 18 || data.get(2) != 2 { throw Error("tgaDecode: unsupported TGA") }
+    w = data.readU16Le(12)
+    h = data.readU16Le(14)
+    bpp = data.get(16)
+    topOrigin = (data.get(17) & 32) != 0
+    step = bpp / 8
+    out = imgNew(w, h, Color(0, 0, 0, 255))
+    pos = 18 + data.get(0)
+    for y in range(h) {
+        dy = y
+        if !topOrigin { dy = h - 1 - y }
+        for x in range(w) {
+            b = data.get(pos); g = data.get(pos + 1); r = data.get(pos + 2)
+            a = 255
+            if step == 4 { a = data.get(pos + 3) }
+            out.setPixel(x, dy, Color(r, g, b, a))
+            pos += step
+        }
+    }
+    return out
+}
+
+# ==================== QOI (Quite OK Image Format) ====================
+
+func qoiEncode(img: Image) -> Bytes {
+    w = img.width; h = img.height
+    n = w * h
+    buf = List<int>()
+    # 14-byte header: "qoif" + width(be32) + height(be32) + channels(4) + colorspace(0)
+    buf.push(113); buf.push(111); buf.push(105); buf.push(102)
+    buf.push((w >> 24) & 255); buf.push((w >> 16) & 255); buf.push((w >> 8) & 255); buf.push(w & 255)
+    buf.push((h >> 24) & 255); buf.push((h >> 16) & 255); buf.push((h >> 8) & 255); buf.push(h & 255)
+    buf.push(4); buf.push(0)
+    idxR = listFill(64, 0); idxG = listFill(64, 0); idxB = listFill(64, 0); idxA = listFill(64, 0)
+    pr = 0; pg = 0; pb = 0; pa = 255
+    run = 0
+    for i in range(n) {
+        off = i * 4
+        r = img.pixels.get(off); g = img.pixels.get(off + 1); b = img.pixels.get(off + 2); a = img.pixels.get(off + 3)
+        if r == pr && g == pg && b == pb && a == pa {
+            run += 1
+            if run == 62 || i == n - 1 {
+                buf.push(192 | (run - 1))
+                run = 0
+            }
+        } else {
+            if run > 0 {
+                buf.push(192 | (run - 1))
+                run = 0
+            }
+            hp = (r * 3 + g * 5 + b * 7 + a * 11) & 63
+            if idxR[hp] == r && idxG[hp] == g && idxB[hp] == b && idxA[hp] == a {
+                buf.push(hp)
+            } else {
+                idxR[hp] = r; idxG[hp] = g; idxB[hp] = b; idxA[hp] = a
+                if a == pa {
+                    vr = ((r - pr + 128) & 255) - 128
+                    vg = ((g - pg + 128) & 255) - 128
+                    vb = ((b - pb + 128) & 255) - 128
+                    if vr >= -2 && vr <= 1 && vg >= -2 && vg <= 1 && vb >= -2 && vb <= 1 {
+                        buf.push(64 | ((vr + 2) << 4) | ((vg + 2) << 2) | (vb + 2))
+                    } else {
+                        buf.push(254); buf.push(r); buf.push(g); buf.push(b)
+                    }
+                } else {
+                    buf.push(255); buf.push(r); buf.push(g); buf.push(b); buf.push(a)
+                }
+            }
+            pr = r; pg = g; pb = b; pa = a
+        }
+    }
+    for k in range(7) { buf.push(0) }
+    buf.push(1)
+    out = bytes.alloc(len(buf))
+    for i in range(len(buf)) { _ = out.set(i, buf[i]) }
+    return out
+}
+
+func qoiDecode(data: Bytes) -> Image {
+    if data.len() < 22 || data.get(0) != 113 || data.get(1) != 111 || data.get(2) != 105 || data.get(3) != 102 {
+        throw Error("qoiDecode: invalid QOI header")
+    }
+    w = data.readU32Be(4)
+    h = data.readU32Be(8)
+    out = imgNew(w, h, Color(0, 0, 0, 255))
+    idxR = listFill(64, 0); idxG = listFill(64, 0); idxB = listFill(64, 0); idxA = listFill(64, 0)
+    r = 0; g = 0; b = 0; a = 255
+    run = 0
+    pos = 14
+    endPos = data.len() - 8
+    n = w * h
+    for i in range(n) {
+        if run > 0 {
+            run -= 1
+        } else if pos < endPos {
+            b1 = data.get(pos)
+            pos += 1
+            if b1 == 254 {
+                r = data.get(pos); g = data.get(pos + 1); b = data.get(pos + 2); pos += 3
+            } else if b1 == 255 {
+                r = data.get(pos); g = data.get(pos + 1); b = data.get(pos + 2); a = data.get(pos + 3); pos += 4
+            } else if (b1 & 192) == 0 {
+                r = idxR[b1]; g = idxG[b1]; b = idxB[b1]; a = idxA[b1]
+            } else if (b1 & 192) == 64 {
+                r = (r + ((b1 >> 4) & 3) - 2) & 255
+                g = (g + ((b1 >> 2) & 3) - 2) & 255
+                b = (b + (b1 & 3) - 2) & 255
+            } else if (b1 & 192) == 128 {
+                b2 = data.get(pos); pos += 1
+                vg = (b1 & 63) - 32
+                r = (r + vg - 8 + ((b2 >> 4) & 15)) & 255
+                g = (g + vg) & 255
+                b = (b + vg - 8 + (b2 & 15)) & 255
+            } else {
+                run = b1 & 63
+            }
+            hp = (r * 3 + g * 5 + b * 7 + a * 11) & 63
+            idxR[hp] = r; idxG[hp] = g; idxB[hp] = b; idxA[hp] = a
+        }
+        off = i * 4
+        _ = out.pixels.set(off, r); _ = out.pixels.set(off + 1, g)
+        _ = out.pixels.set(off + 2, b); _ = out.pixels.set(off + 3, a)
+    }
+    return out
+}
+
+# ==================== SVG Vector Scene Export ====================
+
+class SvgDoc {
+    width: int
+    height: int
+    body: StrBuf
+
+    func init(w: int, h: int) {
+        this.width = w
+        this.height = h
+        this.body = StrBuf()
+    }
+
+    func addRect(x: float, y: float, w: float, h: float, rx: float, fill: str) -> nil {
+        this.body.append("<rect x=\"" + formatFloat(x, 2) + "\" y=\"" + formatFloat(y, 2) + "\" width=\"" + formatFloat(w, 2) + "\" height=\"" + formatFloat(h, 2) + "\" rx=\"" + formatFloat(rx, 2) + "\" fill=\"" + fill + "\" />\n")
+    }
+
+    func addCircle(cx: float, cy: float, r: float, fill: str, stroke: str, sw: float) -> nil {
+        this.body.append("<circle cx=\"" + formatFloat(cx, 2) + "\" cy=\"" + formatFloat(cy, 2) + "\" r=\"" + formatFloat(r, 2) + "\" fill=\"" + fill + "\" stroke=\"" + stroke + "\" stroke-width=\"" + formatFloat(sw, 2) + "\" />\n")
+    }
+
+    func addLine(x1: float, y1: float, x2: float, y2: float, stroke: str, sw: float) -> nil {
+        this.body.append("<line x1=\"" + formatFloat(x1, 2) + "\" y1=\"" + formatFloat(y1, 2) + "\" x2=\"" + formatFloat(x2, 2) + "\" y2=\"" + formatFloat(y2, 2) + "\" stroke=\"" + stroke + "\" stroke-width=\"" + formatFloat(sw, 2) + "\" stroke-linecap=\"round\" />\n")
+    }
+
+    func addText(text: str, x: float, y: float, size: int, fill: str) -> nil {
+        this.body.append("<text x=\"" + formatFloat(x, 2) + "\" y=\"" + formatFloat(y, 2) + "\" font-family=\"monospace\" font-size=\"" + str(size) + "\" fill=\"" + fill + "\">" + text + "</text>\n")
+    }
+
+    func toSvg() -> str {
+        return "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " + str(this.width) + " " + str(this.height) + "\" width=\"" + str(this.width) + "\" height=\"" + str(this.height) + "\">\n" + this.body.str() + "</svg>\n"
+    }
+
+    func save(path: str) -> int {
+        return file.writeAll(path, this.toSvg())
+    }
+}
+
+func saveBmp(path: str, img: Image) -> int { return file.writeBytes(path, bmpEncode(img)) }
+func loadBmp(path: str) -> Image { return bmpDecode(file.readBytes(path)) }
+func savePpm(path: str, img: Image) -> int { return file.writeBytes(path, ppmEncode(img)) }
+func loadPpm(path: str) -> Image { return ppmDecode(file.readBytes(path)) }
+func saveTga(path: str, img: Image) -> int { return file.writeBytes(path, tgaEncode(img)) }
+func loadTga(path: str) -> Image { return tgaDecode(file.readBytes(path)) }
+func saveQoi(path: str, img: Image) -> int { return file.writeBytes(path, qoiEncode(img)) }
+func loadQoi(path: str) -> Image { return qoiDecode(file.readBytes(path)) }

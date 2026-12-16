@@ -1,0 +1,328 @@
+# up.image: RGBA8 Image buffer, geometric transforms, resampling, and color/tone adjustments
+
+import bytes
+import math
+import Color, BlendMode, rgba, clampByte, clamp01, blendPixel from color
+
+class Image {
+    width: int
+    height: int
+    pixels: Bytes
+
+    func init(w: int, h: int, px: Bytes) {
+        this.width = w
+        this.height = h
+        this.pixels = px
+    }
+
+    func getPixel(x: int, y: int) -> Color {
+        if x < 0 || y < 0 || x >= this.width || y >= this.height {
+            return Color(0, 0, 0, 0)
+        }
+        off = (y * this.width + x) * 4
+        return Color(
+            this.pixels.get(off),
+            this.pixels.get(off + 1),
+            this.pixels.get(off + 2),
+            this.pixels.get(off + 3)
+        )
+    }
+
+    func setPixel(x: int, y: int, c: Color) -> nil {
+        if x < 0 || y < 0 || x >= this.width || y >= this.height { return }
+        off = (y * this.width + x) * 4
+        _ = this.pixels.set(off, c.r)
+        _ = this.pixels.set(off + 1, c.g)
+        _ = this.pixels.set(off + 2, c.b)
+        _ = this.pixels.set(off + 3, c.a)
+    }
+
+    func blendAt(x: int, y: int, c: Color, mode: int) -> nil {
+        if x < 0 || y < 0 || x >= this.width || y >= this.height { return }
+        if c.a <= 0 { return }
+        if c.a >= 255 && mode == BlendMode.Normal {
+            this.setPixel(x, y, c)
+            return
+        }
+        dst = this.getPixel(x, y)
+        this.setPixel(x, y, blendPixel(dst, c, mode))
+    }
+
+    func fill(c: Color) -> nil {
+        n = this.width * this.height
+        for i in range(n) {
+            off = i * 4
+            _ = this.pixels.set(off, c.r)
+            _ = this.pixels.set(off + 1, c.g)
+            _ = this.pixels.set(off + 2, c.b)
+            _ = this.pixels.set(off + 3, c.a)
+        }
+    }
+
+    func clone() -> Image {
+        nb = bytes.alloc(this.pixels.len())
+        _ = nb.copyFrom(0, this.pixels, 0, this.pixels.len())
+        return Image(this.width, this.height, nb)
+    }
+
+    func crop(x: int, y: int, w: int, h: int) -> Image {
+        out = imgNew(w, h, Color(0, 0, 0, 0))
+        for dy in range(h) {
+            for dx in range(w) {
+                out.setPixel(dx, dy, this.getPixel(x + dx, y + dy))
+            }
+        }
+        return out
+    }
+
+    func flipH() -> Image {
+        out = imgNew(this.width, this.height, Color(0, 0, 0, 0))
+        for y in range(this.height) {
+            for x in range(this.width) {
+                out.setPixel(this.width - 1 - x, y, this.getPixel(x, y))
+            }
+        }
+        return out
+    }
+
+    func flipV() -> Image {
+        out = imgNew(this.width, this.height, Color(0, 0, 0, 0))
+        for y in range(this.height) {
+            for x in range(this.width) {
+                out.setPixel(x, this.height - 1 - y, this.getPixel(x, y))
+            }
+        }
+        return out
+    }
+
+    func rotate90() -> Image {
+        out = imgNew(this.height, this.width, Color(0, 0, 0, 0))
+        for y in range(this.height) {
+            for x in range(this.width) {
+                out.setPixel(this.height - 1 - y, x, this.getPixel(x, y))
+            }
+        }
+        return out
+    }
+
+    func rotate180() -> Image {
+        out = imgNew(this.width, this.height, Color(0, 0, 0, 0))
+        for y in range(this.height) {
+            for x in range(this.width) {
+                out.setPixel(this.width - 1 - x, this.height - 1 - y, this.getPixel(x, y))
+            }
+        }
+        return out
+    }
+
+    func rotate270() -> Image {
+        out = imgNew(this.height, this.width, Color(0, 0, 0, 0))
+        for y in range(this.height) {
+            for x in range(this.width) {
+                out.setPixel(y, this.width - 1 - x, this.getPixel(x, y))
+            }
+        }
+        return out
+    }
+
+    func resizeNearest(nw: int, nh: int) -> Image {
+        out = imgNew(nw, nh, Color(0, 0, 0, 0))
+        for y in range(nh) {
+            sy = (y * this.height) / nh
+            for x in range(nw) {
+                sx = (x * this.width) / nw
+                out.setPixel(x, y, this.getPixel(sx, sy))
+            }
+        }
+        return out
+    }
+
+    func sampleBilinear(fx: float, fy: float) -> Color {
+        x0 = int(floor(fx))
+        y0 = int(floor(fy))
+        tx = fx - float(x0)
+        ty = fy - float(y0)
+        x1 = x0 + 1; y1 = y0 + 1
+        if x0 < 0 { x0 = 0 }
+        if y0 < 0 { y0 = 0 }
+        if x1 >= this.width { x1 = this.width - 1 }
+        if y1 >= this.height { y1 = this.height - 1 }
+        if x0 >= this.width { x0 = this.width - 1 }
+        if y0 >= this.height { y0 = this.height - 1 }
+        c00 = this.getPixel(x0, y0)
+        c10 = this.getPixel(x1, y0)
+        c01 = this.getPixel(x0, y1)
+        c11 = this.getPixel(x1, y1)
+        top = c00.lerp(c10, tx)
+        bot = c01.lerp(c11, tx)
+        return top.lerp(bot, ty)
+    }
+
+    func resizeBilinear(nw: int, nh: int) -> Image {
+        out = imgNew(nw, nh, Color(0, 0, 0, 0))
+        scaleX = float(this.width) / float(nw)
+        scaleY = float(this.height) / float(nh)
+        for y in range(nh) {
+            fy = (float(y) + 0.5) * scaleY - 0.5
+            for x in range(nw) {
+                fx = (float(x) + 0.5) * scaleX - 0.5
+                out.setPixel(x, y, this.sampleBilinear(fx, fy))
+            }
+        }
+        return out
+    }
+
+    func rotateAngle(deg: float, bg: Color) -> Image {
+        out = imgNew(this.width, this.height, bg)
+        rad = -deg * 3.14159265358979323846 / 180.0
+        cs = math.cos(rad)
+        sn = math.sin(rad)
+        cx = float(this.width - 1) * 0.5
+        cy = float(this.height - 1) * 0.5
+        for y in range(this.height) {
+            dy = float(y) - cy
+            for x in range(this.width) {
+                dx = float(x) - cx
+                sx = cx + dx * cs - dy * sn
+                sy = cy + dx * sn + dy * cs
+                if sx >= 0.0 && sy >= 0.0 && sx <= float(this.width - 1) && sy <= float(this.height - 1) {
+                    out.setPixel(x, y, this.sampleBilinear(sx, sy))
+                }
+            }
+        }
+        return out
+    }
+
+    func toGrayscale() -> Image {
+        out = imgNew(this.width, this.height, Color(0, 0, 0, 0))
+        for y in range(this.height) {
+            for x in range(this.width) {
+                c = this.getPixel(x, y)
+                g = clampByte(int(round(c.luminance())))
+                out.setPixel(x, y, Color(g, g, g, c.a))
+            }
+        }
+        return out
+    }
+
+    func invert() -> Image {
+        out = imgNew(this.width, this.height, Color(0, 0, 0, 0))
+        for y in range(this.height) {
+            for x in range(this.width) {
+                c = this.getPixel(x, y)
+                out.setPixel(x, y, Color(255 - c.r, 255 - c.g, 255 - c.b, c.a))
+            }
+        }
+        return out
+    }
+
+    func adjustBrightness(delta: int) -> Image {
+        out = imgNew(this.width, this.height, Color(0, 0, 0, 0))
+        for y in range(this.height) {
+            for x in range(this.width) {
+                c = this.getPixel(x, y)
+                out.setPixel(x, y, Color(c.r + delta, c.g + delta, c.b + delta, c.a))
+            }
+        }
+        return out
+    }
+
+    func adjustContrast(factor: float) -> Image {
+        out = imgNew(this.width, this.height, Color(0, 0, 0, 0))
+        for y in range(this.height) {
+            for x in range(this.width) {
+                c = this.getPixel(x, y)
+                nr = int(round((float(c.r) - 128.0) * factor + 128.0))
+                ng = int(round((float(c.g) - 128.0) * factor + 128.0))
+                nb = int(round((float(c.b) - 128.0) * factor + 128.0))
+                out.setPixel(x, y, Color(nr, ng, nb, c.a))
+            }
+        }
+        return out
+    }
+
+    func adjustGamma(gamma: float) -> Image {
+        lut = listFill(256, 0)
+        invG = 1.0 / gamma
+        for i in range(256) {
+            lut[i] = clampByte(int(round(pow(float(i) / 255.0, invG) * 255.0)))
+        }
+        out = imgNew(this.width, this.height, Color(0, 0, 0, 0))
+        for y in range(this.height) {
+            for x in range(this.width) {
+                c = this.getPixel(x, y)
+                out.setPixel(x, y, Color(lut[c.r], lut[c.g], lut[c.b], c.a))
+            }
+        }
+        return out
+    }
+
+    func threshold(level: int) -> Image {
+        out = imgNew(this.width, this.height, Color(0, 0, 0, 0))
+        for y in range(this.height) {
+            for x in range(this.width) {
+                c = this.getPixel(x, y)
+                v = 0
+                if int(round(c.luminance())) >= level { v = 255 }
+                out.setPixel(x, y, Color(v, v, v, c.a))
+            }
+        }
+        return out
+    }
+
+    func histogramLuma() -> List<int> {
+        hist = listFill(256, 0)
+        for y in range(this.height) {
+            for x in range(this.width) {
+                g = clampByte(int(round(this.getPixel(x, y).luminance())))
+                hist[g] += 1
+            }
+        }
+        return hist
+    }
+
+    func otsuThreshold() -> int {
+        hist = this.histogramLuma()
+        total = this.width * this.height
+        sumAll = 0.0
+        for i in range(256) { sumAll += float(i * hist[i]) }
+        sumB = 0.0
+        wB = 0
+        maxVar = -1.0
+        bestT = 128
+        for t in range(256) {
+            wB += hist[t]
+            if wB == 0 { continue }
+            wF = total - wB
+            if wF == 0 { break }
+            sumB += float(t * hist[t])
+            mB = sumB / float(wB)
+            mF = (sumAll - sumB) / float(wF)
+            diff = mB - mF
+            v = float(wB) * float(wF) * diff * diff
+            if v > maxVar { maxVar = v; bestT = t }
+        }
+        return bestT
+    }
+
+    func composite(overlay: Image, ox: int, oy: int, mode: int) -> nil {
+        for y in range(overlay.height) {
+            dy = oy + y
+            if dy < 0 || dy >= this.height { continue }
+            for x in range(overlay.width) {
+                dx = ox + x
+                if dx < 0 || dx >= this.width { continue }
+                this.blendAt(dx, dy, overlay.getPixel(x, y), mode)
+            }
+        }
+    }
+}
+
+func imgNew(w: int, h: int, bg: Color) -> Image {
+    px = bytes.alloc(w * h * 4)
+    im = Image(w, h, px)
+    if bg.r != 0 || bg.g != 0 || bg.b != 0 || bg.a != 0 {
+        im.fill(bg)
+    }
+    return im
+}

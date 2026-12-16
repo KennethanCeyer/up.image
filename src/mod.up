@@ -1,0 +1,12 @@
+# up.image: Unified entry point for 2D vector/raster graphics, filters, and PNG/BMP/PPM/TGA/QOI/SVG codecs
+
+import color
+import image
+import canvas
+import filter
+import codec_png
+import codec_formats
+
+func upImageVersion() -> str {
+    return "0.1.0"
+}
