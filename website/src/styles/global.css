@@ -202,7 +202,8 @@
   gap: var(--space-1);
   background: transparent;
   border: 0;
-  padding: var(--space-2) 0;
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
   min-height: 44px;
   font-family: var(--font-sans);
   font-size: var(--text-sm);
@@ -213,6 +214,7 @@
 
 .link-btn:hover {
   color: var(--text-primary);
+  background: var(--bg-subtle);
 }
 
 /* Gallery */
@@ -244,6 +246,7 @@
   aspect-ratio: 16 / 10;
   width: 100%;
   background: var(--bg-elevated);
+  border-radius: var(--radius-sm);
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -897,6 +900,7 @@
 .table-scroll {
   width: 100%;
   overflow-x: auto;
+  border-radius: var(--radius-md);
   -webkit-overflow-scrolling: touch;
 }
 
