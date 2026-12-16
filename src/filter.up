@@ -2,7 +2,15 @@
 
 import math
 import Color, BlendMode, rgba, fromHsl, clampByte, clamp01 from color
-import Image, imgNew, imgFromData from image
+import Image, imgNew, imgFromData, packRgba from image
+import BorderMode, borderCoord from geometry
+
+## Structuring element kernel shapes for morphological operations (erode, dilate, open, close, gradient).
+enum StructElem {
+    Rect
+    Ellipse
+    Cross
+}
 
 ## Apply a general 3x3 spatial convolution kernel to RGB channels with clamped edge padding, preserving alpha.
 ## @param img Source Image.
@@ -782,7 +790,7 @@ func ditherFloydSteinberg(img: Image, levels: int) -> Image {
             idx = row + x
             old = buf[idx]
             q = round(old / step) * step
-            q = clamp(q, 0.0, 255.0)
+            q = max(0.0, min(255.0, q))
             err = old - q
             v = clampByte(int(round(q)))
             dst[idx] = v | (v << 8) | (v << 16) | alphaOpaque
@@ -880,3 +888,922 @@ func genPlasma(w: int, h: int, freq: float) -> Image {
     }
     return imgFromData(w, h, dst)
 }
+
+## Apply an arbitrary kw x kh 2D spatial convolution kernel to RGB channels with configurable BorderMode.
+## @param img Source Image.
+## @param kernel Row-major list of kw * kh floating-point kernel weights.
+## @param kw Kernel width (positive integer).
+## @param kh Kernel height (positive integer).
+## @param divisor Normalization divisor (default 1.0).
+## @param bias Additive bias applied after division (default 0.0).
+## @param border BorderMode enum value (default BorderMode.Clamp).
+## @return Convolved Image preserving alpha.
+## @example import up.image
+## @example func main() {
+## @example     img = imgNew(16, 16, rgb(120, 120, 120))
+## @example     out = convolve2d(img, [0.0, -1.0, 0.0, -1.0, 5.0, -1.0, 0.0, -1.0, 0.0], 3, 3)
+## @example     print(out.getPixel(8, 8).r)
+## @example }
+func convolve2d(img: Image, kernel: List<float>, kw: int, kh: int, divisor: float = 1.0, bias: float = 0.0, border: int = BorderMode.Clamp) -> Image {
+    if kw <= 0 || kh <= 0 || len(kernel) < kw * kh {
+        throw Error("convolve2d requires valid kernel dimensions")
+    }
+    w = img.width
+    h = img.height
+    src = img.data
+    dst = listFill(w * h, 0)
+    invDiv = 1.0
+    if abs(divisor) > 1e-12 { invDiv = 1.0 / divisor }
+    hx = kw / 2
+    hy = kh / 2
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            sr = 0.0; sg = 0.0; sb = 0.0
+            for ky in range(kh) {
+                sy = borderCoord(y + ky - hy, h, border)
+                kRow = ky * kw
+                if sy < 0 { continue }
+                sRow = sy * w
+                for kx in range(kw) {
+                    sx = borderCoord(x + kx - hx, w, border)
+                    if sx < 0 { continue }
+                    wt = kernel[kRow + kx]
+                    if wt == 0.0 { continue }
+                    p = src[sRow + sx]
+                    sr += float(p & 255) * wt
+                    sg += float((p >> 8) & 255) * wt
+                    sb += float((p >> 16) & 255) * wt
+                }
+            }
+            a = (src[row + x] >> 24) & 255
+            dst[row + x] = packRgba(clampByte(int(round(sr * invDiv + bias))), clampByte(int(round(sg * invDiv + bias))), clampByte(int(round(sb * invDiv + bias))), a)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Compute Scharr gradient edge magnitude using the 3x3 rotationally symmetric Scharr kernels.
+## @param img Source Image.
+## @return Grayscale edge-magnitude Image.
+## @example import up.image
+## @example func main() {
+## @example     edges = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).scharr()
+## @example     print(edges.width, edges.height)
+## @example }
+func scharrEdges(img: Image) -> Image {
+    w = img.width
+    h = img.height
+    src = img.data
+    luma = listFill(w * h, 0.0)
+    for i in range(w * h) {
+        p = src[i]
+        luma[i] = 0.2126 * float(p & 255) + 0.7152 * float((p >> 8) & 255) + 0.0722 * float((p >> 16) & 255)
+    }
+    dst = listFill(w * h, 255 << 24)
+    for y in range(h) {
+        y0 = max(0, y - 1); y2 = min(h - 1, y + 1)
+        r0 = y0 * w; r1 = y * w; r2 = y2 * w
+        for x in range(w) {
+            x0 = max(0, x - 1); x2 = min(w - 1, x + 1)
+            gx = -3.0 * luma[r0 + x0] + 3.0 * luma[r0 + x2] - 10.0 * luma[r1 + x0] + 10.0 * luma[r1 + x2] - 3.0 * luma[r2 + x0] + 3.0 * luma[r2 + x2]
+            gy = -3.0 * luma[r0 + x0] - 10.0 * luma[r0 + x] - 3.0 * luma[r0 + x2] + 3.0 * luma[r2 + x0] + 10.0 * luma[r2 + x] + 3.0 * luma[r2 + x2]
+            mag = clampByte(int(round(sqrt(gx * gx + gy * gy) * 0.25)))
+            dst[r1 + x] = packRgba(mag, mag, mag, 255)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Compute Prewitt 3x3 gradient edge magnitude.
+## @param img Source Image.
+## @return Grayscale edge-magnitude Image.
+## @example import up.image
+## @example func main() {
+## @example     edges = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).prewitt()
+## @example     print(edges.width, edges.height)
+## @example }
+func prewittEdges(img: Image) -> Image {
+    w = img.width
+    h = img.height
+    src = img.data
+    luma = listFill(w * h, 0.0)
+    for i in range(w * h) {
+        p = src[i]
+        luma[i] = 0.2126 * float(p & 255) + 0.7152 * float((p >> 8) & 255) + 0.0722 * float((p >> 16) & 255)
+    }
+    dst = listFill(w * h, 255 << 24)
+    for y in range(h) {
+        y0 = max(0, y - 1); y2 = min(h - 1, y + 1)
+        r0 = y0 * w; r1 = y * w; r2 = y2 * w
+        for x in range(w) {
+            x0 = max(0, x - 1); x2 = min(w - 1, x + 1)
+            gx = -luma[r0 + x0] + luma[r0 + x2] - luma[r1 + x0] + luma[r1 + x2] - luma[r2 + x0] + luma[r2 + x2]
+            gy = -luma[r0 + x0] - luma[r0 + x] - luma[r0 + x2] + luma[r2 + x0] + luma[r2 + x] + luma[r2 + x2]
+            mag = clampByte(int(round(sqrt(gx * gx + gy * gy))))
+            dst[r1 + x] = packRgba(mag, mag, mag, 255)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Internal helper returning flat (dx, dy) offsets for a morphological structuring element of given radius and StructElem shape.
+## @param radius Positive kernel radius.
+## @param shape StructElem enum value (Rect, Ellipse, Cross).
+## @return Flat list [dx0, dy0, dx1, dy1, ...].
+func structElemOffsets(radius: int, shape: int) -> List<int> {
+    r = max(1, radius)
+    out = List<int>()
+    r2 = float(r) * float(r)
+    for dy in range(-r, r + 1) {
+        for dx in range(-r, r + 1) {
+            keep = true
+            if shape == StructElem.Cross {
+                keep = (dx == 0 || dy == 0)
+            } else if shape == StructElem.Ellipse {
+                keep = (float(dx * dx + dy * dy) <= r2 + 0.25)
+            }
+            if keep {
+                out.push(dx)
+                out.push(dy)
+            }
+        }
+    }
+    return out
+}
+
+## Apply morphological erosion (local minimum) with configurable StructElem shape (Rect, Ellipse, Cross).
+## @param img Source Image.
+## @param radius Structuring element radius (default 1).
+## @param shape StructElem enum value (default StructElem.Rect).
+## @return Eroded Image.
+## @example import up.image
+## @example func main() {
+## @example     out = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).erode(1, StructElem.Cross)
+## @example     print(out.width, out.height)
+## @example }
+func morphErode(img: Image, radius: int = 1, shape: int = StructElem.Rect) -> Image {
+    if shape == StructElem.Rect { return erode(img, radius) }
+    w = img.width
+    h = img.height
+    src = img.data
+    dst = listFill(w * h, 0)
+    offs = structElemOffsets(radius, shape)
+    cnt = len(offs) / 2
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            mr = 255; mg = 255; mb = 255
+            for k in range(cnt) {
+                sx = min(w - 1, max(0, x + offs[k * 2]))
+                sy = min(h - 1, max(0, y + offs[k * 2 + 1]))
+                p = src[sy * w + sx]
+                pr = p & 255; pg = (p >> 8) & 255; pb = (p >> 16) & 255
+                if pr < mr { mr = pr }
+                if pg < mg { mg = pg }
+                if pb < mb { mb = pb }
+            }
+            dst[row + x] = packRgba(mr, mg, mb, (src[row + x] >> 24) & 255)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Apply morphological dilation (local maximum) with configurable StructElem shape (Rect, Ellipse, Cross).
+## @param img Source Image.
+## @param radius Structuring element radius (default 1).
+## @param shape StructElem enum value (default StructElem.Rect).
+## @return Dilated Image.
+## @example import up.image
+## @example func main() {
+## @example     out = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).dilate(1, StructElem.Ellipse)
+## @example     print(out.width, out.height)
+## @example }
+func morphDilate(img: Image, radius: int = 1, shape: int = StructElem.Rect) -> Image {
+    if shape == StructElem.Rect { return dilate(img, radius) }
+    w = img.width
+    h = img.height
+    src = img.data
+    dst = listFill(w * h, 0)
+    offs = structElemOffsets(radius, shape)
+    cnt = len(offs) / 2
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            mr = 0; mg = 0; mb = 0
+            for k in range(cnt) {
+                sx = min(w - 1, max(0, x + offs[k * 2]))
+                sy = min(h - 1, max(0, y + offs[k * 2 + 1]))
+                p = src[sy * w + sx]
+                pr = p & 255; pg = (p >> 8) & 255; pb = (p >> 16) & 255
+                if pr > mr { mr = pr }
+                if pg > mg { mg = pg }
+                if pb > mb { mb = pb }
+            }
+            dst[row + x] = packRgba(mr, mg, mb, (src[row + x] >> 24) & 255)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Apply morphological opening (erode followed by dilate) to remove small bright noise specks.
+## @param img Source Image.
+## @param radius Structuring element radius (default 1).
+## @param shape StructElem enum value (default StructElem.Rect).
+## @return Morphologically opened Image.
+func morphOpen(img: Image, radius: int = 1, shape: int = StructElem.Rect) -> Image {
+    return morphDilate(morphErode(img, radius, shape), radius, shape)
+}
+
+## Apply morphological closing (dilate followed by erode) to fill small dark holes.
+## @param img Source Image.
+## @param radius Structuring element radius (default 1).
+## @param shape StructElem enum value (default StructElem.Rect).
+## @return Morphologically closed Image.
+func morphClose(img: Image, radius: int = 1, shape: int = StructElem.Rect) -> Image {
+    return morphErode(morphDilate(img, radius, shape), radius, shape)
+}
+
+## Compute morphological gradient (dilate minus erode) highlighting object outlines.
+## @param img Source Image.
+## @param radius Structuring element radius (default 1).
+## @param shape StructElem enum value (default StructElem.Rect).
+## @return Morphological gradient Image.
+func morphGradient(img: Image, radius: int = 1, shape: int = StructElem.Rect) -> Image {
+    d = morphDilate(img, radius, shape)
+    e = morphErode(img, radius, shape)
+    n = img.width * img.height
+    dd = d.data; ed = e.data; src = img.data
+    dst = listFill(n, 0)
+    for i in range(n) {
+        dp = dd[i]; ep = ed[i]
+        r = clampByte((dp & 255) - (ep & 255))
+        g = clampByte(((dp >> 8) & 255) - ((ep >> 8) & 255))
+        b = clampByte(((dp >> 16) & 255) - ((ep >> 16) & 255))
+        dst[i] = packRgba(r, g, b, (src[i] >> 24) & 255)
+    }
+    return imgFromData(img.width, img.height, dst)
+}
+
+## Apply Contrast Limited Adaptive Histogram Equalization (CLAHE) on luminance with bilinear tile interpolation.
+## @param img Source Image.
+## @param tileGrid Number of tiles along each axis (default 4).
+## @param clipLimit Histogram bin clip multiplier relative to uniform average (default 2.5).
+## @return Locally contrast-enhanced Image.
+## @example import up.image
+## @example func main() {
+## @example     eq = genPlasma(32, 32, 2.0).clahe(tileGrid = 4, clipLimit = 2.5)
+## @example     print(eq.width, eq.height)
+## @example }
+func clahe(img: Image, tileGrid: int = 4, clipLimit: float = 2.5) -> Image {
+    w = img.width
+    h = img.height
+    gx = max(1, min(tileGrid, w))
+    gy = max(1, min(tileGrid, h))
+    src = img.data
+    # Precompute clipped CDF LUT (256 entries) per tile
+    tileCdfs = listFill(gx * gy * 256, 0.0)
+    for ty in range(gy) {
+        y0 = (ty * h) / gy
+        y1 = ((ty + 1) * h) / gy
+        for tx in range(gx) {
+            x0 = (tx * w) / gx
+            x1 = ((tx + 1) * w) / gx
+            hist = listFill(256, 0)
+            cnt = 0
+            for y in range(y0, y1) {
+                row = y * w
+                for x in range(x0, x1) {
+                    p = src[row + x]
+                    yL = clampByte((54 * (p & 255) + 183 * ((p >> 8) & 255) + 19 * ((p >> 16) & 255)) >> 8)
+                    hist[yL] += 1
+                    cnt += 1
+                }
+            }
+            if cnt <= 0 { cnt = 1 }
+            limit = max(1, int(round(clipLimit * float(cnt) / 256.0)))
+            excess = 0
+            for i in range(256) {
+                if hist[i] > limit {
+                    excess += hist[i] - limit
+                    hist[i] = limit
+                }
+            }
+            addEach = excess / 256
+            rem = excess % 256
+            for i in range(256) {
+                hist[i] += addEach
+                if i < rem { hist[i] += 1 }
+            }
+            acc = 0
+            baseOff = (ty * gx + tx) * 256
+            for i in range(256) {
+                acc += hist[i]
+                tileCdfs[baseOff + i] = float(acc) * 255.0 / float(cnt)
+            }
+        }
+    }
+    dst = listFill(w * h, 0)
+    for y in range(h) {
+        fy = (float(y) + 0.5) * float(gy) / float(h) - 0.5
+        ty0 = int(floor(fy))
+        ty1 = ty0 + 1
+        wy = fy - float(ty0)
+        if ty0 < 0 { ty0 = 0; ty1 = 0; wy = 0.0 }
+        if ty1 >= gy { ty1 = gy - 1; if ty0 >= gy { ty0 = gy - 1 } }
+        row = y * w
+        for x in range(w) {
+            fx = (float(x) + 0.5) * float(gx) / float(w) - 0.5
+            tx0 = int(floor(fx))
+            tx1 = tx0 + 1
+            wx = fx - float(tx0)
+            if tx0 < 0 { tx0 = 0; tx1 = 0; wx = 0.0 }
+            if tx1 >= gx { tx1 = gx - 1; if tx0 >= gx { tx0 = gx - 1 } }
+            p = src[row + x]
+            r = p & 255; g = (p >> 8) & 255; b = (p >> 16) & 255; a = (p >> 24) & 255
+            yL = clampByte((54 * r + 183 * g + 19 * b) >> 8)
+            c00 = tileCdfs[(ty0 * gx + tx0) * 256 + yL]
+            c10 = tileCdfs[(ty0 * gx + tx1) * 256 + yL]
+            c01 = tileCdfs[(ty1 * gx + tx0) * 256 + yL]
+            c11 = tileCdfs[(ty1 * gx + tx1) * 256 + yL]
+            top = c00 * (1.0 - wx) + c10 * wx
+            bot = c01 * (1.0 - wx) + c11 * wx
+            newY = top * (1.0 - wy) + bot * wy
+            scale = 1.0
+            if yL > 0 { scale = newY / float(yL) }
+            nr = clampByte(int(round(float(r) * scale)))
+            ng = clampByte(int(round(float(g) * scale)))
+            nb = clampByte(int(round(float(b) * scale)))
+            dst[row + x] = packRgba(nr, ng, nb, a)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Apply local-mean adaptive thresholding using an O(1)-per-pixel integral image.
+## @param img Source Image.
+## @param blockSize Odd window size (rounded up to odd >= 3, default 11).
+## @param cOffset Constant subtracted from the local mean threshold (default 4.0).
+## @return Binary black/white Image.
+## @example import up.image
+## @example func main() {
+## @example     bw = genPlasma(24, 24, 2.0).adaptiveThreshold(blockSize = 7, cOffset = 2.0)
+## @example     print(bw.width, bw.height)
+## @example }
+func adaptiveThreshold(img: Image, blockSize: int = 11, cOffset: float = 4.0) -> Image {
+    w = img.width
+    h = img.height
+    bs = max(3, blockSize)
+    if bs % 2 == 0 { bs += 1 }
+    rad = bs / 2
+    src = img.data
+    integ = listFill((w + 1) * (h + 1), 0)
+    luma = listFill(w * h, 0)
+    for y in range(h) {
+        rowSum = 0
+        sRow = y * w
+        iRow = (y + 1) * (w + 1)
+        pRow = y * (w + 1)
+        for x in range(w) {
+            p = src[sRow + x]
+            yL = (54 * (p & 255) + 183 * ((p >> 8) & 255) + 19 * ((p >> 16) & 255)) >> 8
+            luma[sRow + x] = yL
+            rowSum += yL
+            integ[iRow + x + 1] = integ[pRow + x + 1] + rowSum
+        }
+    }
+    dst = listFill(w * h, 0)
+    for y in range(h) {
+        y0 = max(0, y - rad)
+        y1 = min(h - 1, y + rad)
+        r0 = y0 * (w + 1)
+        r1 = (y1 + 1) * (w + 1)
+        sRow = y * w
+        for x in range(w) {
+            x0 = max(0, x - rad)
+            x1 = min(w - 1, x + rad)
+            area = (x1 - x0 + 1) * (y1 - y0 + 1)
+            tot = integ[r1 + x1 + 1] - integ[r0 + x1 + 1] - integ[r1 + x0] + integ[r0 + x0]
+            meanVal = float(tot) / float(area)
+            v = 0
+            if float(luma[sRow + x]) > meanVal - cOffset { v = 255 }
+            dst[sRow + x] = packRgba(v, v, v, (src[sRow + x] >> 24) & 255)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Internal disjoint-set root finder with path compression for connectedComponents.
+## @param parent Union-find parent array.
+## @param x Node index.
+## @return Root representative index.
+func ufFind(parent: List<int>, x: int) -> int {
+    r = x
+    while parent[r] != r { r = parent[r] }
+    cur = x
+    while parent[cur] != r {
+        nxt = parent[cur]
+        parent[cur] = r
+        cur = nxt
+    }
+    return r
+}
+
+## Label 4-connected foreground components (pixels with luminance >= thresholdVal) using two-pass union-find.
+## @param img Source Image.
+## @param thresholdVal Luminance threshold separating foreground from background (default 128).
+## @return Row-major List<int> of length width * height where 0 is background and 1..K are contiguous component IDs.
+## @example import up.image
+## @example func main() {
+## @example     img = imgNew(12, 12, rgb(0, 0, 0))
+## @example     img.setPixel(2, 2, rgb(255, 255, 255))
+## @example     img.setPixel(9, 9, rgb(255, 255, 255))
+## @example     labels = connectedComponents(img, 128)
+## @example     print(countConnectedComponents(labels))
+## @example }
+func connectedComponents(img: Image, thresholdVal: int = 128) -> List<int> {
+    w = img.width
+    h = img.height
+    n = w * h
+    src = img.data
+    labels = listFill(n, 0)
+    parent = [0]
+    nextLabel = 1
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            p = src[row + x]
+            luma = (54 * (p & 255) + 183 * ((p >> 8) & 255) + 19 * ((p >> 16) & 255)) >> 8
+            if luma < thresholdVal { continue }
+            left = 0
+            if x > 0 { left = labels[row + x - 1] }
+            upL = 0
+            if y > 0 { upL = labels[row - w + x] }
+            if left == 0 && upL == 0 {
+                labels[row + x] = nextLabel
+                parent.push(nextLabel)
+                nextLabel += 1
+            } else if left != 0 && upL == 0 {
+                labels[row + x] = left
+            } else if left == 0 && upL != 0 {
+                labels[row + x] = upL
+            } else {
+                rl = ufFind(parent, left)
+                ru = ufFind(parent, upL)
+                if rl < ru {
+                    parent[ru] = rl
+                    labels[row + x] = rl
+                } else {
+                    parent[rl] = ru
+                    labels[row + x] = ru
+                }
+            }
+        }
+    }
+    remap = listFill(nextLabel, 0)
+    compact = 0
+    for i in range(n) {
+        lb = labels[i]
+        if lb > 0 {
+            rt = ufFind(parent, lb)
+            if remap[rt] == 0 {
+                compact += 1
+                remap[rt] = compact
+            }
+            labels[i] = remap[rt]
+        }
+    }
+    return labels
+}
+
+## Count the number of distinct foreground components in a label map returned by connectedComponents.
+## @param labels Label list returned by connectedComponents.
+## @return Highest component label (0 when no foreground pixels exist).
+func countConnectedComponents(labels: List<int>) -> int {
+    mx = 0
+    for i in range(len(labels)) {
+        if labels[i] > mx { mx = labels[i] }
+    }
+    return mx
+}
+
+## Compute per-component bounding boxes [x, y, w, h] for components 1..K in a connectedComponents label map.
+## @param labels Label map returned by connectedComponents.
+## @param w Image width in pixels.
+## @param h Image height in pixels.
+## @return List of [x, y, w, h] boxes ordered by component ID 1..K.
+func componentBoundingBoxes(labels: List<int>, w: int, h: int) -> List<List<int>> {
+    k = countConnectedComponents(labels)
+    minX = listFill(k, w)
+    minY = listFill(k, h)
+    maxX = listFill(k, -1)
+    maxY = listFill(k, -1)
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            lb = labels[row + x]
+            if lb > 0 {
+                idx = lb - 1
+                if x < minX[idx] { minX[idx] = x }
+                if x > maxX[idx] { maxX[idx] = x }
+                if y < minY[idx] { minY[idx] = y }
+                if y > maxY[idx] { maxY[idx] = y }
+            }
+        }
+    }
+    boxes = List<List<int>>()
+    for i in range(k) {
+        boxes.push([minX[i], minY[i], maxX[i] - minX[i] + 1, maxY[i] - minY[i] + 1])
+    }
+    return boxes
+}
+
+# === Idiomatic Type Receiver Extensions on Image for Spatial Filters & Vision ===
+
+## Apply a separable Gaussian blur to this Image via a fluent receiver extension.
+## @param sigma Standard deviation in pixels (default 1.5).
+## @return Blurred Image.
+## @example import up.image
+## @example func main() {
+## @example     out = genPlasma(16, 16, 2.0).gaussianBlur(sigma = 1.2)
+## @example     print(out.width, out.height)
+## @example }
+func Image.gaussianBlur(sigma: float = 1.5) -> Image => gaussianBlur(this, sigma)
+
+## Apply a separable box blur to this Image via a fluent receiver extension.
+## @param radius Blur radius in pixels (default 2).
+## @return Blurred Image.
+func Image.boxBlur(radius: int = 2) -> Image => boxBlur(this, radius)
+
+## Apply an edge-preserving median filter to this Image via a fluent receiver extension.
+## @param radius Neighborhood radius (default 1).
+## @return Median-filtered Image.
+func Image.medianFilter(radius: int = 1) -> Image => medianBlur(this, radius)
+
+## Apply a bilateral edge-preserving smoothing filter to this Image via a fluent receiver extension.
+## @param radius Spatial neighborhood radius (default 2).
+## @param sigmaSpace Spatial Gaussian sigma (default 3.0).
+## @param sigmaColor Photometric range sigma (default 30.0).
+## @return Bilateral-filtered Image.
+func Image.bilateralFilter(radius: int = 2, sigmaSpace: float = 3.0, sigmaColor: float = 30.0) -> Image => bilateralFilter(this, radius, sigmaSpace, sigmaColor)
+
+## Apply a 3x3 sharpening kernel to this Image via a fluent receiver extension.
+## @param amount Sharpening strength (default 0.8).
+## @return Sharpened Image.
+func Image.sharpen(amount: float = 0.8) -> Image => sharpen(this, amount)
+
+## Apply an unsharp mask filter to this Image via a fluent receiver extension.
+## @param sigma Gaussian blur radius (default 1.2).
+## @param amount High-frequency boost multiplier (default 0.6).
+## @return Sharpened Image.
+## @example import up.image
+## @example func main() {
+## @example     out = genPlasma(16, 16, 2.0).unsharpMask(sigma = 1.0, amount = 0.6)
+## @example     print(out.width, out.height)
+## @example }
+func Image.unsharpMask(sigma: float = 1.2, amount: float = 0.6) -> Image => unsharpMask(this, sigma, amount)
+
+## Apply a directional 3x3 emboss filter to this Image via a fluent receiver extension.
+## @return Embossed Image.
+func Image.emboss() -> Image => emboss(this)
+
+## Apply an arbitrary 2D convolution kernel with border handling to this Image.
+## @param kernel Row-major kernel weights.
+## @param kw Kernel width.
+## @param kh Kernel height.
+## @param divisor Normalization divisor (default 1.0).
+## @param bias Additive bias (default 0.0).
+## @param border BorderMode enum value (default BorderMode.Clamp).
+## @return Convolved Image.
+func Image.convolve2d(kernel: List<float>, kw: int, kh: int, divisor: float = 1.0, bias: float = 0.0, border: int = BorderMode.Clamp) -> Image => convolve2d(this, kernel, kw, kh, divisor, bias, border)
+
+## Detect Sobel gradient edges on this Image.
+## @return Edge-magnitude Image.
+func Image.sobel() -> Image => sobelEdges(this)
+
+## Detect Scharr gradient edges on this Image.
+## @return Edge-magnitude Image.
+func Image.scharr() -> Image => scharrEdges(this)
+
+## Detect Prewitt gradient edges on this Image.
+## @return Edge-magnitude Image.
+func Image.prewitt() -> Image => prewittEdges(this)
+
+## Detect Laplacian second-derivative edges on this Image.
+## @return Edge-response Image.
+func Image.laplacian() -> Image => laplacianEdges(this)
+
+## Detect Canny hysteresis edges on this Image.
+## @param low Weak edge threshold (default 30.0).
+## @param high Strong edge threshold (default 90.0).
+## @return Binary Canny edge map Image.
+func Image.canny(low: float = 30.0, high: float = 90.0) -> Image => cannyEdges(this, low, high)
+
+## Apply morphological erosion to this Image with optional structuring element shape.
+## @param radius Structuring element radius (default 1).
+## @param shape StructElem enum value (default StructElem.Rect).
+## @return Eroded Image.
+func Image.erode(radius: int = 1, shape: int = StructElem.Rect) -> Image => morphErode(this, radius, shape)
+
+## Apply morphological dilation to this Image with optional structuring element shape.
+## @param radius Structuring element radius (default 1).
+## @param shape StructElem enum value (default StructElem.Rect).
+## @return Dilated Image.
+func Image.dilate(radius: int = 1, shape: int = StructElem.Rect) -> Image => morphDilate(this, radius, shape)
+
+## Apply morphological opening (erode then dilate) to this Image.
+## @param radius Structuring element radius (default 1).
+## @param shape StructElem enum value (default StructElem.Rect).
+## @return Opened Image.
+func Image.morphOpen(radius: int = 1, shape: int = StructElem.Rect) -> Image => morphOpen(this, radius, shape)
+
+## Apply morphological closing (dilate then erode) to this Image.
+## @param radius Structuring element radius (default 1).
+## @param shape StructElem enum value (default StructElem.Rect).
+## @return Closed Image.
+func Image.morphClose(radius: int = 1, shape: int = StructElem.Rect) -> Image => morphClose(this, radius, shape)
+
+## Compute the morphological gradient (dilate minus erode) of this Image.
+## @param radius Structuring element radius (default 1).
+## @param shape StructElem enum value (default StructElem.Rect).
+## @return Morphological gradient Image.
+func Image.morphGradient(radius: int = 1, shape: int = StructElem.Rect) -> Image => morphGradient(this, radius, shape)
+
+## Equalize global luminance histogram of this Image (alias for equalizeHistogram).
+## @return Histogram-equalized Image.
+func Image.histogramEqualize() -> Image => this.equalizeHistogram()
+
+## Apply Contrast Limited Adaptive Histogram Equalization (CLAHE) to this Image.
+## @param tileGrid Tile grid count per axis (default 4).
+## @param clipLimit Clipping factor (default 2.5).
+## @return Locally contrast-equalized Image.
+func Image.clahe(tileGrid: int = 4, clipLimit: float = 2.5) -> Image => clahe(this, tileGrid, clipLimit)
+
+## Apply local-mean adaptive thresholding to this Image.
+## @param blockSize Odd window size (default 11).
+## @param cOffset Mean offset constant (default 4.0).
+## @return Binary thresholded Image.
+func Image.adaptiveThreshold(blockSize: int = 11, cOffset: float = 4.0) -> Image => adaptiveThreshold(this, blockSize, cOffset)
+
+## Apply Floyd-Steinberg error-diffusion dithering to this Image.
+## @param levels Quantization levels per channel (default 2).
+## @return Dithered Image.
+func Image.dither(levels: int = 2) -> Image => ditherFloydSteinberg(this, levels)
+
+## Label 4-connected foreground components of this Image above thresholdVal.
+## @param thresholdVal Luminance threshold (default 128).
+## @return Label map of length width * height.
+func Image.connectedComponents(thresholdVal: int = 128) -> List<int> => connectedComponents(this, thresholdVal)
+
+## Apply a box-averaged mosaic pixelation filter dividing the image into square blocks of size blockSize x blockSize.
+## @param img Source Image.
+## @param blockSize Block dimension in pixels (>= 2, default 8).
+## @return Pixelated Image.
+## @example import up.image
+## @example func main() {
+## @example     px = pixelate(genPlasma(32, 32, 3.0), 8)
+## @example     print(px.width, px.height)
+## @example }
+func pixelate(img: Image, blockSize: int = 8) -> Image {
+    bs = max(1, blockSize)
+    if bs <= 1 { return img.clone() }
+    w = img.width
+    h = img.height
+    src = img.data
+    dst = listFill(w * h, 0)
+    by = 0
+    while by < h {
+        yEnd = min(h, by + bs)
+        bx = 0
+        while bx < w {
+            xEnd = min(w, bx + bs)
+            rSum = 0; gSum = 0; bSum = 0; aSum = 0
+            cnt = 0
+            for y in range(by, yEnd) {
+                row = y * w
+                for x in range(bx, xEnd) {
+                    p = src[row + x]
+                    rSum += p & 255
+                    gSum += (p >> 8) & 255
+                    bSum += (p >> 16) & 255
+                    aSum += (p >> 24) & 255
+                    cnt += 1
+                }
+            }
+            half = cnt >> 1
+            packed = ((rSum + half) / cnt) | (((gSum + half) / cnt) << 8) | (((bSum + half) / cnt) << 16) | (((aSum + half) / cnt) << 24)
+            for y in range(by, yEnd) {
+                row = y * w
+                for x in range(bx, xEnd) {
+                    dst[row + x] = packed
+                }
+            }
+            bx += bs
+        }
+        by += bs
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Apply mosaic pixelation selectively inside a rectangular region (rx, ry, rw, rh) while keeping outside pixels unchanged.
+## @param img Source Image.
+## @param rx Left coordinate of region.
+## @param ry Top coordinate of region.
+## @param rw Width of region in pixels.
+## @param rh Height of region in pixels.
+## @param blockSize Mosaic block dimension in pixels (default 8).
+## @return Image with only the specified region pixelated.
+## @example import up.image
+## @example func main() {
+## @example     censored = pixelateRegion(genPlasma(32, 32, 3.0), 8, 8, 16, 16, 4)
+## @example     print(censored.width, censored.height)
+## @example }
+func pixelateRegion(img: Image, rx: int, ry: int, rw: int, rh: int, blockSize: int = 8) -> Image {
+    out = img.clone()
+    x0 = max(0, rx)
+    y0 = max(0, ry)
+    x1 = min(img.width, rx + rw)
+    y1 = min(img.height, ry + rh)
+    if x0 >= x1 || y0 >= y1 { return out }
+    sub = img.crop(x0, y0, x1 - x0, y1 - y0)
+    pix = pixelate(sub, blockSize)
+    out.composite(pix, x0, y0, BlendMode.Normal)
+    return out
+}
+
+## Apply a directional linear motion blur of length distance along angleDeg degrees.
+## @param img Source Image.
+## @param distance Number of samples along the motion blur line (>= 1, default 9).
+## @param angleDeg Motion direction in degrees (0 = horizontal, 90 = vertical, default 0.0).
+## @return Motion-blurred Image.
+## @example import up.image
+## @example func main() {
+## @example     mb = motionBlur(genCheckerboard(24, 24, 6, rgb(255, 255, 255), rgb(0, 0, 0)), 7, 30.0)
+## @example     print(mb.width, mb.height)
+## @example }
+func motionBlur(img: Image, distance: int = 9, angleDeg: float = 0.0) -> Image {
+    steps = max(1, distance)
+    if steps <= 1 { return img.clone() }
+    rad = angleDeg * 3.14159265358979323846 / 180.0
+    dx = math.cos(rad)
+    dy = math.sin(rad)
+    w = img.width
+    h = img.height
+    src = img.data
+    dst = listFill(w * h, 0)
+    half = float(steps - 1) * 0.5
+    ox = listFill(steps, 0)
+    oy = listFill(steps, 0)
+    for k in range(steps) {
+        t = float(k) - half
+        ox[k] = int(round(dx * t))
+        oy[k] = int(round(dy * t))
+    }
+    inv = 1.0 / float(steps)
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            sr = 0; sg = 0; sb = 0; sa = 0
+            for k in range(steps) {
+                sx = clamp(x + ox[k], 0, w - 1)
+                sy = clamp(y + oy[k], 0, h - 1)
+                p = src[sy * w + sx]
+                sr += p & 255
+                sg += (p >> 8) & 255
+                sb += (p >> 16) & 255
+                sa += (p >> 24) & 255
+            }
+            r = clampByte(int(round(float(sr) * inv)))
+            g = clampByte(int(round(float(sg) * inv)))
+            b = clampByte(int(round(float(sb) * inv)))
+            a = clampByte(int(round(float(sa) * inv)))
+            dst[row + x] = r | (g << 8) | (b << 16) | (a << 24)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Apply a zoom/radial blur radiating outward from focal center (cx, cy).
+## @param img Source Image.
+## @param cx Focal center X coordinate in pixels.
+## @param cy Focal center Y coordinate in pixels.
+## @param strength Radial zoom blur strength in [0.0, 1.0] (default 0.08).
+## @param samples Number of radial samples per pixel (>= 2, default 12).
+## @return Radial-blurred Image.
+## @example import up.image
+## @example func main() {
+## @example     rb = radialBlur(genCheckerboard(24, 24, 6, rgb(255, 255, 255), rgb(0, 0, 0)), 12.0, 12.0, 0.1, 8)
+## @example     print(rb.width, rb.height)
+## @example }
+func radialBlur(img: Image, cx: float, cy: float, strength: float = 0.08, samples: int = 12) -> Image {
+    nSamp = max(2, samples)
+    w = img.width
+    h = img.height
+    src = img.data
+    dst = listFill(w * h, 0)
+    inv = 1.0 / float(nSamp)
+    stepScale = strength / float(nSamp - 1)
+    for y in range(h) {
+        dy = float(y) - cy
+        row = y * w
+        for x in range(w) {
+            dx = float(x) - cx
+            sr = 0; sg = 0; sb = 0; sa = 0
+            for k in range(nSamp) {
+                sc = 1.0 - stepScale * float(k)
+                sx = clamp(int(round(cx + dx * sc)), 0, w - 1)
+                sy = clamp(int(round(cy + dy * sc)), 0, h - 1)
+                p = src[sy * w + sx]
+                sr += p & 255
+                sg += (p >> 8) & 255
+                sb += (p >> 16) & 255
+                sa += (p >> 24) & 255
+            }
+            r = clampByte(int(round(float(sr) * inv)))
+            g = clampByte(int(round(float(sg) * inv)))
+            b = clampByte(int(round(float(sb) * inv)))
+            a = clampByte(int(round(float(sa) * inv)))
+            dst[row + x] = r | (g << 8) | (b << 16) | (a << 24)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Quantize each RGB channel into a fixed number of evenly spaced discrete levels (ImageMagick -posterize / Pillow ImageOps.posterize parity).
+## @param img Source Image.
+## @param levels Number of discrete tone levels per channel (>= 2, default 4).
+## @return Posterized Image.
+## @example import up.image
+## @example func main() {
+## @example     p = posterize(genPlasma(16, 16, 3.0), 4)
+## @example     print(p.width, p.height)
+## @example }
+func posterize(img: Image, levels: int = 4) -> Image {
+    lv = max(2, min(256, levels))
+    lut = listFill(256, 0)
+    denom = float(lv - 1)
+    for i in range(256) {
+        q = int(round(float(i) * denom / 255.0))
+        lut[i] = clampByte(int(round(float(q) * 255.0 / denom)))
+    }
+    return img.applyLut1d(lut, lut, lut)
+}
+
+## Invert RGB channels whose intensity is greater than or equal to thresholdVal (ImageMagick -solarize / Pillow ImageOps.solarize parity).
+## @param img Source Image.
+## @param thresholdVal Inversion threshold in [0, 255] (default 128).
+## @return Solarized Image.
+## @example import up.image
+## @example func main() {
+## @example     s = solarize(imgNew(8, 8, rgb(200, 100, 50)), 128)
+## @example     print(s.getPixel(0, 0).r, s.getPixel(0, 0).g)
+## @example }
+func solarize(img: Image, thresholdVal: int = 128) -> Image {
+    th = clampByte(thresholdVal)
+    lut = listFill(256, 0)
+    for i in range(256) {
+        if i >= th { lut[i] = 255 - i }
+        else { lut[i] = i }
+    }
+    return img.applyLut1d(lut, lut, lut)
+}
+
+## Pixelate this Image into square mosaic blocks of size blockSize x blockSize.
+## @param blockSize Block dimension in pixels (default 8).
+## @return Pixelated Image.
+func Image.pixelate(blockSize: int = 8) -> Image => pixelate(this, blockSize)
+
+## Pixelate only a rectangular region (x, y, w, h) of this Image.
+## @param x Region left coordinate.
+## @param y Region top coordinate.
+## @param w Region width.
+## @param h Region height.
+## @param blockSize Block dimension in pixels (default 8).
+## @return Region-pixelated Image.
+func Image.pixelateRegion(x: int, y: int, w: int, h: int, blockSize: int = 8) -> Image => pixelateRegion(this, x, y, w, h, blockSize)
+
+## Apply directional motion blur to this Image.
+## @param distance Motion length in pixels (default 9).
+## @param angleDeg Motion angle in degrees (default 0.0).
+## @return Motion-blurred Image.
+func Image.motionBlur(distance: int = 9, angleDeg: float = 0.0) -> Image => motionBlur(this, distance, angleDeg)
+
+## Apply radial zoom blur centered at (cx, cy) to this Image.
+## @param cx Center X coordinate.
+## @param cy Center Y coordinate.
+## @param strength Blur strength (default 0.08).
+## @param samples Radial sample count (default 12).
+## @return Radial-blurred Image.
+func Image.radialBlur(cx: float, cy: float, strength: float = 0.08, samples: int = 12) -> Image => radialBlur(this, cx, cy, strength, samples)
+
+## Posterize this Image to a discrete number of tone levels per channel.
+## @param levels Levels per channel (default 4).
+## @return Posterized Image.
+func Image.posterize(levels: int = 4) -> Image => posterize(this, levels)
+
+## Solarize this Image by inverting channel values at or above thresholdVal.
+## @param thresholdVal Threshold byte (default 128).
+## @return Solarized Image.
+func Image.solarize(thresholdVal: int = 128) -> Image => solarize(this, thresholdVal)
+
+

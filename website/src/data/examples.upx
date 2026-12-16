@@ -118,5 +118,85 @@ export const SHOWCASE_EXAMPLES = [
         "githubUrl": "https://github.com/KennethanCeyer/up.image/tree/main/examples/06_codecs_and_svg",
         "code": "# Native Codecs and SVG Export: PNG, QOI, BMP, TGA, PPM, PGM, and SvgDoc\n# Run from repo root: up run -O3 examples/06_codecs_and_svg/main.up\n\nimport bytes\nimport file\nimport up.image\n\nfunc main() {\n    img = genMandelbrot(320, 200, 64)\n    bPng = pngEncode(img)\n    bQoi = qoiEncode(img)\n    bBmp = bmpEncode(img)\n    bTga = tgaEncode(img)\n    bPpm = ppmEncode(img)\n    bPgm = pgmEncode(img)\n\n    # Verify lossless decode dimensions\n    dPng = pngDecode(bPng)\n    dQoi = qoiDecode(bQoi)\n\n    # Export clean monochrome vector scene via SvgDoc\n    svg = SvgDoc(640, 400)\n    svg.addRect(0.0, 0.0, 640.0, 400.0, 0.0, \"#0a0a0a\")\n    svg.addRect(32.0, 32.0, 576.0, 336.0, 8.0, \"#141417\")\n    svg.addCircle(160.0, 185.0, 74.0, \"none\", \"#ffffff\", 2.0)\n    svg.addCircle(160.0, 185.0, 46.0, \"#ffffff\", \"none\", 0.0)\n    svg.addLine(280.0, 128.0, 560.0, 128.0, \"#52525b\", 1.5)\n    svg.addLine(280.0, 185.0, 560.0, 185.0, \"#a1a1aa\", 2.0)\n    svg.addLine(280.0, 242.0, 560.0, 242.0, \"#ffffff\", 2.5)\n    svg.addText(\"UP.IMAGE PURE CODECS\", 280.0, 108.0, 16, \"#ffffff\")\n    svg.addText(\"PNG  QOI  BMP  TGA  PPM  PGM  SVG\", 280.0, 286.0, 12, \"#a1a1aa\")\n    _ = svg.save(\"examples/06_codecs_and_svg/output.svg\")\n\n    print(\"raw_rgba8_bytes:\", img.width * img.height * 4)\n    print(\"png_bytes:\", bPng.len(), \"decoded:\", dPng.width, \"x\", dPng.height)\n    print(\"qoi_bytes:\", bQoi.len(), \"decoded:\", dQoi.width, \"x\", dQoi.height)\n    print(\"bmp_bytes:\", bBmp.len(), \"tga_bytes:\", bTga.len())\n    print(\"ppm_bytes:\", bPpm.len(), \"pgm_bytes:\", bPgm.len())\n}",
         "output": "raw_rgba8_bytes: 256000\npng_bytes: 18479 decoded: 320 x 200\nqoi_bytes: 14521 decoded: 320 x 200\nbmp_bytes: 256054 tga_bytes: 256018\nppm_bytes: 192015 pgm_bytes: 64015"
+    },
+    {
+        "id": "07_typography_and_glyphs",
+        "category": "Typography",
+        "name": "Strokes, Gradients, Masking & Glyphs",
+        "summary": "Render stroked, underlined, strikethrough, gradient-filled, and texture-masked text with kerning and glyph outline contours.",
+        "platforms": [
+            "Typography",
+            "Glyphs",
+            "Masking"
+        ],
+        "thumbDark": "/examples/07_typography_and_glyphs/output.png",
+        "thumbLight": "/examples/07_typography_and_glyphs/output.png",
+        "audioSrc": null,
+        "runCmd": "up run -O3 examples/07_typography_and_glyphs/main.up",
+        "repoPath": "examples/07_typography_and_glyphs/main.up",
+        "href": "/examples#07_typography_and_glyphs",
+        "githubUrl": "https://github.com/KennethanCeyer/up.image/tree/main/examples/07_typography_and_glyphs",
+        "code": "# Rich Typography: Strokes, Underline, Strikethrough, Gradient Text, Text Masking, and Glyph Outlines\n# Run from repo root: up run -O3 examples/07_typography_and_glyphs/main.up\n\nimport up.image\n\nfunc main() {\n    w = 640\n    h = 400\n    cv = Canvas(w, h, rgb(12, 14, 18))\n    cv.fillLinearGradient(0, 0, w, h, rgb(14, 17, 24), rgb(28, 32, 44), false)\n\n    # 1. Gradient headline with anti-aliased stroke outline, drop shadow, and underline\n    heroStyle = textStyle(5, rgb(255, 255, 255))\n        .withGradient(rgb(56, 189, 248), rgb(244, 114, 182), horizontal = true)\n        .withStroke(2.0, rgb(15, 23, 42))\n        .withShadow(3, 3, rgba(0, 0, 0, 180))\n        .withUnderline(true, 3, 5)\n    _ = cv.drawStyledText(\"UP.IMAGE TYPO\", 32, 28, heroStyle)\n\n    # 2. Strikethrough badge + normal subtitle with pair kerning\n    strikeStyle = textStyle(3, rgb(161, 161, 170))\n        .withStrikethrough(true, 2)\n    _ = cv.drawStyledText(\"LEGACY API\", 32, 96, strikeStyle)\n    okStyle = textStyle(3, rgb(74, 222, 128)).withStroke(1.2, rgb(12, 14, 18))\n    _ = cv.drawStyledText(\"AVATAR KERNING\", 252, 96, okStyle)\n\n    # 3. Texture-masked stencil text (plasma inside text glyphs + white stroke)\n    plasma = genPlasma(640, 120, 4.5)\n    maskStyle = textStyle(6, rgb(255, 255, 255)).withStroke(2.2, rgb(248, 250, 252))\n    _ = cv.drawMaskedText(\"MASKED TEXT\", 32, 152, plasma, maskStyle)\n\n    # 4. Glyph bitmap inspection & extracted vector contour points\n    gBmp = glyphBitmap(65, scale = 8, color = rgb(56, 189, 248), strokeWidth = 2.5, strokeColor = rgb(255, 255, 255))\n    cv.img.composite(gBmp, 36, 250, BlendMode.Normal)\n\n    pts = glyphOutlinePoints(79, scale = 9.0)\n    for pt in pts {\n        cv.fillCircle(140.0 + pt[0], 258.0 + pt[1], 3.2, rgb(250, 204, 21))\n    }\n\n    # 5. Word-wrapped right-aligned callout block\n    wrapStyle = textStyle(2, rgb(228, 228, 231))\n    wrapStyle.align = TextAlign.Left\n    lines = layoutTextLines(\"STROKES UNDERLINE STRIKETHROUGH GRADIENTS MASKING AND GLYPH OUTLINES\", wrapStyle, 360)\n    joined = \"\"\n    for i in range(len(lines)) {\n        if i > 0 { joined += \"\\n\" }\n        joined += lines[i]\n    }\n    _ = cv.drawStyledText(joined, 236, 260, wrapStyle)\n\n    written = savePng(\"examples/07_typography_and_glyphs/output.png\", cv.img)\n    print(\"typography:\", cv.img.width, \"x\", cv.img.height, \"glyph_pts:\", len(pts), \"png_bytes:\", written)\n}",
+        "output": "typography: 640 x 400 glyph_pts: 16 png_bytes: 21623"
+    },
+    {
+        "id": "08_warps_uv_camera3d",
+        "category": "Geometry & 3D",
+        "name": "Free-Form Warp, UV & Camera3D",
+        "summary": "Apply expanded rotation, 4-corner homography free-transform, 3D pinhole camera projection, and UV wave texture remapping.",
+        "platforms": [
+            "Homography",
+            "UV",
+            "Camera3D"
+        ],
+        "thumbDark": "/examples/08_warps_uv_camera3d/output.png",
+        "thumbLight": "/examples/08_warps_uv_camera3d/output.png",
+        "audioSrc": null,
+        "runCmd": "up run -O3 examples/08_warps_uv_camera3d/main.up",
+        "repoPath": "examples/08_warps_uv_camera3d/main.up",
+        "href": "/examples#08_warps_uv_camera3d",
+        "githubUrl": "https://github.com/KennethanCeyer/up.image/tree/main/examples/08_warps_uv_camera3d",
+        "code": "# Geometric Warps, Free-Form Quad Transform, UV Remapping, and 3D Camera Projection\n# Run from repo root: up run -O3 examples/08_warps_uv_camera3d/main.up\n\nimport up.image\n\nfunc main() {\n    # Build crisp source card texture (240x160)\n    card = Canvas(240, 160, rgb(18, 24, 38))\n    card.fillLinearGradient(0, 0, 240, 160, rgb(30, 64, 175), rgb(147, 51, 234), true)\n    card.strokeRoundedRect(8.0, 8.0, 224.0, 144.0, 12.0, rgb(255, 255, 255), 3.0)\n    card.fillStar(64.0, 80.0, 34.0, 14.0, 5, -1.57, rgb(250, 204, 21))\n    card.drawSpline([108.0, 140.0, 176.0, 216.0], [108.0, 48.0, 112.0, 54.0], rgb(56, 189, 248), 3.0)\n    card.drawText(\"UP.IMAGE\", 104, 122, 2, rgb(255, 255, 255))\n\n    # 1. Expanded arbitrary rotation (no corner clipping)\n    rot = card.img.rotateExpand(18.0, rgb(12, 14, 18)).fit(280, 170, mode = FitMode.Contain, bg = rgb(12, 14, 18), filter = ResampleFilter.Bilinear)\n\n    # 2. Free-form 4-corner perspective warp\n    quad = card.img.freeTransform([28.0, 12.0, 216.0, 24.0, 234.0, 152.0, 6.0, 138.0], outW = 240, outH = 160, bg = rgb(12, 14, 18))\n\n    # 3. 3D Pinhole Camera Projection (yaw=28, pitch=-16, roll=5)\n    cam = camera3d(48.0, 28.0, -16.0, 5.0, 2.15)\n    proj3d = card.img.projectCamera(cam, outW = 280, outH = 170, bg = rgb(12, 14, 18))\n\n    # 4. UV Texture Remapping (wave UV distortion pass)\n    uvW = 240; uvH = 160\n    uvMap = imgNew(uvW, uvH, rgb(0, 0, 0))\n    for y in range(uvH) {\n        vBase = float(y) / float(uvH - 1)\n        for x in range(uvW) {\n            uBase = float(x) / float(uvW - 1)\n            uWave = uBase + 0.04 * math.sin(vBase * 12.566)\n            vWave = vBase + 0.03 * math.cos(uBase * 12.566)\n            uvMap.setPixel(x, y, rgb(clampByte(int(round(uWave * 255.0))), clampByte(int(round(vWave * 255.0))), 0))\n        }\n    }\n    uvOut = card.img.remapUv(uvMap, wrap = WrapMode.Mirror)\n\n    # Assemble 2x2 showcase grid\n    board = Canvas(640, 420, rgb(12, 14, 18))\n    board.img.composite(rot, 20, 28, BlendMode.Normal)\n    board.img.composite(quad, 360, 32, BlendMode.Normal)\n    board.img.composite(proj3d, 20, 224, BlendMode.Normal)\n    board.img.composite(uvOut, 360, 228, BlendMode.Normal)\n\n    board.drawText(\"ROTATE EXPAND\", 24, 10, 2, rgb(228, 228, 231))\n    board.drawText(\"FREE TRANSFORM\", 360, 10, 2, rgb(228, 228, 231))\n    board.drawText(\"CAMERA 3D PROJECTION\", 24, 206, 2, rgb(228, 228, 231))\n    board.drawText(\"UV WAVE REMAP\", 360, 206, 2, rgb(228, 228, 231))\n\n    written = savePng(\"examples/08_warps_uv_camera3d/output.png\", board.img)\n    print(\"warps_3d:\", board.img.width, \"x\", board.img.height, \"png_bytes:\", written)\n}",
+        "output": "warps_3d: 640 x 420 png_bytes: 98490"
+    },
+    {
+        "id": "09_color_curves_and_blends",
+        "category": "Color & Blends",
+        "name": "Tone Curves, Color Replace & Blends",
+        "summary": "Grade colors with Fritsch-Carlson spline curves, replace hue/RGB ranges, fade alpha, and composite Multiply/Overlay/Screen/Exclusion.",
+        "platforms": [
+            "Curves",
+            "Hue",
+            "BlendModes"
+        ],
+        "thumbDark": "/examples/09_color_curves_and_blends/output.png",
+        "thumbLight": "/examples/09_color_curves_and_blends/output.png",
+        "audioSrc": null,
+        "runCmd": "up run -O3 examples/09_color_curves_and_blends/main.up",
+        "repoPath": "examples/09_color_curves_and_blends/main.up",
+        "href": "/examples#09_color_curves_and_blends",
+        "githubUrl": "https://github.com/KennethanCeyer/up.image/tree/main/examples/09_color_curves_and_blends",
+        "code": "# Color Curves, Color Replacement, Opacity Fade, and Blend Mode Matrix\n# Run from repo root: up run -O3 examples/09_color_curves_and_blends/main.up\n\nimport up.image\n\nfunc main() {\n    base = genPlasma(140, 140, 3.2)\n    grad = Canvas(140, 140, rgb(0, 0, 0))\n    grad.fillLinearGradient(0, 0, 140, 140, rgb(255, 80, 120), rgb(56, 189, 248), true)\n    overlay = grad.img.fadeAlpha(1.0, 0.25, horizontal = false)\n\n    # Row 1: Original, S-Curve Tone Grading, Levels + Hue Replace, Color Replace\n    sCurve = [0.0, 0.0, 64.0, 42.0, 128.0, 134.0, 192.0, 222.0, 255.0, 255.0]\n    rCurve = [0.0, 0.0, 128.0, 148.0, 255.0, 255.0]\n    bCurve = [0.0, 0.0, 128.0, 112.0, 255.0, 255.0]\n    curved = base.adjustCurves(sCurve, rCurve, [], bCurve)\n    hueRep = base.replaceHueRange(180.0, 260.0, 140.0, 1.15, 0.0)\n    colRep = base.replaceColor(rgb(200, 120, 220), rgb(34, 197, 94), 90.0, 30.0, true)\n\n    # Row 2: Multiply, Overlay, Screen, Difference blend modes\n    bMul = base.compositeOver(overlay, 0, 0, BlendMode.Multiply, 0.9)\n    bOvl = base.compositeOver(overlay, 0, 0, BlendMode.Overlay, 0.9)\n    bScr = base.compositeOver(overlay, 0, 0, BlendMode.Screen, 0.9)\n    bDif = base.compositeOver(overlay, 0, 0, BlendMode.Exclusion, 0.9)\n\n    board = Canvas(640, 370, rgb(12, 14, 18))\n    xs = [16, 172, 328, 484]\n    row1 = [base, curved, hueRep, colRep]\n    lbl1 = [\"ORIGINAL\", \"TONE CURVES\", \"HUE REPLACE\", \"COLOR REPLACE\"]\n    row2 = [bMul, bOvl, bScr, bDif]\n    lbl2 = [\"MULTIPLY\", \"OVERLAY\", \"SCREEN\", \"EXCLUSION\"]\n    for i in range(4) {\n        board.img.composite(row1[i], xs[i], 28, BlendMode.Normal)\n        board.drawText(lbl1[i], xs[i], 10, 2, rgb(228, 228, 231))\n        board.img.composite(row2[i], xs[i], 210, BlendMode.Normal)\n        board.drawText(lbl2[i], xs[i], 192, 2, rgb(228, 228, 231))\n    }\n\n    written = savePng(\"examples/09_color_curves_and_blends/output.png\", board.img)\n    print(\"color_blends:\", board.img.width, \"x\", board.img.height, \"png_bytes:\", written)\n}",
+        "output": "color_blends: 640 x 370 png_bytes: 168157"
+    },
+    {
+        "id": "10_pixelate_motion_and_parallel",
+        "category": "Parallel & FX",
+        "name": "Pixelate, Motion/Radial Blur & Parallel",
+        "summary": "Run multi-core SWAR parallel Gaussian blur and mosaic pixelation, motion/radial blur, and asyncio concurrent batch saves.",
+        "platforms": [
+            "Parallel",
+            "Asyncio",
+            "Pixelate"
+        ],
+        "thumbDark": "/examples/10_pixelate_motion_and_parallel/output.png",
+        "thumbLight": "/examples/10_pixelate_motion_and_parallel/output.png",
+        "audioSrc": null,
+        "runCmd": "up run -O3 examples/10_pixelate_motion_and_parallel/main.up",
+        "repoPath": "examples/10_pixelate_motion_and_parallel/main.up",
+        "href": "/examples#10_pixelate_motion_and_parallel",
+        "githubUrl": "https://github.com/KennethanCeyer/up.image/tree/main/examples/10_pixelate_motion_and_parallel",
+        "code": "# Pixelate, Motion Blur, Radial Blur, Parallel Multi-Core Engine & Asyncio Batch Pipeline\n# Run from repo root: up run -O3 examples/10_pixelate_motion_and_parallel/main.up\n\nimport up.image\nimport file\nimport path\n\nfunc main() {\n    info = detectAccelerator()\n    src = genMandelbrot(280, 170, 48)\n\n    # 1. Parallel multi-core Gaussian blur (4 workers)\n    t0 = clockMs()\n    gPar = src.gaussianBlurParallel(2.0, 4)\n    t1 = clockMs()\n\n    # 2. Mosaic pixelation + selective region pixelation\n    pix = src.pixelateParallel(8, 4)\n\n    # 3. Directional motion blur & radial zoom blur\n    mBlur = src.motionBlur(15, 25.0)\n    rBlur = src.radialBlur(140.0, 85.0, 0.16, 14)\n\n    # 4. Asyncio concurrent batch write demo (temporary PPMs cleaned up)\n    td = file.tempDir()\n    p1 = path.join(td, \"up_ex10_1.ppm\")\n    p2 = path.join(td, \"up_ex10_2.ppm\")\n    counts = asyncSaveImagesPpm([p1, p2], [gPar.resizeNearest(64, 40), pix.resizeNearest(64, 40)])\n    file.remove(p1); file.remove(p2)\n\n    board = Canvas(620, 410, rgb(12, 14, 18))\n    board.img.composite(gPar, 20, 28, BlendMode.Normal)\n    board.img.composite(pix, 320, 28, BlendMode.Normal)\n    board.img.composite(mBlur, 20, 224, BlendMode.Normal)\n    board.img.composite(rBlur, 320, 224, BlendMode.Normal)\n\n    board.drawText(\"PARALLEL GAUSS 4T\", 20, 10, 2, rgb(228, 228, 231))\n    board.drawText(\"PIXELATE MOSAIC\", 320, 10, 2, rgb(228, 228, 231))\n    board.drawText(\"MOTION BLUR 25 DEG\", 20, 206, 2, rgb(228, 228, 231))\n    board.drawText(\"RADIAL ZOOM BLUR\", 320, 206, 2, rgb(228, 228, 231))\n\n    written = savePng(\"examples/10_pixelate_motion_and_parallel/output.png\", board.img)\n    print(\"parallel_effects:\", board.img.width, \"x\", board.img.height, \"swar_bits:\", info.swarWidthBits, \"gauss_4t_ms:\", t1 - t0, \"async_bytes:\", counts[0], \"png_bytes:\", written)\n}",
+        "output": "parallel_effects: 620 x 410 swar_bits: 64 gauss_4t_ms: 5 async_bytes: 7693 png_bytes: 144691"
     }
 ]

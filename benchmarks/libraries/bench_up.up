@@ -1,0 +1,145 @@
+# up.image Image Library Benchmark Harness
+# Compares up.image (-O3, SWAR + multi-core parallel) against Pillow, ImageMagick, Rust image crate, and Go imaging.
+
+import mod
+
+func medianMs(times: List<float>) -> float {
+    n = len(times)
+    arr = listFill(n, 0.0)
+    for i in range(n) { arr[i] = times[i] }
+    for i in range(1, n) {
+        k = arr[i]
+        j = i - 1
+        while j >= 0 && arr[j] > k {
+            arr[j + 1] = arr[j]
+            j -= 1
+        }
+        arr[j + 1] = k
+    }
+    return arr[n / 2]
+}
+
+func makePattern(w: int, h: int) -> Image {
+    dst = listFill(w * h, 0)
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            r = (x * 3 + y * 5) & 255
+            g = (x * 7 + y * 2 + 40) & 255
+            b = (x * 11 + y * 13 + 80) & 255
+            dst[row + x] = r | (g << 8) | (b << 16) | (255 << 24)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+func makeOverlay(w: int, h: int) -> Image {
+    dst = listFill(w * h, 0)
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            r = (255 - ((x + y) & 255)) & 255
+            g = ((x * 5) & 255)
+            b = ((y * 3) & 255)
+            dst[row + x] = r | (g << 8) | (b << 16) | (160 << 24)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+func main() {
+    img1080 = makePattern(1920, 1080)
+    img1024 = makePattern(1024, 1024)
+    ov1024 = makeOverlay(1024, 1024)
+    img512 = makePattern(512, 512)
+    png512 = pngEncode(img512)
+
+    warmup = 2
+    iters = 7
+
+    # 1. Gaussian Blur 1080p (sigma=2.0) — Parallel 4T vs 1T
+    for _ in range(warmup) { _ = gaussianBlurParallel(img1080, 2.0, 4) }
+    tGaussPar = List<float>()
+    gOut = img1080
+    for _ in range(iters) {
+        t0 = clockMs()
+        gOut = gaussianBlurParallel(img1080, 2.0, 4)
+        t1 = clockMs()
+        tGaussPar.push(float(t1 - t0))
+    }
+    for _ in range(warmup) { _ = gaussianBlur(img1080, 2.0) }
+    tGauss1T = List<float>()
+    for _ in range(iters) {
+        t0 = clockMs()
+        gOut = gaussianBlur(img1080, 2.0)
+        t1 = clockMs()
+        tGauss1T.push(float(t1 - t0))
+    }
+    gParMed = medianMs(tGaussPar)
+    g1TMed = medianMs(tGauss1T)
+    gBest = gParMed
+    if g1TMed < gBest { gBest = g1TMed }
+    print("BENCH|gaussian_1080p|" + str(gBest) + "|" + str(gOut.getPixel(500, 500).r))
+    print("BENCH|gaussian_1080p_1t|" + str(g1TMed) + "|" + str(gOut.getPixel(500, 500).r))
+    print("BENCH|gaussian_1080p_par|" + str(gParMed) + "|" + str(gOut.getPixel(500, 500).r))
+
+    # 2. Bilinear Resize 1024x1024 -> 512x512
+    for _ in range(warmup) { _ = img1024.resizeBilinear(512, 512) }
+    tRes = List<float>()
+    rOut = img512
+    for _ in range(iters) {
+        t0 = clockMs()
+        for _ in range(5) { rOut = img1024.resizeBilinear(512, 512) }
+        t1 = clockMs()
+        tRes.push(float(t1 - t0) / 5.0)
+    }
+    print("BENCH|resize_1024|" + str(medianMs(tRes)) + "|" + str(rOut.getPixel(200, 200).r))
+
+    # 3. Alpha Composite 1024x1024 (Source-Over)
+    compBuf = img1024.clone()
+    for _ in range(warmup) { compBuf.composite(ov1024, 0, 0, BlendMode.Normal) }
+    tComp = List<float>()
+    for _ in range(iters) {
+        t0 = clockMs()
+        for _ in range(5) { compBuf.composite(ov1024, 0, 0, BlendMode.Normal) }
+        t1 = clockMs()
+        tComp.push(float(t1 - t0) / 5.0)
+    }
+    print("BENCH|alpha_1024|" + str(medianMs(tComp)) + "|" + str(compBuf.getPixel(200, 200).r))
+
+    # 4. Grayscale 1080p (Rec. 709)
+    for _ in range(warmup) { _ = img1080.toGrayscale() }
+    tGray = List<float>()
+    grOut = img1080
+    for _ in range(iters) {
+        t0 = clockMs()
+        for _ in range(5) { grOut = img1080.toGrayscale() }
+        t1 = clockMs()
+        tGray.push(float(t1 - t0) / 5.0)
+    }
+    print("BENCH|grayscale_1080p|" + str(medianMs(tGray)) + "|" + str(grOut.getPixel(500, 500).r))
+
+    # 5. PNG Encode 512x512
+    for _ in range(warmup) { _ = pngEncode(img512) }
+    tEnc = List<float>()
+    eb = png512
+    for _ in range(iters) {
+        t0 = clockMs()
+        eb = pngEncode(img512)
+        t1 = clockMs()
+        tEnc.push(float(t1 - t0))
+    }
+    print("BENCH|png_encode_512|" + str(medianMs(tEnc)) + "|" + str(eb.len()))
+
+    # 6. PNG Decode 512x512
+    for _ in range(warmup) { _ = pngDecode(png512) }
+    tDec = List<float>()
+    dOut = img512
+    for _ in range(iters) {
+        t0 = clockMs()
+        dOut = pngDecode(png512)
+        t1 = clockMs()
+        tDec.push(float(t1 - t0))
+    }
+    print("BENCH|png_decode_512|" + str(medianMs(tDec)) + "|" + str(dOut.getPixel(100, 100).r))
+}

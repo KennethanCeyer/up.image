@@ -142,40 +142,74 @@ function extractReferenceExamples() {
   return blocks;
 }
 
-function runSnippet(snippet, tmpDir) {
-  return new Promise((resolve) => {
-    const safeName = snippet.id.replace(/[^A-Za-z0-9_]+/g, "_") + ".up";
-    const filePath = path.join(tmpDir, safeName);
-    const rewritten = snippet.code.replace(/^import\s+up\.image\b/gm, "import mod");
-    fs.writeFileSync(filePath, rewritten + "\n", "utf8");
+function buildBatchFile(batch, tmpDir, batchIdx) {
+  const imports = new Set(["import mod"]);
+  const bodies = [];
+  const calls = [];
+  for (let i = 0; i < batch.length; i++) {
+    const s = batch[i];
+    const fnName = `snippet_${batchIdx}_${i}`;
+    const lines = s.code.split(/\r?\n/);
+    const bodyLines = [];
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (/^import\s+/.test(trimmed)) {
+        const rewritten = trimmed.replace(/^import\s+up\.image\b/, "import mod");
+        if (rewritten !== "import mod") imports.add(rewritten);
+      } else {
+        bodyLines.push(line);
+      }
+    }
+    const joined = bodyLines.join("\n");
+    if (!/\bfunc\s+main\s*\(\s*\)/.test(joined)) {
+      return null; // Cannot batch cleanly; run standalone
+    }
+    // Only batch snippets that don't declare extra top-level helper funcs/classes that might collide
+    const topDecls = joined.match(/^\s*(?:func|class|enum|struct)\s+/gm) || [];
+    if (topDecls.length !== 1) {
+      return null;
+    }
+    const renamed = joined.replace(/\bfunc\s+main\s*\(\s*\)/, `func ${fnName}()`);
+    bodies.push(`# --- ${s.id} (${s.source}) ---\n${renamed}`);
+    calls.push(`    ${fnName}()`);
+  }
+  const src = `${Array.from(imports).join("\n")}\n\n${bodies.join("\n\n")}\n\nfunc main() {\n${calls.join("\n")}\n}\n`;
+  const filePath = path.join(tmpDir, `batch_${batchIdx}.up`);
+  fs.writeFileSync(filePath, src, "utf8");
+  return filePath;
+}
 
+function runFile(filePath, tmpDir, timeoutMs = 60000) {
+  return new Promise((resolve) => {
     execFile(
       "up",
       ["run", "-O0", filePath],
       {
         cwd: tmpDir,
         env: { ...process.env, UP_PATH: srcDir },
-        timeout: 30000,
+        timeout: timeoutMs,
       },
       (err, stdout, stderr) => {
         if (err) {
-          resolve({
-            ok: false,
-            id: snippet.id,
-            source: snippet.source,
-            error: (stderr || stdout || err.message).trim(),
-          });
+          resolve({ ok: false, error: (stderr || stdout || err.message).trim() });
         } else {
-          resolve({
-            ok: true,
-            id: snippet.id,
-            source: snippet.source,
-            stdout: stdout.trim(),
-          });
+          resolve({ ok: true, stdout: stdout.trim() });
         }
       }
     );
   });
+}
+
+async function runSnippet(snippet, tmpDir) {
+  const safeName = snippet.id.replace(/[^A-Za-z0-9_]+/g, "_") + ".up";
+  const filePath = path.join(tmpDir, safeName);
+  const rewritten = snippet.code.replace(/^import\s+up\.image\b/gm, "import mod");
+  fs.writeFileSync(filePath, rewritten + "\n", "utf8");
+  const r = await runFile(filePath, tmpDir, 30000);
+  if (!r.ok) {
+    return { ok: false, id: snippet.id, source: snippet.source, error: r.error };
+  }
+  return { ok: true, id: snippet.id, source: snippet.source, stdout: r.stdout };
 }
 
 async function runPool(items, concurrency, fn) {
@@ -211,7 +245,47 @@ async function main() {
   fs.symlinkSync(path.join(repoRoot, "docs", "assets"), path.join(tmpDir, "docs", "assets"));
 
   console.log(`[check-snippets] Executing ${snippets.length} .up code snippets via \`up run -O0\`...`);
-  const results = await runPool(snippets, 4, (s) => runSnippet(s, tmpDir));
+  const batchable = [];
+  const standalone = [];
+  for (const s of snippets) {
+    const body = s.code.split(/\r?\n/).filter((l) => !/^\s*import\s+/.test(l)).join("\n");
+    const topDecls = body.match(/^\s*(?:func|class|enum|struct)\s+/gm) || [];
+    if (/\bfunc\s+main\s*\(\s*\)/.test(body) && topDecls.length === 1) {
+      batchable.push(s);
+    } else {
+      standalone.push(s);
+    }
+  }
+
+  const BATCH_SIZE = 25;
+  const batches = [];
+  for (let i = 0; i < batchable.length; i += BATCH_SIZE) {
+    batches.push({ idx: batches.length, items: batchable.slice(i, i + BATCH_SIZE) });
+  }
+
+  const results = [];
+  const batchOutcomes = await runPool(batches, 4, async (b) => {
+    const filePath = buildBatchFile(b.items, tmpDir, b.idx);
+    if (!filePath) return { ok: false, items: b.items };
+    const r = await runFile(filePath, tmpDir, 60000);
+    return { ok: r.ok, items: b.items };
+  });
+
+  const fallbackItems = [...standalone];
+  for (const bo of batchOutcomes) {
+    if (bo.ok) {
+      for (const s of bo.items) {
+        results.push({ ok: true, id: s.id, source: s.source });
+      }
+    } else {
+      fallbackItems.push(...bo.items);
+    }
+  }
+
+  if (fallbackItems.length > 0) {
+    const individual = await runPool(fallbackItems, 4, (s) => runSnippet(s, tmpDir));
+    results.push(...individual);
+  }
 
   fs.rmSync(tmpDir, { recursive: true, force: true });
 

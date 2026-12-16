@@ -38,8 +38,12 @@ export func BenchmarkChart({ compact }) {
     }
 
     const filtered = suite.rows.filter((r) => {
-        if scope === "langs" { return !r.peerLib }
-        if scope === "peer" { return Boolean(r.highlight || r.peerLib) }
+        if scope === "c_py" {
+            return Boolean(r.highlight || r.lang.indexOf("Pillow") >= 0 || r.lang.indexOf("ImageMagick") >= 0)
+        }
+        if scope === "rust_go" {
+            return Boolean(r.highlight || r.lang.indexOf("Rust") >= 0 || r.lang.indexOf("Go") >= 0)
+        }
         return true
     })
     const rowsToShow = filtered.length > 0 ? filtered : suite.rows
@@ -78,21 +82,21 @@ export func BenchmarkChart({ compact }) {
                     className={scope === "all" ? "eco-tab-btn is-active" : "eco-tab-btn"}
                     onClick={() => setScope("all")}
                 >
-                    All
+                    All Libraries
                 </button>
                 <button
                     type="button"
-                    className={scope === "langs" ? "eco-tab-btn is-active" : "eco-tab-btn"}
-                    onClick={() => setScope("langs")}
+                    className={scope === "c_py" ? "eco-tab-btn is-active" : "eco-tab-btn"}
+                    onClick={() => setScope("c_py")}
                 >
-                    Languages
+                    Pillow & ImageMagick
                 </button>
                 <button
                     type="button"
-                    className={scope === "peer" ? "eco-tab-btn is-active" : "eco-tab-btn"}
-                    onClick={() => setScope("peer")}
+                    className={scope === "rust_go" ? "eco-tab-btn is-active" : "eco-tab-btn"}
+                    onClick={() => setScope("rust_go")}
                 >
-                    Peer Library
+                    Rust & Go
                 </button>
             </div>
         </div>
@@ -102,7 +106,7 @@ export func BenchmarkChart({ compact }) {
                 <div>
                     <h3 className="eco-chart-heading">{suite.title}</h3>
                     <span className="eco-chart-unit">
-                        {(suite.lowerIsBetter ? "Lower is better" : "Higher is better") + " (" + suite.unit + ") on GCP " + BENCH_ENV.machineType + " " + BENCH_ENV.cpuPlatform}
+                        {(suite.lowerIsBetter ? "Lower is better" : "Higher is better") + " (" + suite.unit + ") on " + BENCH_ENV.machineType}
                     </span>
                 </div>
                 <div className="eco-chart-actions">
@@ -112,7 +116,7 @@ export func BenchmarkChart({ compact }) {
                         onClick={() => setShowEnv((v) => !v)}
                     >
                         <i className="ri-cpu-line" aria-hidden="true" />
-                        <span>{showEnv ? "Hide Hardware" : "n2-standard-8"}</span>
+                        <span>{showEnv ? "Hide Hardware" : BENCH_ENV.machineType}</span>
                     </button>
                     <a
                         href={BENCH_META.sourceUrl}
@@ -150,10 +154,9 @@ export func BenchmarkChart({ compact }) {
             {suite.note && <p className="eco-chart-note">{suite.note}</p>}
 
             {showEnv && <div className="eco-env-box">
-                <div>Machine: GCP {BENCH_ENV.machineType} ({BENCH_ENV.cpuPlatform}, {BENCH_ENV.vcpus} vCPU, {BENCH_ENV.memoryGb} GB RAM)</div>
+                <div>Machine: {BENCH_ENV.machineType} ({BENCH_ENV.cpuPlatform}, {BENCH_ENV.vcpus} vCPU, {BENCH_ENV.memoryGb} GB RAM)</div>
                 <div>CPU: {BENCH_ENV.cpu} | OS: {BENCH_ENV.os}</div>
                 <div>Method: {BENCH_ENV.methodology}</div>
-                <div>Compilers: {BENCH_ENV.compilers.up}, {BENCH_ENV.compilers.cpp}, {BENCH_ENV.compilers.rust}, {BENCH_ENV.compilers.go}, {BENCH_ENV.compilers.java}</div>
             </div>}
         </div>
     </div>

@@ -1,9 +1,13 @@
-# up.image: Unified entry point for 2D vector and raster graphics, filters, and PNG, BMP, PPM, TGA, QOI, and SVG codecs
+# up.image: Unified entry point for 2D vector and raster graphics, geometry/UV/3D camera warps,
+# rich typography/glyphs, spatial filters, multi-core parallel & asyncio pipelines, and 7 image codecs
 
 import color
 import image
+import geometry
 import canvas
+import text
 import filter
+import parallel
 import codec_png
 import codec_formats
 

@@ -8,14 +8,25 @@ func fmtVal(v) {
     return v.toFixed(1)
 }
 
+const FEATURE_PARITY = [
+    { area: "Typography & Glyphs", up: "Stroke, underline, strikethrough, gradient, mask, kerning, outlines", im: "Full (FreeType)", pil: "Basic + stroke", rust: "External crate", go: "External pkg" },
+    { area: "Free-Form / UV / 3D Camera", up: "Homography quadWarp, meshWarp, UV remap, Camera3D", im: "Perspective / Distort", pil: "Affine / Quad", rust: "External crate", go: "Rotate / Crop" },
+    { area: "Color Curves & Replacement", up: "Monotone spline curves, levels, replaceColor, hueRange, 10 spaces", im: "Curves / -opaque / -level", pil: "Point LUT / HSL", rust: "Hue / Contrast", go: "Gamma / Saturation" },
+    { area: "Blend Modes", up: "23 modes (Photoshop + 10 Porter-Duff, sRGB & linear)", im: "30+ Compose ops", pil: "ImageChops subset", rust: "SourceOver", go: "Normal alpha" },
+    { area: "Vector & Bezier Primitives", up: "SDF shapes, stars, arcs, Quad/Cubic Bezier, Catmull-Rom, Path2D, SVG", im: "MVG / SVG", pil: "ImageDraw basics", rust: "External crate", go: "External pkg" },
+    { area: "Blur, Pixelate & Vision FX", up: "Gaussian, Box, Motion, Radial, Pixelate, Bilateral, Canny, CLAHE", im: "Full suite", pil: "Gaussian / Box / Kernel", rust: "Gaussian / Unsharp", go: "Blur / Sharpen" },
+    { area: "Parallel & Asyncio Accel", up: "SWAR 64-bit, upflow multi-core strips, asyncio batch I/O, OpenCL probe", im: "OpenMP / OpenCL", pil: "Single-thread C", rust: "Single-thread", go: "Goroutine strips" },
+    { area: "Zero External C Deps", up: "Yes (pure up + embedded LLVM 18)", im: "No (C/libpng/zlib)", pil: "No (C/zlib/jpeg)", rust: "Yes (pure Rust)", go: "Yes (pure Go)" }
+]
+
 export func BenchmarksPage() {
     return <div className="eco-page-wrap">
         <div className="eco-section-head">
             <div>
-                <p className="eco-eyebrow">GCP {BENCH_ENV.machineType}</p>
+                <p className="eco-eyebrow">{BENCH_ENV.machineType}</p>
                 <h1 className="eco-h2">{BENCH_META.headline}</h1>
                 <p className="eco-sub">
-                    Every workload runs on an isolated ephemeral GCP {BENCH_ENV.machineType} ({BENCH_ENV.cpuPlatform}, {BENCH_ENV.vcpus} vCPU, {BENCH_ENV.memoryGb} GB RAM) with OS page caches dropped and verified checksums across all languages and peer libraries.
+                    Head-to-head real image library benchmarks comparing up.image (-O3 SWAR + parallel) directly against Pillow, ImageMagick (MagickWand C API), Rust image 0.25, and Go disintegration/imaging on identical pixel workloads.
                 </p>
             </div>
             <a
@@ -32,7 +43,7 @@ export func BenchmarksPage() {
         <BenchmarkChart />
 
         <div style={{ marginTop: 40 }}>
-            <h2 className="eco-h2" style={{ fontSize: 20, marginBottom: 14 }}>All Measured Workloads</h2>
+            <h2 className="eco-h2" style={{ fontSize: 20, marginBottom: 14 }}>All Measured Library Workloads</h2>
             <div className="eco-table-wrap">
                 <table className="eco-table">
                     <thead>
@@ -40,8 +51,8 @@ export func BenchmarksPage() {
                             <th>Workload</th>
                             <th>Direction</th>
                             <th style={{ textAlign: "right" }}>{BENCH_META.package} (-O3)</th>
-                            <th style={{ textAlign: "right" }}>Fastest Peer</th>
-                            <th>Peer Name</th>
+                            <th style={{ textAlign: "right" }}>Fastest Peer Library</th>
+                            <th>Peer Library</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -70,15 +81,43 @@ export func BenchmarksPage() {
         </div>
 
         <div style={{ marginTop: 40 }}>
-            <h2 className="eco-h2" style={{ fontSize: 20, marginBottom: 14 }}>Reproduce on n2-standard-8</h2>
+            <h2 className="eco-h2" style={{ fontSize: 20, marginBottom: 14 }}>Feature Parity vs. Industry Image Libraries</h2>
+            <div className="eco-table-wrap">
+                <table className="eco-table">
+                    <thead>
+                        <tr>
+                            <th>Capability</th>
+                            <th>up.image</th>
+                            <th>ImageMagick</th>
+                            <th>Pillow</th>
+                            <th>Rust image</th>
+                            <th>Go imaging</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {FEATURE_PARITY.map((row) => <tr key={row.area}>
+                            <td><strong>{row.area}</strong></td>
+                            <td>{row.up}</td>
+                            <td>{row.im}</td>
+                            <td>{row.pil}</td>
+                            <td>{row.rust}</td>
+                            <td>{row.go}</td>
+                        </tr>)}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div style={{ marginTop: 40 }}>
+            <h2 className="eco-h2" style={{ fontSize: 20, marginBottom: 14 }}>Reproduce Library Benchmarks</h2>
             <CodeBlock
                 title="reproduce.sh"
                 lang="bash"
-                code={`# Run locally on your machine
-node benchmarks/compare/run_compare.mjs
+                code={`# Run locally against installed Pillow, ImageMagick, Rust image, and Go imaging
+node benchmarks/libraries/run_library_benchmarks.mjs --write
 
-# Or run the isolated GCP n2-standard-8 workflow
-gh workflow run bench-n2-gcp.yml -R KennethanCeyer/up --ref main -f ref=main -f suite=ecosystem`}
+# Or dispatch the GitHub Actions library benchmark workflow
+gh workflow run benchmark-libraries.yml -R KennethanCeyer/up.image`}
             />
         </div>
     </div>

@@ -334,3 +334,519 @@ test "up.image: SWAR fast paths, packed buffer interop, and codec edge cases" {
     assertEq(decMix.getPixel(0, 0).r, 10)
     assertEq(decMix.getPixel(0, 1).r, 15)
 }
+
+test "up.image: extended color spaces, Porter-Duff, Photoshop blends, and Color receivers" {
+    c = "#38bdf8".toColor()
+    assertEq(c.r, 56)
+    assertEq(c.g, 189)
+    assertEq(c.b, 248)
+
+    # Lab, deltaE, YCbCr, CMYK round-trips
+    lab = c.toLab()
+    cLab = fromLab(lab[0], lab[1], lab[2], 255)
+    assertTrue(abs(cLab.r - c.r) <= 2)
+    assertTrue(abs(cLab.g - c.g) <= 2)
+    assertTrue(c.deltaE(rgb(255, 40, 40)) > 20.0)
+    assertTrue(fromLab(2.0, 0.0, 0.0).r <= 10)
+    _ = rgb(0, 0, 0).toLab()
+
+    ycc = c.toYCbCr()
+    cYcc = fromYCbCr(ycc[0], ycc[1], ycc[2], 255)
+    assertTrue(abs(cYcc.r - c.r) <= 2)
+    assertTrue(abs(cYcc.b - c.b) <= 2)
+
+    cmyk = c.toCmyk()
+    cCmyk = fromCmyk(cmyk[0], cmyk[1], cmyk[2], cmyk[3], 255)
+    assertTrue(abs(cCmyk.r - c.r) <= 2)
+    _ = rgb(0, 0, 0).toCmyk()
+
+    # Premultiply / unpremultiply + Color manipulation receivers
+    semi = rgba(200, 100, 50, 128)
+    pm = semi.premultiply()
+    assertTrue(pm.r < 120)
+    unp = pm.unpremultiply()
+    assertTrue(abs(unp.r - 200) <= 3)
+    assertEq(rgba(10, 20, 30, 0).unpremultiply().a, 0)
+    assertEq(rgb(10, 20, 30).premultiply().r, 10)
+
+    assertTrue(c.lighten(0.15).luminance() >= c.luminance())
+    assertTrue(c.darken(0.15).luminance() <= c.luminance())
+    _ = c.saturate(0.1)
+    _ = c.desaturate(0.2)
+    _ = c.rotateHue(120.0)
+    assertEq(rgb(10, 20, 30).invertColor().r, 245)
+    _ = c.mixLinear(rgb(255, 80, 40), 0.5)
+    _ = c.blend(semi, BlendMode.Overlay)
+    _ = c.blendLinear(semi, BlendMode.Screen)
+    _ = blendPixelLinear(rgb(100, 100, 100), rgba(0, 0, 0, 0), BlendMode.Normal)
+
+    # All Photoshop & Porter-Duff modes
+    dst = rgba(120, 160, 200, 200)
+    src = rgba(200, 80, 40, 150)
+    modes = [
+        BlendMode.ColorDodge, BlendMode.ColorBurn, BlendMode.HardLight,
+        BlendMode.SoftLight, BlendMode.Exclusion, BlendMode.SourceOver,
+        BlendMode.SourceIn, BlendMode.SourceOut, BlendMode.SourceAtop,
+        BlendMode.DestOver, BlendMode.DestIn, BlendMode.DestOut,
+        BlendMode.DestAtop, BlendMode.Xor, BlendMode.Clear
+    ]
+    for m in modes {
+        _ = blendPixel(dst, src, m)
+    }
+    # Edge cases in ColorDodge/ColorBurn/SoftLight/HardLight
+    _ = blendPixel(rgb(255, 0, 128), rgba(255, 0, 200, 255), BlendMode.ColorDodge)
+    _ = blendPixel(rgb(255, 0, 128), rgba(0, 255, 50, 255), BlendMode.ColorBurn)
+    _ = blendPixel(rgb(40, 200, 128), rgba(200, 40, 200, 255), BlendMode.HardLight)
+    _ = blendPixel(rgb(40, 200, 128), rgba(200, 40, 200, 255), BlendMode.SoftLight)
+    _ = blendPixel(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0), BlendMode.SourceOver)
+    assertTrue(isPorterDuffMode(BlendMode.Xor))
+    assertFalse(isPorterDuffMode(BlendMode.Multiply))
+}
+
+test "up.image: Sharp-style fit/resize/thumbnail, EXIF, warps, UV, and Camera3D" {
+    base = genCheckerboard(24, 16, 4, rgb(255, 255, 255), rgb(30, 60, 140))
+
+    # Border coordinates
+    assertEq(borderCoord(2, 10, BorderMode.Clamp), 2)
+    assertEq(borderCoord(-1, 10, BorderMode.Clamp), 0)
+    assertEq(borderCoord(15, 10, BorderMode.Clamp), 9)
+    assertEq(borderCoord(-1, 10, BorderMode.Constant), -1)
+    assertEq(borderCoord(-1, 10, BorderMode.Wrap), 9)
+    assertEq(borderCoord(12, 10, BorderMode.Wrap), 2)
+    assertEq(borderCoord(-2, 10, BorderMode.Reflect), 1)
+    assertEq(borderCoord(11, 10, BorderMode.Reflect), 8)
+    assertEq(borderCoord(-1, 1, BorderMode.Reflect), 0)
+
+    # Resize / Fit / Thumbnail / Scale / Linear
+    assertEq(base.resize(12, 8, filter = ResampleFilter.Nearest).width, 12)
+    assertEq(base.resize(12, 8, filter = ResampleFilter.Bilinear).width, 12)
+    assertEq(base.resize(12, 8, filter = ResampleFilter.Bicubic).width, 12)
+    assertEq(base.resize(12, 8, filter = ResampleFilter.Lanczos).width, 12)
+    linRes = base.resize(12, 8, linear = true)
+    assertEq(linRes.width, 12)
+    _ = imgNew(4, 4, rgba(0, 0, 0, 0)).resizeLinear(2, 2)
+
+    assertEq(base.fit(12, 12, mode = FitMode.Cover, filter = ResampleFilter.Bilinear).width, 12)
+    assertEq(base.fit(12, 12, mode = FitMode.Contain, bg = rgb(0, 0, 0), filter = ResampleFilter.Bilinear).height, 12)
+    assertEq(base.fit(12, 12, mode = FitMode.Fill, filter = ResampleFilter.Bilinear).width, 12)
+    assertEq(base.fit(12, 12, mode = FitMode.Inside, filter = ResampleFilter.Bilinear).width, 12)
+    assertEq(base.fit(12, 12, mode = FitMode.Outside, filter = ResampleFilter.Bilinear).height, 12)
+    assertEq(base.thumbnail(12, 12, filter = ResampleFilter.Bilinear).width, 12)
+    assertEq(base.thumbnail(64, 64).width, 24)
+    assertEq(base.scale(0.5, 0.5).width, 12)
+
+    # EXIF auto-orient 1..8
+    for o in range(1, 9) {
+        ex = base.clone()
+        ex.exifOrientation = o
+        upImg = ex.exifAutoOrient()
+        assertEq(upImg.exifOrientation, 1)
+    }
+
+    # Rotate expand, affine, shear, perspective, quadWarp, freeTransform, meshWarp, barrelDistort
+    re = base.rotateExpand(35.0, rgb(0, 0, 0))
+    assertTrue(re.width > 24 && re.height > 16)
+    af = base.affineTransform([1.0, 0.1, 1.0, -0.05, 1.0, 1.0], border = BorderMode.Reflect)
+    assertEq(af.width, 24)
+    sh = base.shear(0.2, 0.1)
+    assertEq(sh.width, 24)
+    pw = base.perspectiveWarp([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.002, 0.001, 1.0])
+    assertEq(pw.width, 24)
+
+    ft = base.freeTransform([2.0, 1.0, 21.0, 2.0, 23.0, 15.0, 0.0, 14.0])
+    assertEq(ft.width, 24)
+    dx = [0.0, 0.0, 0.0, 0.0, 2.5, 0.0, 0.0, 0.0, 0.0]
+    dy = [0.0, 0.0, 0.0, 0.0, -2.0, 0.0, 0.0, 0.0, 0.0]
+    mw = base.meshWarp(2, 2, dx, dy)
+    assertEq(mw.width, 24)
+    bd = base.barrelDistort(0.2, 0.05)
+    assertEq(bd.width, 24)
+
+    # UV sampling (Clamp, Repeat, Mirror) and remapUv
+    assertTrue(wrapUvCoord(-0.2, WrapMode.Clamp) == 0.0)
+    assertTrue(wrapUvCoord(1.25, WrapMode.Repeat) > 0.2)
+    assertTrue(wrapUvCoord(-0.25, WrapMode.Repeat) > 0.7)
+    assertTrue(wrapUvCoord(1.25, WrapMode.Mirror) > 0.7)
+    assertTrue(wrapUvCoord(-0.25, WrapMode.Mirror) > 0.2)
+    _ = base.sampleUv(0.5, 0.5, WrapMode.Clamp)
+    _ = base.sampleUv(1.5, -0.5, WrapMode.Repeat)
+    _ = base.sampleUv(1.3, 0.3, WrapMode.Mirror)
+    uv = imgNew(12, 12, rgba(128, 128, 0, 255))
+    uv.setPixel(0, 0, rgba(0, 0, 0, 0))
+    rm = base.remapUv(uv, WrapMode.Repeat)
+    assertEq(rm.width, 12)
+    assertEq(rm.getPixel(0, 0).a, 0)
+
+    # 3D Camera projection
+    cam = camera3d(45.0, 22.0, -14.0, 6.0, 2.2)
+    proj = base.projectCamera(cam, outW = 24, outH = 16, bg = rgb(10, 10, 14))
+    assertEq(proj.width, 24)
+    pt = projectPoint3D(0.4, -0.3, 0.1, cam, 24, 16)
+    assertEq(len(pt), 3)
+    assertTrue(pt[2] > 0.0)
+}
+
+test "up.image: opacity, color replacement, curves, levels, channels, masks, and FloatTensor" {
+    base = genPlasma(16, 16, 3.0)
+
+    # Channels, premultiply/unpremultiply, masks, trim/autoCrop
+    planes = base.splitChannels()
+    assertEq(len(planes), 4)
+    rebuilt = mergeChannels(planes[0], planes[1], planes[2], planes[3])
+    assertEq(rebuilt.getPixel(4, 4).r, base.getPixel(4, 4).r)
+
+    semiImg = imgNew(8, 8, rgba(200, 100, 50, 128))
+    semiImg.setPixel(0, 0, rgba(0, 0, 0, 0))
+    semiImg.setPixel(1, 0, rgba(255, 255, 255, 255))
+    pmImg = semiImg.premultiplyAlpha()
+    assertTrue(pmImg.getPixel(2, 2).r < 120)
+    upImg = pmImg.unpremultiplyAlpha()
+    assertTrue(abs(upImg.getPixel(2, 2).r - 200) <= 3)
+
+    mask = imgNew(8, 8, rgb(128, 128, 128))
+    masked = base.applyMask(mask)
+    assertTrue(masked.getPixel(2, 2).a < 140)
+    assertEq(masked.getPixel(12, 12).a, 0)
+    co1 = base.compositeOver(semiImg, 2, 2, BlendMode.Screen, 1.0)
+    co2 = base.compositeOver(semiImg, 2, 2, BlendMode.Overlay, 0.5)
+    assertEq(co1.width, 16)
+    assertEq(co2.width, 16)
+    cm = base.compositeWithMask(base, mask)
+    assertEq(cm.width, 16)
+
+    framed = imgNew(16, 16, rgb(0, 0, 0))
+    framed.setPixel(4, 5, rgb(255, 255, 255))
+    framed.setPixel(9, 10, rgb(255, 255, 255))
+    trimmed = framed.trim(2)
+    assertEq(trimmed.width, 6)
+    assertEq(trimmed.height, 6)
+    assertEq(framed.autoCrop(2).width, 6)
+    assertEq(imgNew(6, 6, rgb(0, 0, 0)).boundingBox()[2], 6)
+
+    # Color space conversion, linear/sRGB, exposure, LUT, color matrix, sepia, vignette, chromaKey
+    for sp in [ColorSpace.Rgba, ColorSpace.Rgb, ColorSpace.Gray, ColorSpace.GrayA, ColorSpace.LinearRgb, ColorSpace.Hsv, ColorSpace.Hsl, ColorSpace.Lab, ColorSpace.YCbCr, ColorSpace.Cmyk] {
+        cs = base.convertColorSpace(sp)
+        assertEq(cs.width, 16)
+    }
+    _ = base.toLinearRgbImage().toSrgbImage()
+    assertTrue(imgNew(4, 4, rgb(100, 100, 100)).adjustExposure(0.5).getPixel(0, 0).r > 100)
+    sep = base.sepia(0.8)
+    assertEq(sep.width, 16)
+    vig = imgNew(16, 16, rgb(200, 200, 200)).vignette(0.6, 0.4)
+    assertTrue(vig.getPixel(8, 8).r > vig.getPixel(0, 0).r)
+
+    gs = imgNew(8, 8, rgb(0, 255, 0))
+    gs.setPixel(4, 4, rgb(255, 40, 40))
+    gs.setPixel(5, 4, rgb(10, 215, 10))
+    ck = gs.chromaKey(rgb(0, 255, 0), 30.0, 30.0)
+    assertEq(ck.getPixel(0, 0).a, 0)
+    assertEq(ck.getPixel(4, 4).a, 255)
+
+    # Opacity, fadeAlpha, replaceColor, replaceHueRange, adjustHsl, curves, levels
+    assertEq(imgNew(4, 4, rgb(255, 100, 50)).setOpacity(0.5).getPixel(0, 0).a, 128)
+    assertEq(imgNew(4, 4, rgb(255, 100, 50)).withAlpha(180).getPixel(0, 0).a, 180)
+    fh = imgNew(12, 4, rgb(255, 255, 255)).fadeAlpha(1.0, 0.0, true)
+    fv = imgNew(4, 12, rgb(255, 255, 255)).fadeAlpha(0.0, 1.0, false)
+    assertTrue(fh.getPixel(0, 0).a > fh.getPixel(11, 0).a)
+    assertTrue(fv.getPixel(0, 11).a > fv.getPixel(0, 0).a)
+
+    rcImg = imgNew(6, 6, rgb(240, 30, 30))
+    rcImg.setPixel(1, 0, rgb(215, 40, 40))
+    rcImg.setPixel(2, 0, rgb(20, 200, 40))
+    rc1 = rcImg.replaceColor(rgb(240, 30, 30), rgb(30, 140, 255), 20.0, 30.0, false)
+    rc2 = rcImg.replaceColor(rgb(240, 30, 30), rgb(30, 140, 255), 20.0, 30.0, true)
+    assertTrue(rc1.getPixel(0, 0).b > 200)
+    assertEq(rc1.getPixel(2, 0).g, 200)
+    assertTrue(rc2.getPixel(0, 0).b > 100)
+
+    rhr = rcImg.replaceHueRange(330.0, 30.0, 200.0, 1.0, 0.0)
+    assertTrue(rhr.getPixel(0, 0).b > rhr.getPixel(0, 0).r)
+    _ = rcImg.replaceHueRange(90.0, 150.0, 60.0, 1.1, 0.05)
+    hslAdj = rcImg.adjustHsl(120.0, 0.05, 0.05)
+    assertTrue(hslAdj.getPixel(0, 0).g > hslAdj.getPixel(0, 0).r)
+
+    sCurve = [0.0, 0.0, 192.0, 220.0, 64.0, 40.0, 128.0, 128.0, 255.0, 255.0]
+    lut = buildCurveLut(sCurve)
+    assertEq(len(lut), 256)
+    assertTrue(lut[192] >= 210)
+    _ = buildCurveLut([0.0, 100.0, 100.0, 100.0, 200.0, 200.0, 255.0, 150.0])
+    _ = buildCurveLut([50.0, 20.0, 100.0, 240.0, 150.0, 245.0, 200.0, 250.0])
+    crv = base.adjustCurves(sCurve, [0.0, 10.0, 255.0, 255.0])
+    assertEq(crv.width, 16)
+    lvl = base.adjustLevels(15, 240, 1.2, 5, 250)
+    assertEq(lvl.width, 16)
+
+    # Frozen + FloatTensor / List<float> interop (1, 3, 4 channels)
+    snap = base.frozen()
+    assertEq(snap.width, 16)
+    t = base.toNdArray(true)
+    assertEq(t.shape[0], 16)
+    assertEq(t.shape[2], 4)
+    rt = t.toImage(true)
+    assertEq(rt.getPixel(3, 3).r, base.getPixel(3, 3).r)
+    _ = [0.5, 0.5, 0.5, 0.5].toImage(2, 2, channels = 1, normalized = true)
+    _ = [100.0, 150.0, 200.0, 50.0, 60.0, 70.0].toImage(2, 1, channels = 3, normalized = false)
+}
+
+test "up.image: Path2D, Canvas transforms, shapes, splines, and SVG rasterizer" {
+    cv = Canvas(64, 64, rgb(12, 14, 20))
+    cv.save()
+    cv.translate(10.0, 10.0)
+    cv.rotate(0.2)
+    cv.scale(1.1, 1.1)
+    _ = cv.transformX(4.0, 4.0)
+    _ = cv.transformY(4.0, 4.0)
+    cv.restore()
+    cv.resetTransform()
+
+    cv.setLineCap(LineCap.Round)
+    cv.setLineJoin(LineJoin.Round)
+    cv.setLineDash([4.0, 2.0])
+    _ = cv.strokePath(rgb(255, 220, 80), 2.0, (p: Path2D) => {
+        _ = p.moveTo(4.0, 4.0).lineTo(28.0, 4.0).quadTo(36.0, 16.0, 28.0, 28.0, 8).cubicTo(20.0, 34.0, 12.0, 20.0, 4.0, 28.0, 8).close()
+    })
+    cv.setLineCap(LineCap.Square)
+    cv.setLineJoin(LineJoin.Bevel)
+    cv.setLineDash([])
+    _ = cv.fillPath(rgba(56, 189, 248, 200), (p: Path2D) => {
+        _ = p.roundedRect(8.0, 8.0, 20.0, 14.0, 4.0)
+    })
+    _ = cv.clipPath((p: Path2D) => {
+        _ = p.arc(32.0, 32.0, 16.0, 0.0, 6.2831853, 12).close()
+    })
+    cv.fillRect(0, 0, 64, 64, rgba(255, 100, 100, 64))
+    cv.resetClip()
+
+    # New drawing primitives
+    cv.strokeEllipse(32.0, 32.0, 16.0, 10.0, rgb(255, 255, 255), 1.5)
+    cv.fillTriangle(8.0, 56.0, 20.0, 40.0, 32.0, 56.0, rgb(80, 220, 140))
+    cv.strokeTriangle(8.0, 56.0, 20.0, 40.0, 32.0, 56.0, rgb(255, 255, 255), 1.2)
+    cv.fillRegularPolygon(48.0, 48.0, 10.0, 6, 0.0, rgb(244, 114, 182))
+    cv.fillStar(48.0, 18.0, 11.0, 5.0, 5, -1.57, rgb(250, 204, 21))
+    cv.drawArc(32.0, 32.0, 22.0, 0.0, 3.14, rgb(160, 220, 255), 1.5, 16)
+    cv.drawPolyline([4.0, 16.0, 28.0], [60.0, 54.0, 60.0], rgb(200, 200, 255), 1.2)
+    cv.drawSpline([4.0, 18.0, 36.0, 58.0], [10.0, 24.0, 12.0, 28.0], rgb(120, 255, 200), 1.5, 8)
+    cv.drawSpline([4.0, 20.0], [30.0, 30.0], rgb(255, 255, 255), 1.0, 4)
+
+    assertEq(cv.measureTextHeight(2), 14)
+    tb = cv.measureTextBox("HI", 2)
+    assertTrue(tb[0] > 0 && tb[1] == 14)
+
+    # canvasFromImage + Image.draw + rasterizeSvg
+    drawn = cv.img.draw((c2: Canvas) => {
+        c2.fillCircle(8.0, 8.0, 4.0, rgb(255, 255, 255))
+    })
+    assertEq(drawn.width, 64)
+    svg = "<svg width=\"48\" height=\"48\"><rect x=\"0\" y=\"0\" width=\"48\" height=\"48\" rx=\"4\" fill=\"#111827\" stroke=\"#ffffff\" stroke-width=\"1\"/><circle cx=\"24\" cy=\"24\" r=\"10\" fill=\"#38bdf8\" stroke=\"#fff\"/><ellipse cx=\"12\" cy=\"12\" rx=\"4\" ry=\"3\" fill=\"rgb(255, 100, 50)\"/><line x1=\"2\" y1=\"44\" x2=\"44\" y2=\"44\" stroke=\"red\" stroke-width=\"1.5\"/><polygon points=\"24,4 30,14 18,14\" fill=\"green\" stroke=\"blue\"/><polyline points=\"4,38 14,34 24,38\" stroke=\"yellow\"/><path d=\"M 6 24 L 16 24 H 20 V 28 Q 24 34 30 28 C 34 22 38 34 42 28 Z\" fill=\"#22c55e\" stroke=\"#ffffff\"/><text x=\"4\" y=\"14\" font-size=\"7\" fill=\"white\">UP</text></svg>"
+    rast = rasterizeSvg(svg)
+    assertEq(rast.width, 48)
+    assertEq(rast.height, 48)
+    _ = svgParseColor("none", 1.0)
+    _ = svgParseColor("black", 0.5)
+    _ = svgParseColor("cyan", 1.0)
+    _ = svgParseColor("orange", 1.0)
+    _ = svgParseColor("gray", 1.0)
+}
+
+test "up.image: rich typography, glyphs, kerning, strokes, underline, strikethrough, gradient & masked text" {
+    # Glyph metrics, extended punctuation, kerning, glyph bitmap & outline extraction
+    for code in [65, 86, 79, 95, 44, 63, 40, 41, 91, 93, 37, 35, 61, 42, 38, 60, 62, 59, 39, 34, 64, 124, 32] {
+        g = glyphForChar(code)
+        assertTrue(g.advance >= 4)
+    }
+    assertEq(glyphKerning(65, 86), -1)
+    assertEq(glyphKerning(86, 65), -1)
+    assertEq(glyphKerning(84, 79), -1)
+    assertEq(glyphKerning(76, 84), -1)
+    assertEq(glyphKerning(70, 65), -1)
+    assertEq(glyphKerning(80, 65), -1)
+    assertEq(glyphKerning(65, 66), 0)
+
+    gb = glyphBitmap(65, scale = 2, color = rgb(255, 255, 255), strokeWidth = 1.5, strokeColor = rgb(255, 60, 60))
+    assertTrue(gb.width > 10 && gb.height > 14)
+    pts = glyphOutlinePoints(79, scale = 2.0)
+    assertTrue(len(pts) >= 8)
+
+    # Word wrap & measurement
+    st = textStyle(2, rgb(255, 255, 255))
+        .withStroke(1.5, rgb(239, 68, 68))
+        .withUnderline(true, 2, 2)
+        .withStrikethrough(true, 2)
+        .withGradient(rgb(56, 189, 248), rgb(244, 114, 182), true)
+        .withShadow(2, 2, rgba(0, 0, 0, 160))
+    lines = layoutTextLines("AVATAR TO UP IMAGE TEST", st, 70)
+    assertTrue(len(lines) >= 2)
+    box = measureStyledText("AV\nTO", st)
+    assertTrue(box[0] > 0 && box[1] > 14)
+
+    cv = Canvas(120, 60, rgb(12, 14, 20))
+    st.align = TextAlign.Center
+    _ = cv.drawStyledText("AV\nUP", 8, 8, st)
+    st.align = TextAlign.Right
+    st.gradientHorizontal = false
+    _ = cv.drawStyledText("OK", 8, 36, st)
+    _ = cv.drawTextGradient("GRAD", 50, 8, 2, rgb(255, 200, 40), rgb(255, 80, 120), true)
+
+    # Text mask & masked texture text
+    tm = renderTextMask(80, 32, "UP", 8, 8, textStyle(2))
+    assertEq(tm.width, 80)
+    tex = genPlasma(80, 32, 3.0)
+    stenciled = tex.maskWithText("UP", 8, 8, textStyle(2))
+    assertEq(stenciled.getPixel(0, 0).a, 0)
+    _ = cv.drawMaskedText("HI", 50, 32, tex, textStyle(2).withStroke(1.0, rgb(255, 255, 255)))
+    assertEq(cv.img.width, 120)
+}
+
+test "up.image: extended filters, morphology, CLAHE, connected components, pixelate, motion/radial blur" {
+    base = genPlasma(24, 24, 3.0)
+    chk = genCheckerboard(24, 24, 6, rgb(15, 15, 15), rgb(240, 240, 240))
+
+    # 2D convolution, Scharr, Prewitt, fluent Image filter methods
+    _ = base.convolve2d([0.0, -1.0, 0.0, -1.0, 5.0, -1.0, 0.0, -1.0, 0.0], 3, 3, 1.0, 0.0, BorderMode.Constant)
+    _ = base.sobel()
+    _ = base.scharr()
+    _ = base.prewitt()
+    _ = base.laplacian()
+    _ = chk.canny(25.0, 75.0)
+    _ = base.gaussianBlur(1.2)
+    _ = base.boxBlur(1)
+    _ = base.medianFilter(1)
+    _ = base.bilateralFilter(1, 2.0, 30.0)
+    _ = base.sharpen(0.5)
+    _ = base.unsharpMask(1.0, 0.5)
+    _ = base.emboss()
+    _ = base.histogramEqualize()
+    _ = base.dither(2)
+
+    # Morphology with Rect, Ellipse, Cross
+    for shape in [StructElem.Rect, StructElem.Ellipse, StructElem.Cross] {
+        _ = chk.erode(1, shape)
+        _ = chk.dilate(1, shape)
+    }
+    _ = chk.morphOpen(1, StructElem.Rect)
+    _ = chk.morphClose(1, StructElem.Ellipse)
+    _ = chk.morphGradient(1, StructElem.Cross)
+
+    # CLAHE, adaptive threshold, connected components
+    cl = base.clahe(2, 2.5)
+    assertEq(cl.width, 24)
+    at = chk.adaptiveThreshold(5, 3.0)
+    assertEq(at.width, 24)
+    labels = chk.connectedComponents(128)
+    cc = countConnectedComponents(labels)
+    assertTrue(cc >= 4)
+    boxes = componentBoundingBoxes(labels, 24, 24)
+    assertEq(len(boxes), cc)
+
+    # Pixelate, pixelateRegion, motionBlur, radialBlur, posterize, solarize
+    px = base.pixelate(4)
+    assertEq(px.getPixel(0, 0).r, px.getPixel(3, 3).r)
+    assertEq(base.pixelate(1).width, 24)
+    pr = base.pixelateRegion(4, 4, 12, 12, 4)
+    assertEq(pr.getPixel(0, 0).r, base.getPixel(0, 0).r)
+    assertEq(pr.getPixel(4, 4).r, pr.getPixel(7, 7).r)
+    mb = chk.motionBlur(5, 30.0)
+    assertEq(mb.width, 24)
+    assertEq(chk.motionBlur(1, 0.0).width, 24)
+    rb = chk.radialBlur(12.0, 12.0, 0.1, 6)
+    assertEq(rb.width, 24)
+    ps = base.posterize(4)
+    assertEq(ps.width, 24)
+    sol = imgNew(4, 4, rgb(200, 100, 50)).solarize(128)
+    assertEq(sol.getPixel(0, 0).r, 55)
+    assertEq(sol.getPixel(0, 0).g, 100)
+}
+
+test "up.image: multi-core parallel SWAR engine, accelerator probe, and asyncio batch I/O" {
+    info = detectAccelerator()
+    assertEq(info.swarWidthBits, 64)
+    assertTrue(info.defaultWorkers >= 1)
+
+    img = genPlasma(24, 24, 3.0)
+    ov = imgNew(24, 24, rgba(255, 160, 40, 140))
+
+    # Parallel Gaussian (rad=5 fast path + general path, 1/2/4 workers)
+    assertEq(img.gaussianBlurParallel(0.0, 4).width, 24)
+    g1 = img.gaussianBlurParallel(2.0, 1)
+    g2 = img.gaussianBlurParallel(2.0, 2)
+    g4 = img.gaussianBlurParallel(2.0, 4)
+    assertEq(g1.getPixel(12, 12).r, g4.getPixel(12, 12).r)
+    assertEq(g2.getPixel(12, 12).r, g4.getPixel(12, 12).r)
+    _ = img.gaussianBlurParallel(1.0, 1)
+    _ = img.gaussianBlurParallel(1.0, 2)
+    _ = img.gaussianBlurParallel(1.0, 4)
+
+    # Parallel box blur (1/2/4 workers)
+    assertEq(img.boxBlurParallel(0, 4).width, 24)
+    _ = img.boxBlurParallel(2, 1)
+    _ = img.boxBlurParallel(2, 2)
+    bp = img.boxBlurParallel(2, 4)
+    assertEq(bp.width, 24)
+
+    # Parallel bilinear resize (1/2/4 workers)
+    _ = img.resizeBilinearParallel(16, 16, 1)
+    _ = img.resizeBilinearParallel(16, 16, 2)
+    rp = img.resizeBilinearParallel(16, 16, 4)
+    assertEq(rp.width, 16)
+
+    # Parallel Sobel (1/2/4 workers)
+    _ = img.sobelParallel(1)
+    _ = img.sobelParallel(2)
+    sp = img.sobelParallel(4)
+    assertEq(sp.width, 24)
+
+    # Parallel composite across blend modes & worker counts
+    _ = img.compositeParallel(ov, BlendMode.Normal, 1.0, 1)
+    _ = img.compositeParallel(ov, BlendMode.Normal, 1.0, 2)
+    _ = img.compositeParallel(ov, BlendMode.Normal, 0.5, 4)
+    for m in [BlendMode.Multiply, BlendMode.Screen, BlendMode.Overlay, BlendMode.Darken, BlendMode.Lighten, BlendMode.Add, BlendMode.Difference] {
+        _ = img.compositeParallel(ov, m, 0.8, 4)
+    }
+    ovEdge = imgNew(24, 24, rgba(0, 0, 0, 0))
+    ovEdge.setPixel(1, 0, rgba(255, 255, 255, 255))
+    _ = img.compositeParallel(ovEdge, BlendMode.Normal, 1.0, 4)
+
+    # Parallel grayscale, LUT, pixelate (1/2/4 workers)
+    _ = img.toGrayscaleParallel(1)
+    _ = img.toGrayscaleParallel(2)
+    gp = img.toGrayscaleParallel(4)
+    assertEq(gp.getPixel(5, 5).r, gp.getPixel(5, 5).g)
+
+    lut = listFill(256, 0)
+    for i in range(256) { lut[i] = 255 - i }
+    _ = img.applyLutParallel(lut, lut, lut, 1)
+    _ = img.applyLutParallel(lut, lut, lut, 2)
+    lp = img.applyLutParallel(lut, lut, lut, 4)
+    assertEq(lp.getPixel(0, 0).r, 255 - img.getPixel(0, 0).r)
+
+    assertEq(img.pixelateParallel(1, 4).width, 24)
+    _ = img.pixelateParallel(4, 1)
+    _ = img.pixelateParallel(4, 2)
+    pxp = img.pixelateParallel(4, 4)
+    assertEq(pxp.getPixel(0, 0).r, pxp.getPixel(3, 3).r)
+
+    # Asyncio concurrent save/read & batch pipeline
+    pid = str(os.pid())
+    td = file.tempDir()
+    p0 = td + "/up_img_ap0_" + pid + ".ppm"
+    p1 = td + "/up_img_ap1_" + pid + ".ppm"
+    p2 = td + "/up_img_ap2_" + pid + ".ppm"
+    p3 = td + "/up_img_ap3_" + pid + ".ppm"
+    p4 = td + "/up_img_ap4_" + pid + ".ppm"
+    p5 = td + "/up_img_ap5_" + pid + ".ppm"
+    p6 = td + "/up_img_ap6_" + pid + ".ppm"
+    small = imgNew(4, 4, rgb(40, 120, 200))
+    cnts = asyncSaveImagesPpm([p0, p1, p2, p3, p4, p5, p6], [small, small, small, small, small, small, small])
+    assertEq(len(cnts), 7)
+    assertTrue(cnts[0] > 10)
+    rawStr = asyncReadFile(p0, 1024)
+    assertTrue(len(rawStr) > 10)
+    for fp in [p0, p1, p2, p3, p4, p5, p6] { file.remove(fp) }
+
+    batch = [img, small]
+    for op in ["gaussian", "box", "grayscale", "sobel", "pixelate", "invert", "noop"] {
+        res = asyncBatchProcess(batch, op, 2.0, 2)
+        assertEq(len(res), 2)
+    }
+}
+

@@ -26,11 +26,14 @@ Compile image processing pipelines with `-O3` (`up run -O3` or `up build -O3`) s
 
 | Module | Core Types & Functions | Responsibility |
 | --- | --- | --- |
-| `color.up` | `Color`, `rgb`, `rgba`, `hexColor`, `fromHsl`, `fromHsv`, `blendPixel` | Clamped 8-bit RGBA channels, color-space conversion, and 8 Porter-Duff / Photoshop blend modes |
-| `image.up` | `Image`, `imgNew`, `crop`, `pad`, `rotate`, `resizeBilinear`, `resizeLanczos` | Contiguous packed RGBA32 storage, geometric transforms, histogram/Otsu thresholding, compositing |
-| `canvas.up` | `Canvas`, `fillCircle`, `fillRoundedRect`, `drawCubicBezier`, `drawText` | Clipped 2D drawing surface with analytic SDF anti-aliasing and 5x7 bitmap typography |
-| `filter.up` | `gaussianBlur`, `unsharpMask`, `sobelEdges`, `cannyEdges`, `convolve3x3`, `ditherFloydSteinberg` | Separable blurs, edge detectors, bilateral/median denoising, morphology, and error-diffusion dithering |
-| `codec.up` | `savePng`/`loadPng`, `saveQoi`/`loadQoi`, `saveBmp`/`loadBmp`, `saveTga`/`loadTga`, `savePpm`, `SvgDoc` | Pure-`up` binary encoders and decoders with zero external C libraries |
+| `color.up` | `Color`, `ColorSpace`, `BlendMode`, `fromHsl`, `fromLab`, `fromCmyk`, `blendPixel` | 10 color spaces, premultiplied alpha, and 23 Photoshop & Porter-Duff blend modes |
+| `image.up` | `Image`, `imgNew`, `crop`, `pad`, `rotate`, `resizeBilinear`, `resizeLanczos` | Contiguous packed RGBA32 storage, resampling, histograms, and compositing |
+| `geometry.up` | `FitMode`, `Camera3D`, `fit`, `rotateExpand`, `freeTransform`, `meshWarp`, `remapUv`, `projectCamera`, `adjustCurves`, `replaceColor` | Sharp-style sizing, EXIF auto-orient, homography/mesh warps, UV mapping, 3D camera projection, opacity, color replacement, spline tone curves, levels, and FloatTensor interop |
+| `canvas.up` | `Canvas`, `Path2D`, `fillStar`, `drawCubicBezier`, `drawSpline`, `rasterizeSvg` | Clipped 2D vector surface with analytic SDF anti-aliasing, transform stack, clipping, and SVG rasterizer |
+| `text.up` | `TextStyle`, `GlyphMetrics`, `drawStyledText`, `drawMaskedText`, `glyphBitmap`, `glyphOutlinePoints` | Rich typography with strokes, underline, strikethrough, linear gradient fill, text masking, kerning, and glyph outline contours |
+| `filter.up` | `gaussianBlur`, `pixelate`, `motionBlur`, `radialBlur`, `cannyEdges`, `clahe`, `morphOpen`, `connectedComponents` | Separable blurs, mosaic pixelation, motion/radial blur, edge detectors, morphology, CLAHE, and dithering |
+| `parallel.up` | `detectAccelerator`, `gaussianBlurParallel`, `boxBlurParallel`, `resizeBilinearParallel`, `compositeParallel`, `asyncSaveImagesPpm` | Multi-core `upflow` SWAR raw-pointer workers, OpenCL/Vulkan probe, and non-blocking `asyncio` batch pipelines |
+| `codec_png.up` / `codec_formats.up` | `savePng`/`loadPng`, `saveQoi`/`loadQoi`, `saveBmp`/`loadBmp`, `saveTga`/`loadTga`, `savePpm`/`Pgm`, `SvgDoc` | Pure-`up` binary encoders and decoders with zero external C libraries |
 
 ## Pixel Buffers and Geometric Transforms
 
@@ -127,4 +130,55 @@ For custom spatial filters (sharpen, emboss, edge enhance), pass a 9-element row
 | **PPM / PGM** | `ppmEncode`, `pgmEncode`, `savePpm`/`Pgm` | Raw Netpbm P6 RGB / P5 grayscale | Minimal headless golden-image tests |
 | **SVG** | `SvgDoc` | Structured XML vector primitives | Resolution-independent diagrams, charts, and icons |
 
-See [docs/REFERENCE.md](./REFERENCE.md) for the complete API reference across all 7 modules.
+## Typography, Strokes, Gradients, Masking, and Glyphs
+
+`text.up` adds rich typographic styling on top of `Canvas`: anti-aliased strokes, underline, strikethrough, drop shadows, linear gradient text fills, texture-masked stencil text, pair kerning, word wrapping, and glyph contour extraction:
+
+```up
+import up.image
+
+func main() {
+    cv = Canvas(240, 80, rgb(12, 14, 18))
+    st = textStyle(3, rgb(255, 255, 255))
+        .withGradient(rgb(56, 189, 248), rgb(244, 114, 182), true)
+        .withStroke(1.5, rgb(15, 23, 42))
+        .withUnderline(true, 2, 3)
+    _ = cv.drawStyledText("UP.IMAGE", 16, 18, st)
+    pts = glyphOutlinePoints(65, 2.0)
+    print("glyph_outline_points:", len(pts))
+}
+```
+
+## Free-Form Warps, UV Remapping, and 3D Camera Projection
+
+Use `freeTransform`, `quadWarp`, `meshWarp`, `remapUv`, and `Camera3D` (`projectCamera`) for Photoshop/ImageMagick-grade geometric distortion and 3D card projection:
+
+```up
+import up.image
+
+func main() {
+    card = genCheckerboard(64, 48, 8, rgb(255, 255, 255), rgb(40, 120, 220))
+    quad = card.freeTransform([4.0, 2.0, 58.0, 6.0, 62.0, 46.0, 2.0, 42.0])
+    cam = camera3d(45.0, 24.0, -12.0, 4.0, 2.2)
+    proj = card.projectCamera(cam)
+    print("quad:", quad.width, "proj:", proj.width)
+}
+```
+
+## Multi-Core Parallel SWAR Engine & Asyncio Pipelines
+
+`parallel.up` dispatches row strips across parallel `upflow` worker threads over scope-owned `CMem` buffers (`0`-byte leak verified) and supports non-blocking `asyncio` concurrent batch I/O:
+
+```up
+import up.image
+
+func main() {
+    info = detectAccelerator()
+    src = genPlasma(128, 96, 3.0)
+    blurred = src.gaussianBlurParallel(2.0, 4)
+    mosaic = src.pixelateParallel(8, 4)
+    print("swar_bits:", info.swarWidthBits, "blurred:", blurred.width, "mosaic:", mosaic.width)
+}
+```
+
+See [docs/REFERENCE.md](./REFERENCE.md) for the complete API reference across all 10 modules.

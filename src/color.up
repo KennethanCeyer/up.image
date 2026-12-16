@@ -1,8 +1,9 @@
-# up.image: Color spaces (RGBA, HSL, HSV), hex parsing, and Porter-Duff / compositing blend modes
+# up.image: Color spaces (RGBA, RGB, Gray, GrayA, HSL, HSV, Lab, YCbCr, CMYK, LinearRGB),
+# premultiplied alpha, Porter-Duff & Photoshop blend modes, and idiomatic Color receivers.
 
 import math
 
-## Compositing blend modes used by blendChannel, blendPixel, and Image.composite.
+## Compositing and Porter-Duff blend modes used by blendChannel, blendPixel, and Image.composite.
 enum BlendMode {
     Normal
     Multiply
@@ -12,6 +13,35 @@ enum BlendMode {
     Lighten
     Difference
     Add
+    ColorDodge
+    ColorBurn
+    HardLight
+    SoftLight
+    Exclusion
+    SourceOver
+    SourceIn
+    SourceOut
+    SourceAtop
+    DestOver
+    DestIn
+    DestOut
+    DestAtop
+    Xor
+    Clear
+}
+
+## Logical color space identifiers for color conversion and image pipelines.
+enum ColorSpace {
+    Rgba
+    Rgb
+    Gray
+    GrayA
+    Hsv
+    Hsl
+    Lab
+    YCbCr
+    Cmyk
+    LinearRgb
 }
 
 ## Clamp an integer channel value to the unsigned byte range [0, 255].
@@ -204,7 +234,7 @@ func linearToSrgb(c: float) -> float {
 ## @example     c = fromLinearRgb(0.5, 0.25, 0.1, 255)
 ## @example     print(c.toHex())
 ## @example }
-func fromLinearRgb(r: float, g: float, b: float, a: int) -> Color {
+func fromLinearRgb(r: float, g: float, b: float, a: int = 255) -> Color {
     return Color(
         int(round(linearToSrgb(r) * 255.0)),
         int(round(linearToSrgb(g) * 255.0)),
@@ -242,7 +272,7 @@ func rgb(r: int, g: int, b: int) -> Color {
     return Color(r, g, b, 255)
 }
 
-## Parse a hexadecimal color string (#RRGGBB or #RRGGBBAA, with or without leading '#').
+## Parse a hexadecimal color string (#RGB, #RRGGBB, or #RRGGBBAA, with or without leading '#').
 ## @param s Hex string to parse.
 ## @return Parsed Color value. Throws Error on invalid length.
 ## @example import up.image
@@ -253,6 +283,12 @@ func rgb(r: int, g: int, b: int) -> Color {
 func hexColor(s: str) -> Color {
     t = s.trim()
     if t.startsWith("#") { t = t.slice(1, len(t)) }
+    if len(t) == 3 {
+        r = hexDigitVal(t.byteAt(0)) * 17
+        g = hexDigitVal(t.byteAt(1)) * 17
+        b = hexDigitVal(t.byteAt(2)) * 17
+        return Color(r, g, b, 255)
+    }
     if len(t) == 6 {
         r = hexDigitVal(t.byteAt(0)) * 16 + hexDigitVal(t.byteAt(1))
         g = hexDigitVal(t.byteAt(2)) * 16 + hexDigitVal(t.byteAt(3))
@@ -266,7 +302,7 @@ func hexColor(s: str) -> Color {
         a = hexDigitVal(t.byteAt(6)) * 16 + hexDigitVal(t.byteAt(7))
         return Color(r, g, b, a)
     }
-    throw Error("hexColor expects #RRGGBB or #RRGGBBAA")
+    throw Error("hexColor expects #RGB, #RRGGBB, or #RRGGBBAA")
 }
 
 ## Convert a single HSL hue component into an RGB channel value in [0.0, 1.0].
@@ -305,7 +341,7 @@ func fmodPos(x: float, m: float) -> float {
 ## @example     c = fromHsl(210.0, 0.8, 0.5, 255)
 ## @example     print(c.toHex())
 ## @example }
-func fromHsl(hDeg: float, s: float, l: float, a: int) -> Color {
+func fromHsl(hDeg: float, s: float, l: float, a: int = 255) -> Color {
     hn = fmodPos(hDeg, 360.0) / 360.0
     if s <= 1e-9 {
         v = int(round(clamp01(l) * 255.0))
@@ -331,7 +367,7 @@ func fromHsl(hDeg: float, s: float, l: float, a: int) -> Color {
 ## @example     c = fromHsv(120.0, 0.6, 0.9, 255)
 ## @example     print(c.toHex())
 ## @example }
-func fromHsv(hDeg: float, s: float, v: float, a: int) -> Color {
+func fromHsv(hDeg: float, s: float, v: float, a: int = 255) -> Color {
     h = fmodPos(hDeg, 360.0)
     c = v * s
     hp = h / 60.0
@@ -347,7 +383,92 @@ func fromHsv(hDeg: float, s: float, v: float, a: int) -> Color {
     return Color(int(round((rf + m) * 255.0)), int(round((gf + m) * 255.0)), int(round((bf + m) * 255.0)), a)
 }
 
-## Evaluate a single normalized color channel blend equation for a given BlendMode.
+## Forward CIELAB cube-root transfer helper (CIE 1976 D65).
+## @param t Normalized XYZ ratio.
+## @return Transformed Lab scalar.
+func labForwardF(t: float) -> float {
+    if t > 0.008856451679 {
+        return pow(t, 1.0 / 3.0)
+    }
+    return 7.787037037 * t + 16.0 / 116.0
+}
+
+## Inverse CIELAB transfer helper (CIE 1976 D65).
+## @param t Transformed Lab scalar.
+## @return Normalized XYZ ratio.
+func labInverseF(t: float) -> float {
+    if t > 0.2068965517 {
+        return t * t * t
+    }
+    return (t - 16.0 / 116.0) / 7.787037037
+}
+
+## Construct an RGBA8 sRGB Color from CIELAB (D65) [L*, a*, b*] components.
+## @param l Lightness L* in [0.0, 100.0].
+## @param a Green-red opponent axis a*.
+## @param b Blue-yellow opponent axis b*.
+## @param alpha Alpha channel in [0, 255].
+## @return Converted sRGB Color.
+## @example import up.image
+## @example func main() {
+## @example     c = fromLab(53.24, 80.09, 67.20)
+## @example     print(c.toHex())
+## @example }
+func fromLab(l: float, a: float, b: float, alpha: int = 255) -> Color {
+    fy = (l + 16.0) / 116.0
+    fx = fy + a / 500.0
+    fz = fy - b / 200.0
+    # D65 reference white: Xn=0.95047, Yn=1.00000, Zn=1.08883
+    x = 0.95047 * labInverseF(fx)
+    y = 1.00000 * labInverseF(fy)
+    z = 1.08883 * labInverseF(fz)
+    lr = 3.2404542 * x - 1.5371385 * y - 0.4985314 * z
+    lg = -0.9692660 * x + 1.8760108 * y + 0.0415560 * z
+    lb = 0.0556434 * x - 0.2040259 * y + 1.0572252 * z
+    return fromLinearRgb(lr, lg, lb, alpha)
+}
+
+## Construct an RGBA8 sRGB Color from ITU-R BT.601 YCbCr channels (Y in [0, 255], Cb/Cr in [0, 255]).
+## @param y Luminance channel in [0.0, 255.0].
+## @param cb Blue-difference chroma centered at 128.0.
+## @param cr Red-difference chroma centered at 128.0.
+## @param alpha Alpha channel in [0, 255].
+## @return Converted sRGB Color.
+## @example import up.image
+## @example func main() {
+## @example     c = fromYCbCr(128.0, 128.0, 128.0)
+## @example     print(c.r, c.g, c.b)
+## @example }
+func fromYCbCr(y: float, cb: float, cr: float, alpha: int = 255) -> Color {
+    cbS = cb - 128.0
+    crS = cr - 128.0
+    r = y + 1.402 * crS
+    g = y - 0.344136 * cbS - 0.714136 * crS
+    b = y + 1.772 * cbS
+    return Color(int(round(r)), int(round(g)), int(round(b)), alpha)
+}
+
+## Construct an RGBA8 sRGB Color from normalized CMYK components in [0.0, 1.0].
+## @param c Cyan component in [0.0, 1.0].
+## @param m Magenta component in [0.0, 1.0].
+## @param y Yellow component in [0.0, 1.0].
+## @param k Key (black) component in [0.0, 1.0].
+## @param alpha Alpha channel in [0, 255].
+## @return Converted sRGB Color.
+## @example import up.image
+## @example func main() {
+## @example     c = fromCmyk(0.0, 0.5, 1.0, 0.0)
+## @example     print(c.toHex())
+## @example }
+func fromCmyk(c: float, m: float, y: float, k: float, alpha: int = 255) -> Color {
+    invK = 1.0 - clamp01(k)
+    r = 255.0 * (1.0 - clamp01(c)) * invK
+    g = 255.0 * (1.0 - clamp01(m)) * invK
+    b = 255.0 * (1.0 - clamp01(y)) * invK
+    return Color(int(round(r)), int(round(g)), int(round(b)), alpha)
+}
+
+## Evaluate a single normalized Photoshop color channel blend equation for a given BlendMode.
 ## @param d Destination channel value in [0.0, 1.0].
 ## @param s Source channel value in [0.0, 1.0].
 ## @param mode BlendMode enum value.
@@ -363,10 +484,76 @@ func blendChannel(d: float, s: float, mode: int) -> float {
     if mode == BlendMode.Lighten { return max(d, s) }
     if mode == BlendMode.Difference { return abs(d - s) }
     if mode == BlendMode.Add { return clamp01(d + s) }
+    if mode == BlendMode.ColorDodge {
+        if s >= 0.9999 { return 1.0 }
+        return clamp01(d / (1.0 - s))
+    }
+    if mode == BlendMode.ColorBurn {
+        if s <= 0.0001 { return 0.0 }
+        return clamp01(1.0 - (1.0 - d) / s)
+    }
+    if mode == BlendMode.HardLight {
+        if s < 0.5 { return 2.0 * d * s }
+        return 1.0 - 2.0 * (1.0 - d) * (1.0 - s)
+    }
+    if mode == BlendMode.SoftLight {
+        if s <= 0.5 {
+            return clamp01(d - (1.0 - 2.0 * s) * d * (1.0 - d))
+        }
+        gVal = sqrt(d)
+        if d <= 0.25 {
+            gVal = ((16.0 * d - 12.0) * d + 4.0) * d
+        }
+        return clamp01(d + (2.0 * s - 1.0) * (gVal - d))
+    }
+    if mode == BlendMode.Exclusion {
+        return clamp01(d + s - 2.0 * d * s)
+    }
     return s
 }
 
-## Composite a source color over a destination color using Porter-Duff source-over alpha and the chosen BlendMode.
+## Return true if a BlendMode value is one of the Porter-Duff alpha compositing operators.
+## @param mode BlendMode enum value.
+## @return True when mode is Clear, Xor, SourceIn/Out/Atop, or DestOver/In/Out/Atop.
+func isPorterDuffMode(mode: int) -> bool {
+    return mode >= BlendMode.SourceOver && mode <= BlendMode.Clear
+}
+
+## Composite two colors using an exact Porter-Duff alpha compositing operator.
+## @param dst Destination (backdrop) Color.
+## @param src Source (foreground) Color.
+## @param mode Porter-Duff BlendMode (SourceOver, SourceIn, SourceOut, SourceAtop, DestOver, DestIn, DestOut, DestAtop, Xor, Clear).
+## @return Composited RGBA8 Color.
+## @example import up.image
+## @example func main() {
+## @example     c = porterDuffBlend(rgba(200, 50, 50, 200), rgba(50, 100, 240, 180), BlendMode.Xor)
+## @example     print(c.toHex())
+## @example }
+func porterDuffBlend(dst: Color, src: Color, mode: int) -> Color {
+    if mode == BlendMode.Clear { return Color(0, 0, 0, 0) }
+    sa = float(src.a) / 255.0
+    da = float(dst.a) / 255.0
+    fs = 1.0
+    fd = 1.0 - sa
+    if mode == BlendMode.SourceIn { fs = da; fd = 0.0 }
+    else if mode == BlendMode.SourceOut { fs = 1.0 - da; fd = 0.0 }
+    else if mode == BlendMode.SourceAtop { fs = da; fd = 1.0 - sa }
+    else if mode == BlendMode.DestOver { fs = 1.0 - da; fd = 1.0 }
+    else if mode == BlendMode.DestIn { fs = 0.0; fd = sa }
+    else if mode == BlendMode.DestOut { fs = 0.0; fd = 1.0 - sa }
+    else if mode == BlendMode.DestAtop { fs = 1.0 - da; fd = sa }
+    else if mode == BlendMode.Xor { fs = 1.0 - da; fd = 1.0 - sa }
+    outA = clamp01(sa * fs + da * fd)
+    if outA <= 1e-9 { return Color(0, 0, 0, 0) }
+    ws = sa * fs
+    wd = da * fd
+    r = ((float(src.r) / 255.0) * ws + (float(dst.r) / 255.0) * wd) / outA
+    g = ((float(src.g) / 255.0) * ws + (float(dst.g) / 255.0) * wd) / outA
+    b = ((float(src.b) / 255.0) * ws + (float(dst.b) / 255.0) * wd) / outA
+    return Color(int(round(clamp01(r) * 255.0)), int(round(clamp01(g) * 255.0)), int(round(clamp01(b) * 255.0)), int(round(outA * 255.0)))
+}
+
+## Composite a source color over a destination color using Porter-Duff or Photoshop BlendMode.
 ## @param dst Destination (backdrop) Color.
 ## @param src Source (foreground) Color.
 ## @param mode BlendMode enum value.
@@ -377,8 +564,11 @@ func blendChannel(d: float, s: float, mode: int) -> float {
 ## @example     print(out.toHex())
 ## @example }
 func blendPixel(dst: Color, src: Color, mode: int) -> Color {
+    if isPorterDuffMode(mode) && mode != BlendMode.SourceOver {
+        return porterDuffBlend(dst, src, mode)
+    }
     if src.a <= 0 { return dst }
-    if src.a >= 255 && mode == BlendMode.Normal { return src }
+    if src.a >= 255 && (mode == BlendMode.Normal || mode == BlendMode.SourceOver) { return src }
     sa = float(src.a) / 255.0
     da = float(dst.a) / 255.0
     outA = sa + da * (1.0 - sa)
@@ -392,6 +582,34 @@ func blendPixel(dst: Color, src: Color, mode: int) -> Color {
     return Color(int(round(orF * 255.0)), int(round(ogF * 255.0)), int(round(obF * 255.0)), int(round(outA * 255.0)))
 }
 
+## Composite a source color over a destination color in gamma-correct linear-light RGB space.
+## @param dst Destination (backdrop) sRGB Color.
+## @param src Source (foreground) sRGB Color.
+## @param mode BlendMode enum value.
+## @return Gamma-correct composited sRGB Color.
+## @example import up.image
+## @example func main() {
+## @example     out = blendPixelLinear(rgb(255, 0, 0), rgba(0, 255, 0, 128), BlendMode.Normal)
+## @example     print(out.toHex())
+## @example }
+func blendPixelLinear(dst: Color, src: Color, mode: int = BlendMode.Normal) -> Color {
+    if src.a <= 0 { return dst }
+    sa = float(src.a) / 255.0
+    da = float(dst.a) / 255.0
+    outA = sa + da * (1.0 - sa)
+    if outA <= 1e-9 { return Color(0, 0, 0, 0) }
+    dr = srgbToLinear(float(dst.r) / 255.0)
+    dg = srgbToLinear(float(dst.g) / 255.0)
+    db = srgbToLinear(float(dst.b) / 255.0)
+    sr = blendChannel(dr, srgbToLinear(float(src.r) / 255.0), mode)
+    sg = blendChannel(dg, srgbToLinear(float(src.g) / 255.0), mode)
+    sb = blendChannel(db, srgbToLinear(float(src.b) / 255.0), mode)
+    orL = (sr * sa + dr * da * (1.0 - sa)) / outA
+    ogL = (sg * sa + dg * da * (1.0 - sa)) / outA
+    obL = (sb * sa + db * da * (1.0 - sa)) / outA
+    return fromLinearRgb(orL, ogL, obL, int(round(outA * 255.0)))
+}
+
 ## Composite a foreground color over a backdrop color using standard Porter-Duff source-over alpha blending.
 ## @param dst Backdrop Color.
 ## @param src Foreground Color.
@@ -403,4 +621,235 @@ func blendPixel(dst: Color, src: Color, mode: int) -> Color {
 ## @example }
 func sourceOver(dst: Color, src: Color) -> Color {
     return blendPixel(dst, src, BlendMode.Normal)
+}
+
+# === Idiomatic Type Receiver Extensions on Color and str ===
+
+## Convert this sRGB Color to CIELAB (D65) [L*, a*, b*] values.
+## @return 3 element list [L*, a*, b*] where L* is in [0, 100].
+## @example import up.image
+## @example func main() {
+## @example     lab = rgb(255, 0, 0).toLab()
+## @example     print(int(lab[0]))
+## @example }
+func Color.toLab() -> List<float> {
+    lr = srgbToLinear(float(this.r) / 255.0)
+    lg = srgbToLinear(float(this.g) / 255.0)
+    lb = srgbToLinear(float(this.b) / 255.0)
+    x = (0.4124564 * lr + 0.3575761 * lg + 0.1804375 * lb) / 0.95047
+    y = (0.2126729 * lr + 0.7151522 * lg + 0.0721750 * lb) / 1.00000
+    z = (0.0193339 * lr + 0.1191920 * lg + 0.9503041 * lb) / 1.08883
+    fx = labForwardF(x)
+    fy = labForwardF(y)
+    fz = labForwardF(z)
+    lStar = 116.0 * fy - 16.0
+    aStar = 500.0 * (fx - fy)
+    bStar = 200.0 * (fy - fz)
+    return [lStar, aStar, bStar]
+}
+
+## Compute the CIE76 perceptual color difference (Delta-E) between this Color and another Color in CIELAB space.
+## @param other Comparison Color.
+## @return Non-negative Delta-E distance where < 1.0 is virtually indistinguishable.
+## @example import up.image
+## @example func main() {
+## @example     d = rgb(255, 0, 0).deltaE(rgb(250, 10, 10))
+## @example     print(d > 0.0)
+## @example }
+func Color.deltaE(other: Color) -> float {
+    a = this.toLab()
+    b = other.toLab()
+    dl = a[0] - b[0]
+    da = a[1] - b[1]
+    db = a[2] - b[2]
+    return sqrt(dl * dl + da * da + db * db)
+}
+
+## Convert this sRGB Color to ITU-R BT.601 YCbCr [Y, Cb, Cr] in [0.0, 255.0].
+## @return 3 element list [Y, Cb, Cr].
+## @example import up.image
+## @example func main() {
+## @example     ycc = rgb(120, 180, 240).toYCbCr()
+## @example     print(int(ycc[0]))
+## @example }
+func Color.toYCbCr() -> List<float> {
+    rf = float(this.r)
+    gf = float(this.g)
+    bf = float(this.b)
+    y = 0.299 * rf + 0.587 * gf + 0.114 * bf
+    cb = 128.0 - 0.168736 * rf - 0.331264 * gf + 0.5 * bf
+    cr = 128.0 + 0.5 * rf - 0.418688 * gf - 0.081312 * bf
+    return [y, cb, cr]
+}
+
+## Convert this sRGB Color to normalized CMYK [C, M, Y, K] in [0.0, 1.0].
+## @return 4 element list [C, M, Y, K].
+## @example import up.image
+## @example func main() {
+## @example     cmyk = rgb(255, 128, 0).toCmyk()
+## @example     print(len(cmyk))
+## @example }
+func Color.toCmyk() -> List<float> {
+    rf = float(this.r) / 255.0
+    gf = float(this.g) / 255.0
+    bf = float(this.b) / 255.0
+    k = 1.0 - max(rf, max(gf, bf))
+    if k >= 0.999999 { return [0.0, 0.0, 0.0, 1.0] }
+    inv = 1.0 - k
+    return [(1.0 - rf - k) / inv, (1.0 - gf - k) / inv, (1.0 - bf - k) / inv, k]
+}
+
+## Return the premultiplied-alpha representation of this RGBA8 Color.
+## @return Premultiplied RGBA8 Color.
+## @example import up.image
+## @example func main() {
+## @example     pm = rgba(200, 100, 50, 128).premultiply()
+## @example     print(pm.r)
+## @example }
+func Color.premultiply() -> Color {
+    if this.a >= 255 { return this }
+    if this.a <= 0 { return Color(0, 0, 0, 0) }
+    return Color((this.r * this.a + 127) / 255, (this.g * this.a + 127) / 255, (this.b * this.a + 127) / 255, this.a)
+}
+
+## Recover straight (unpremultiplied) RGB channels from a premultiplied RGBA8 Color.
+## @return Straight-alpha RGBA8 Color.
+## @example import up.image
+## @example func main() {
+## @example     st = rgba(100, 50, 25, 128).unpremultiply()
+## @example     print(st.r)
+## @example }
+func Color.unpremultiply() -> Color {
+    if this.a >= 255 || this.a <= 0 { return this }
+    return Color((this.r * 255 + this.a / 2) / this.a, (this.g * 255 + this.a / 2) / this.a, (this.b * 255 + this.a / 2) / this.a, this.a)
+}
+
+## Increase HSL lightness by amount (clamped to [0.0, 1.0]).
+## @param amount Lightness delta in [0.0, 1.0] (default 0.15).
+## @return Lightened Color preserving alpha.
+## @example import up.image
+## @example func main() {
+## @example     c = rgb(40, 80, 160).lighten(0.2)
+## @example     print(c.toHex())
+## @example }
+func Color.lighten(amount: float = 0.15) -> Color {
+    hsl = this.toHsl()
+    return fromHsl(hsl[0], hsl[1], clamp01(hsl[2] + amount), this.a)
+}
+
+## Decrease HSL lightness by amount (clamped to [0.0, 1.0]).
+## @param amount Lightness delta in [0.0, 1.0] (default 0.15).
+## @return Darkened Color preserving alpha.
+## @example import up.image
+## @example func main() {
+## @example     c = rgb(120, 180, 240).darken(0.2)
+## @example     print(c.toHex())
+## @example }
+func Color.darken(amount: float = 0.15) -> Color {
+    hsl = this.toHsl()
+    return fromHsl(hsl[0], hsl[1], clamp01(hsl[2] - amount), this.a)
+}
+
+## Increase HSL saturation by amount (clamped to [0.0, 1.0]).
+## @param amount Saturation delta in [0.0, 1.0] (default 0.15).
+## @return More saturated Color preserving alpha.
+## @example import up.image
+## @example func main() {
+## @example     c = rgb(120, 140, 160).saturate(0.25)
+## @example     print(c.toHex())
+## @example }
+func Color.saturate(amount: float = 0.15) -> Color {
+    hsl = this.toHsl()
+    return fromHsl(hsl[0], clamp01(hsl[1] + amount), hsl[2], this.a)
+}
+
+## Decrease HSL saturation by amount (clamped to [0.0, 1.0]).
+## @param amount Saturation delta in [0.0, 1.0] (default 0.15).
+## @return Desaturated Color preserving alpha.
+## @example import up.image
+## @example func main() {
+## @example     c = rgb(240, 60, 60).desaturate(0.3)
+## @example     print(c.toHex())
+## @example }
+func Color.desaturate(amount: float = 0.15) -> Color {
+    hsl = this.toHsl()
+    return fromHsl(hsl[0], clamp01(hsl[1] - amount), hsl[2], this.a)
+}
+
+## Rotate this color's hue angle by the given number of degrees.
+## @param degrees Hue shift in degrees.
+## @return Hue-rotated Color preserving saturation, lightness, and alpha.
+## @example import up.image
+## @example func main() {
+## @example     c = rgb(255, 60, 60).rotateHue(120.0)
+## @example     print(c.toHex())
+## @example }
+func Color.rotateHue(degrees: float) -> Color {
+    hsl = this.toHsl()
+    return fromHsl(hsl[0] + degrees, hsl[1], hsl[2], this.a)
+}
+
+## Return the inverted RGB color (255 - r, 255 - g, 255 - b) preserving alpha.
+## @return Inverted Color.
+## @example import up.image
+## @example func main() {
+## @example     print(rgb(10, 20, 30).invertColor().toHex())
+## @example }
+func Color.invertColor() -> Color {
+    return Color(255 - this.r, 255 - this.g, 255 - this.b, this.a)
+}
+
+## Linearly interpolate between this color and another color in gamma-correct linear-light RGB space.
+## @param other Target Color at t = 1.0.
+## @param t Blend factor in [0.0, 1.0] (default 0.5).
+## @return Gamma-correct interpolated Color.
+## @example import up.image
+## @example func main() {
+## @example     mid = rgb(255, 0, 0).mixLinear(rgb(0, 255, 0), 0.5)
+## @example     print(mid.toHex())
+## @example }
+func Color.mixLinear(other: Color, t: float = 0.5) -> Color {
+    u = clamp01(t)
+    v = 1.0 - u
+    a = this.toLinearRgb()
+    b = other.toLinearRgb()
+    outA = int(round(float(this.a) * v + float(other.a) * u))
+    return fromLinearRgb(a[0] * v + b[0] * u, a[1] * v + b[1] * u, a[2] * v + b[2] * u, outA)
+}
+
+## Composite a foreground Color over this backdrop Color using any BlendMode (Porter-Duff or Photoshop).
+## @param src Foreground Color.
+## @param mode BlendMode enum value (default BlendMode.Normal).
+## @return Composited Color.
+## @example import up.image
+## @example func main() {
+## @example     c = rgb(200, 200, 200).blend(rgba(40, 120, 255, 180), mode = BlendMode.SoftLight)
+## @example     print(c.toHex())
+## @example }
+func Color.blend(src: Color, mode: int = BlendMode.Normal) -> Color {
+    return blendPixel(this, src, mode)
+}
+
+## Composite a foreground Color over this backdrop Color in gamma-correct linear-light RGB space.
+## @param src Foreground Color.
+## @param mode BlendMode enum value (default BlendMode.Normal).
+## @return Linear-composited sRGB Color.
+## @example import up.image
+## @example func main() {
+## @example     c = rgb(255, 80, 40).blendLinear(rgba(40, 160, 255, 128))
+## @example     print(c.toHex())
+## @example }
+func Color.blendLinear(src: Color, mode: int = BlendMode.Normal) -> Color {
+    return blendPixelLinear(this, src, mode)
+}
+
+## Parse this hexadecimal color string into a Color via a receiver extension.
+## @return Parsed Color instance.
+## @example import up.image
+## @example func main() {
+## @example     c = "#38bdf8".toColor()
+## @example     print(c.r, c.g, c.b)
+## @example }
+func str.toColor() -> Color {
+    return hexColor(it)
 }

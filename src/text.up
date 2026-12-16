@@ -1,0 +1,743 @@
+# up.image: Advanced typography, glyph metrics & outline extraction, kerning, strokes,
+# underline, strikethrough, gradient fills, drop shadows, word-wrap, and text masking.
+
+import math
+import Color, BlendMode, rgba, rgb, clampByte, clamp01 from color
+import Image, imgNew, imgFromData, packRgba from image
+import Canvas, glyphBits5x7 from canvas
+
+## Horizontal text alignment options for multi-line layout and styled text rendering.
+enum TextAlign {
+    Left
+    Center
+    Right
+}
+
+## Glyph metric record describing ink bounds, horizontal advance, bearings, and 5x7 bitmap rows.
+## @example import up.image
+## @example func main() {
+## @example     g = glyphForChar(65)
+## @example     print(g.width, g.height, g.advance)
+## @example }
+class GlyphMetrics {
+    code: int
+    width: int
+    height: int
+    advance: int
+    bearingX: int
+    bearingY: int
+    rows: List<int>
+
+    ## Construct a GlyphMetrics descriptor for a single character code.
+    ## @param code ASCII character code.
+    ## @param width Ink bounding width in font units.
+    ## @param height Ink bounding height in font units.
+    ## @param advance Horizontal advance width in font units.
+    ## @param bearingX Left ink bearing offset in font units.
+    ## @param bearingY Top ink bearing offset in font units.
+    ## @param rows 7-row 5-bit bitmap mask list.
+    func init(code: int, width: int, height: int, advance: int, bearingX: int, bearingY: int, rows: List<int>) {
+        this.code = code
+        this.width = width
+        this.height = height
+        this.advance = advance
+        this.bearingX = bearingX
+        this.bearingY = bearingY
+        this.rows = rows
+    }
+}
+
+## Rich typographic styling configuration supporting strokes, underline, strikethrough, gradients, shadows, kerning, and alignment.
+## @example import up.image
+## @example func main() {
+## @example     st = textStyle(3, rgb(255, 255, 255))
+## @example     st.strokeWidth = 2.0
+## @example     st.underline = true
+## @example     print(st.scale, st.underline)
+## @example }
+class TextStyle {
+    scale: int
+    color: Color
+    strokeColor: Color
+    strokeWidth: float
+    underline: bool
+    underlineOffset: int
+    underlineThickness: int
+    strikethrough: bool
+    strikethroughThickness: int
+    letterSpacing: int
+    lineHeight: float
+    useKerning: bool
+    align: int
+    gradientEnabled: bool
+    gradientStart: Color
+    gradientEnd: Color
+    gradientHorizontal: bool
+    shadowColor: Color
+    shadowOffsetX: int
+    shadowOffsetY: int
+
+    ## Initialize a TextStyle with base pixel scale and foreground fill Color.
+    ## @param scale Integer pixel scale factor (>= 1).
+    ## @param color Foreground fill Color.
+    func init(scale: int, color: Color) {
+        this.scale = max(1, scale)
+        this.color = color
+        this.strokeColor = Color(0, 0, 0, 0)
+        this.strokeWidth = 0.0
+        this.underline = false
+        this.underlineOffset = max(1, scale)
+        this.underlineThickness = max(1, scale)
+        this.strikethrough = false
+        this.strikethroughThickness = max(1, scale)
+        this.letterSpacing = 0
+        this.lineHeight = 1.45
+        this.useKerning = true
+        this.align = TextAlign.Left
+        this.gradientEnabled = false
+        this.gradientStart = color
+        this.gradientEnd = color
+        this.gradientHorizontal = true
+        this.shadowColor = Color(0, 0, 0, 0)
+        this.shadowOffsetX = 0
+        this.shadowOffsetY = 0
+    }
+
+    ## Enable an anti-aliased glyph stroke/outline around every character.
+    ## @param width Stroke width in pixels (> 0.0).
+    ## @param c Stroke outline Color.
+    ## @return This TextStyle for fluent chaining.
+    func withStroke(width: float, c: Color) -> TextStyle {
+        this.strokeWidth = max(0.0, width)
+        this.strokeColor = c
+        return this
+    }
+
+    ## Enable or disable underline decoration beneath each line of text.
+    ## @param enabled Turn underline on or off (default true).
+    ## @param thickness Line thickness in pixels (0 uses scale).
+    ## @param offset Gap below glyph baseline in pixels (0 uses scale).
+    ## @return This TextStyle for fluent chaining.
+    func withUnderline(enabled: bool = true, thickness: int = 0, offset: int = 0) -> TextStyle {
+        this.underline = enabled
+        if thickness > 0 { this.underlineThickness = thickness }
+        if offset > 0 { this.underlineOffset = offset }
+        return this
+    }
+
+    ## Enable or disable strikethrough decoration through the vertical midline of text.
+    ## @param enabled Turn strikethrough on or off (default true).
+    ## @param thickness Line thickness in pixels (0 uses scale).
+    ## @return This TextStyle for fluent chaining.
+    func withStrikethrough(enabled: bool = true, thickness: int = 0) -> TextStyle {
+        this.strikethrough = enabled
+        if thickness > 0 { this.strikethroughThickness = thickness }
+        return this
+    }
+
+    ## Enable a smooth linear gradient fill across rendered glyph ink.
+    ## @param c0 Gradient start Color.
+    ## @param c1 Gradient end Color.
+    ## @param horizontal Interpolate left-to-right when true, top-to-bottom when false (default true).
+    ## @return This TextStyle for fluent chaining.
+    func withGradient(c0: Color, c1: Color, horizontal: bool = true) -> TextStyle {
+        this.gradientEnabled = true
+        this.gradientStart = c0
+        this.gradientEnd = c1
+        this.gradientHorizontal = horizontal
+        return this
+    }
+
+    ## Enable a drop shadow behind rendered glyphs.
+    ## @param dx Horizontal shadow offset in pixels.
+    ## @param dy Vertical shadow offset in pixels.
+    ## @param c Shadow Color (with alpha).
+    ## @return This TextStyle for fluent chaining.
+    func withShadow(dx: int, dy: int, c: Color) -> TextStyle {
+        this.shadowOffsetX = dx
+        this.shadowOffsetY = dy
+        this.shadowColor = c
+        return this
+    }
+}
+
+## Construct a TextStyle with default typographic settings.
+## @param scale Integer pixel scale factor (default 2).
+## @param color Foreground fill Color (default white).
+## @return Newly initialized TextStyle.
+## @example import up.image
+## @example func main() {
+## @example     st = textStyle(2, rgb(255, 220, 80)).withStroke(1.5, rgb(20, 20, 20))
+## @example     print(st.scale, st.strokeWidth)
+## @example }
+func textStyle(scale: int = 2, color: Color = Color(255, 255, 255, 255)) -> TextStyle {
+    return TextStyle(scale, color)
+}
+
+## Return extended 5x7 glyph row masks supporting A-Z, 0-9, and rich ASCII punctuation.
+## @param ch ASCII byte code.
+## @return 7-element list of 5-bit row masks.
+func extendedGlyphRows(ch: int) -> List<int> {
+    match ch {
+        95 => return [0, 0, 0, 0, 0, 0, 31]        # _
+        44 => return [0, 0, 0, 0, 12, 4, 8]        # ,
+        63 => return [14, 17, 1, 2, 4, 0, 4]       # ?
+        40 => return [2, 4, 8, 8, 8, 4, 2]         # (
+        41 => return [8, 4, 2, 2, 2, 4, 8]         # )
+        91 => return [14, 8, 8, 8, 8, 8, 14]       # [
+        93 => return [14, 2, 2, 2, 2, 2, 14]       # ]
+        37 => return [25, 25, 2, 4, 8, 19, 19]     # %
+        35 => return [10, 10, 31, 10, 31, 10, 10]  # #
+        61 => return [0, 0, 31, 0, 31, 0, 0]       # =
+        42 => return [0, 21, 14, 31, 14, 21, 0]    # *
+        38 => return [12, 18, 20, 8, 21, 18, 13]   # &
+        60 => return [2, 4, 8, 16, 8, 4, 2]        # <
+        62 => return [8, 4, 2, 1, 2, 4, 8]         # >
+        59 => return [0, 12, 12, 0, 12, 4, 8]      # ;
+        39 => return [4, 4, 8, 0, 0, 0, 0]         # '
+        34 => return [10, 10, 0, 0, 0, 0, 0]       # "
+        64 => return [14, 17, 23, 21, 23, 16, 14]  # @
+        124 => return [4, 4, 4, 4, 4, 4, 4]        # |
+        _ => return glyphBits5x7(ch)
+    }
+}
+
+## Compute full GlyphMetrics (ink bounds, bearings, advance, and bitmap rows) for an ASCII character code.
+## @param code ASCII character code.
+## @return Populated GlyphMetrics instance.
+## @example import up.image
+## @example func main() {
+## @example     g = glyphForChar(73)
+## @example     print(g.width, g.advance)
+## @example }
+func glyphForChar(code: int) -> GlyphMetrics {
+    rows = extendedGlyphRows(code)
+    minC = 5; maxC = -1
+    minR = 7; maxR = -1
+    for r in range(7) {
+        mask = rows[r]
+        if mask != 0 {
+            if r < minR { minR = r }
+            if r > maxR { maxR = r }
+            for c in range(5) {
+                if ((mask >> (4 - c)) & 1) != 0 {
+                    if c < minC { minC = c }
+                    if c > maxC { maxC = c }
+                }
+            }
+        }
+    }
+    if maxC < minC {
+        return GlyphMetrics(code, 0, 0, 4, 0, 0, rows)
+    }
+    inkW = maxC - minC + 1
+    inkH = maxR - minR + 1
+    adv = inkW + 2
+    if adv < 4 { adv = 4 }
+    return GlyphMetrics(code, inkW, inkH, adv, minC, minR, rows)
+}
+
+## Return the horizontal typographic kerning adjustment (in font units) between two adjacent characters.
+## @param leftCode Left ASCII character code.
+## @param rightCode Right ASCII character code.
+## @return Signed kerning delta (e.g. -1 for AV, AW, TA, TO, LT, VA, WA).
+## @example import up.image
+## @example func main() {
+## @example     print(glyphKerning(65, 86), glyphKerning(65, 66))
+## @example }
+func glyphKerning(leftCode: int, rightCode: int) -> int {
+    l = leftCode
+    r = rightCode
+    if l >= 97 && l <= 122 { l -= 32 }
+    if r >= 97 && r <= 122 { r -= 32 }
+    # Classic negative kerning pairs
+    if l == 65 && (r == 86 || r == 87 || r == 84 || r == 89) { return -1 } # AV AW AT AY
+    if (l == 86 || l == 87 || l == 84 || l == 89) && r == 65 { return -1 } # VA WA TA YA
+    if l == 84 && (r == 79 || r == 46 || r == 44) { return -1 }            # TO T. T,
+    if l == 76 && (r == 84 || r == 86 || r == 87 || r == 89) { return -1 } # LT LV LW LY
+    if l == 70 && (r == 65 || r == 46 || r == 44) { return -1 }            # FA F. F,
+    if l == 80 && (r == 65 || r == 46 || r == 44) { return -1 }            # PA P. P,
+    return 0
+}
+
+## Rasterize a single character glyph into a tight RGBA8 Image with optional anti-aliased stroke outline.
+## @param code ASCII character code.
+## @param scale Integer pixel scale factor (default 2).
+## @param color Foreground fill Color (default white).
+## @param strokeWidth Optional outline width in pixels (default 0.0).
+## @param strokeColor Outline Color (default transparent black).
+## @return Rendered glyph Image.
+## @example import up.image
+## @example func main() {
+## @example     gImg = glyphBitmap(65, scale = 3, color = rgb(255, 255, 255), strokeWidth = 1.5, strokeColor = rgb(255, 60, 60))
+## @example     print(gImg.width, gImg.height)
+## @example }
+func glyphBitmap(code: int, scale: int = 2, color: Color = Color(255, 255, 255, 255), strokeWidth: float = 0.0, strokeColor: Color = Color(0, 0, 0, 0)) -> Image {
+    sc = max(1, scale)
+    pad = int(ceil(max(0.0, strokeWidth))) + 1
+    gw = 5 * sc + pad * 2
+    gh = 7 * sc + pad * 2
+    rows = extendedGlyphRows(code)
+    mask = listFill(gw * gh, 0)
+    for r in range(7) {
+        bits = rows[r]
+        for c in range(5) {
+            if ((bits >> (4 - c)) & 1) != 0 {
+                for dy in range(sc) {
+                    py = pad + r * sc + dy
+                    for dx in range(sc) {
+                        px = pad + c * sc + dx
+                        mask[py * gw + px] = 1
+                    }
+                }
+            }
+        }
+    }
+    out = imgNew(gw, gh, Color(0, 0, 0, 0))
+    if strokeWidth > 0.0 && strokeColor.a > 0 {
+        rad = int(ceil(strokeWidth))
+        for y in range(gh) {
+            for x in range(gw) {
+                if mask[y * gw + x] != 0 { continue }
+                bestD2 = 1e9
+                y0 = max(0, y - rad); y1 = min(gh - 1, y + rad)
+                x0 = max(0, x - rad); x1 = min(gw - 1, x + rad)
+                for sy in range(y0, y1 + 1) {
+                    dy = float(sy - y)
+                    for sx in range(x0, x1 + 1) {
+                        if mask[sy * gw + sx] != 0 {
+                            dx = float(sx - x)
+                            d2 = dx * dx + dy * dy
+                            if d2 < bestD2 { bestD2 = d2 }
+                        }
+                    }
+                }
+                if bestD2 < 1e8 {
+                    d = sqrt(bestD2)
+                    cov = clamp01(strokeWidth + 0.5 - d)
+                    if cov > 0.0 {
+                        a = clampByte(int(round(float(strokeColor.a) * cov)))
+                        out.setPixel(x, y, Color(strokeColor.r, strokeColor.g, strokeColor.b, a))
+                    }
+                }
+            }
+        }
+    }
+    for y in range(gh) {
+        for x in range(gw) {
+            if mask[y * gw + x] != 0 {
+                out.setPixel(x, y, color)
+            }
+        }
+    }
+    return out
+}
+
+## Extract vector boundary contour points [x, y] around the ink pixels of a glyph for outline processing or path tracing.
+## @param code ASCII character code.
+## @param scale Coordinate scale multiplier (default 2.0).
+## @return List of 2-element [x, y] contour points along glyph edges.
+## @example import up.image
+## @example func main() {
+## @example     pts = glyphOutlinePoints(79, scale = 2.0)
+## @example     print(len(pts) > 0)
+## @example }
+func glyphOutlinePoints(code: int, scale: float = 2.0) -> List<List<float>> {
+    rows = extendedGlyphRows(code)
+    pts = List<List<float>>()
+    for r in range(7) {
+        for c in range(5) {
+            on = ((rows[r] >> (4 - c)) & 1) != 0
+            if !on { continue }
+            # A pixel is on the contour if any 4-neighbor is off
+            upOn = r > 0 && (((rows[r - 1] >> (4 - c)) & 1) != 0)
+            dnOn = r < 6 && (((rows[r + 1] >> (4 - c)) & 1) != 0)
+            ltOn = c > 0 && (((rows[r] >> (5 - c)) & 1) != 0)
+            rtOn = c < 4 && (((rows[r] >> (3 - c)) & 1) != 0)
+            if !upOn || !dnOn || !ltOn || !rtOn {
+                pts.push([(float(c) + 0.5) * scale, (float(r) + 0.5) * scale])
+            }
+        }
+    }
+    return pts
+}
+
+## Measure the pixel width of a single line of text under the given TextStyle (accounting for kerning and letterSpacing).
+## @param line Single-line text string.
+## @param style TextStyle configuration.
+## @return Width in pixels.
+func measureStyledLineWidth(line: str, style: TextStyle) -> int {
+    n = len(line)
+    if n == 0 { return 0 }
+    sc = max(1, style.scale)
+    x = 0
+    prev = -1
+    for i in range(n) {
+        ch = line.byteAt(i)
+        if style.useKerning && prev >= 0 {
+            x += glyphKerning(prev, ch) * sc
+        }
+        g = glyphForChar(ch)
+        if i < n - 1 {
+            x += g.advance * sc + style.letterSpacing
+        } else {
+            w = max(g.width, g.advance - 1)
+            x += w * sc
+        }
+        prev = ch
+    }
+    return max(0, x)
+}
+
+## Split text into wrapped lines respecting explicit newlines and optional maxWidth pixel wrapping.
+## @param text Input string (may contain '\n').
+## @param style TextStyle configuration.
+## @param maxWidth Maximum line width in pixels (<= 0 disables word wrapping and splits only on '\n').
+## @return List of laid-out text lines.
+## @example import up.image
+## @example func main() {
+## @example     lines = layoutTextLines("HELLO WORLD FROM UP IMAGE", textStyle(2), 90)
+## @example     print(len(lines) >= 2)
+## @example }
+func layoutTextLines(text: str, style: TextStyle, maxWidth: int = 0) -> List<str> {
+    rawLines = text.split("\n")
+    if maxWidth <= 0 { return rawLines }
+    out = List<str>()
+    for rl in rawLines {
+        words = rl.split(" ")
+        cur = ""
+        for w in words {
+            if len(cur) == 0 {
+                cur = w
+            } else {
+                cand = cur + " " + w
+                if measureStyledLineWidth(cand, style) <= maxWidth {
+                    cur = cand
+                } else {
+                    out.push(cur)
+                    cur = w
+                }
+            }
+        }
+        out.push(cur)
+    }
+    return out
+}
+
+## Measure the bounding box [width, height] in pixels of single-line or multi-line text under TextStyle.
+## @param text Input text string.
+## @param style TextStyle configuration.
+## @return 2-element list [width, height] in pixels.
+## @example import up.image
+## @example func main() {
+## @example     box = measureStyledText("UP\nIMAGE", textStyle(2))
+## @example     print(box[0] > 0, box[1] > 14)
+## @example }
+func measureStyledText(text: str, style: TextStyle) -> List<int> {
+    lines = layoutTextLines(text, style, 0)
+    sc = max(1, style.scale)
+    lineStep = max(7 * sc, int(round(float(7 * sc) * style.lineHeight)))
+    maxW = 0
+    for l in lines {
+        w = measureStyledLineWidth(l, style)
+        if w > maxW { maxW = w }
+    }
+    totalH = 0
+    if len(lines) > 0 {
+        totalH = (len(lines) - 1) * lineStep + 7 * sc
+        if style.underline {
+            totalH += style.underlineOffset + style.underlineThickness
+        }
+    }
+    return [maxW, totalH]
+}
+
+## Build an internal binary ink mask covering all glyphs, underline, and strikethrough for styled text rendering.
+## @param w Target mask width.
+## @param h Target mask height.
+## @param text Text string to rasterize.
+## @param x Left anchor coordinate.
+## @param y Top anchor coordinate.
+## @param style TextStyle configuration.
+## @return List<int> of length w * h with 1 on ink pixels and 0 elsewhere.
+func rasterizeTextInkMask(w: int, h: int, text: str, x: int, y: int, style: TextStyle) -> List<int> {
+    mask = listFill(w * h, 0)
+    lines = layoutTextLines(text, style, 0)
+    box = measureStyledText(text, style)
+    blockW = box[0]
+    sc = max(1, style.scale)
+    lineStep = max(7 * sc, int(round(float(7 * sc) * style.lineHeight)))
+
+    for li in range(len(lines)) {
+        line = lines[li]
+        lw = measureStyledLineWidth(line, style)
+        lx = x
+        if style.align == TextAlign.Center { lx = x + (blockW - lw) / 2 }
+        else if style.align == TextAlign.Right { lx = x + (blockW - lw) }
+        ly = y + li * lineStep
+
+        cx = lx
+        prev = -1
+        for i in range(len(line)) {
+            ch = line.byteAt(i)
+            if style.useKerning && prev >= 0 {
+                cx += glyphKerning(prev, ch) * sc
+            }
+            g = glyphForChar(ch)
+            rows = g.rows
+            for r in range(7) {
+                bits = rows[r]
+                for c in range(5) {
+                    if ((bits >> (4 - c)) & 1) != 0 {
+                        gx = cx + (c - g.bearingX) * sc
+                        gy = ly + r * sc
+                        for dy in range(sc) {
+                            py = gy + dy
+                            if py < 0 || py >= h { continue }
+                            rowOff = py * w
+                            for dx in range(sc) {
+                                px = gx + dx
+                                if px >= 0 && px < w { mask[rowOff + px] = 1 }
+                            }
+                        }
+                    }
+                }
+            }
+            cx += g.advance * sc + style.letterSpacing
+            prev = ch
+        }
+
+        if style.underline && lw > 0 {
+            uy0 = ly + 7 * sc + style.underlineOffset
+            uy1 = uy0 + max(1, style.underlineThickness)
+            for py in range(max(0, uy0), min(h, uy1)) {
+                rowOff = py * w
+                for px in range(max(0, lx), min(w, lx + lw)) {
+                    mask[rowOff + px] = 1
+                }
+            }
+        }
+        if style.strikethrough && lw > 0 {
+            sy0 = ly + (7 * sc) / 2 - max(1, style.strikethroughThickness) / 2
+            sy1 = sy0 + max(1, style.strikethroughThickness)
+            for py in range(max(0, sy0), min(h, sy1)) {
+                rowOff = py * w
+                for px in range(max(0, lx), min(w, lx + lw)) {
+                    mask[rowOff + px] = 1
+                }
+            }
+        }
+    }
+    return mask
+}
+
+## Render styled text onto this Canvas with full support for strokes/outlines, underline, strikethrough, linear gradient fill, drop shadow, kerning, and multiline alignment.
+## @param text Text string (supports '\n' for multiple lines).
+## @param x Left X coordinate in pixels.
+## @param y Top Y coordinate in pixels.
+## @param style TextStyle configuration.
+## @return This Canvas for fluent chaining.
+## @example import up.image
+## @example func main() {
+## @example     cv = Canvas(200, 60, rgb(14, 16, 22))
+## @example     st = textStyle(3, rgb(255, 255, 255)).withStroke(1.5, rgb(239, 68, 68)).withUnderline()
+## @example     _ = cv.drawStyledText("UP.IMAGE", 12, 14, st)
+## @example     print(cv.img.width, cv.img.height)
+## @example }
+func Canvas.drawStyledText(text: str, x: int, y: int, style: TextStyle) -> Canvas {
+    w = this.img.width
+    h = this.img.height
+    mask = rasterizeTextInkMask(w, h, text, x, y, style)
+
+    # Compute ink bounding box for tight gradient interpolation and fast stroke scanning
+    minX = w; minY = h; maxX = -1; maxY = -1
+    for py in range(h) {
+        rowOff = py * w
+        for px in range(w) {
+            if mask[rowOff + px] != 0 {
+                if px < minX { minX = px }
+                if px > maxX { maxX = px }
+                if py < minY { minY = py }
+                if py > maxY { maxY = py }
+            }
+        }
+    }
+    if maxX < minX || maxY < minY { return this }
+
+    # 1. Drop shadow pass
+    if style.shadowColor.a > 0 && (style.shadowOffsetX != 0 || style.shadowOffsetY != 0) {
+        sdx = style.shadowOffsetX
+        sdy = style.shadowOffsetY
+        for py in range(minY, maxY + 1) {
+            rowOff = py * w
+            for px in range(minX, maxX + 1) {
+                if mask[rowOff + px] != 0 {
+                    this.plotAA(px + sdx, py + sdy, style.shadowColor, 1.0)
+                }
+            }
+        }
+    }
+
+    # 2. Anti-aliased Euclidean stroke outline pass
+    if style.strokeWidth > 0.0 && style.strokeColor.a > 0 {
+        rad = int(ceil(style.strokeWidth))
+        sx0 = max(0, minX - rad); sx1 = min(w - 1, maxX + rad)
+        sy0 = max(0, minY - rad); sy1 = min(h - 1, maxY + rad)
+        for py in range(sy0, sy1 + 1) {
+            for px in range(sx0, sx1 + 1) {
+                if mask[py * w + px] != 0 { continue }
+                bestD2 = 1e9
+                ny0 = max(0, py - rad); ny1 = min(h - 1, py + rad)
+                nx0 = max(0, px - rad); nx1 = min(w - 1, px + rad)
+                for ny in range(ny0, ny1 + 1) {
+                    dy = float(ny - py)
+                    nRow = ny * w
+                    for nx in range(nx0, nx1 + 1) {
+                        if mask[nRow + nx] != 0 {
+                            dx = float(nx - px)
+                            d2 = dx * dx + dy * dy
+                            if d2 < bestD2 { bestD2 = d2 }
+                        }
+                    }
+                }
+                if bestD2 < 1e8 {
+                    cov = clamp01(style.strokeWidth + 0.5 - sqrt(bestD2))
+                    if cov > 0.0 {
+                        this.plotAA(px, py, style.strokeColor, cov)
+                    }
+                }
+            }
+        }
+    }
+
+    # 3. Foreground solid or linear gradient fill pass
+    spanX = float(max(1, maxX - minX))
+    spanY = float(max(1, maxY - minY))
+    for py in range(minY, maxY + 1) {
+        rowOff = py * w
+        for px in range(minX, maxX + 1) {
+            if mask[rowOff + px] != 0 {
+                fc = style.color
+                if style.gradientEnabled {
+                    t = float(px - minX) / spanX
+                    if !style.gradientHorizontal { t = float(py - minY) / spanY }
+                    fc = style.gradientStart.lerp(style.gradientEnd, t)
+                }
+                this.plotAA(px, py, fc, 1.0)
+            }
+        }
+    }
+    return this
+}
+
+## Convenience helper to render linear-gradient filled text directly onto this Canvas.
+## @param text Text string to draw.
+## @param x Left X coordinate.
+## @param y Top Y coordinate.
+## @param scale Integer pixel scale factor.
+## @param c0 Gradient start Color.
+## @param c1 Gradient end Color.
+## @param horizontal Interpolate horizontally when true, vertically when false (default true).
+## @return This Canvas for fluent chaining.
+## @example import up.image
+## @example func main() {
+## @example     cv = Canvas(160, 48, rgb(12, 12, 16))
+## @example     _ = cv.drawTextGradient("GRADIENT", 12, 14, 2, rgb(56, 189, 248), rgb(244, 114, 182))
+## @example     print(cv.img.width, cv.img.height)
+## @example }
+func Canvas.drawTextGradient(text: str, x: int, y: int, scale: int, c0: Color, c1: Color, horizontal: bool = true) -> Canvas {
+    st = textStyle(scale, c0).withGradient(c0, c1, horizontal = horizontal)
+    return this.drawStyledText(text, x, y, st)
+}
+
+## Render a white-on-black grayscale alpha mask Image of styled text suitable for compositing or stenciling.
+## @param w Mask width in pixels.
+## @param h Mask height in pixels.
+## @param text Text string to render into the mask.
+## @param x Left X coordinate.
+## @param y Top Y coordinate.
+## @param style TextStyle configuration.
+## @return Grayscale alpha-matte Image (255 on ink, 0 elsewhere).
+## @example import up.image
+## @example func main() {
+## @example     m = renderTextMask(120, 40, "MASK", 10, 10, textStyle(2))
+## @example     print(m.width, m.height)
+## @example }
+func renderTextMask(w: int, h: int, text: str, x: int, y: int, style: TextStyle) -> Image {
+    mask = rasterizeTextInkMask(w, h, text, x, y, style)
+    dst = listFill(w * h, packRgba(0, 0, 0, 255))
+    white = packRgba(255, 255, 255, 255)
+    for i in range(w * h) {
+        if mask[i] != 0 { dst[i] = white }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Mask/stencil this Image through styled text glyphs so only pixels inside the text remain opaque.
+## @param text Stencil text string.
+## @param x Left X coordinate of text.
+## @param y Top Y coordinate of text.
+## @param style TextStyle configuration.
+## @return Text-masked Image with transparent background outside glyphs.
+## @example import up.image
+## @example func main() {
+## @example     tex = genPlasma(120, 48, 4.0)
+## @example     stenciled = tex.maskWithText("UP", 20, 12, textStyle(3))
+## @example     print(stenciled.getPixel(0, 0).a)
+## @example }
+func Image.maskWithText(text: str, x: int, y: int, style: TextStyle) -> Image {
+    m = renderTextMask(this.width, this.height, text, x, y, style)
+    return this.applyMask(m)
+}
+
+## Draw text filled with an arbitrary texture Image onto this Canvas, preserving optional stroke, shadow, underline, and strikethrough.
+## @param text Text string to draw.
+## @param x Left X coordinate.
+## @param y Top Y coordinate.
+## @param texture Texture Image sampled through the glyph stencil.
+## @param style TextStyle configuration.
+## @return This Canvas for fluent chaining.
+## @example import up.image
+## @example func main() {
+## @example     cv = Canvas(140, 48, rgb(12, 14, 20))
+## @example     tex = genPlasma(140, 48, 3.5)
+## @example     st = textStyle(3).withStroke(1.5, rgb(255, 255, 255))
+## @example     _ = cv.drawMaskedText("TEXT", 14, 12, tex, st)
+## @example     print(cv.img.width, cv.img.height)
+## @example }
+func Canvas.drawMaskedText(text: str, x: int, y: int, texture: Image, style: TextStyle) -> Canvas {
+    # Draw shadow + stroke first using transparent fill if stroke/shadow enabled
+    if style.strokeWidth > 0.0 || style.shadowColor.a > 0 {
+        outlineStyle = textStyle(style.scale, Color(0, 0, 0, 0))
+        outlineStyle.strokeColor = style.strokeColor
+        outlineStyle.strokeWidth = style.strokeWidth
+        outlineStyle.underline = style.underline
+        outlineStyle.underlineOffset = style.underlineOffset
+        outlineStyle.underlineThickness = style.underlineThickness
+        outlineStyle.strikethrough = style.strikethrough
+        outlineStyle.strikethroughThickness = style.strikethroughThickness
+        outlineStyle.letterSpacing = style.letterSpacing
+        outlineStyle.lineHeight = style.lineHeight
+        outlineStyle.useKerning = style.useKerning
+        outlineStyle.align = style.align
+        outlineStyle.shadowColor = style.shadowColor
+        outlineStyle.shadowOffsetX = style.shadowOffsetX
+        outlineStyle.shadowOffsetY = style.shadowOffsetY
+        _ = this.drawStyledText(text, x, y, outlineStyle)
+    }
+    w = this.img.width
+    h = this.img.height
+    mask = rasterizeTextInkMask(w, h, text, x, y, style)
+    tw = texture.width
+    th = texture.height
+    for py in range(h) {
+        rowOff = py * w
+        for px in range(w) {
+            if mask[rowOff + px] != 0 {
+                tc = texture.getPixel(px % max(1, tw), py % max(1, th))
+                this.plotAA(px, py, tc, 1.0)
+            }
+        }
+    }
+    return this
+}

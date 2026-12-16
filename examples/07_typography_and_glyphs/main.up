@@ -1,0 +1,54 @@
+# Rich Typography: Strokes, Underline, Strikethrough, Gradient Text, Text Masking, and Glyph Outlines
+# Run from repo root: up run -O3 examples/07_typography_and_glyphs/main.up
+
+import up.image
+
+func main() {
+    w = 640
+    h = 400
+    cv = Canvas(w, h, rgb(12, 14, 18))
+    cv.fillLinearGradient(0, 0, w, h, rgb(14, 17, 24), rgb(28, 32, 44), false)
+
+    # 1. Gradient headline with anti-aliased stroke outline, drop shadow, and underline
+    heroStyle = textStyle(5, rgb(255, 255, 255))
+        .withGradient(rgb(56, 189, 248), rgb(244, 114, 182), horizontal = true)
+        .withStroke(2.0, rgb(15, 23, 42))
+        .withShadow(3, 3, rgba(0, 0, 0, 180))
+        .withUnderline(true, 3, 5)
+    _ = cv.drawStyledText("UP.IMAGE TYPO", 32, 28, heroStyle)
+
+    # 2. Strikethrough badge + normal subtitle with pair kerning
+    strikeStyle = textStyle(3, rgb(161, 161, 170))
+        .withStrikethrough(true, 2)
+    _ = cv.drawStyledText("LEGACY API", 32, 96, strikeStyle)
+    okStyle = textStyle(3, rgb(74, 222, 128)).withStroke(1.2, rgb(12, 14, 18))
+    _ = cv.drawStyledText("AVATAR KERNING", 252, 96, okStyle)
+
+    # 3. Texture-masked stencil text (plasma inside text glyphs + white stroke)
+    plasma = genPlasma(640, 120, 4.5)
+    maskStyle = textStyle(6, rgb(255, 255, 255)).withStroke(2.2, rgb(248, 250, 252))
+    _ = cv.drawMaskedText("MASKED TEXT", 32, 152, plasma, maskStyle)
+
+    # 4. Glyph bitmap inspection & extracted vector contour points
+    gBmp = glyphBitmap(65, scale = 8, color = rgb(56, 189, 248), strokeWidth = 2.5, strokeColor = rgb(255, 255, 255))
+    cv.img.composite(gBmp, 36, 250, BlendMode.Normal)
+
+    pts = glyphOutlinePoints(79, scale = 9.0)
+    for pt in pts {
+        cv.fillCircle(140.0 + pt[0], 258.0 + pt[1], 3.2, rgb(250, 204, 21))
+    }
+
+    # 5. Word-wrapped right-aligned callout block
+    wrapStyle = textStyle(2, rgb(228, 228, 231))
+    wrapStyle.align = TextAlign.Left
+    lines = layoutTextLines("STROKES UNDERLINE STRIKETHROUGH GRADIENTS MASKING AND GLYPH OUTLINES", wrapStyle, 360)
+    joined = ""
+    for i in range(len(lines)) {
+        if i > 0 { joined += "\n" }
+        joined += lines[i]
+    }
+    _ = cv.drawStyledText(joined, 236, 260, wrapStyle)
+
+    written = savePng("examples/07_typography_and_glyphs/output.png", cv.img)
+    print("typography:", cv.img.width, "x", cv.img.height, "glyph_pts:", len(pts), "png_bytes:", written)
+}

@@ -13,8 +13,11 @@ const MODULE_ORDER = [
   "mod.up",
   "color.up",
   "image.up",
+  "geometry.up",
   "canvas.up",
+  "text.up",
   "filter.up",
+  "parallel.up",
   "codec_png.up",
   "codec_formats.up",
 ];
@@ -26,27 +29,39 @@ const MODULE_META = {
   },
   color: {
     title: "Color & Blending",
-    description: "RGBA8 color values, HSL and HSV conversions, hex parsing, and Porter-Duff blend modes.",
+    description: "RGBA8, HSL, HSV, CIE Lab, YCbCr, CMYK, and Linear RGB conversions, premultiplied alpha, and 23 Photoshop & Porter-Duff blend modes.",
   },
   image: {
     title: "Image Buffer",
-    description: "Contiguous RGBA8 raster buffers, geometric transforms, resampling, tone curves, histograms, and compositing.",
+    description: "Contiguous SWAR packed RGBA32 raster buffers, basic geometric transforms, Bilinear/Bicubic/Lanczos3 resampling, histograms, and compositing.",
+  },
+  geometry: {
+    title: "Geometry, Warps, UV, Camera3D & Color Curves",
+    description: "Sharp-style fit/cover/contain/thumbnail sizing, EXIF auto-orient, affine/perspective/quad/mesh warps, UV texture mapping, 3D pinhole camera projection, opacity, color replacement, monotone spline tone curves, levels, and FloatTensor interop.",
   },
   canvas: {
     title: "2D Vector Canvas",
-    description: "Anti-aliased SDF primitives, quadratic and cubic Bezier curves, supersampled polygons, gradients, and 5x7 typography.",
+    description: "Anti-aliased SDF primitives, triangles/stars/arcs/splines, quadratic and cubic Bezier curves, Path2D with transform stacks, clipping, gradients, and SVG rasterization.",
+  },
+  text: {
+    title: "Typography & Glyph Processing",
+    description: "Glyph metrics, pair kerning, outline contour extraction, anti-aliased strokes, underline, strikethrough, drop shadows, gradient text, word-wrap, and text masking/stenciling.",
   },
   filter: {
     title: "Image Filters",
-    description: "Separable Gaussian and box blurs, 3x3 convolution, Sobel and Laplacian edge detectors, bilateral filtering, morphology, dithering, and procedural textures.",
+    description: "Separable Gaussian/box blurs, motion/radial blur, pixelate/mosaic, posterize/solarize, 2D convolution, Sobel/Scharr/Prewitt/Laplacian/Canny edges, bilateral filtering, morphology, CLAHE, dithering, connected components, and procedural generators.",
+  },
+  parallel: {
+    title: "Parallel Engine & Asyncio Pipelines",
+    description: "Multi-core upflow SWAR pixel workers over scope-owned raw pointers, OpenCL/Vulkan accelerator probing, and non-blocking asyncio concurrent image batch I/O.",
   },
   codec_png: {
     title: "PNG Codec",
     description: "RFC 2083 PNG encoder and decoder with Sub/Up/Average/Paeth scanline filters and zlib compression.",
   },
   codec_formats: {
-    title: "BMP, PPM, TGA, QOI & SVG Codecs",
-    description: "Lossless raster encoders and decoders for BMP, Netpbm PPM, TGA, and QOI alongside an SVG vector document builder.",
+    title: "BMP, PPM, PGM, TGA, QOI & SVG Codecs",
+    description: "Lossless raster encoders and decoders for BMP, Netpbm PPM/PGM, TGA, and QOI alongside an SVG vector document builder and filmstrip generator.",
   },
 };
 
@@ -140,8 +155,8 @@ function parseModule(relPath) {
     const enumMatch = braceDepth === 0 && trimmed.match(/^enum\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{?/);
     const classMatch = braceDepth === 0 && trimmed.match(/^(class|struct)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{?/);
     const constMatch = braceDepth === 0 && trimmed.match(/^const\s+([A-Za-z_][A-Za-z0-9_]*)(.*)$/);
-    const topFuncMatch = braceDepth === 0 && trimmed.match(/^func\s+([A-Za-z_][A-Za-z0-9_]*)\s*(\([^)]*\)(?:\s*->\s*[^\s{]+)?)/);
-    const methodMatch = currentType && currentType.kind !== "enum" && braceDepth === typeStartDepth + 1 && trimmed.match(/^func\s+([A-Za-z_][A-Za-z0-9_]*)\s*(\([^)]*\)(?:\s*->\s*[^\s{]+)?)/);
+    const topFuncMatch = braceDepth === 0 && trimmed.match(/^func\s+([A-Za-z_][A-Za-z0-9_<>,.\s]*?)\s*(\([^)]*\)(?:\s*->\s*[^\s{=]+)?)/);
+    const methodMatch = currentType && currentType.kind !== "enum" && braceDepth === typeStartDepth + 1 && trimmed.match(/^func\s+([A-Za-z_][A-Za-z0-9_]*)\s*(\([^)]*\)(?:\s*->\s*[^\s{=]+)?)/);
 
     if (enumMatch) {
       const name = enumMatch[1];

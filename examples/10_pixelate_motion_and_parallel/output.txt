@@ -1,0 +1,1 @@
+parallel_effects: 620 x 410 swar_bits: 64 gauss_4t_ms: 5 async_bytes: 7693 png_bytes: 144691

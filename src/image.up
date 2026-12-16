@@ -52,6 +52,7 @@ class Image {
     height: int
     data: List<int>
     pixels: Bytes
+    exifOrientation: int
 
     ## Wrap an existing RGBA8 byte buffer as an Image of the given dimensions.
     ## @param w Image width in pixels.
@@ -61,6 +62,7 @@ class Image {
         this.width = w
         this.height = h
         this.pixels = px
+        this.exifOrientation = 1
         n = w * h
         buf = listFill(n, 0)
         if px.len() >= n * 4 {
@@ -167,7 +169,9 @@ class Image {
         src = this.data
         dst = listFill(n, 0)
         for i in range(n) { dst[i] = src[i] }
-        return imgFromData(this.width, this.height, dst)
+        out = imgFromData(this.width, this.height, dst)
+        out.exifOrientation = this.exifOrientation
+        return out
     }
 
     ## Extract a rectangular sub-region starting at (x, y) with dimensions (w, h).
