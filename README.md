@@ -113,10 +113,24 @@ More examples: [Procedural Art](./examples/02_procedural_art/), [Color & Ditheri
 ## Benchmarks (vs. Industry Image Libraries)
 
 > [!NOTE]
-> `up.image` benchmarks directly against **Pillow**, **ImageMagick (MagickWand C API)**, **Rust `image` 0.25**, and **Go `disintegration/imaging`** using identical RGBA8 image workloads and in-process library APIs (zero CLI startup overhead). Reproduce locally with `node benchmarks/libraries/run_library_benchmarks.mjs --write` or inspect the automated CI benchmark workflow in [`.github/workflows/benchmark-libraries.yml`](./.github/workflows/benchmark-libraries.yml).
+> **Benchmarking environment:** Collected via automated CI on **GitHub `ubuntu-latest` (AMD EPYC 9V45, 4 vCPU, 16 GiB RAM, Linux x64)** ([CI Run `49931301596`](https://github.com/KennethanCeyer/up.image/actions/runs/49931301596)) using **in-process library APIs** (zero CLI spawn overhead, warmup + median of timed iterations) comparing **`up.image` (`-O3`)** directly against **Pillow 13.0.0**, **ImageMagick 7.1.2-18 (MagickWand C API)**, **Rust `image` 0.25 (`--release LTO`)**, and **Go `disintegration/imaging` 1.6.2**. Reproduce locally with `node benchmarks/libraries/run_library_benchmarks.mjs --write`.
 
 ![up.image library benchmarks](./docs/assets/bench_n2_dark.svg#gh-dark-mode-only)
 ![up.image library benchmarks](./docs/assets/bench_n2_light.svg#gh-light-mode-only)
+
+<details open>
+<summary>Full head-to-head image library benchmark table (median ms, lower is better)</summary>
+
+| Workload | `up.image` (`-O3`) | Pillow 13.0.0 | ImageMagick 7.1.2-18 | Rust `image` 0.25 | Go `imaging` 1.6.2 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Separable Gaussian Blur (1080p, σ=2.0) | **16.00 ms** | 48.97 ms *(3.06x)* | 364.32 ms *(22.77x)* | 28.68 ms *(1.79x)* | 37.72 ms *(2.36x)* |
+| Bilinear Resize (1024×1024 → 512×512) | **1.40 ms** | 5.97 ms *(4.26x)* | 19.33 ms *(13.81x)* | 4.67 ms *(3.34x)* | 3.91 ms *(2.79x)* |
+| Porter-Duff Alpha Composite (1024×1024) | **3.00 ms** | 3.83 ms *(1.28x)* | 9.11 ms *(3.04x)* | 7.94 ms *(2.65x)* | 3.64 ms *(1.21x)* |
+| Rec. 709 Grayscale (1080p RGBA8) | **1.40 ms** | 0.85 ms *(L8)* | 5.73 ms *(4.09x)* | 3.15 ms *(2.25x)* | 1.66 ms *(1.19x)* |
+| PNG Encode (512×512 RGBA8, lossless) | **5.80 ms** | 6.83 ms *(1.18x)* | 11.76 ms *(2.03x)* | 0.93 ms *(fast)* | 7.73 ms *(1.33x)* |
+| PNG Decode (512×512 RGBA8, lossless) | **3.40 ms** | 2.42 ms | 2.44 ms | 2.28 ms | 2.11 ms |
+
+</details>
 
 ## Documentation
 
