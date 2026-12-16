@@ -1,0 +1,352 @@
+import { useEffect, useRef, useState } from 'react'
+import { CodeBlock, SegmentedControl } from 'wrapup'
+
+const SOURCES = [
+    { value: "/gallery/mandelbrot.png", label: "mandelbrot.png", file: "mandelbrot.png" },
+    { value: "/gallery/vector_poster.png", label: "vector_poster.png", file: "vector_poster.png" },
+    { value: "/gallery/vector_primitives.png", label: "vector_primitives.png", file: "vector_primitives.png" }
+]
+
+const MODES = [
+    { value: "blur", label: "Gaussian Blur" },
+    { value: "sobel", label: "Sobel Edges" },
+    { value: "tone", label: "Contrast & Brightness" },
+    { value: "threshold", label: "Threshold" },
+    { value: "blend", label: "Blend Mode" }
+]
+
+const BLEND_OPTS = [
+    { value: "Multiply", label: "Multiply" },
+    { value: "Screen", label: "Screen" },
+    { value: "Overlay", label: "Overlay" },
+    { value: "Difference", label: "Difference" }
+]
+
+func clampByte(v) {
+    if v < 0 { return 0 }
+    if v > 255 { return 255 }
+    return Math.round(v)
+}
+
+func blendCh(d, s, mode) {
+    if mode === "Multiply" { return d * s }
+    if mode === "Screen" { return 1 - (1 - d) * (1 - s) }
+    if mode === "Overlay" { return d < 0.5 ? (2 * d * s) : (1 - 2 * (1 - d) * (1 - s)) }
+    if mode === "Difference" { return Math.abs(d - s) }
+    return s
+}
+
+func applyBoxBlur(src, w, h, radius) {
+    const tmp = new Uint8ClampedArray(src.length)
+    const out = new Uint8ClampedArray(src.length)
+    const rad = Math.max(1, radius)
+    const denom = rad * 2 + 1
+    for (let y = 0; y < h; y = y + 1) {
+        for (let x = 0; x < w; x = x + 1) {
+            let sr = 0; let sg = 0; let sb = 0
+            for (let k = -rad; k <= rad; k = k + 1) {
+                const sx = Math.max(0, Math.min(w - 1, x + k))
+                const o = (y * w + sx) * 4
+                sr = sr + src[o]
+                sg = sg + src[o + 1]
+                sb = sb + src[o + 2]
+            }
+            const dst = (y * w + x) * 4
+            tmp[dst] = sr / denom
+            tmp[dst + 1] = sg / denom
+            tmp[dst + 2] = sb / denom
+            tmp[dst + 3] = 255
+        }
+    }
+    for (let y = 0; y < h; y = y + 1) {
+        for (let x = 0; x < w; x = x + 1) {
+            let sr = 0; let sg = 0; let sb = 0
+            for (let k = -rad; k <= rad; k = k + 1) {
+                const sy = Math.max(0, Math.min(h - 1, y + k))
+                const o = (sy * w + x) * 4
+                sr = sr + tmp[o]
+                sg = sg + tmp[o + 1]
+                sb = sb + tmp[o + 2]
+            }
+            const dst = (y * w + x) * 4
+            out[dst] = sr / denom
+            out[dst + 1] = sg / denom
+            out[dst + 2] = sb / denom
+            out[dst + 3] = 255
+        }
+    }
+    return out
+}
+
+func applySobel(src, w, h) {
+    const luma = new Float32Array(w * h)
+    for (let i = 0; i < w * h; i = i + 1) {
+        const o = i * 4
+        luma[i] = 0.2126 * src[o] + 0.7152 * src[o + 1] + 0.0722 * src[o + 2]
+    }
+    const out = new Uint8ClampedArray(src.length)
+    for (let y = 0; y < h; y = y + 1) {
+        const ym = Math.max(0, y - 1)
+        const yp = Math.min(h - 1, y + 1)
+        for (let x = 0; x < w; x = x + 1) {
+            const xm = Math.max(0, x - 1)
+            const xp = Math.min(w - 1, x + 1)
+            const gx = -luma[ym * w + xm] + luma[ym * w + xp] - 2 * luma[y * w + xm] + 2 * luma[y * w + xp] - luma[yp * w + xm] + luma[yp * w + xp]
+            const gy = -luma[ym * w + xm] - 2 * luma[ym * w + x] - luma[ym * w + xp] + luma[yp * w + xm] + 2 * luma[yp * w + x] + luma[yp * w + xp]
+            const mag = clampByte(Math.sqrt(gx * gx + gy * gy))
+            const o = (y * w + x) * 4
+            out[o] = mag
+            out[o + 1] = mag
+            out[o + 2] = mag
+            out[o + 3] = 255
+        }
+    }
+    return out
+}
+
+export func LiveFilterCanvas({ compact }) {
+    const [source, setSource] = useState("/gallery/mandelbrot.png")
+    const [mode, setMode] = useState("sobel")
+    const [splitPct, setSplitPct] = useState(50)
+    const [blurRadius, setBlurRadius] = useState(2)
+    const [brightness, setBrightness] = useState(18)
+    const [contrast, setContrast] = useState(140)
+    const [threshVal, setThreshVal] = useState(118)
+    const [blendMode, setBlendMode] = useState("Overlay")
+    const [loaded, setLoaded] = useState(false)
+
+    const canvasRef = useRef(null)
+    const imgDataRef = useRef(null)
+    const draggingRef = useRef(false)
+    const stageRef = useRef(null)
+
+    useEffect(() => {
+        if typeof window === "undefined" { return }
+        let cancelled = false
+        const img = new Image()
+        img.crossOrigin = "anonymous"
+        img.onload = () => {
+            if cancelled { return }
+            const w = 480
+            const h = 270
+            const off = document.createElement("canvas")
+            off.width = w
+            off.height = h
+            const octx = off.getContext("2d")
+            if !octx { return }
+            octx.drawImage(img, 0, 0, w, h)
+            imgDataRef.current = octx.getImageData(0, 0, w, h)
+            setLoaded((v) => !v)
+        }
+        img.src = source
+        return () => { cancelled = true }
+    }, [source])
+
+    useEffect(() => {
+        const cv = canvasRef.current
+        const base = imgDataRef.current
+        if !cv || !base { return }
+        const w = base.width
+        const h = base.height
+        cv.width = w
+        cv.height = h
+        const ctx = cv.getContext("2d")
+        if !ctx { return }
+
+        const src = base.data
+        let processed = new Uint8ClampedArray(src.length)
+        if mode === "blur" {
+            processed = applyBoxBlur(src, w, h, blurRadius)
+        } else if mode === "sobel" {
+            processed = applySobel(src, w, h)
+        } else if mode === "tone" {
+            const cf = contrast / 100
+            for (let i = 0; i < src.length; i = i + 4) {
+                processed[i] = clampByte((src[i] - 128) * cf + 128 + brightness)
+                processed[i + 1] = clampByte((src[i + 1] - 128) * cf + 128 + brightness)
+                processed[i + 2] = clampByte((src[i + 2] - 128) * cf + 128 + brightness)
+                processed[i + 3] = 255
+            }
+        } else if mode === "threshold" {
+            for (let i = 0; i < src.length; i = i + 4) {
+                const l = 0.2126 * src[i] + 0.7152 * src[i + 1] + 0.0722 * src[i + 2]
+                const v = l >= threshVal ? 255 : 0
+                processed[i] = v
+                processed[i + 1] = v
+                processed[i + 2] = v
+                processed[i + 3] = 255
+            }
+        } else {
+            for (let y = 0; y < h; y = y + 1) {
+                const gx = y / h
+                for (let x = 0; x < w; x = x + 1) {
+                    const o = (y * w + x) * 4
+                    const ov = 0.2 + 0.65 * (x / w)
+                    const br = blendCh(src[o] / 255, ov, blendMode)
+                    const bg = blendCh(src[o + 1] / 255, 0.35 + 0.4 * gx, blendMode)
+                    const bb = blendCh(src[o + 2] / 255, 0.75 - 0.4 * gx, blendMode)
+                    processed[o] = clampByte(br * 255)
+                    processed[o + 1] = clampByte(bg * 255)
+                    processed[o + 2] = clampByte(bb * 255)
+                    processed[o + 3] = 255
+                }
+            }
+        }
+
+        // Composite Before (left of splitPct) and After (right of splitPct)
+        const splitX = Math.round((splitPct / 100) * w)
+        const merged = new Uint8ClampedArray(src.length)
+        for (let y = 0; y < h; y = y + 1) {
+            for (let x = 0; x < w; x = x + 1) {
+                const o = (y * w + x) * 4
+                const pick = x < splitX ? src : processed
+                merged[o] = pick[o]
+                merged[o + 1] = pick[o + 1]
+                merged[o + 2] = pick[o + 2]
+                merged[o + 3] = 255
+            }
+        }
+        ctx.putImageData(new ImageData(merged, w, h), 0, 0)
+    }, [mode, splitPct, blurRadius, brightness, contrast, threshVal, blendMode, loaded])
+
+    const updateSplitFromClientX = (clientX) => {
+        const el = stageRef.current
+        if !el { return }
+        const rect = el.getBoundingClientRect()
+        if rect.width <= 0 { return }
+        const pct = Math.max(5, Math.min(95, Math.round(((clientX - rect.left) / rect.width) * 100)))
+        setSplitPct(pct)
+    }
+
+    let sourceFile = "mandelbrot.png"
+    for (let i = 0; i < SOURCES.length; i = i + 1) {
+        if SOURCES[i].value === source { sourceFile = SOURCES[i].file }
+    }
+
+    let generatedCode = "import mod\n\nfunc main() {\n    img = loadPng(\"" + sourceFile + "\")\n"
+    if mode === "blur" {
+        generatedCode = generatedCode + "    out = gaussianBlur(img, " + blurRadius.toFixed(1) + ")\n"
+    } else if mode === "sobel" {
+        generatedCode = generatedCode + "    out = sobelEdges(img)\n"
+    } else if mode === "tone" {
+        generatedCode = generatedCode + "    out = img.adjustContrast(" + (contrast / 100).toFixed(2) + ").adjustBrightness(" + brightness + ")\n"
+    } else if mode === "threshold" {
+        generatedCode = generatedCode + "    out = img.threshold(" + threshVal + ")\n"
+    } else {
+        generatedCode = generatedCode + "    overlay = Canvas(img.width, img.height, rgb(0, 0, 0))\n" +
+            "    overlay.fillLinearGradient(0, 0, img.width, img.height, rgba(50, 90, 190, 200), rgba(220, 190, 90, 200), true)\n" +
+            "    out = img.clone()\n" +
+            "    out.compositeWithOpacity(overlay.img, 0, 0, BlendMode." + blendMode + ", 0.85)\n"
+    }
+    generatedCode = generatedCode + "    _ = savePng(\"output.png\", out)\n}"
+
+    return <div className="live-studio">
+        <div className="live-studio-controls">
+            <div className="studio-toolbar">
+                <span className="toolbar-label">Source Image</span>
+                <SegmentedControl
+                    options={SOURCES.map((s) => ({ value: s.value, label: s.label }))}
+                    value={source}
+                    onChange={setSource}
+                    ariaLabel="Select source image"
+                />
+            </div>
+
+            <div className="studio-toolbar">
+                <span className="toolbar-label">Live Operation</span>
+                <SegmentedControl
+                    options={MODES}
+                    value={mode}
+                    onChange={setMode}
+                    ariaLabel="Select live filter operation"
+                />
+            </div>
+        </div>
+
+        <div className={compact ? "live-studio-grid live-studio-compact" : "live-studio-grid"}>
+            <div className="canvas-stage-card">
+                <div
+                    ref={stageRef}
+                    className="split-stage"
+                    onPointerDown={(e) => {
+                        draggingRef.current = true
+                        updateSplitFromClientX(e.clientX)
+                    }}
+                    onPointerMove={(e) => {
+                        if draggingRef.current { updateSplitFromClientX(e.clientX) }
+                    }}
+                    onPointerUp={() => { draggingRef.current = false }}
+                    onPointerLeave={() => { draggingRef.current = false }}
+                >
+                    <img src={source} alt="Before preview fallback" className="split-fallback-img" />
+                    <canvas ref={canvasRef} className="split-canvas" aria-label="Interactive before and after filter preview" />
+                    <div className="split-divider" style={{ left: splitPct + "%" }}>
+                        <span className="split-handle" aria-hidden="true">
+                            <i className="ri-arrow-left-right-line" />
+                        </span>
+                    </div>
+                    <span className="split-badge split-badge-left">Before</span>
+                    <span className="split-badge split-badge-right">After</span>
+                </div>
+
+                <div className="stage-slider-row">
+                    <label className="channel-row stage-curtain-label">
+                        <span>Split</span>
+                        <input
+                            type="range"
+                            min="5"
+                            max="95"
+                            value={splitPct}
+                            onChange={(e) => setSplitPct(Number(e.target.value))}
+                            aria-label="Before and after split position"
+                        />
+                        <span className="tnum channel-val">{splitPct}%</span>
+                    </label>
+
+                    {mode === "blur" && <label className="channel-row stage-curtain-label">
+                        <span>Sigma</span>
+                        <input type="range" min="1" max="5" value={blurRadius} onChange={(e) => setBlurRadius(Number(e.target.value))} />
+                        <span className="tnum channel-val">{blurRadius}.0</span>
+                    </label>}
+
+                    {mode === "tone" && <>
+                        <label className="channel-row stage-curtain-label">
+                            <span>Contrast</span>
+                            <input type="range" min="50" max="220" value={contrast} onChange={(e) => setContrast(Number(e.target.value))} />
+                            <span className="tnum channel-val">{(contrast / 100).toFixed(2)}x</span>
+                        </label>
+                        <label className="channel-row stage-curtain-label">
+                            <span>Bright</span>
+                            <input type="range" min="-80" max="80" value={brightness} onChange={(e) => setBrightness(Number(e.target.value))} />
+                            <span className="tnum channel-val">{brightness}</span>
+                        </label>
+                    </>}
+
+                    {mode === "threshold" && <label className="channel-row stage-curtain-label">
+                        <span>Cutoff</span>
+                        <input type="range" min="30" max="225" value={threshVal} onChange={(e) => setThreshVal(Number(e.target.value))} />
+                        <span className="tnum channel-val">{threshVal}</span>
+                    </label>}
+
+                    {mode === "blend" && <div className="blend-picker">
+                        <span className="toolbar-label">BlendMode</span>
+                        <SegmentedControl
+                            options={BLEND_OPTS}
+                            value={blendMode}
+                            onChange={setBlendMode}
+                            ariaLabel="Select blend mode"
+                        />
+                    </div>}
+                </div>
+            </div>
+
+            <div className="live-code-col">
+                <CodeBlock
+                    title={"Matching up.image pipeline (" + sourceFile + ")"}
+                    lang="up"
+                    code={generatedCode}
+                />
+            </div>
+        </div>
+    </div>
+}

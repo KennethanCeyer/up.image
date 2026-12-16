@@ -5,7 +5,7 @@ export func DocsPage({ slug, navigate, theme }) {
     return <DocsLayout
         chapters={DOC_CHAPTERS}
         groups={DOC_GROUPS}
-        activeSlug={slug || "pixel-buffers"}
+        activeSlug={slug || "getting-started"}
         docsBasePath="/docs"
         navigate={navigate}
         theme={theme}

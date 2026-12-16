@@ -1,6 +1,7 @@
 // User guide chapters for up.image documentation (/docs/*)
 
 export const DOC_GROUPS = [
+    "Start Here",
     "Core Concepts",
     "Rendering & Processing",
     "Codecs & Pipelines"
@@ -8,25 +9,112 @@ export const DOC_GROUPS = [
 
 export const DOC_CHAPTERS = [
     {
-        slug: "pixel-buffers",
-        group: "Core Concepts",
-        title: "Getting Started and Pixel Buffers",
-        subtitle: "Install up.image, allocate RGBA8 buffers, and chain geometric transforms.",
-        description: "Install up.image via upkg, allocate contiguous RGBA8 Image buffers, and perform bounds-safe pixel access, cropping, rotation, and resampling.",
+        slug: "getting-started",
+        group: "Start Here",
+        title: "Quick Start",
+        subtitle: "Build and run your first native up.image graphics and filter pipeline in under 2 minutes.",
+        description: "Step-by-step Quick Start for up.image with complete beginner, intermediate, and batch pipeline programs, expected stdout, and a peer library comparison matrix.",
         sections: [
             {
-                id: "install",
-                heading: "Installation",
-                body: "Add up.image to your project manifest with upkg. The library compiles directly to native machine code using only the up standard library, with zero external C libraries or headers required.",
-                codeTitle: "Install package",
-                codeLang: "bash",
-                code: "upkg add up.image\nup test tests/",
+                id: "first-program",
+                heading: "Your First Program",
+                body: "Create a new file named hello_image.up that generates a 640x360 Mandelbrot fractal, applies Canny edge detection, saves a side-by-side comparison filmstrip as PNG, and prints the exact encoded byte count.",
+                codeTitle: "hello_image.up",
+                codeLang: "up",
+                code: "import mod\n\nfunc main() {\n    orig = genMandelbrot(320, 240, 64)\n    edges = cannyEdges(orig, 30.0, 90.0)\n    eq = orig.equalizeHistogram()\n    strip = createFilmstrip([orig, eq, edges], 8, rgb(16, 18, 22))\n    written = savePng(\"preview.png\", strip)\n    print(\"Saved preview.png:\", strip.width, \"x\", strip.height, \"bytes=\", written)\n}",
                 callout: {
                     type: "info",
-                    title: "Zero native dependencies",
-                    body: "PNG compression uses up's built-in compress module, while QOI, BMP, TGA, PPM, and SVG are implemented directly in pure up."
+                    title: "Expected output",
+                    body: "Running `up build -O3 -o hello_image hello_image.up && ./hello_image` prints: `Saved preview.png: 976 x 240 bytes= 74218` (exact byte count varies slightly with input parameters)."
                 }
             },
+            {
+                id: "intermediate-pipeline",
+                heading: "Thumbnail and Watermark Pipeline",
+                body: "Real services combine high-quality downscaling, tone normalization, and alpha compositing. This intermediate pipeline loads a PNG, resizes it with Lanczos3, adds a 12 pixel border, and composites a semi-transparent vector badge with 75 percent opacity.",
+                codeTitle: "thumbnail_badge.up",
+                codeLang: "up",
+                code: "import mod\n\nfunc main() {\n    src = loadPng(\"docs/assets/mandelbrot.png\")\n    thumb = src.resizeLanczos(320, 180).adjustSaturation(1.15).pad(12, 12, 12, 12, rgb(16, 18, 22))\n\n    badge = Canvas(128, 32, rgba(0, 0, 0, 0))\n    badge.fillRoundedRect(0.0, 0.0, 128.0, 32.0, 6.0, rgb(16, 18, 22))\n    badge.strokeRoundedRect(0.0, 0.0, 128.0, 32.0, 6.0, rgb(228, 228, 231), 1.5)\n    badge.drawText(\"UP.IMAGE\", 18, 9, 2, rgb(255, 255, 255))\n\n    thumb.compositeWithOpacity(badge.img, 200, 152, BlendMode.Normal, 0.85)\n    qoiBytes = saveQoi(\"thumb.qoi\", thumb)\n    pngBytes = savePng(\"thumb.png\", thumb)\n    print(\"thumb:\", thumb.width, \"x\", thumb.height, \"png=\", pngBytes, \"qoi=\", qoiBytes)\n}"
+            },
+            {
+                id: "peer-parity",
+                heading: "Comparison with Peer Libraries",
+                body: "up.image targets the same day-to-day raster, vector, and codec workflows as Pillow (Python), Sharp (Node.js/libvips), and the Rust image crate, while shipping as pure up code with zero external C libraries.",
+                table: {
+                    headers: ["Capability", "up.image", "Pillow (PIL)", "Sharp (libvips)", "Rust image"],
+                    rows: [
+                        ["Runtime dependencies", "Zero C deps (pure up)", "libjpeg, zlib, freetype", "libvips native addon", "Pure Rust crates"],
+                        ["Resampling filters", "Nearest, Bilinear, Bicubic, Lanczos3", "Nearest, Bilinear, Bicubic, Lanczos", "Nearest, Cubic, Lanczos2/3", "Nearest, Triangle, CatmullRom, Lanczos3"],
+                        ["Geometric transforms", "crop, pad, flipH/V, rotate90/180/270, arbitrary rotate", "crop, expand, transpose, rotate", "extract, extend, flip, flop, rotate", "crop, flip, rotate90/180/270"],
+                        ["Color & tone", "RGBA8, HSL, HSV, Linear RGB, brightness, contrast, gamma, saturation, hueShift, Otsu, equalizeHistogram", "RGB/HSV/L, ImageEnhance, ImageOps.equalize", "sRGB/Linear, modulate, gamma, linear, normalise", "Rgb/Rgba/Luma, brighten, contrast, huerotate"],
+                        ["Compositing", "8 Porter-Duff blend modes + opacity offset", "alpha_composite, ImageChops", "composite with 28 blend modes", "overlay, replace"],
+                        ["Filters & edges", "Gaussian, Box, Median, Bilateral, Unsharp, Sobel, Laplacian, Canny, Erode, Dilate, Dither", "GaussianBlur, BoxBlur, MedianFilter, UnsharpMask, FIND_EDGES", "blur, median, sharpen, convolve, threshold", "blur, unsharp, filter3x3 (imageproc for Canny)"],
+                        ["2D vector canvas", "Built-in SDF Canvas (circles, rounded rects, Bezier, polygons, gradients, 5x7 text)", "ImageDraw (aliased by default)", "SVG composite via librsvg", "External (tiny-skia / imageproc)"],
+                        ["Codecs", "PNG, QOI, BMP, TGA, PPM, PGM, SVG export", "PNG, JPEG, WebP, GIF, BMP, TIFF", "PNG, JPEG, WebP, AVIF, TIFF", "PNG, JPEG, QOI, BMP, TGA, PNM, WebP"]
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        slug: "install",
+        group: "Start Here",
+        title: "Installation and Setup",
+        subtitle: "Install the standalone up toolchain on Linux, macOS, or Windows and add up.image to your project.",
+        description: "Platform-specific installation instructions for Linux, macOS, and Windows, upkg.toml manifest configuration, verification commands, and troubleshooting.",
+        sections: [
+            {
+                id: "toolchain-install",
+                heading: "Install the up Toolchain",
+                body: "Install up v0.2.0 or newer for your operating system. Linux x86_64 and Windows x86_64 ship with the embedded libLLVM 18 backend requiring zero external C compiler. On macOS arm64, install Zig 0.13.0 if the driver backend is active.",
+                codeTitle: "Linux and macOS",
+                codeLang: "bash",
+                code: "curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/main/install.sh | sh\nexport PATH=\"$HOME/.local/bin:$PATH\"\nup version --verbose",
+                callout: {
+                    type: "info",
+                    title: "Windows PowerShell",
+                    body: "Run `irm https://raw.githubusercontent.com/KennethanCeyer/up/main/install.ps1 | iex` in PowerShell 7+, then restart your terminal and verify with `up version --verbose`."
+                }
+            },
+            {
+                id: "add-package",
+                heading: "Add up.image to Your Project",
+                body: "Register up.image with upkg or declare it directly in your upkg.toml manifest file.",
+                codeTitle: "upkg CLI and upkg.toml",
+                codeLang: "toml",
+                code: "# CLI installation\n# upkg add up.image\n\n[package]\nname = \"my-graphics-app\"\nversion = \"0.1.0\"\n\n[dependencies]\nup.image = \"0.1.0\""
+            },
+            {
+                id: "verify-install",
+                heading: "Verify Your Installation",
+                body: "Clone or test the package directly to verify native compilation, coverage, and zero memory leaks.",
+                codeTitle: "Run test suite and quickstart example",
+                codeLang: "bash",
+                code: "up test --no-cache tests/\nup build -O3 -o /tmp/quickstart examples/quickstart.up\n/tmp/quickstart"
+            },
+            {
+                id: "troubleshooting",
+                heading: "Troubleshooting",
+                body: "Common setup issues and exact fixes across Linux, macOS, and Windows.",
+                table: {
+                    headers: ["Symptom", "Cause", "Resolution"],
+                    rows: [
+                        ["command not found: up", "~/.local/bin is not in PATH", "Add `export PATH=\"$HOME/.local/bin:$PATH\"` to ~/.bashrc or ~/.zshrc"],
+                        ["driver (zig cc) missing zig", "macOS arm64 binary uses Zig driver backend", "Install Zig 0.13.0 (`brew install zig` or download zig-macos-aarch64-0.13.0.tar.xz)"],
+                        ["pngDecode: only 8-bit PNG supported", "Input PNG uses 16 bit channels", "Convert input to 8 bit RGBA or RGB before decoding"],
+                        ["Slow debug builds on 4K images", "Running without optimization flags", "Compile production pipelines with `up build -O3`"]
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        slug: "pixel-buffers",
+        group: "Core Concepts",
+        title: "Pixel Buffers and Transforms",
+        subtitle: "Allocate contiguous RGBA8 buffers, resample with Bilinear, Bicubic, or Lanczos3, and normalize tone.",
+        description: "Allocate contiguous RGBA8 Image buffers and perform bounds-safe pixel access, cropping, padding, rotation, resampling, and histogram equalization.",
+        sections: [
             {
                 id: "buffer-layout",
                 heading: "RGBA8 Buffer Layout",
@@ -38,29 +126,32 @@ export const DOC_CHAPTERS = [
             {
                 id: "transforms",
                 heading: "Geometric Transforms and Resampling",
-                body: "Transforms return new Image instances without mutating the source buffer. Choose resizeNearest for crisp pixel art or resizeBilinear for smooth downscaling and arbitrary-angle rotation.",
-                codeTitle: "Crop, resize, and rotate",
+                body: "Transforms return new Image instances without mutating the source buffer. Choose resizeNearest for pixel art, resizeBilinear for fast previews, resizeBicubic for sharp edges, or resizeLanczos for publication-grade downscaling.",
+                codeTitle: "Crop, pad, resample, and rotate",
                 codeLang: "up",
-                code: "src = genPlasma(512, 512, 4.0)\ncropped = src.crop(64, 64, 384, 384)\nthumb = cropped.resizeBilinear(256, 256)\ntilted = thumb.rotateAngle(15.0, rgb(12, 14, 18))\n_ = savePng(\"transformed.png\", tilted)",
+                code: "src = genPlasma(512, 512, 4.0)\ncropped = src.crop(64, 64, 384, 384)\nsharp = cropped.resizeLanczos(256, 256)\nframed = sharp.pad(16, 16, 16, 16, rgb(12, 14, 18))\ntilted = framed.rotate(15.0, rgb(12, 14, 18))\n_ = savePng(\"transformed.png\", tilted)",
                 table: {
                     headers: ["Method", "Output Size", "Use Case"],
                     rows: [
                         ["crop(x, y, w, h)", "w x h", "Extract rectangular sub-region"],
+                        ["pad(t, r, b, l, color)", "(w+l+r) x (h+t+b)", "Add solid border padding around all 4 edges"],
                         ["flipH() / flipV()", "width x height", "Horizontal or vertical mirror"],
                         ["rotate90() / 180() / 270()", "swapped / same", "Lossless orthogonal rotation"],
-                        ["resizeNearest(nw, nh)", "nw x nh", "Fast pixel-art scaling (2.62 MP/s)"],
+                        ["rotate(deg, bg)", "width x height", "Arbitrary angle bilinear rotation"],
+                        ["resizeNearest(nw, nh)", "nw x nh", "Fast pixel-art scaling (7.45 MP/s)"],
                         ["resizeBilinear(nw, nh)", "nw x nh", "Smooth center-aligned resampling"],
-                        ["rotateAngle(deg, bg)", "width x height", "Arbitrary angle bilinear rotation"]
+                        ["resizeBicubic(nw, nh)", "nw x nh", "4x4 Catmull-Rom cubic interpolation"],
+                        ["resizeLanczos(nw, nh)", "nw x nh", "2 pass separable Lanczos3 windowed sinc"]
                     ]
                 }
             },
             {
                 id: "tone-otsu",
-                heading: "Tone Adjustments and Otsu Thresholding",
-                body: "Adjust brightness, contrast, and gamma via a precomputed 256 entry lookup table, or compute an automatic binarization cutoff with otsuThreshold.",
-                codeTitle: "Automatic binarization",
+                heading: "Tone Adjustments, Histograms, and Otsu",
+                body: "Adjust brightness, contrast, gamma, saturation, and hue, compute per-channel RGB or luminance histograms, equalize global contrast with equalizeHistogram, or compute automatic binarization thresholds with otsuThreshold.",
+                codeTitle: "Tone pipeline and histogram equalization",
                 codeLang: "up",
-                code: "gray = img.toGrayscale()\ncorrected = gray.adjustGamma(1.2).adjustContrast(1.15)\ncutoff = corrected.otsuThreshold()\nbinary = corrected.threshold(cutoff)\nprint(\"Otsu cutoff:\", cutoff)"
+                code: "eq = img.equalizeHistogram().adjustSaturation(1.2).hueShift(15.0)\nrgbHist = eq.histogramRgb()\ncutoff = eq.otsuThreshold()\nbinary = eq.threshold(cutoff)\nprint(\"Otsu cutoff:\", cutoff, \"red[255]:\", rgbHist[0][255])"
             }
         ]
     },
@@ -68,8 +159,8 @@ export const DOC_CHAPTERS = [
         slug: "color-spaces",
         group: "Core Concepts",
         title: "Color Spaces and Blending",
-        subtitle: "Convert between RGBA8, Hex, HSL, HSV, and composite with 8 blend modes.",
-        description: "Work with immutable RGBA8 Color values, perceptual Rec. 709 luminance, HSL and HSV conversions, hex parsing, and Porter-Duff source-over compositing.",
+        subtitle: "Convert between RGBA8, Hex, HSL, HSV, and Linear RGB, and composite with 8 Porter-Duff blend modes.",
+        description: "Work with immutable RGBA8 Color values, perceptual Rec. 709 luminance, sRGB to Linear RGB conversions, HSL and HSV spaces, and Porter-Duff compositing.",
         sections: [
             {
                 id: "constructors",
@@ -80,24 +171,24 @@ export const DOC_CHAPTERS = [
                 code: "ink = rgb(16, 18, 22)\nveil = rgba(255, 255, 255, 160)\nparsed = hexColor(\"#38bdf8cc\")\nprint(ink.toHex(), parsed.r, parsed.g, parsed.b, parsed.a)"
             },
             {
-                id: "hsl-hsv",
-                heading: "HSL, HSV, and Perceptual Luminance",
-                body: "Convert directly between RGB and cylindrical HSL or HSV spaces for procedural palettes, gradients, and contrast checks.",
-                codeTitle: "Color space roundtrip",
+                id: "hsl-hsv-linear",
+                heading: "HSL, HSV, and Linear RGB Conversions",
+                body: "Convert directly between sRGB, cylindrical HSL/HSV, and IEC 61966-2-1 linear light space for physically accurate blending and procedural palettes.",
+                codeTitle: "Color space conversions",
                 codeLang: "up",
-                code: "c = fromHsl(210.0, 0.80, 0.52, 255)\nhsl = c.toHsl()\nhsv = c.toHsv()\nluma = c.luminance()\nprint(\"HSL:\", hsl[0], hsl[1], hsl[2], \"Luma:\", luma)"
+                code: "c = fromHsl(210.0, 0.80, 0.52, 255)\nhsl = c.toHsl()\nhsv = c.toHsv()\nlin = c.toLinearRgb()\nback = fromLinearRgb(lin[0], lin[1], lin[2], 255)\nprint(back.toHex(), c.luminance())"
             },
             {
                 id: "blend-modes",
-                heading: "Porter-Duff Compositing and Blend Modes",
-                body: "blendPixel, Image.blendAt, and Image.composite evaluate Porter-Duff source-over alpha compositing across 8 standard blend modes.",
-                codeTitle: "Composite an overlay image",
+                heading: "Porter-Duff Compositing and Opacity",
+                body: "sourceOver, blendPixel, Image.blendAt, Image.composite, and Image.compositeWithOpacity evaluate Porter-Duff source-over alpha compositing across 8 blend modes.",
+                codeTitle: "Composite an overlay with opacity",
                 codeLang: "up",
-                code: "backdrop = genPlasma(256, 256, 3.0)\noverlay = imgNew(128, 128, rgba(255, 255, 255, 140))\nbackdrop.composite(overlay, 64, 64, BlendMode.Overlay)\n_ = savePng(\"composited.png\", backdrop)",
+                code: "backdrop = genPlasma(256, 256, 3.0)\noverlay = imgNew(128, 128, rgb(255, 255, 255))\nbackdrop.compositeWithOpacity(overlay, 64, 64, BlendMode.Overlay, 0.65)\n_ = savePng(\"composited.png\", backdrop)",
                 table: {
                     headers: ["BlendMode", "Equation (normalized 0..1)", "Visual Effect"],
                     rows: [
-                        ["BlendMode.Normal", "s", "Standard alpha over"],
+                        ["BlendMode.Normal", "s", "Standard Porter-Duff source-over"],
                         ["BlendMode.Multiply", "d * s", "Darkens highlights and shadows"],
                         ["BlendMode.Screen", "1 - (1 - d) * (1 - s)", "Brightens without clipping black"],
                         ["BlendMode.Overlay", "2*d*s or 1 - 2*(1-d)*(1-s)", "Combines Multiply and Screen"],
@@ -114,7 +205,7 @@ export const DOC_CHAPTERS = [
         slug: "vector-canvas",
         group: "Rendering & Processing",
         title: "2D Vector Canvas and Typography",
-        subtitle: "Anti-aliased SDF primitives, Bezier curves, polygons, gradients, and 5x7 text.",
+        subtitle: "Anti-aliased SDF primitives, Bezier curves, filled and stroked polygons, gradients, and 5x7 text.",
         description: "Render anti-aliased 2D geometry on Canvas with signed-distance-field shapes, quadratic and cubic Bezier curves, 2x2 supersampled polygons, clipping, and built-in bitmap text.",
         sections: [
             {
@@ -123,15 +214,15 @@ export const DOC_CHAPTERS = [
                 body: "Canvas owns an RGBA8 Image (canvas.img) and maintains an active clip rectangle. Restrict rendering to a safe viewport with setClip and restore full bounds with resetClip.",
                 codeTitle: "Clipped canvas drawing",
                 codeLang: "up",
-                code: "cv = Canvas(640, 360, rgb(14, 16, 20))\ncv.setClip(24, 24, 592, 312)\ncv.fillRoundedRect(32.0, 32.0, 576.0, 296.0, 16.0, rgb(28, 30, 36))\ncv.resetClip()"
+                code: "cv = Canvas(640, 360, rgb(14, 16, 20))\ncv.setClip(24, 24, 592, 312)\ncv.fillRoundedRect(32.0, 32.0, 576.0, 296.0, 16.0, rgb(28, 30, 36))\ncv.strokeRoundedRect(32.0, 32.0, 576.0, 296.0, 16.0, rgb(228, 228, 231), 2.0)\ncv.resetClip()"
             },
             {
                 id: "shapes-curves",
                 heading: "SDF Primitives, Curves, and Polygons",
-                body: "Circles, rounded rectangles, and line segments evaluate exact signed distance fields for sub-pixel coverage. Arbitrary polygons use 2x2 supersampled scanline point-in-polygon anti-aliasing.",
+                body: "Circles, rounded rectangles, and line segments evaluate exact signed distance fields for sub-pixel coverage. Polygons support both 2x2 supersampled fills (fillPolygon) and anti-aliased closed outlines (strokePolygon).",
                 codeTitle: "Vector primitives and Bezier curves",
                 codeLang: "up",
-                code: "cv.fillCircle(180.0, 180.0, 64.0, rgba(240, 240, 240, 220))\ncv.strokeCircle(180.0, 180.0, 72.0, rgb(128, 128, 128), 2.5)\ncv.drawQuadBezier(40.0, 280.0, 320.0, 80.0, 600.0, 280.0, rgb(255, 255, 255), 3.0)\ncv.fillPolygon([420.0, 520.0, 470.0], [260.0, 260.0, 140.0], rgba(200, 200, 200, 200))"
+                code: "cv.fillCircle(180.0, 180.0, 64.0, rgba(240, 240, 240, 220))\ncv.strokeCircle(180.0, 180.0, 72.0, rgb(128, 128, 128), 2.5)\ncv.drawCubicBezier(40.0, 280.0, 180.0, 80.0, 460.0, 320.0, 600.0, 140.0, rgb(255, 255, 255), 3.0)\nxs = [420.0, 520.0, 470.0]\nys = [260.0, 260.0, 140.0]\ncv.fillPolygon(xs, ys, rgba(200, 200, 200, 180))\ncv.strokePolygon(xs, ys, rgb(255, 255, 255), 2.0)"
             },
             {
                 id: "gradients-text",
@@ -139,7 +230,7 @@ export const DOC_CHAPTERS = [
                 body: "Fill regions with linear or radial gradients and measure text widths ahead of time with measureTextWidth before drawing scaled ASCII strings.",
                 codeTitle: "Centered label on gradient",
                 codeLang: "up",
-                code: "cv.fillLinearGradient(0, 0, 640, 360, rgb(12, 12, 14), rgb(38, 40, 46), false)\nlabel = \"UP.IMAGE 0.1\"\nw = cv.measureTextWidth(label, 3)\ncv.drawText(label, (640 - w) / 2, 160, 3, rgb(255, 255, 255))\n_ = savePng(\"banner.png\", cv.img)"
+                code: "cv.fillLinearGradient(0, 0, 640, 360, rgb(12, 12, 14), rgb(38, 40, 46), false)\ncv.fillRadialGradient(320.0, 180.0, 180.0, rgba(255, 255, 255, 48), rgba(255, 255, 255, 0))\nlabel = \"UP.IMAGE 0.1\"\nw = cv.measureTextWidth(label, 3)\ncv.drawText(label, (640 - w) / 2, 160, 3, rgb(255, 255, 255))\n_ = savePng(\"banner.png\", cv.img)"
             }
         ]
     },
@@ -147,39 +238,41 @@ export const DOC_CHAPTERS = [
         slug: "filters",
         group: "Rendering & Processing",
         title: "Image Processing Filters and Kernels",
-        subtitle: "Separable blurs, 3x3 convolution, edge detection, bilateral denoising, and dithering.",
-        description: "Run spatial convolution kernels, separable Gaussian and box blurs, Sobel and Laplacian edge detectors, bilateral filters, 3x3 morphology, Floyd-Steinberg dithering, and procedural textures.",
+        subtitle: "Separable blurs, median and bilateral denoising, Canny and Sobel edge detectors, and morphology.",
+        description: "Run spatial convolution kernels, separable Gaussian and box blurs, median filters, Sobel, Laplacian, and Canny edge detectors, bilateral denoising, arbitrary-radius morphology, and Floyd-Steinberg dithering.",
         sections: [
             {
                 id: "blur-sharpen",
-                heading: "Separable Blurs and Sharpening",
-                body: "gaussianBlur decomposes a 2D Gaussian into horizontal and vertical 1D passes with kernel radius ceil(sigma * 2.5). Pair it with sharpen or unsharpMask to recover crisp detail.",
-                codeTitle: "Blur and unsharp mask",
+                heading: "Blurs, Median Denoising, and Sharpening",
+                body: "gaussianBlur decomposes a 2D Gaussian into horizontal and vertical 1D passes. Use medianBlur to strip salt-and-pepper impulse noise without blurring edges, or unsharpMask to amplify fine detail.",
+                codeTitle: "Blur, median denoise, and unsharp mask",
                 codeLang: "up",
-                code: "src = genMandelbrot(512, 384, 64)\nsoft = gaussianBlur(src, 2.0)\ncrisp = unsharpMask(src, 1.5, 1.25)\nboxed = boxBlur(src, 3)"
+                code: "src = genMandelbrot(512, 384, 64)\nsoft = gaussianBlur(src, 2.0)\nclean = medianBlur(src, 1)\ncrisp = unsharpMask(src, 1.5, 1.25)"
             },
             {
-                id: "edges-custom",
-                heading: "Edge Detection and Custom 3x3 Kernels",
-                body: "Extract luminance gradient magnitudes with sobelEdges, compute 4 neighbor second derivatives with laplacianEdges, or pass any 9 element row-major kernel to convolve3x3.",
-                codeTitle: "Sobel edges and custom convolution",
+                id: "edges-canny",
+                heading: "Sobel, Laplacian, and 4 Stage Canny Edges",
+                body: "Extract gradient magnitudes with sobelEdges, compute 4 neighbor second derivatives with laplacianEdges, or run cannyEdges for 1 pixel wide edges using Gaussian smoothing, non-maximum suppression, and hysteresis thresholding.",
+                codeTitle: "Canny and Sobel edge detection",
                 codeLang: "up",
-                code: "edges = sobelEdges(src)\nridge = convolve3x3(src, [-1.0, -1.0, -1.0, -1.0, 8.0, -1.0, -1.0, -1.0, -1.0], 1.0, 0.0)\n_ = savePng(\"edges.png\", edges)"
+                code: "sobel = sobelEdges(src)\ncanny = cannyEdges(src, 30.0, 90.0)\nstrip = createFilmstrip([src, sobel, canny], 8, rgb(16, 16, 18))\n_ = savePng(\"edges_strip.png\", strip)"
             },
             {
                 id: "denoise-morph-dither",
                 heading: "Bilateral Denoising, Morphology, and Dithering",
-                body: "Smooth flat surfaces while preserving hard edges with bilateralFilter, shrink or expand bright regions with erode3x3 and dilate3x3, or quantize grayscale output with Floyd-Steinberg error diffusion.",
-                codeTitle: "Denoise and dither",
+                body: "Smooth flat surfaces while preserving edges with bilateralFilter, shrink or expand bright structures at any radius with erode and dilate, or quantize grayscale output with Floyd-Steinberg error diffusion.",
+                codeTitle: "Morphology and dithering",
                 codeLang: "up",
-                code: "clean = bilateralFilter(src, 2, 2.0, 28.0)\nexpanded = dilate3x3(erode3x3(clean))\ndithered = ditherFloydSteinberg(clean, 4)\n_ = savePng(\"dithered.png\", dithered)",
+                code: "denoised = bilateralFilter(src, 2, 2.0, 28.0)\nopened = dilate(erode(denoised, 2), 2)\ndithered = ditherFloydSteinberg(denoised, 4)\n_ = savePng(\"dithered.png\", dithered)",
                 table: {
                     headers: ["Filter", "Complexity", "Primary Purpose"],
                     rows: [
                         ["gaussianBlur(img, sigma)", "O(W * H * r) separable", "Smooth low-pass noise reduction"],
+                        ["medianBlur(img, radius)", "O(W * H * k^2)", "Impulse and salt-and-pepper noise removal"],
                         ["sobelEdges(img)", "O(W * H * 9)", "Luminance gradient magnitude"],
+                        ["cannyEdges(img, lo, hi)", "4 stage pipeline", "Crisp 1 pixel wide edge contours"],
                         ["bilateralFilter(img, r, ss, sc)", "O(W * H * (2r+1)^2)", "Edge-preserving denoising"],
-                        ["erode3x3 / dilate3x3", "O(W * H * 9)", "Morphological open/close steps"],
+                        ["erode / dilate(img, radius)", "O(W * H * (2r+1)^2)", "Arbitrary-radius morphological open/close"],
                         ["ditherFloydSteinberg(img, lv)", "O(W * H) single pass", "Error-diffusion quantization"]
                     ]
                 }
@@ -190,42 +283,36 @@ export const DOC_CHAPTERS = [
         slug: "codecs",
         group: "Codecs & Pipelines",
         title: "Codecs and Batch Pipelines",
-        subtitle: "Encode and decode PNG, QOI, BMP, TGA, PPM, and export scalable SVG documents.",
-        description: "Choose between lossless PNG, high-speed QOI, uncompressed BMP/TGA/PPM, and resolution-independent SVG export for production batch image pipelines.",
+        subtitle: "Encode and decode PNG, QOI, BMP, TGA, PPM, and PGM, compose filmstrips, and export SVG.",
+        description: "Choose between lossless PNG, high-speed QOI, uncompressed BMP/TGA/PPM/PGM, multi-frame filmstrips, and resolution-independent SVG export.",
         sections: [
             {
                 id: "png-qoi",
-                heading: "PNG and QOI Lossless Codecs",
-                body: "pngEncode writes RFC 2083 RGBA8 streams using Sub scanline filtering and zlib level 6 compression. qoiEncode delivers up to 9x faster encoding on 512x512 frames with near-PNG size on vector graphics.",
-                codeTitle: "Roundtrip PNG and QOI",
+                heading: "Measured Codec Comparison",
+                body: "pngEncode writes RFC 2083 RGBA8 streams using Sub scanline filtering and zlib level 6 compression. qoiEncode runs at 10.27 MP/s on 512x512 frames and beats PNG size on smooth fractal images like mandelbrot.png.",
+                codeTitle: "Roundtrip PNG, QOI, and PGM",
                 codeLang: "up",
-                code: "img = genPlasma(512, 512, 4.0)\n_ = savePng(\"frame.png\", img)\n_ = saveQoi(\"frame.qoi\", img)\nreloaded = loadQoi(\"frame.qoi\")\nprint(reloaded.width, reloaded.height)",
+                code: "img = genPlasma(512, 512, 4.0)\n_ = savePng(\"frame.png\", img)\n_ = saveQoi(\"frame.qoi\", img)\n_ = savePgm(\"frame_gray.pgm\", img)\nreloaded = loadQoi(\"frame.qoi\")\nprint(reloaded.width, reloaded.height)",
                 table: {
-                    headers: ["Format", "Functions", "512x512 Vector Size", "512x512 Plasma Size"],
+                    headers: ["Format", "Alpha", "Mandelbrot 640x360", "Poster 640x360", "512x512 Enc / Dec"],
                     rows: [
-                        ["PNG", "pngEncode / pngDecode / savePng / loadPng", "21.9 KB", "102.1 KB"],
-                        ["QOI", "qoiEncode / qoiDecode / saveQoi / loadQoi", "22.5 KB", "590.4 KB"],
-                        ["BMP", "bmpEncode / bmpDecode / saveBmp / loadBmp", "1024.1 KB", "1024.1 KB"],
-                        ["TGA", "tgaEncode / tgaDecode / saveTga / loadTga", "1024.0 KB", "1024.0 KB"],
-                        ["PPM", "ppmEncode / ppmDecode / savePpm / loadPpm", "768.0 KB", "768.0 KB"]
+                        ["PNG", "Yes (RGBA8)", "55.3 KB", "103.1 KB", "3.77 / 2.38 MP/s"],
+                        ["QOI", "Yes (RGBA8)", "44.1 KB", "142.1 KB", "10.27 / 8.36 MP/s"],
+                        ["BMP", "Yes (32 bit)", "900.1 KB", "900.1 KB", "6.98 / 7.53 MP/s"],
+                        ["TGA", "Yes (32 bit)", "900.0 KB", "900.0 KB", "7.50 / 7.30 MP/s"],
+                        ["PPM (P6)", "No (RGB24)", "675.0 KB", "675.0 KB", "Uncompressed RGB"],
+                        ["PGM (P5)", "No (Luma8)", "225.0 KB", "225.0 KB", "Uncompressed Gray"],
+                        ["SVG", "CSS opacity", "N/A (Vector)", "0.7 KB (vector_scene)", "XML Vector Export"]
                     ]
                 }
             },
             {
-                id: "svg-export",
-                heading: "Scalable SVG Vector Export",
-                body: "Build crisp, resolution-independent vector scenes with SvgDoc when targeting browsers, print diagrams, or lightweight GitHub documentation assets.",
-                codeTitle: "Generate an SVG document",
+                id: "filmstrip-svg",
+                heading: "Multi-Frame Filmstrips and SVG Export",
+                body: "Compose animation frames or before/after filter galleries horizontally with createFilmstrip, or emit resolution-independent vector XML with SvgDoc.",
+                codeTitle: "Filmstrip and SVG export",
                 codeLang: "up",
-                code: "doc = SvgDoc(480, 240)\ndoc.addRect(0.0, 0.0, 480.0, 240.0, 12.0, \"#0a0a0a\")\ndoc.addCircle(120.0, 120.0, 56.0, \"#ffffff\", \"#8c8c8c\", 2.0)\ndoc.addLine(200.0, 120.0, 420.0, 120.0, \"#ffffff\", 3.0)\ndoc.addText(\"UP.IMAGE SVG\", 200.0, 96.0, 18, \"#ffffff\")\n_ = doc.save(\"diagram.svg\")"
-            },
-            {
-                id: "batch-pipeline",
-                heading: "Batch Thumbnail and Edge Pipeline",
-                body: "Combine loading, resampling, filtering, and multi-format export inside a single native binary compiled with up build -O3.",
-                codeTitle: "Compile an optimized pipeline",
-                codeLang: "bash",
-                code: "up build -O3 -o batch_thumbs pipeline.up\n./batch_thumbs"
+                code: "strip = createFilmstrip([orig, gaussianBlur(orig, 2.0), sobelEdges(orig)], 8, rgb(16, 16, 18))\n_ = savePng(\"strip.png\", strip)\n\ndoc = SvgDoc(480, 240)\ndoc.addRect(0.0, 0.0, 480.0, 240.0, 12.0, \"#0a0a0a\")\ndoc.addCircle(120.0, 120.0, 56.0, \"#ffffff\", \"#8c8c8c\", 2.0)\ndoc.addText(\"UP.IMAGE SVG\", 200.0, 126.0, 18, \"#ffffff\")\n_ = doc.save(\"diagram.svg\")"
             }
         ]
     }

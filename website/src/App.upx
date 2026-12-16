@@ -30,7 +30,7 @@ export func getRouteMeta(route) {
     if p === "/reference" {
         return {
             title: "API Reference | up.image",
-            description: "Complete 100% docstring-generated API reference for all 7 modules and 116 public symbols in up.image."
+            description: "Complete 100% docstring-generated API reference for all 7 modules and 144 public symbols in up.image."
         }
     }
     if p === "/benchmarks" {
@@ -40,7 +40,7 @@ export func getRouteMeta(route) {
         }
     }
     if p === "/docs" || p.startsWith("/docs/") {
-        const slug = p === "/docs" ? "pixel-buffers" : p.slice(6)
+        const slug = p === "/docs" ? "getting-started" : p.slice(6)
         for (let i = 0; i < DOC_CHAPTERS.length; i = i + 1) {
             if DOC_CHAPTERS[i].slug === slug {
                 return {
@@ -195,7 +195,7 @@ export func App({ initialPath }) {
     } else if route === "/benchmarks" {
         page = <BenchmarksPage />
     } else if route === "/docs" || route.startsWith("/docs/") {
-        const slug = route === "/docs" ? "pixel-buffers" : route.slice(6)
+        const slug = route === "/docs" ? "getting-started" : route.slice(6)
         page = <DocsPage slug={slug} navigate={navigate} theme={theme} />
     }
 

@@ -397,6 +397,106 @@ func saveTga(path: str, img: Image) -> int { return file.writeBytes(path, tgaEnc
 ## @return Decoded RGBA8 Image.
 func loadTga(path: str) -> Image { return tgaDecode(file.readBytes(path)) }
 
+## Encode an Image into a binary Netpbm P5 PGM grayscale byte stream using Rec. 709 luminance.
+## @param img Source Image.
+## @return Encoded PGM file bytes.
+func pgmEncode(img: Image) -> Bytes {
+    hdr = "P5\n" + str(img.width) + " " + str(img.height) + "\n255\n"
+    hb = bytes.fromStr(hdr)
+    out = bytes.alloc(hb.len() + img.width * img.height)
+    _ = out.copyFrom(0, hb, 0, hb.len())
+    pos = hb.len()
+    for y in range(img.height) {
+        for x in range(img.width) {
+            g = clampByte(int(round(img.getPixel(x, y).luminance())))
+            _ = out.set(pos, g)
+            pos += 1
+        }
+    }
+    return out
+}
+
+## Decode a binary Netpbm P5 PGM grayscale byte stream into an opaque RGBA8 Image.
+## @param data Raw PGM file bytes.
+## @return Decoded grayscale RGBA8 Image. Throws Error on invalid or incomplete header.
+func pgmDecode(data: Bytes) -> Image {
+    if data.len() < 11 || data.get(0) != 80 || data.get(1) != 53 {
+        throw Error("pgmDecode: invalid P5 PGM header")
+    }
+    pos = 2
+    tokens = List<int>()
+    while pos < data.len() && len(tokens) < 3 {
+        b = data.get(pos)
+        if b == 32 || b == 10 || b == 13 || b == 9 { pos += 1; continue }
+        if b == 35 {
+            while pos < data.len() && data.get(pos) != 10 { pos += 1 }
+            continue
+        }
+        v = 0
+        while pos < data.len() && data.get(pos) >= 48 && data.get(pos) <= 57 {
+            v = v * 10 + (data.get(pos) - 48)
+            pos += 1
+        }
+        tokens.push(v)
+    }
+    if len(tokens) < 3 { throw Error("pgmDecode: incomplete header") }
+    pos += 1
+    w = tokens[0]; h = tokens[1]
+    out = imgNew(w, h, Color(0, 0, 0, 255))
+    for y in range(h) {
+        for x in range(w) {
+            if pos < data.len() {
+                g = data.get(pos)
+                out.setPixel(x, y, Color(g, g, g, 255))
+            }
+            pos += 1
+        }
+    }
+    return out
+}
+
+## Compose a list of Image frames side by side into a single horizontal filmstrip image.
+## @param frames Ordered list of Image frames to arrange horizontally.
+## @param gap Horizontal spacing in pixels between adjacent frames (minimum 0).
+## @param bg Background fill Color for gaps and padding behind shorter frames.
+## @return Combined horizontal filmstrip Image.
+## @example strip = createFilmstrip([orig, blurred, edges], 8, rgb(16, 16, 16))
+func createFilmstrip(frames: List<Image>, gap: int, bg: Color) -> Image {
+    n = len(frames)
+    if n == 0 { return imgNew(1, 1, bg) }
+    sp = max(0, gap)
+    totalW = 0
+    maxH = 0
+    for i in range(n) {
+        totalW += frames[i].width
+        if i + 1 < n { totalW += sp }
+        if frames[i].height > maxH { maxH = frames[i].height }
+    }
+    out = imgNew(totalW, maxH, bg)
+    curX = 0
+    for i in range(n) {
+        f = frames[i]
+        for y in range(f.height) {
+            for x in range(f.width) {
+                out.setPixel(curX + x, y, f.getPixel(x, y))
+            }
+        }
+        curX += f.width + sp
+    }
+    return out
+}
+
+## Encode an Image as Netpbm P5 PGM grayscale and write it to disk at path.
+## @param path Destination file path.
+## @param img Source Image.
+## @return Number of bytes written.
+func savePgm(path: str, img: Image) -> int { return file.writeBytes(path, pgmEncode(img)) }
+
+## Read a P5 PGM file from disk at path and decode it into an opaque RGBA8 Image.
+## @param path Source PGM file path.
+## @return Decoded grayscale RGBA8 Image.
+func loadPgm(path: str) -> Image { return pgmDecode(file.readBytes(path)) }
+
 ## Encode an Image as lossless QOI and write it to disk at path.
 ## @param path Destination file path.
 ## @param img Source Image.

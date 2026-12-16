@@ -1,0 +1,59 @@
+# Reproducible gallery generator for up.image documentation and website previews.
+# Run with: up build -O3 -o /tmp/gen_gallery examples/generate_gallery.up && /tmp/gen_gallery
+
+import file
+import mod
+
+func buildVectorShowcase(w: int, h: int) -> Image {
+    cv = Canvas(w, h, rgb(12, 14, 18))
+    cv.fillLinearGradient(0, 0, w, h, rgb(16, 18, 24), rgb(38, 42, 52), false)
+    cv.fillRadialGradient(float(w) * 0.72, float(h) * 0.35, 92.0, rgba(245, 245, 245, 80), rgba(245, 245, 245, 0))
+    cv.fillRoundedRect(18.0, 20.0, 112.0, 74.0, 10.0, rgba(255, 255, 255, 28))
+    cv.strokeRoundedRect(18.0, 20.0, 112.0, 74.0, 10.0, rgb(228, 228, 231), 1.5)
+    cv.fillPolygon([154.0, 212.0, 236.0, 188.0, 142.0], [28.0, 22.0, 76.0, 108.0, 82.0], rgba(212, 212, 216, 64))
+    cv.strokePolygon([154.0, 212.0, 236.0, 188.0, 142.0], [28.0, 22.0, 76.0, 108.0, 82.0], rgb(255, 255, 255), 1.8)
+    cv.drawCubicBezier(18.0, 142.0, 86.0, 92.0, 168.0, 178.0, 238.0, 118.0, rgb(255, 255, 255), 2.4)
+    cv.fillCircle(58.0, 56.0, 18.0, rgb(244, 244, 245))
+    cv.strokeCircle(58.0, 56.0, 24.0, rgb(161, 161, 170), 1.5)
+    cv.drawText("UP.IMAGE VECTOR", 18, 164, 2, rgb(255, 255, 255))
+    return cv.img
+}
+
+func main() {
+    # Generate 256x192 source frame (Mandelbrot fractal)
+    orig = genMandelbrot(256, 192, 64)
+    blurred = gaussianBlur(orig, 2.2)
+    sobel = sobelEdges(orig)
+    canny = cannyEdges(orig, 30.0, 90.0)
+    unsharp = unsharpMask(orig, 1.5, 1.4)
+    equalized = orig.equalizeHistogram()
+    vec = buildVectorShowcase(256, 192)
+
+    # Save individual preview tiles to docs/assets/gallery/ and website/public/gallery/
+    dirs = ["docs/assets/gallery", "website/public/gallery"]
+    for i in range(len(dirs)) {
+        d = dirs[i]
+        _ = savePng(d + "/original.png", orig)
+        _ = savePng(d + "/gaussian_blur.png", blurred)
+        _ = savePng(d + "/sobel_edges.png", sobel)
+        _ = savePng(d + "/canny_edges.png", canny)
+        _ = savePng(d + "/unsharp_mask.png", unsharp)
+        _ = savePng(d + "/equalize_hist.png", equalized)
+        _ = savePng(d + "/vector_primitives.png", vec)
+    }
+
+    # Also measure exact codec sizes on existing 480x320 mandelbrot.png and vector_poster.png
+    mb = loadPng("docs/assets/mandelbrot.png")
+    vp = loadPng("docs/assets/vector_poster.png")
+    print("MANDELBROT_DIM", mb.width, mb.height)
+    print("MANDELBROT_PNG", pngEncode(mb).len())
+    print("MANDELBROT_QOI", qoiEncode(mb).len())
+    print("MANDELBROT_BMP", bmpEncode(mb).len())
+    print("MANDELBROT_TGA", tgaEncode(mb).len())
+    print("VECTOR_DIM", vp.width, vp.height)
+    print("VECTOR_PNG", pngEncode(vp).len())
+    print("VECTOR_QOI", qoiEncode(vp).len())
+    print("VECTOR_BMP", bmpEncode(vp).len())
+    print("VECTOR_TGA", tgaEncode(vp).len())
+    print("GALLERY_OK")
+}

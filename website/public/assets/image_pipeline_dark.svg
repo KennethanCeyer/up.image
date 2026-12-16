@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 260" width="880" height="260" role="img" aria-label="up.image processing pipeline architecture">
+  <defs>
+    <marker id="arrow-dark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#A1A1AA" />
+    </marker>
+  </defs>
+  <rect width="880" height="260" fill="#000000" />
+  <text x="28" y="34" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="13" font-weight="700" fill="#FFFFFF">UP.IMAGE PROCESSING PIPELINE</text>
+  <text x="28" y="52" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="12" fill="#A1A1AA">Zero C dependencies, contiguous RGBA8 buffers, deterministic codecs</text>
+
+  <!-- Stage 1: Inputs & Codecs -->
+  <rect x="28" y="76" width="180" height="156" rx="6" fill="#111111" stroke="#27272A" stroke-width="1" />
+  <text x="44" y="102" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#FFFFFF">1. DECODE / GENERATE</text>
+  <line x1="44" y1="112" x2="192" y2="112" stroke="#27272A" stroke-width="1" />
+  <text x="44" y="134" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#A1A1AA">loadPng / pngDecode</text>
+  <text x="44" y="154" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#A1A1AA">loadQoi / loadBmp</text>
+  <text x="44" y="174" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#A1A1AA">loadTga / loadPpm / Pgm</text>
+  <text x="44" y="194" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#A1A1AA">Canvas / genMandelbrot</text>
+  <text x="44" y="214" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#A1A1AA">imgNew(w, h, Color)</text>
+
+  <line x1="208" y1="154" x2="236" y2="154" stroke="#A1A1AA" stroke-width="1.5" marker-end="url(#arrow-dark)" />
+
+  <!-- Stage 2: RGBA8 Core Buffer -->
+  <rect x="242" y="76" width="188" height="156" rx="6" fill="#111111" stroke="#FFFFFF" stroke-width="1.2" />
+  <text x="258" y="102" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#FFFFFF">2. RGBA8 IMAGE BUFFER</text>
+  <line x1="258" y1="112" x2="414" y2="112" stroke="#27272A" stroke-width="1" />
+  <text x="258" y="134" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#A1A1AA">crop / pad / flip / rot</text>
+  <text x="258" y="154" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#A1A1AA">Bilinear / Bicubic</text>
+  <text x="258" y="174" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#A1A1AA">Lanczos3 Resampling</text>
+  <text x="258" y="194" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#A1A1AA">HSL / HSV / Linear RGB</text>
+  <text x="258" y="214" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#A1A1AA">8 Blend Modes + Opacity</text>
+
+  <line x1="430" y1="154" x2="458" y2="154" stroke="#A1A1AA" stroke-width="1.5" marker-end="url(#arrow-dark)" />
+
+  <!-- Stage 3: Vector & Spatial Filters -->
+  <rect x="464" y="76" width="188" height="156" rx="6" fill="#111111" stroke="#27272A" stroke-width="1" />
+  <text x="480" y="102" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#FFFFFF">3. FILTERS &amp; VECTOR</text>
+  <line x1="480" y1="112" x2="636" y2="112" stroke="#27272A" stroke-width="1" />
+  <text x="480" y="134" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#A1A1AA">Gaussian / Box / Median</text>
+  <text x="480" y="154" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#A1A1AA">Sobel / Laplacian / Canny</text>
+  <text x="480" y="174" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#A1A1AA">Bilateral / Unsharp Mask</text>
+  <text x="480" y="194" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#A1A1AA">Erode / Dilate / Otsu</text>
+  <text x="480" y="214" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#A1A1AA">SDF Primitives / Bezier</text>
+
+  <line x1="652" y1="154" x2="680" y2="154" stroke="#A1A1AA" stroke-width="1.5" marker-end="url(#arrow-dark)" />
+
+  <!-- Stage 4: Export & Delivery -->
+  <rect x="686" y="76" width="166" height="156" rx="6" fill="#111111" stroke="#27272A" stroke-width="1" />
+  <text x="702" y="102" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#FFFFFF">4. ENCODE / EXPORT</text>
+  <line x1="702" y1="112" x2="836" y2="112" stroke="#27272A" stroke-width="1" />
+  <text x="702" y="134" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#A1A1AA">PNG (RFC 2083 zlib)</text>
+  <text x="702" y="154" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#A1A1AA">QOI (Lossless Fast)</text>
+  <text x="702" y="174" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#A1A1AA">BMP / TGA / PPM / PGM</text>
+  <text x="702" y="194" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#A1A1AA">SvgDoc Vector Export</text>
+  <text x="702" y="214" font-family="'Roboto Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#A1A1AA">createFilmstrip()</text>
+</svg>

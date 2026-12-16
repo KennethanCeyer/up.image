@@ -159,6 +159,50 @@ class Color {
         }
         return [h, s, mx]
     }
+
+    ## Convert this sRGB color to linear-light RGB channels in [0.0, 1.0].
+    ## @return 3 element list [linR, linG, linB] in linear-light space.
+    func toLinearRgb() -> List<float> {
+        return [
+            srgbToLinear(float(this.r) / 255.0),
+            srgbToLinear(float(this.g) / 255.0),
+            srgbToLinear(float(this.b) / 255.0)
+        ]
+    }
+}
+
+## Convert a normalized sRGB channel value in [0.0, 1.0] to linear-light intensity using the IEC 61966-2-1 transfer function.
+## @param c Normalized sRGB channel value.
+## @return Linear-light intensity in [0.0, 1.0].
+func srgbToLinear(c: float) -> float {
+    v = clamp01(c)
+    if v <= 0.04045 { return v / 12.92 }
+    return pow((v + 0.055) / 1.055, 2.4)
+}
+
+## Convert a normalized linear-light channel value in [0.0, 1.0] to sRGB using the IEC 61966-2-1 transfer function.
+## @param c Normalized linear-light intensity.
+## @return Gamma-encoded sRGB channel value in [0.0, 1.0].
+func linearToSrgb(c: float) -> float {
+    v = clamp01(c)
+    if v <= 0.0031308 { return v * 12.92 }
+    return 1.055 * pow(v, 1.0 / 2.4) - 0.055
+}
+
+## Construct an RGBA8 sRGB Color from linear-light RGB floats in [0.0, 1.0] and an alpha byte.
+## @param r Linear red intensity in [0.0, 1.0].
+## @param g Linear green intensity in [0.0, 1.0].
+## @param b Linear blue intensity in [0.0, 1.0].
+## @param a Alpha channel byte in [0, 255].
+## @return Encoded sRGB Color.
+## @example c = fromLinearRgb(0.5, 0.25, 0.1, 255)
+func fromLinearRgb(r: float, g: float, b: float, a: int) -> Color {
+    return Color(
+        int(round(linearToSrgb(r) * 255.0)),
+        int(round(linearToSrgb(g) * 255.0)),
+        int(round(linearToSrgb(b) * 255.0)),
+        a
+    )
 }
 
 ## Create an RGBA8 Color with explicit red, green, blue, and alpha channels.
@@ -314,4 +358,13 @@ func blendPixel(dst: Color, src: Color, mode: int) -> Color {
     ogF = (sg * sa + (float(dst.g) / 255.0) * da * (1.0 - sa)) / outA
     obF = (sb * sa + (float(dst.b) / 255.0) * da * (1.0 - sa)) / outA
     return Color(int(round(orF * 255.0)), int(round(ogF * 255.0)), int(round(obF * 255.0)), int(round(outA * 255.0)))
+}
+
+## Composite a foreground color over a backdrop color using standard Porter-Duff source-over alpha blending.
+## @param dst Backdrop Color.
+## @param src Foreground Color.
+## @return Composited RGBA8 Color.
+## @example c = sourceOver(rgb(255, 255, 255), rgba(16, 18, 22, 128))
+func sourceOver(dst: Color, src: Color) -> Color {
+    return blendPixel(dst, src, BlendMode.Normal)
 }

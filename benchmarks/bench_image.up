@@ -63,6 +63,31 @@ func main() {
     t1 = time.nowUs()
     resizeNearMs = float(t1 - t0) / (float(itersFast) * 1000.0)
 
+    # 4b. Lanczos3 resize (512x512 -> 256x256)
+    for i in range(warm) { _ = im512.resizeLanczos(256, 256) }
+    t0 = time.nowUs()
+    rl = im512
+    for i in range(iters) { rl = im512.resizeLanczos(256, 256) }
+    t1 = time.nowUs()
+    resizeLanczosMs = float(t1 - t0) / (float(iters) * 1000.0)
+
+    # 4c. Histogram equalization (512x512)
+    for i in range(warm) { _ = im512.equalizeHistogram() }
+    t0 = time.nowUs()
+    eq = im512
+    for i in range(iters) { eq = im512.equalizeHistogram() }
+    t1 = time.nowUs()
+    eqHistMs = float(t1 - t0) / (float(iters) * 1000.0)
+
+    # 4d. Canny 4 stage edge detector (256x256)
+    im256 = im512.resizeNearest(256, 256)
+    for i in range(warm) { _ = cannyEdges(im256, 30.0, 90.0) }
+    t0 = time.nowUs()
+    cn = im256
+    for i in range(iters) { cn = cannyEdges(im256, 30.0, 90.0) }
+    t1 = time.nowUs()
+    cannyMs = float(t1 - t0) / (float(iters) * 1000.0)
+
     # 5. 2D vector rasterization scene (512x512)
     for i in range(warm) { _ = renderVectorScene(512, 512) }
     t0 = time.nowUs()
@@ -146,6 +171,9 @@ func main() {
     print("SOBEL_512_MS", formatFloat(sobel512Ms, 3))
     print("RESIZE_BILIN_MS", formatFloat(resizeBilinMs, 3))
     print("RESIZE_NEAR_MS", formatFloat(resizeNearMs, 3))
+    print("RESIZE_LANCZOS_MS", formatFloat(resizeLanczosMs, 3))
+    print("EQ_HIST_MS", formatFloat(eqHistMs, 3))
+    print("CANNY_256_MS", formatFloat(cannyMs, 3))
     print("VECTOR_512_MS", formatFloat(vectorMs, 3))
     print("PNG_ENC_MS", formatFloat(pngEncMs, 3))
     print("PNG_DEC_MS", formatFloat(pngDecMs, 3))
@@ -164,5 +192,5 @@ func main() {
     print("VECTOR_BMP_BYTES", vecBmp.len())
     print("VECTOR_TGA_BYTES", vecTga.len())
     print("RSS_MB", formatFloat(rss, 2))
-    print("VERIFY_CHECKSUM", g512.width + s512.width + rb.width + rn.width + pngDec.width + qoiDec.width + bmpDec.width + tgaDec.width)
+    print("VERIFY_CHECKSUM", g512.width + s512.width + rb.width + rn.width + rl.width + eq.width + cn.width + pngDec.width + qoiDec.width + bmpDec.width + tgaDec.width)
 }

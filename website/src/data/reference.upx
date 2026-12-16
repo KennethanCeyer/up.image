@@ -2,8 +2,8 @@
 
 export const API_STATS = {
   "moduleCount": 7,
-  "total": 116,
-  "documented": 116,
+  "total": 144,
+  "documented": 144,
   "coveragePct": 100
 };
 
@@ -295,13 +295,106 @@ export const API_MODULES = [
         "members": []
       },
       {
+        "id": "color.Color.toLinearRgb",
+        "module": "color",
+        "name": "Color.toLinearRgb",
+        "owner": "Color",
+        "kind": "method",
+        "signature": "Color.toLinearRgb() -> List<float>",
+        "line": 165,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Convert this sRGB color to linear-light RGB channels in [0.0, 1.0].",
+        "params": [],
+        "returns": "3 element list [linR, linG, linB] in linear-light space.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "color.srgbToLinear",
+        "module": "color",
+        "name": "srgbToLinear",
+        "owner": "",
+        "kind": "func",
+        "signature": "func srgbToLinear(c: float) -> float",
+        "line": 177,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Convert a normalized sRGB channel value in [0.0, 1.0] to linear-light intensity using the IEC 61966-2-1 transfer function.",
+        "params": [
+          {
+            "name": "c",
+            "desc": "Normalized sRGB channel value."
+          }
+        ],
+        "returns": "Linear-light intensity in [0.0, 1.0].",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "color.linearToSrgb",
+        "module": "color",
+        "name": "linearToSrgb",
+        "owner": "",
+        "kind": "func",
+        "signature": "func linearToSrgb(c: float) -> float",
+        "line": 186,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Convert a normalized linear-light channel value in [0.0, 1.0] to sRGB using the IEC 61966-2-1 transfer function.",
+        "params": [
+          {
+            "name": "c",
+            "desc": "Normalized linear-light intensity."
+          }
+        ],
+        "returns": "Gamma-encoded sRGB channel value in [0.0, 1.0].",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "color.fromLinearRgb",
+        "module": "color",
+        "name": "fromLinearRgb",
+        "owner": "",
+        "kind": "func",
+        "signature": "func fromLinearRgb(r: float, g: float, b: float, a: int) -> Color",
+        "line": 199,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Construct an RGBA8 sRGB Color from linear-light RGB floats in [0.0, 1.0] and an alpha byte.",
+        "params": [
+          {
+            "name": "r",
+            "desc": "Linear red intensity in [0.0, 1.0]."
+          },
+          {
+            "name": "g",
+            "desc": "Linear green intensity in [0.0, 1.0]."
+          },
+          {
+            "name": "b",
+            "desc": "Linear blue intensity in [0.0, 1.0]."
+          },
+          {
+            "name": "a",
+            "desc": "Alpha channel byte in [0, 255]."
+          }
+        ],
+        "returns": "Encoded sRGB Color.",
+        "examples": [
+          "c = fromLinearRgb(0.5, 0.25, 0.1, 255)"
+        ],
+        "members": []
+      },
+      {
         "id": "color.rgba",
         "module": "color",
         "name": "rgba",
         "owner": "",
         "kind": "func",
         "signature": "func rgba(r: int, g: int, b: int, a: int) -> Color",
-        "line": 171,
+        "line": 215,
         "file": "src/color.up",
         "documented": true,
         "summary": "Create an RGBA8 Color with explicit red, green, blue, and alpha channels.",
@@ -336,7 +429,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func rgb(r: int, g: int, b: int) -> Color",
-        "line": 181,
+        "line": 225,
         "file": "src/color.up",
         "documented": true,
         "summary": "Create an opaque RGBA8 Color with alpha set to 255.",
@@ -367,7 +460,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func hexColor(s: str) -> Color",
-        "line": 189,
+        "line": 233,
         "file": "src/color.up",
         "documented": true,
         "summary": "Parse a hexadecimal color string (#RRGGBB or #RRGGBBAA, with or without leading '#').",
@@ -390,7 +483,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func hueToRgb(p: float, q: float, tIn: float) -> float",
-        "line": 213,
+        "line": 257,
         "file": "src/color.up",
         "documented": true,
         "summary": "Convert a single HSL hue component into an RGB channel value in [0.0, 1.0].",
@@ -419,7 +512,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func fmodPos(x: float, m: float) -> float",
-        "line": 227,
+        "line": 271,
         "file": "src/color.up",
         "documented": true,
         "summary": "Compute the non-negative floating point remainder of x modulo m.",
@@ -444,7 +537,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func fromHsl(hDeg: float, s: float, l: float, a: int) -> Color",
-        "line": 240,
+        "line": 284,
         "file": "src/color.up",
         "documented": true,
         "summary": "Construct an RGBA8 Color from HSL components and an alpha byte.",
@@ -479,7 +572,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func fromHsv(hDeg: float, s: float, v: float, a: int) -> Color",
-        "line": 262,
+        "line": 306,
         "file": "src/color.up",
         "documented": true,
         "summary": "Construct an RGBA8 Color from HSV components and an alpha byte.",
@@ -514,7 +607,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func blendChannel(d: float, s: float, mode: int) -> float",
-        "line": 283,
+        "line": 327,
         "file": "src/color.up",
         "documented": true,
         "summary": "Evaluate a single normalized color channel blend equation for a given BlendMode.",
@@ -543,7 +636,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func blendPixel(dst: Color, src: Color, mode: int) -> Color",
-        "line": 303,
+        "line": 347,
         "file": "src/color.up",
         "documented": true,
         "summary": "Composite a source color over a destination color using Porter-Duff source-over alpha and the chosen BlendMode.",
@@ -566,6 +659,33 @@ export const API_MODULES = [
           "out = blendPixel(rgb(200, 200, 200), rgba(40, 80, 220, 128), BlendMode.Multiply)"
         ],
         "members": []
+      },
+      {
+        "id": "color.sourceOver",
+        "module": "color",
+        "name": "sourceOver",
+        "owner": "",
+        "kind": "func",
+        "signature": "func sourceOver(dst: Color, src: Color) -> Color",
+        "line": 368,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Composite a foreground color over a backdrop color using standard Porter-Duff source-over alpha blending.",
+        "params": [
+          {
+            "name": "dst",
+            "desc": "Backdrop Color."
+          },
+          {
+            "name": "src",
+            "desc": "Foreground Color."
+          }
+        ],
+        "returns": "Composited RGBA8 Color.",
+        "examples": [
+          "c = sourceOver(rgb(255, 255, 255), rgba(16, 18, 22, 128))"
+        ],
+        "members": []
       }
     ]
   },
@@ -576,13 +696,59 @@ export const API_MODULES = [
     "description": "Contiguous RGBA8 raster buffers, geometric transforms, resampling, tone curves, histograms, and compositing.",
     "symbols": [
       {
+        "id": "image.cubicWeight",
+        "module": "image",
+        "name": "cubicWeight",
+        "owner": "",
+        "kind": "func",
+        "signature": "func cubicWeight(t: float) -> float",
+        "line": 10,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Evaluate the Catmull-Rom cubic interpolation kernel weight for normalized distance t.",
+        "params": [
+          {
+            "name": "t",
+            "desc": "Distance from sample center in pixels."
+          }
+        ],
+        "returns": "Kernel weight in [-0.1, 1.0].",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.lanczosWeight",
+        "module": "image",
+        "name": "lanczosWeight",
+        "owner": "",
+        "kind": "func",
+        "signature": "func lanczosWeight(x: float, a: float) -> float",
+        "line": 25,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Evaluate the windowed sinc Lanczos kernel weight of lobe radius a at distance x.",
+        "params": [
+          {
+            "name": "x",
+            "desc": "Distance from sample center in pixels."
+          },
+          {
+            "name": "a",
+            "desc": "Lanczos window lobe count (typically 3.0)."
+          }
+        ],
+        "returns": "Lanczos kernel weight.",
+        "examples": [],
+        "members": []
+      },
+      {
         "id": "image.Image",
         "module": "image",
         "name": "Image",
         "owner": "",
         "kind": "class",
         "signature": "class Image",
-        "line": 9,
+        "line": 36,
         "file": "src/image.up",
         "documented": true,
         "summary": "Contiguous RGBA8 raster pixel buffer with geometric transforms, resampling, tone adjustments, and compositing.",
@@ -604,7 +770,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.init(w: int, h: int, px: Bytes)",
-        "line": 18,
+        "line": 45,
         "file": "src/image.up",
         "documented": true,
         "summary": "Wrap an existing RGBA8 byte buffer as an Image of the given dimensions.",
@@ -633,7 +799,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.getPixel(x: int, y: int) -> Color",
-        "line": 28,
+        "line": 55,
         "file": "src/image.up",
         "documented": true,
         "summary": "Read the RGBA8 color at pixel coordinate (x, y), returning transparent black when out of bounds.",
@@ -658,7 +824,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.setPixel(x: int, y: int, c: Color) -> nil",
-        "line": 45,
+        "line": 72,
         "file": "src/image.up",
         "documented": true,
         "summary": "Write an RGBA8 color directly to pixel coordinate (x, y), ignoring out-of-bounds coordinates.",
@@ -687,7 +853,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.blendAt(x: int, y: int, c: Color, mode: int) -> nil",
-        "line": 59,
+        "line": 86,
         "file": "src/image.up",
         "documented": true,
         "summary": "Alpha-blend a color onto pixel coordinate (x, y) using the specified BlendMode.",
@@ -720,7 +886,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.fill(c: Color) -> nil",
-        "line": 72,
+        "line": 99,
         "file": "src/image.up",
         "documented": true,
         "summary": "Fill every pixel in the image buffer with a single solid color.",
@@ -741,7 +907,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.clone() -> Image",
-        "line": 85,
+        "line": 112,
         "file": "src/image.up",
         "documented": true,
         "summary": "Return a deep copy of this image and its underlying pixel buffer.",
@@ -757,7 +923,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.crop(x: int, y: int, w: int, h: int) -> Image",
-        "line": 97,
+        "line": 124,
         "file": "src/image.up",
         "documented": true,
         "summary": "Extract a rectangular sub-region starting at (x, y) with dimensions (w, h).",
@@ -784,13 +950,52 @@ export const API_MODULES = [
         "members": []
       },
       {
+        "id": "image.Image.pad",
+        "module": "image",
+        "name": "Image.pad",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.pad(top: int, right: int, bottom: int, left: int, border: Color) -> Image",
+        "line": 142,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Expand the image canvas by adding solid-color border padding around all 4 edges.",
+        "params": [
+          {
+            "name": "top",
+            "desc": "Number of pixels to add above the image."
+          },
+          {
+            "name": "right",
+            "desc": "Number of pixels to add to the right edge."
+          },
+          {
+            "name": "bottom",
+            "desc": "Number of pixels to add below the image."
+          },
+          {
+            "name": "left",
+            "desc": "Number of pixels to add to the left edge."
+          },
+          {
+            "name": "border",
+            "desc": "Fill Color for the padded border area."
+          }
+        ],
+        "returns": "Padded Image of size (width + left + right) x (height + top + bottom).",
+        "examples": [
+          "framed = img.pad(16, 16, 16, 16, rgb(255, 255, 255))"
+        ],
+        "members": []
+      },
+      {
         "id": "image.Image.flipH",
         "module": "image",
         "name": "Image.flipH",
         "owner": "Image",
         "kind": "method",
         "signature": "Image.flipH() -> Image",
-        "line": 109,
+        "line": 155,
         "file": "src/image.up",
         "documented": true,
         "summary": "Mirror the image horizontally across its vertical center axis.",
@@ -806,7 +1011,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.flipV() -> Image",
-        "line": 121,
+        "line": 167,
         "file": "src/image.up",
         "documented": true,
         "summary": "Mirror the image vertically across its horizontal center axis.",
@@ -822,7 +1027,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.rotate90() -> Image",
-        "line": 133,
+        "line": 179,
         "file": "src/image.up",
         "documented": true,
         "summary": "Rotate the image 90 degrees clockwise, swapping width and height.",
@@ -838,7 +1043,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.rotate180() -> Image",
-        "line": 145,
+        "line": 191,
         "file": "src/image.up",
         "documented": true,
         "summary": "Rotate the image 180 degrees.",
@@ -854,7 +1059,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.rotate270() -> Image",
-        "line": 157,
+        "line": 203,
         "file": "src/image.up",
         "documented": true,
         "summary": "Rotate the image 270 degrees clockwise (90 degrees counter-clockwise), swapping width and height.",
@@ -870,7 +1075,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.resizeNearest(nw: int, nh: int) -> Image",
-        "line": 171,
+        "line": 217,
         "file": "src/image.up",
         "documented": true,
         "summary": "Resize the image to (nw, nh) using fast nearest-neighbor sampling.",
@@ -895,7 +1100,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.sampleBilinear(fx: float, fy: float) -> Color",
-        "line": 187,
+        "line": 233,
         "file": "src/image.up",
         "documented": true,
         "summary": "Sample the image at continuous coordinates (fx, fy) using bilinear interpolation across the 4 nearest pixels.",
@@ -920,7 +1125,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.resizeBilinear(nw: int, nh: int) -> Image",
-        "line": 212,
+        "line": 258,
         "file": "src/image.up",
         "documented": true,
         "summary": "Resize the image to (nw, nh) using center-aligned bilinear interpolation.",
@@ -939,13 +1144,117 @@ export const API_MODULES = [
         "members": []
       },
       {
+        "id": "image.Image.sampleBicubic",
+        "module": "image",
+        "name": "Image.sampleBicubic",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.sampleBicubic(fx: float, fy: float) -> Color",
+        "line": 276,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Sample the image at continuous coordinates (fx, fy) using 4x4 Catmull-Rom bicubic interpolation.",
+        "params": [
+          {
+            "name": "fx",
+            "desc": "Floating point horizontal coordinate."
+          },
+          {
+            "name": "fy",
+            "desc": "Floating point vertical coordinate."
+          }
+        ],
+        "returns": "Bicubically interpolated RGBA8 Color.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.resizeBicubic",
+        "module": "image",
+        "name": "Image.resizeBicubic",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.resizeBicubic(nw: int, nh: int) -> Image",
+        "line": 308,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Resize the image to (nw, nh) using Catmull-Rom bicubic interpolation for sharper detail preservation.",
+        "params": [
+          {
+            "name": "nw",
+            "desc": "Target width in pixels."
+          },
+          {
+            "name": "nh",
+            "desc": "Target height in pixels."
+          }
+        ],
+        "returns": "Bicubically resampled Image of size nw x nh.",
+        "examples": [
+          "sharp = img.resizeBicubic(640, 480)"
+        ],
+        "members": []
+      },
+      {
+        "id": "image.Image.resizeLanczos",
+        "module": "image",
+        "name": "Image.resizeLanczos",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.resizeLanczos(nw: int, nh: int) -> Image",
+        "line": 327,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Resize the image to (nw, nh) using 2 pass separable Lanczos3 windowed sinc resampling.",
+        "params": [
+          {
+            "name": "nw",
+            "desc": "Target width in pixels."
+          },
+          {
+            "name": "nh",
+            "desc": "Target height in pixels."
+          }
+        ],
+        "returns": "High-quality Lanczos3 resampled Image of size nw x nh.",
+        "examples": [
+          "thumb = img.resizeLanczos(320, 240)"
+        ],
+        "members": []
+      },
+      {
+        "id": "image.Image.rotate",
+        "module": "image",
+        "name": "Image.rotate",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.rotate(deg: float, bg: Color) -> Image",
+        "line": 382,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Rotate the image around its center by an arbitrary angle in degrees using bilinear sampling.",
+        "params": [
+          {
+            "name": "deg",
+            "desc": "Rotation angle in degrees (clockwise)."
+          },
+          {
+            "name": "bg",
+            "desc": "Background fill Color for pixels outside the rotated source bounds."
+          }
+        ],
+        "returns": "Rotated Image with original dimensions.",
+        "examples": [],
+        "members": []
+      },
+      {
         "id": "image.Image.rotateAngle",
         "module": "image",
         "name": "Image.rotateAngle",
         "owner": "Image",
         "kind": "method",
         "signature": "Image.rotateAngle(deg: float, bg: Color) -> Image",
-        "line": 230,
+        "line": 390,
         "file": "src/image.up",
         "documented": true,
         "summary": "Rotate the image around its center by an arbitrary angle in degrees using bilinear sampling.",
@@ -970,7 +1279,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.toGrayscale() -> Image",
-        "line": 253,
+        "line": 413,
         "file": "src/image.up",
         "documented": true,
         "summary": "Convert the image to grayscale using Rec. 709 luminance while preserving the alpha channel.",
@@ -986,7 +1295,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.invert() -> Image",
-        "line": 267,
+        "line": 427,
         "file": "src/image.up",
         "documented": true,
         "summary": "Invert RGB channels (255 - channel) while preserving alpha.",
@@ -1002,7 +1311,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.adjustBrightness(delta: int) -> Image",
-        "line": 281,
+        "line": 441,
         "file": "src/image.up",
         "documented": true,
         "summary": "Shift RGB channel brightness by a signed integer offset, clamping to [0, 255].",
@@ -1023,7 +1332,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.adjustContrast(factor: float) -> Image",
-        "line": 295,
+        "line": 455,
         "file": "src/image.up",
         "documented": true,
         "summary": "Scale RGB contrast around midpoint 128 by a multiplicative factor.",
@@ -1044,7 +1353,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.adjustGamma(gamma: float) -> Image",
-        "line": 312,
+        "line": 472,
         "file": "src/image.up",
         "documented": true,
         "summary": "Apply gamma correction using a precomputed 256 entry lookup table.",
@@ -1059,13 +1368,59 @@ export const API_MODULES = [
         "members": []
       },
       {
+        "id": "image.Image.adjustSaturation",
+        "module": "image",
+        "name": "Image.adjustSaturation",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.adjustSaturation(factor: float) -> Image",
+        "line": 492,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Scale HSL color saturation across all pixels while preserving hue, lightness, and alpha.",
+        "params": [
+          {
+            "name": "factor",
+            "desc": "Saturation multiplier (0.0 desaturates to gray, 1.0 leaves unchanged, > 1.0 boosts chroma)."
+          }
+        ],
+        "returns": "Saturation-adjusted Image.",
+        "examples": [
+          "vivid = img.adjustSaturation(1.35)"
+        ],
+        "members": []
+      },
+      {
+        "id": "image.Image.hueShift",
+        "module": "image",
+        "name": "Image.hueShift",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.hueShift(degrees: float) -> Image",
+        "line": 509,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Rotate the HSL hue of every pixel by degrees while preserving saturation, lightness, and alpha.",
+        "params": [
+          {
+            "name": "degrees",
+            "desc": "Hue rotation in degrees (positive or negative)."
+          }
+        ],
+        "returns": "Hue-shifted Image.",
+        "examples": [
+          "shifted = img.hueShift(90.0)"
+        ],
+        "members": []
+      },
+      {
         "id": "image.Image.threshold",
         "module": "image",
         "name": "Image.threshold",
         "owner": "Image",
         "kind": "method",
         "signature": "Image.threshold(level: int) -> Image",
-        "line": 331,
+        "line": 524,
         "file": "src/image.up",
         "documented": true,
         "summary": "Binarize the image to black (0) or white (255) by comparing luminance against a threshold level.",
@@ -1086,7 +1441,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.histogramLuma() -> List<int>",
-        "line": 346,
+        "line": 539,
         "file": "src/image.up",
         "documented": true,
         "summary": "Compute a 256 bin luminance histogram across all pixels in the image.",
@@ -1096,13 +1451,47 @@ export const API_MODULES = [
         "members": []
       },
       {
+        "id": "image.Image.histogramRgb",
+        "module": "image",
+        "name": "Image.histogramRgb",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.histogramRgb() -> List<List<int>>",
+        "line": 552,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Compute separate 256 bin histograms for the red, green, and blue channels.",
+        "params": [],
+        "returns": "3 element list [histR, histG, histB] where each inner list has 256 counts.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.equalizeHistogram",
+        "module": "image",
+        "name": "Image.equalizeHistogram",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.equalizeHistogram() -> Image",
+        "line": 570,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Stretch global contrast using cumulative luminance histogram equalization while preserving color ratios.",
+        "params": [],
+        "returns": "Histogram-equalized Image.",
+        "examples": [
+          "eq = img.equalizeHistogram()"
+        ],
+        "members": []
+      },
+      {
         "id": "image.Image.otsuThreshold",
         "module": "image",
         "name": "Image.otsuThreshold",
         "owner": "Image",
         "kind": "method",
         "signature": "Image.otsuThreshold() -> int",
-        "line": 359,
+        "line": 616,
         "file": "src/image.up",
         "documented": true,
         "summary": "Compute the optimal global binarization threshold using Otsu between-class variance maximization.",
@@ -1118,7 +1507,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.composite(overlay: Image, ox: int, oy: int, mode: int) -> nil",
-        "line": 388,
+        "line": 645,
         "file": "src/image.up",
         "documented": true,
         "summary": "Composite an overlay Image onto this image at offset (ox, oy) using the specified BlendMode.",
@@ -1145,13 +1534,52 @@ export const API_MODULES = [
         "members": []
       },
       {
+        "id": "image.Image.compositeWithOpacity",
+        "module": "image",
+        "name": "Image.compositeWithOpacity",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.compositeWithOpacity(overlay: Image, ox: int, oy: int, mode: int, opacity: float) -> nil",
+        "line": 664,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Composite an overlay Image onto this image at offset (ox, oy) with a global opacity multiplier in [0.0, 1.0].",
+        "params": [
+          {
+            "name": "overlay",
+            "desc": "Source Image to draw on top."
+          },
+          {
+            "name": "ox",
+            "desc": "Horizontal destination offset in pixels."
+          },
+          {
+            "name": "oy",
+            "desc": "Vertical destination offset in pixels."
+          },
+          {
+            "name": "mode",
+            "desc": "BlendMode enum value."
+          },
+          {
+            "name": "opacity",
+            "desc": "Global opacity multiplier clamped to [0.0, 1.0]."
+          }
+        ],
+        "returns": "",
+        "examples": [
+          "base.compositeWithOpacity(badge, 16, 16, BlendMode.Screen, 0.75)"
+        ],
+        "members": []
+      },
+      {
         "id": "image.imgNew",
         "module": "image",
         "name": "imgNew",
         "owner": "",
         "kind": "func",
         "signature": "func imgNew(w: int, h: int, bg: Color) -> Image",
-        "line": 407,
+        "line": 687,
         "file": "src/image.up",
         "documented": true,
         "summary": "Allocate a new RGBA8 Image of size (w, h) initialized to background color bg.",
@@ -1500,13 +1928,58 @@ export const API_MODULES = [
         "members": []
       },
       {
+        "id": "canvas.Canvas.strokeRoundedRect",
+        "module": "canvas",
+        "name": "Canvas.strokeRoundedRect",
+        "owner": "Canvas",
+        "kind": "method",
+        "signature": "Canvas.strokeRoundedRect(x: float, y: float, w: float, h: float, radius: float, c: Color, thickness: float) -> nil",
+        "line": 219,
+        "file": "src/canvas.up",
+        "documented": true,
+        "summary": "Stroke the outline of an anti-aliased rounded rectangle using an exact signed distance field.",
+        "params": [
+          {
+            "name": "x",
+            "desc": "Left edge coordinate."
+          },
+          {
+            "name": "y",
+            "desc": "Top edge coordinate."
+          },
+          {
+            "name": "w",
+            "desc": "Rectangle width."
+          },
+          {
+            "name": "h",
+            "desc": "Rectangle height."
+          },
+          {
+            "name": "radius",
+            "desc": "Corner radius clamped to half the shorter side."
+          },
+          {
+            "name": "c",
+            "desc": "Stroke Color."
+          },
+          {
+            "name": "thickness",
+            "desc": "Stroke width in pixels."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
         "id": "canvas.Canvas.fillCircle",
         "module": "canvas",
         "name": "Canvas.fillCircle",
         "owner": "Canvas",
         "kind": "method",
         "signature": "Canvas.fillCircle(cx: float, cy: float, r: float, c: Color) -> nil",
-        "line": 216,
+        "line": 250,
         "file": "src/canvas.up",
         "documented": true,
         "summary": "Fill an anti-aliased circle centered at (cx, cy) with radius r.",
@@ -1539,7 +2012,7 @@ export const API_MODULES = [
         "owner": "Canvas",
         "kind": "method",
         "signature": "Canvas.strokeCircle(cx: float, cy: float, r: float, c: Color, thickness: float) -> nil",
-        "line": 241,
+        "line": 275,
         "file": "src/canvas.up",
         "documented": true,
         "summary": "Stroke an anti-aliased circle outline centered at (cx, cy) with radius r and stroke width thickness.",
@@ -1576,7 +2049,7 @@ export const API_MODULES = [
         "owner": "Canvas",
         "kind": "method",
         "signature": "Canvas.fillEllipse(cx: float, cy: float, rx: float, ry: float, c: Color) -> nil",
-        "line": 266,
+        "line": 300,
         "file": "src/canvas.up",
         "documented": true,
         "summary": "Fill an anti-aliased ellipse centered at (cx, cy) with radii (rx, ry).",
@@ -1613,7 +2086,7 @@ export const API_MODULES = [
         "owner": "Canvas",
         "kind": "method",
         "signature": "Canvas.drawLine(x0: float, y0: float, x1: float, y1: float, c: Color, thickness: float) -> nil",
-        "line": 292,
+        "line": 326,
         "file": "src/canvas.up",
         "documented": true,
         "summary": "Draw an anti-aliased line segment from (x0, y0) to (x1, y1) using an SDF capsule.",
@@ -1654,7 +2127,7 @@ export const API_MODULES = [
         "owner": "Canvas",
         "kind": "method",
         "signature": "Canvas.drawQuadBezier(x0: float, y0: float, cx: float, cy: float, x1: float, y1: float, c: Color, thickness: float) -> nil",
-        "line": 317,
+        "line": 351,
         "file": "src/canvas.up",
         "documented": true,
         "summary": "Draw an anti-aliased quadratic Bezier curve from (x0, y0) through control point (cx, cy) to (x1, y1).",
@@ -1703,7 +2176,7 @@ export const API_MODULES = [
         "owner": "Canvas",
         "kind": "method",
         "signature": "Canvas.drawCubicBezier(x0: float, y0: float, c1x: float, c1y: float, c2x: float, c2y: float, x1: float, y1: float, c: Color, thickness: float) -> nil",
-        "line": 342,
+        "line": 376,
         "file": "src/canvas.up",
         "documented": true,
         "summary": "Draw an anti-aliased cubic Bezier curve from (x0, y0) to (x1, y1) using two control points.",
@@ -1760,7 +2233,7 @@ export const API_MODULES = [
         "owner": "Canvas",
         "kind": "method",
         "signature": "Canvas.fillPolygon(xs: List<float>, ys: List<float>, c: Color) -> nil",
-        "line": 360,
+        "line": 394,
         "file": "src/canvas.up",
         "documented": true,
         "summary": "Fill an arbitrary polygon defined by vertex coordinate lists xs and ys using 2x2 supersampled anti-aliasing.",
@@ -1783,13 +2256,46 @@ export const API_MODULES = [
         "members": []
       },
       {
+        "id": "canvas.Canvas.strokePolygon",
+        "module": "canvas",
+        "name": "Canvas.strokePolygon",
+        "owner": "Canvas",
+        "kind": "method",
+        "signature": "Canvas.strokePolygon(xs: List<float>, ys: List<float>, c: Color, thickness: float) -> nil",
+        "line": 444,
+        "file": "src/canvas.up",
+        "documented": true,
+        "summary": "Stroke the closed outline of an arbitrary polygon defined by vertex coordinate lists xs and ys.",
+        "params": [
+          {
+            "name": "xs",
+            "desc": "List of vertex x coordinates (length >= 3)."
+          },
+          {
+            "name": "ys",
+            "desc": "List of vertex y coordinates matching len(xs)."
+          },
+          {
+            "name": "c",
+            "desc": "Stroke Color."
+          },
+          {
+            "name": "thickness",
+            "desc": "Stroke width in pixels."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
         "id": "canvas.Canvas.fillLinearGradient",
         "module": "canvas",
         "name": "Canvas.fillLinearGradient",
         "owner": "Canvas",
         "kind": "method",
         "signature": "Canvas.fillLinearGradient(x: int, y: int, w: int, h: int, c0: Color, c1: Color, horizontal: bool) -> nil",
-        "line": 413,
+        "line": 461,
         "file": "src/canvas.up",
         "documented": true,
         "summary": "Fill a rectangle (x, y, w, h) with a horizontal or vertical linear gradient from c0 to c1.",
@@ -1834,7 +2340,7 @@ export const API_MODULES = [
         "owner": "Canvas",
         "kind": "method",
         "signature": "Canvas.fillRadialGradient(cx: float, cy: float, r: float, cInner: Color, cOuter: Color) -> nil",
-        "line": 435,
+        "line": 483,
         "file": "src/canvas.up",
         "documented": true,
         "summary": "Fill a circular radial gradient centered at (cx, cy) with radius r transitioning from cInner to cOuter.",
@@ -1871,7 +2377,7 @@ export const API_MODULES = [
         "owner": "Canvas",
         "kind": "method",
         "signature": "Canvas.measureTextWidth(text: str, scale: int) -> int",
-        "line": 457,
+        "line": 505,
         "file": "src/canvas.up",
         "documented": true,
         "summary": "Measure the pixel width of a string rendered with the built-in 5x7 bitmap font at integer scale.",
@@ -1896,7 +2402,7 @@ export const API_MODULES = [
         "owner": "Canvas",
         "kind": "method",
         "signature": "Canvas.drawText(text: str, x: int, y: int, scale: int, c: Color) -> nil",
-        "line": 470,
+        "line": 518,
         "file": "src/canvas.up",
         "documented": true,
         "summary": "Render ASCII text at top-left coordinate (x, y) using the built-in 5x7 bitmap font.",
@@ -2162,13 +2668,71 @@ export const API_MODULES = [
         "members": []
       },
       {
+        "id": "filter.cannyEdges",
+        "module": "filter",
+        "name": "cannyEdges",
+        "owner": "",
+        "kind": "func",
+        "signature": "func cannyEdges(img: Image, lowThresh: float, highThresh: float) -> Image",
+        "line": 224,
+        "file": "src/filter.up",
+        "documented": true,
+        "summary": "Detect crisp 1 pixel wide edges using the 4 stage Canny edge detector (Gaussian smooth, Sobel gradients, non-maximum suppression, and double-threshold hysteresis).",
+        "params": [
+          {
+            "name": "img",
+            "desc": "Source Image."
+          },
+          {
+            "name": "lowThresh",
+            "desc": "Weak edge gradient threshold (typically 25.0 to 50.0)."
+          },
+          {
+            "name": "highThresh",
+            "desc": "Strong edge gradient threshold (typically 70.0 to 140.0)."
+          }
+        ],
+        "returns": "Opaque binary grayscale edge map Image (0 or 255).",
+        "examples": [
+          "edges = cannyEdges(img, 30.0, 90.0)"
+        ],
+        "members": []
+      },
+      {
+        "id": "filter.medianBlur",
+        "module": "filter",
+        "name": "medianBlur",
+        "owner": "",
+        "kind": "func",
+        "signature": "func medianBlur(img: Image, radius: int) -> Image",
+        "line": 301,
+        "file": "src/filter.up",
+        "documented": true,
+        "summary": "Remove impulse and salt-and-pepper noise using a per-channel square neighborhood median filter.",
+        "params": [
+          {
+            "name": "img",
+            "desc": "Source Image."
+          },
+          {
+            "name": "radius",
+            "desc": "Neighborhood half-width in pixels (radius 1 uses a 3x3 window)."
+          }
+        ],
+        "returns": "Median-filtered Image preserving alpha.",
+        "examples": [
+          "clean = medianBlur(noisy, 1)"
+        ],
+        "members": []
+      },
+      {
         "id": "filter.bilateralFilter",
         "module": "filter",
         "name": "bilateralFilter",
         "owner": "",
         "kind": "func",
         "signature": "func bilateralFilter(img: Image, radius: int, sigmaSpace: float, sigmaColor: float) -> Image",
-        "line": 224,
+        "line": 345,
         "file": "src/filter.up",
         "documented": true,
         "summary": "Smooth flat regions while preserving sharp edges using a joint spatial and color range bilateral filter.",
@@ -2195,13 +2759,67 @@ export const API_MODULES = [
         "members": []
       },
       {
+        "id": "filter.erode",
+        "module": "filter",
+        "name": "erode",
+        "owner": "",
+        "kind": "func",
+        "signature": "func erode(img: Image, radius: int) -> Image",
+        "line": 383,
+        "file": "src/filter.up",
+        "documented": true,
+        "summary": "Perform morphological erosion with a square kernel of half-width radius, shrinking bright structures.",
+        "params": [
+          {
+            "name": "img",
+            "desc": "Source Image."
+          },
+          {
+            "name": "radius",
+            "desc": "Neighborhood half-width in pixels (minimum 1)."
+          }
+        ],
+        "returns": "Eroded Image preserving original alpha.",
+        "examples": [
+          "shrunk = erode(img, 2)"
+        ],
+        "members": []
+      },
+      {
+        "id": "filter.dilate",
+        "module": "filter",
+        "name": "dilate",
+        "owner": "",
+        "kind": "func",
+        "signature": "func dilate(img: Image, radius: int) -> Image",
+        "line": 410,
+        "file": "src/filter.up",
+        "documented": true,
+        "summary": "Perform morphological dilation with a square kernel of half-width radius, expanding bright structures.",
+        "params": [
+          {
+            "name": "img",
+            "desc": "Source Image."
+          },
+          {
+            "name": "radius",
+            "desc": "Neighborhood half-width in pixels (minimum 1)."
+          }
+        ],
+        "returns": "Dilated Image preserving original alpha.",
+        "examples": [
+          "expanded = dilate(img, 2)"
+        ],
+        "members": []
+      },
+      {
         "id": "filter.erode3x3",
         "module": "filter",
         "name": "erode3x3",
         "owner": "",
         "kind": "func",
         "signature": "func erode3x3(img: Image) -> Image",
-        "line": 260,
+        "line": 435,
         "file": "src/filter.up",
         "documented": true,
         "summary": "Perform 3x3 morphological erosion (per-channel neighborhood minimum), shrinking bright structures.",
@@ -2222,7 +2840,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func dilate3x3(img: Image) -> Image",
-        "line": 283,
+        "line": 442,
         "file": "src/filter.up",
         "documented": true,
         "summary": "Perform 3x3 morphological dilation (per-channel neighborhood maximum), expanding bright structures.",
@@ -2243,7 +2861,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func ditherFloydSteinberg(img: Image, levels: int) -> Image",
-        "line": 307,
+        "line": 450,
         "file": "src/filter.up",
         "documented": true,
         "summary": "Quantize luminance into a specified number of tone levels using Floyd-Steinberg error diffusion dithering.",
@@ -2268,7 +2886,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func genCheckerboard(w: int, h: int, cell: int, c1: Color, c2: Color) -> Image",
-        "line": 342,
+        "line": 485,
         "file": "src/filter.up",
         "documented": true,
         "summary": "Generate a procedural checkerboard pattern image alternating between c1 and c2.",
@@ -2305,7 +2923,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func genMandelbrot(w: int, h: int, maxIter: int) -> Image",
-        "line": 360,
+        "line": 503,
         "file": "src/filter.up",
         "documented": true,
         "summary": "Render a colorized Mandelbrot fractal image with escape-time iteration count maxIter.",
@@ -2334,7 +2952,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func genPlasma(w: int, h: int, freq: float) -> Image",
-        "line": 389,
+        "line": 532,
         "file": "src/filter.up",
         "documented": true,
         "summary": "Generate a procedural trigonometric plasma texture mapped to HSL color waves.",
@@ -3081,13 +3699,132 @@ export const API_MODULES = [
         "members": []
       },
       {
+        "id": "codec_formats.pgmEncode",
+        "module": "codec_formats",
+        "name": "pgmEncode",
+        "owner": "",
+        "kind": "func",
+        "signature": "func pgmEncode(img: Image) -> Bytes",
+        "line": 403,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Encode an Image into a binary Netpbm P5 PGM grayscale byte stream using Rec. 709 luminance.",
+        "params": [
+          {
+            "name": "img",
+            "desc": "Source Image."
+          }
+        ],
+        "returns": "Encoded PGM file bytes.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_formats.pgmDecode",
+        "module": "codec_formats",
+        "name": "pgmDecode",
+        "owner": "",
+        "kind": "func",
+        "signature": "func pgmDecode(data: Bytes) -> Image",
+        "line": 422,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Decode a binary Netpbm P5 PGM grayscale byte stream into an opaque RGBA8 Image.",
+        "params": [
+          {
+            "name": "data",
+            "desc": "Raw PGM file bytes."
+          }
+        ],
+        "returns": "Decoded grayscale RGBA8 Image. Throws Error on invalid or incomplete header.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_formats.createFilmstrip",
+        "module": "codec_formats",
+        "name": "createFilmstrip",
+        "owner": "",
+        "kind": "func",
+        "signature": "func createFilmstrip(frames: List<Image>, gap: int, bg: Color) -> Image",
+        "line": 464,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Compose a list of Image frames side by side into a single horizontal filmstrip image.",
+        "params": [
+          {
+            "name": "frames",
+            "desc": "Ordered list of Image frames to arrange horizontally."
+          },
+          {
+            "name": "gap",
+            "desc": "Horizontal spacing in pixels between adjacent frames (minimum 0)."
+          },
+          {
+            "name": "bg",
+            "desc": "Background fill Color for gaps and padding behind shorter frames."
+          }
+        ],
+        "returns": "Combined horizontal filmstrip Image.",
+        "examples": [
+          "strip = createFilmstrip([orig, blurred, edges], 8, rgb(16, 16, 16))"
+        ],
+        "members": []
+      },
+      {
+        "id": "codec_formats.savePgm",
+        "module": "codec_formats",
+        "name": "savePgm",
+        "owner": "",
+        "kind": "func",
+        "signature": "func savePgm(path: str, img: Image) -> int",
+        "line": 493,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Encode an Image as Netpbm P5 PGM grayscale and write it to disk at path.",
+        "params": [
+          {
+            "name": "path",
+            "desc": "Destination file path."
+          },
+          {
+            "name": "img",
+            "desc": "Source Image."
+          }
+        ],
+        "returns": "Number of bytes written.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_formats.loadPgm",
+        "module": "codec_formats",
+        "name": "loadPgm",
+        "owner": "",
+        "kind": "func",
+        "signature": "func loadPgm(path: str) -> Image",
+        "line": 498,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Read a P5 PGM file from disk at path and decode it into an opaque RGBA8 Image.",
+        "params": [
+          {
+            "name": "path",
+            "desc": "Source PGM file path."
+          }
+        ],
+        "returns": "Decoded grayscale RGBA8 Image.",
+        "examples": [],
+        "members": []
+      },
+      {
         "id": "codec_formats.saveQoi",
         "module": "codec_formats",
         "name": "saveQoi",
         "owner": "",
         "kind": "func",
         "signature": "func saveQoi(path: str, img: Image) -> int",
-        "line": 404,
+        "line": 504,
         "file": "src/codec_formats.up",
         "documented": true,
         "summary": "Encode an Image as lossless QOI and write it to disk at path.",
@@ -3112,7 +3849,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func loadQoi(path: str) -> Image",
-        "line": 409,
+        "line": 509,
         "file": "src/codec_formats.up",
         "documented": true,
         "summary": "Read a QOI file from disk at path and decode it into an RGBA8 Image.",
@@ -3404,13 +4141,106 @@ export const API_SYMBOLS = [
     "members": []
   },
   {
+    "id": "color.Color.toLinearRgb",
+    "module": "color",
+    "name": "Color.toLinearRgb",
+    "owner": "Color",
+    "kind": "method",
+    "signature": "Color.toLinearRgb() -> List<float>",
+    "line": 165,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Convert this sRGB color to linear-light RGB channels in [0.0, 1.0].",
+    "params": [],
+    "returns": "3 element list [linR, linG, linB] in linear-light space.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "color.srgbToLinear",
+    "module": "color",
+    "name": "srgbToLinear",
+    "owner": "",
+    "kind": "func",
+    "signature": "func srgbToLinear(c: float) -> float",
+    "line": 177,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Convert a normalized sRGB channel value in [0.0, 1.0] to linear-light intensity using the IEC 61966-2-1 transfer function.",
+    "params": [
+      {
+        "name": "c",
+        "desc": "Normalized sRGB channel value."
+      }
+    ],
+    "returns": "Linear-light intensity in [0.0, 1.0].",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "color.linearToSrgb",
+    "module": "color",
+    "name": "linearToSrgb",
+    "owner": "",
+    "kind": "func",
+    "signature": "func linearToSrgb(c: float) -> float",
+    "line": 186,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Convert a normalized linear-light channel value in [0.0, 1.0] to sRGB using the IEC 61966-2-1 transfer function.",
+    "params": [
+      {
+        "name": "c",
+        "desc": "Normalized linear-light intensity."
+      }
+    ],
+    "returns": "Gamma-encoded sRGB channel value in [0.0, 1.0].",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "color.fromLinearRgb",
+    "module": "color",
+    "name": "fromLinearRgb",
+    "owner": "",
+    "kind": "func",
+    "signature": "func fromLinearRgb(r: float, g: float, b: float, a: int) -> Color",
+    "line": 199,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Construct an RGBA8 sRGB Color from linear-light RGB floats in [0.0, 1.0] and an alpha byte.",
+    "params": [
+      {
+        "name": "r",
+        "desc": "Linear red intensity in [0.0, 1.0]."
+      },
+      {
+        "name": "g",
+        "desc": "Linear green intensity in [0.0, 1.0]."
+      },
+      {
+        "name": "b",
+        "desc": "Linear blue intensity in [0.0, 1.0]."
+      },
+      {
+        "name": "a",
+        "desc": "Alpha channel byte in [0, 255]."
+      }
+    ],
+    "returns": "Encoded sRGB Color.",
+    "examples": [
+      "c = fromLinearRgb(0.5, 0.25, 0.1, 255)"
+    ],
+    "members": []
+  },
+  {
     "id": "color.rgba",
     "module": "color",
     "name": "rgba",
     "owner": "",
     "kind": "func",
     "signature": "func rgba(r: int, g: int, b: int, a: int) -> Color",
-    "line": 171,
+    "line": 215,
     "file": "src/color.up",
     "documented": true,
     "summary": "Create an RGBA8 Color with explicit red, green, blue, and alpha channels.",
@@ -3445,7 +4275,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func rgb(r: int, g: int, b: int) -> Color",
-    "line": 181,
+    "line": 225,
     "file": "src/color.up",
     "documented": true,
     "summary": "Create an opaque RGBA8 Color with alpha set to 255.",
@@ -3476,7 +4306,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func hexColor(s: str) -> Color",
-    "line": 189,
+    "line": 233,
     "file": "src/color.up",
     "documented": true,
     "summary": "Parse a hexadecimal color string (#RRGGBB or #RRGGBBAA, with or without leading '#').",
@@ -3499,7 +4329,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func hueToRgb(p: float, q: float, tIn: float) -> float",
-    "line": 213,
+    "line": 257,
     "file": "src/color.up",
     "documented": true,
     "summary": "Convert a single HSL hue component into an RGB channel value in [0.0, 1.0].",
@@ -3528,7 +4358,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func fmodPos(x: float, m: float) -> float",
-    "line": 227,
+    "line": 271,
     "file": "src/color.up",
     "documented": true,
     "summary": "Compute the non-negative floating point remainder of x modulo m.",
@@ -3553,7 +4383,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func fromHsl(hDeg: float, s: float, l: float, a: int) -> Color",
-    "line": 240,
+    "line": 284,
     "file": "src/color.up",
     "documented": true,
     "summary": "Construct an RGBA8 Color from HSL components and an alpha byte.",
@@ -3588,7 +4418,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func fromHsv(hDeg: float, s: float, v: float, a: int) -> Color",
-    "line": 262,
+    "line": 306,
     "file": "src/color.up",
     "documented": true,
     "summary": "Construct an RGBA8 Color from HSV components and an alpha byte.",
@@ -3623,7 +4453,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func blendChannel(d: float, s: float, mode: int) -> float",
-    "line": 283,
+    "line": 327,
     "file": "src/color.up",
     "documented": true,
     "summary": "Evaluate a single normalized color channel blend equation for a given BlendMode.",
@@ -3652,7 +4482,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func blendPixel(dst: Color, src: Color, mode: int) -> Color",
-    "line": 303,
+    "line": 347,
     "file": "src/color.up",
     "documented": true,
     "summary": "Composite a source color over a destination color using Porter-Duff source-over alpha and the chosen BlendMode.",
@@ -3677,13 +4507,86 @@ export const API_SYMBOLS = [
     "members": []
   },
   {
+    "id": "color.sourceOver",
+    "module": "color",
+    "name": "sourceOver",
+    "owner": "",
+    "kind": "func",
+    "signature": "func sourceOver(dst: Color, src: Color) -> Color",
+    "line": 368,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Composite a foreground color over a backdrop color using standard Porter-Duff source-over alpha blending.",
+    "params": [
+      {
+        "name": "dst",
+        "desc": "Backdrop Color."
+      },
+      {
+        "name": "src",
+        "desc": "Foreground Color."
+      }
+    ],
+    "returns": "Composited RGBA8 Color.",
+    "examples": [
+      "c = sourceOver(rgb(255, 255, 255), rgba(16, 18, 22, 128))"
+    ],
+    "members": []
+  },
+  {
+    "id": "image.cubicWeight",
+    "module": "image",
+    "name": "cubicWeight",
+    "owner": "",
+    "kind": "func",
+    "signature": "func cubicWeight(t: float) -> float",
+    "line": 10,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Evaluate the Catmull-Rom cubic interpolation kernel weight for normalized distance t.",
+    "params": [
+      {
+        "name": "t",
+        "desc": "Distance from sample center in pixels."
+      }
+    ],
+    "returns": "Kernel weight in [-0.1, 1.0].",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.lanczosWeight",
+    "module": "image",
+    "name": "lanczosWeight",
+    "owner": "",
+    "kind": "func",
+    "signature": "func lanczosWeight(x: float, a: float) -> float",
+    "line": 25,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Evaluate the windowed sinc Lanczos kernel weight of lobe radius a at distance x.",
+    "params": [
+      {
+        "name": "x",
+        "desc": "Distance from sample center in pixels."
+      },
+      {
+        "name": "a",
+        "desc": "Lanczos window lobe count (typically 3.0)."
+      }
+    ],
+    "returns": "Lanczos kernel weight.",
+    "examples": [],
+    "members": []
+  },
+  {
     "id": "image.Image",
     "module": "image",
     "name": "Image",
     "owner": "",
     "kind": "class",
     "signature": "class Image",
-    "line": 9,
+    "line": 36,
     "file": "src/image.up",
     "documented": true,
     "summary": "Contiguous RGBA8 raster pixel buffer with geometric transforms, resampling, tone adjustments, and compositing.",
@@ -3705,7 +4608,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.init(w: int, h: int, px: Bytes)",
-    "line": 18,
+    "line": 45,
     "file": "src/image.up",
     "documented": true,
     "summary": "Wrap an existing RGBA8 byte buffer as an Image of the given dimensions.",
@@ -3734,7 +4637,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.getPixel(x: int, y: int) -> Color",
-    "line": 28,
+    "line": 55,
     "file": "src/image.up",
     "documented": true,
     "summary": "Read the RGBA8 color at pixel coordinate (x, y), returning transparent black when out of bounds.",
@@ -3759,7 +4662,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.setPixel(x: int, y: int, c: Color) -> nil",
-    "line": 45,
+    "line": 72,
     "file": "src/image.up",
     "documented": true,
     "summary": "Write an RGBA8 color directly to pixel coordinate (x, y), ignoring out-of-bounds coordinates.",
@@ -3788,7 +4691,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.blendAt(x: int, y: int, c: Color, mode: int) -> nil",
-    "line": 59,
+    "line": 86,
     "file": "src/image.up",
     "documented": true,
     "summary": "Alpha-blend a color onto pixel coordinate (x, y) using the specified BlendMode.",
@@ -3821,7 +4724,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.fill(c: Color) -> nil",
-    "line": 72,
+    "line": 99,
     "file": "src/image.up",
     "documented": true,
     "summary": "Fill every pixel in the image buffer with a single solid color.",
@@ -3842,7 +4745,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.clone() -> Image",
-    "line": 85,
+    "line": 112,
     "file": "src/image.up",
     "documented": true,
     "summary": "Return a deep copy of this image and its underlying pixel buffer.",
@@ -3858,7 +4761,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.crop(x: int, y: int, w: int, h: int) -> Image",
-    "line": 97,
+    "line": 124,
     "file": "src/image.up",
     "documented": true,
     "summary": "Extract a rectangular sub-region starting at (x, y) with dimensions (w, h).",
@@ -3885,13 +4788,52 @@ export const API_SYMBOLS = [
     "members": []
   },
   {
+    "id": "image.Image.pad",
+    "module": "image",
+    "name": "Image.pad",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.pad(top: int, right: int, bottom: int, left: int, border: Color) -> Image",
+    "line": 142,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Expand the image canvas by adding solid-color border padding around all 4 edges.",
+    "params": [
+      {
+        "name": "top",
+        "desc": "Number of pixels to add above the image."
+      },
+      {
+        "name": "right",
+        "desc": "Number of pixels to add to the right edge."
+      },
+      {
+        "name": "bottom",
+        "desc": "Number of pixels to add below the image."
+      },
+      {
+        "name": "left",
+        "desc": "Number of pixels to add to the left edge."
+      },
+      {
+        "name": "border",
+        "desc": "Fill Color for the padded border area."
+      }
+    ],
+    "returns": "Padded Image of size (width + left + right) x (height + top + bottom).",
+    "examples": [
+      "framed = img.pad(16, 16, 16, 16, rgb(255, 255, 255))"
+    ],
+    "members": []
+  },
+  {
     "id": "image.Image.flipH",
     "module": "image",
     "name": "Image.flipH",
     "owner": "Image",
     "kind": "method",
     "signature": "Image.flipH() -> Image",
-    "line": 109,
+    "line": 155,
     "file": "src/image.up",
     "documented": true,
     "summary": "Mirror the image horizontally across its vertical center axis.",
@@ -3907,7 +4849,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.flipV() -> Image",
-    "line": 121,
+    "line": 167,
     "file": "src/image.up",
     "documented": true,
     "summary": "Mirror the image vertically across its horizontal center axis.",
@@ -3923,7 +4865,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.rotate90() -> Image",
-    "line": 133,
+    "line": 179,
     "file": "src/image.up",
     "documented": true,
     "summary": "Rotate the image 90 degrees clockwise, swapping width and height.",
@@ -3939,7 +4881,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.rotate180() -> Image",
-    "line": 145,
+    "line": 191,
     "file": "src/image.up",
     "documented": true,
     "summary": "Rotate the image 180 degrees.",
@@ -3955,7 +4897,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.rotate270() -> Image",
-    "line": 157,
+    "line": 203,
     "file": "src/image.up",
     "documented": true,
     "summary": "Rotate the image 270 degrees clockwise (90 degrees counter-clockwise), swapping width and height.",
@@ -3971,7 +4913,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.resizeNearest(nw: int, nh: int) -> Image",
-    "line": 171,
+    "line": 217,
     "file": "src/image.up",
     "documented": true,
     "summary": "Resize the image to (nw, nh) using fast nearest-neighbor sampling.",
@@ -3996,7 +4938,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.sampleBilinear(fx: float, fy: float) -> Color",
-    "line": 187,
+    "line": 233,
     "file": "src/image.up",
     "documented": true,
     "summary": "Sample the image at continuous coordinates (fx, fy) using bilinear interpolation across the 4 nearest pixels.",
@@ -4021,7 +4963,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.resizeBilinear(nw: int, nh: int) -> Image",
-    "line": 212,
+    "line": 258,
     "file": "src/image.up",
     "documented": true,
     "summary": "Resize the image to (nw, nh) using center-aligned bilinear interpolation.",
@@ -4040,13 +4982,117 @@ export const API_SYMBOLS = [
     "members": []
   },
   {
+    "id": "image.Image.sampleBicubic",
+    "module": "image",
+    "name": "Image.sampleBicubic",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.sampleBicubic(fx: float, fy: float) -> Color",
+    "line": 276,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Sample the image at continuous coordinates (fx, fy) using 4x4 Catmull-Rom bicubic interpolation.",
+    "params": [
+      {
+        "name": "fx",
+        "desc": "Floating point horizontal coordinate."
+      },
+      {
+        "name": "fy",
+        "desc": "Floating point vertical coordinate."
+      }
+    ],
+    "returns": "Bicubically interpolated RGBA8 Color.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.resizeBicubic",
+    "module": "image",
+    "name": "Image.resizeBicubic",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.resizeBicubic(nw: int, nh: int) -> Image",
+    "line": 308,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Resize the image to (nw, nh) using Catmull-Rom bicubic interpolation for sharper detail preservation.",
+    "params": [
+      {
+        "name": "nw",
+        "desc": "Target width in pixels."
+      },
+      {
+        "name": "nh",
+        "desc": "Target height in pixels."
+      }
+    ],
+    "returns": "Bicubically resampled Image of size nw x nh.",
+    "examples": [
+      "sharp = img.resizeBicubic(640, 480)"
+    ],
+    "members": []
+  },
+  {
+    "id": "image.Image.resizeLanczos",
+    "module": "image",
+    "name": "Image.resizeLanczos",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.resizeLanczos(nw: int, nh: int) -> Image",
+    "line": 327,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Resize the image to (nw, nh) using 2 pass separable Lanczos3 windowed sinc resampling.",
+    "params": [
+      {
+        "name": "nw",
+        "desc": "Target width in pixels."
+      },
+      {
+        "name": "nh",
+        "desc": "Target height in pixels."
+      }
+    ],
+    "returns": "High-quality Lanczos3 resampled Image of size nw x nh.",
+    "examples": [
+      "thumb = img.resizeLanczos(320, 240)"
+    ],
+    "members": []
+  },
+  {
+    "id": "image.Image.rotate",
+    "module": "image",
+    "name": "Image.rotate",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.rotate(deg: float, bg: Color) -> Image",
+    "line": 382,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Rotate the image around its center by an arbitrary angle in degrees using bilinear sampling.",
+    "params": [
+      {
+        "name": "deg",
+        "desc": "Rotation angle in degrees (clockwise)."
+      },
+      {
+        "name": "bg",
+        "desc": "Background fill Color for pixels outside the rotated source bounds."
+      }
+    ],
+    "returns": "Rotated Image with original dimensions.",
+    "examples": [],
+    "members": []
+  },
+  {
     "id": "image.Image.rotateAngle",
     "module": "image",
     "name": "Image.rotateAngle",
     "owner": "Image",
     "kind": "method",
     "signature": "Image.rotateAngle(deg: float, bg: Color) -> Image",
-    "line": 230,
+    "line": 390,
     "file": "src/image.up",
     "documented": true,
     "summary": "Rotate the image around its center by an arbitrary angle in degrees using bilinear sampling.",
@@ -4071,7 +5117,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.toGrayscale() -> Image",
-    "line": 253,
+    "line": 413,
     "file": "src/image.up",
     "documented": true,
     "summary": "Convert the image to grayscale using Rec. 709 luminance while preserving the alpha channel.",
@@ -4087,7 +5133,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.invert() -> Image",
-    "line": 267,
+    "line": 427,
     "file": "src/image.up",
     "documented": true,
     "summary": "Invert RGB channels (255 - channel) while preserving alpha.",
@@ -4103,7 +5149,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.adjustBrightness(delta: int) -> Image",
-    "line": 281,
+    "line": 441,
     "file": "src/image.up",
     "documented": true,
     "summary": "Shift RGB channel brightness by a signed integer offset, clamping to [0, 255].",
@@ -4124,7 +5170,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.adjustContrast(factor: float) -> Image",
-    "line": 295,
+    "line": 455,
     "file": "src/image.up",
     "documented": true,
     "summary": "Scale RGB contrast around midpoint 128 by a multiplicative factor.",
@@ -4145,7 +5191,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.adjustGamma(gamma: float) -> Image",
-    "line": 312,
+    "line": 472,
     "file": "src/image.up",
     "documented": true,
     "summary": "Apply gamma correction using a precomputed 256 entry lookup table.",
@@ -4160,13 +5206,59 @@ export const API_SYMBOLS = [
     "members": []
   },
   {
+    "id": "image.Image.adjustSaturation",
+    "module": "image",
+    "name": "Image.adjustSaturation",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.adjustSaturation(factor: float) -> Image",
+    "line": 492,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Scale HSL color saturation across all pixels while preserving hue, lightness, and alpha.",
+    "params": [
+      {
+        "name": "factor",
+        "desc": "Saturation multiplier (0.0 desaturates to gray, 1.0 leaves unchanged, > 1.0 boosts chroma)."
+      }
+    ],
+    "returns": "Saturation-adjusted Image.",
+    "examples": [
+      "vivid = img.adjustSaturation(1.35)"
+    ],
+    "members": []
+  },
+  {
+    "id": "image.Image.hueShift",
+    "module": "image",
+    "name": "Image.hueShift",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.hueShift(degrees: float) -> Image",
+    "line": 509,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Rotate the HSL hue of every pixel by degrees while preserving saturation, lightness, and alpha.",
+    "params": [
+      {
+        "name": "degrees",
+        "desc": "Hue rotation in degrees (positive or negative)."
+      }
+    ],
+    "returns": "Hue-shifted Image.",
+    "examples": [
+      "shifted = img.hueShift(90.0)"
+    ],
+    "members": []
+  },
+  {
     "id": "image.Image.threshold",
     "module": "image",
     "name": "Image.threshold",
     "owner": "Image",
     "kind": "method",
     "signature": "Image.threshold(level: int) -> Image",
-    "line": 331,
+    "line": 524,
     "file": "src/image.up",
     "documented": true,
     "summary": "Binarize the image to black (0) or white (255) by comparing luminance against a threshold level.",
@@ -4187,7 +5279,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.histogramLuma() -> List<int>",
-    "line": 346,
+    "line": 539,
     "file": "src/image.up",
     "documented": true,
     "summary": "Compute a 256 bin luminance histogram across all pixels in the image.",
@@ -4197,13 +5289,47 @@ export const API_SYMBOLS = [
     "members": []
   },
   {
+    "id": "image.Image.histogramRgb",
+    "module": "image",
+    "name": "Image.histogramRgb",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.histogramRgb() -> List<List<int>>",
+    "line": 552,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Compute separate 256 bin histograms for the red, green, and blue channels.",
+    "params": [],
+    "returns": "3 element list [histR, histG, histB] where each inner list has 256 counts.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.equalizeHistogram",
+    "module": "image",
+    "name": "Image.equalizeHistogram",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.equalizeHistogram() -> Image",
+    "line": 570,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Stretch global contrast using cumulative luminance histogram equalization while preserving color ratios.",
+    "params": [],
+    "returns": "Histogram-equalized Image.",
+    "examples": [
+      "eq = img.equalizeHistogram()"
+    ],
+    "members": []
+  },
+  {
     "id": "image.Image.otsuThreshold",
     "module": "image",
     "name": "Image.otsuThreshold",
     "owner": "Image",
     "kind": "method",
     "signature": "Image.otsuThreshold() -> int",
-    "line": 359,
+    "line": 616,
     "file": "src/image.up",
     "documented": true,
     "summary": "Compute the optimal global binarization threshold using Otsu between-class variance maximization.",
@@ -4219,7 +5345,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.composite(overlay: Image, ox: int, oy: int, mode: int) -> nil",
-    "line": 388,
+    "line": 645,
     "file": "src/image.up",
     "documented": true,
     "summary": "Composite an overlay Image onto this image at offset (ox, oy) using the specified BlendMode.",
@@ -4246,13 +5372,52 @@ export const API_SYMBOLS = [
     "members": []
   },
   {
+    "id": "image.Image.compositeWithOpacity",
+    "module": "image",
+    "name": "Image.compositeWithOpacity",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.compositeWithOpacity(overlay: Image, ox: int, oy: int, mode: int, opacity: float) -> nil",
+    "line": 664,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Composite an overlay Image onto this image at offset (ox, oy) with a global opacity multiplier in [0.0, 1.0].",
+    "params": [
+      {
+        "name": "overlay",
+        "desc": "Source Image to draw on top."
+      },
+      {
+        "name": "ox",
+        "desc": "Horizontal destination offset in pixels."
+      },
+      {
+        "name": "oy",
+        "desc": "Vertical destination offset in pixels."
+      },
+      {
+        "name": "mode",
+        "desc": "BlendMode enum value."
+      },
+      {
+        "name": "opacity",
+        "desc": "Global opacity multiplier clamped to [0.0, 1.0]."
+      }
+    ],
+    "returns": "",
+    "examples": [
+      "base.compositeWithOpacity(badge, 16, 16, BlendMode.Screen, 0.75)"
+    ],
+    "members": []
+  },
+  {
     "id": "image.imgNew",
     "module": "image",
     "name": "imgNew",
     "owner": "",
     "kind": "func",
     "signature": "func imgNew(w: int, h: int, bg: Color) -> Image",
-    "line": 407,
+    "line": 687,
     "file": "src/image.up",
     "documented": true,
     "summary": "Allocate a new RGBA8 Image of size (w, h) initialized to background color bg.",
@@ -4593,13 +5758,58 @@ export const API_SYMBOLS = [
     "members": []
   },
   {
+    "id": "canvas.Canvas.strokeRoundedRect",
+    "module": "canvas",
+    "name": "Canvas.strokeRoundedRect",
+    "owner": "Canvas",
+    "kind": "method",
+    "signature": "Canvas.strokeRoundedRect(x: float, y: float, w: float, h: float, radius: float, c: Color, thickness: float) -> nil",
+    "line": 219,
+    "file": "src/canvas.up",
+    "documented": true,
+    "summary": "Stroke the outline of an anti-aliased rounded rectangle using an exact signed distance field.",
+    "params": [
+      {
+        "name": "x",
+        "desc": "Left edge coordinate."
+      },
+      {
+        "name": "y",
+        "desc": "Top edge coordinate."
+      },
+      {
+        "name": "w",
+        "desc": "Rectangle width."
+      },
+      {
+        "name": "h",
+        "desc": "Rectangle height."
+      },
+      {
+        "name": "radius",
+        "desc": "Corner radius clamped to half the shorter side."
+      },
+      {
+        "name": "c",
+        "desc": "Stroke Color."
+      },
+      {
+        "name": "thickness",
+        "desc": "Stroke width in pixels."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
     "id": "canvas.Canvas.fillCircle",
     "module": "canvas",
     "name": "Canvas.fillCircle",
     "owner": "Canvas",
     "kind": "method",
     "signature": "Canvas.fillCircle(cx: float, cy: float, r: float, c: Color) -> nil",
-    "line": 216,
+    "line": 250,
     "file": "src/canvas.up",
     "documented": true,
     "summary": "Fill an anti-aliased circle centered at (cx, cy) with radius r.",
@@ -4632,7 +5842,7 @@ export const API_SYMBOLS = [
     "owner": "Canvas",
     "kind": "method",
     "signature": "Canvas.strokeCircle(cx: float, cy: float, r: float, c: Color, thickness: float) -> nil",
-    "line": 241,
+    "line": 275,
     "file": "src/canvas.up",
     "documented": true,
     "summary": "Stroke an anti-aliased circle outline centered at (cx, cy) with radius r and stroke width thickness.",
@@ -4669,7 +5879,7 @@ export const API_SYMBOLS = [
     "owner": "Canvas",
     "kind": "method",
     "signature": "Canvas.fillEllipse(cx: float, cy: float, rx: float, ry: float, c: Color) -> nil",
-    "line": 266,
+    "line": 300,
     "file": "src/canvas.up",
     "documented": true,
     "summary": "Fill an anti-aliased ellipse centered at (cx, cy) with radii (rx, ry).",
@@ -4706,7 +5916,7 @@ export const API_SYMBOLS = [
     "owner": "Canvas",
     "kind": "method",
     "signature": "Canvas.drawLine(x0: float, y0: float, x1: float, y1: float, c: Color, thickness: float) -> nil",
-    "line": 292,
+    "line": 326,
     "file": "src/canvas.up",
     "documented": true,
     "summary": "Draw an anti-aliased line segment from (x0, y0) to (x1, y1) using an SDF capsule.",
@@ -4747,7 +5957,7 @@ export const API_SYMBOLS = [
     "owner": "Canvas",
     "kind": "method",
     "signature": "Canvas.drawQuadBezier(x0: float, y0: float, cx: float, cy: float, x1: float, y1: float, c: Color, thickness: float) -> nil",
-    "line": 317,
+    "line": 351,
     "file": "src/canvas.up",
     "documented": true,
     "summary": "Draw an anti-aliased quadratic Bezier curve from (x0, y0) through control point (cx, cy) to (x1, y1).",
@@ -4796,7 +6006,7 @@ export const API_SYMBOLS = [
     "owner": "Canvas",
     "kind": "method",
     "signature": "Canvas.drawCubicBezier(x0: float, y0: float, c1x: float, c1y: float, c2x: float, c2y: float, x1: float, y1: float, c: Color, thickness: float) -> nil",
-    "line": 342,
+    "line": 376,
     "file": "src/canvas.up",
     "documented": true,
     "summary": "Draw an anti-aliased cubic Bezier curve from (x0, y0) to (x1, y1) using two control points.",
@@ -4853,7 +6063,7 @@ export const API_SYMBOLS = [
     "owner": "Canvas",
     "kind": "method",
     "signature": "Canvas.fillPolygon(xs: List<float>, ys: List<float>, c: Color) -> nil",
-    "line": 360,
+    "line": 394,
     "file": "src/canvas.up",
     "documented": true,
     "summary": "Fill an arbitrary polygon defined by vertex coordinate lists xs and ys using 2x2 supersampled anti-aliasing.",
@@ -4876,13 +6086,46 @@ export const API_SYMBOLS = [
     "members": []
   },
   {
+    "id": "canvas.Canvas.strokePolygon",
+    "module": "canvas",
+    "name": "Canvas.strokePolygon",
+    "owner": "Canvas",
+    "kind": "method",
+    "signature": "Canvas.strokePolygon(xs: List<float>, ys: List<float>, c: Color, thickness: float) -> nil",
+    "line": 444,
+    "file": "src/canvas.up",
+    "documented": true,
+    "summary": "Stroke the closed outline of an arbitrary polygon defined by vertex coordinate lists xs and ys.",
+    "params": [
+      {
+        "name": "xs",
+        "desc": "List of vertex x coordinates (length >= 3)."
+      },
+      {
+        "name": "ys",
+        "desc": "List of vertex y coordinates matching len(xs)."
+      },
+      {
+        "name": "c",
+        "desc": "Stroke Color."
+      },
+      {
+        "name": "thickness",
+        "desc": "Stroke width in pixels."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
     "id": "canvas.Canvas.fillLinearGradient",
     "module": "canvas",
     "name": "Canvas.fillLinearGradient",
     "owner": "Canvas",
     "kind": "method",
     "signature": "Canvas.fillLinearGradient(x: int, y: int, w: int, h: int, c0: Color, c1: Color, horizontal: bool) -> nil",
-    "line": 413,
+    "line": 461,
     "file": "src/canvas.up",
     "documented": true,
     "summary": "Fill a rectangle (x, y, w, h) with a horizontal or vertical linear gradient from c0 to c1.",
@@ -4927,7 +6170,7 @@ export const API_SYMBOLS = [
     "owner": "Canvas",
     "kind": "method",
     "signature": "Canvas.fillRadialGradient(cx: float, cy: float, r: float, cInner: Color, cOuter: Color) -> nil",
-    "line": 435,
+    "line": 483,
     "file": "src/canvas.up",
     "documented": true,
     "summary": "Fill a circular radial gradient centered at (cx, cy) with radius r transitioning from cInner to cOuter.",
@@ -4964,7 +6207,7 @@ export const API_SYMBOLS = [
     "owner": "Canvas",
     "kind": "method",
     "signature": "Canvas.measureTextWidth(text: str, scale: int) -> int",
-    "line": 457,
+    "line": 505,
     "file": "src/canvas.up",
     "documented": true,
     "summary": "Measure the pixel width of a string rendered with the built-in 5x7 bitmap font at integer scale.",
@@ -4989,7 +6232,7 @@ export const API_SYMBOLS = [
     "owner": "Canvas",
     "kind": "method",
     "signature": "Canvas.drawText(text: str, x: int, y: int, scale: int, c: Color) -> nil",
-    "line": 470,
+    "line": 518,
     "file": "src/canvas.up",
     "documented": true,
     "summary": "Render ASCII text at top-left coordinate (x, y) using the built-in 5x7 bitmap font.",
@@ -5247,13 +6490,71 @@ export const API_SYMBOLS = [
     "members": []
   },
   {
+    "id": "filter.cannyEdges",
+    "module": "filter",
+    "name": "cannyEdges",
+    "owner": "",
+    "kind": "func",
+    "signature": "func cannyEdges(img: Image, lowThresh: float, highThresh: float) -> Image",
+    "line": 224,
+    "file": "src/filter.up",
+    "documented": true,
+    "summary": "Detect crisp 1 pixel wide edges using the 4 stage Canny edge detector (Gaussian smooth, Sobel gradients, non-maximum suppression, and double-threshold hysteresis).",
+    "params": [
+      {
+        "name": "img",
+        "desc": "Source Image."
+      },
+      {
+        "name": "lowThresh",
+        "desc": "Weak edge gradient threshold (typically 25.0 to 50.0)."
+      },
+      {
+        "name": "highThresh",
+        "desc": "Strong edge gradient threshold (typically 70.0 to 140.0)."
+      }
+    ],
+    "returns": "Opaque binary grayscale edge map Image (0 or 255).",
+    "examples": [
+      "edges = cannyEdges(img, 30.0, 90.0)"
+    ],
+    "members": []
+  },
+  {
+    "id": "filter.medianBlur",
+    "module": "filter",
+    "name": "medianBlur",
+    "owner": "",
+    "kind": "func",
+    "signature": "func medianBlur(img: Image, radius: int) -> Image",
+    "line": 301,
+    "file": "src/filter.up",
+    "documented": true,
+    "summary": "Remove impulse and salt-and-pepper noise using a per-channel square neighborhood median filter.",
+    "params": [
+      {
+        "name": "img",
+        "desc": "Source Image."
+      },
+      {
+        "name": "radius",
+        "desc": "Neighborhood half-width in pixels (radius 1 uses a 3x3 window)."
+      }
+    ],
+    "returns": "Median-filtered Image preserving alpha.",
+    "examples": [
+      "clean = medianBlur(noisy, 1)"
+    ],
+    "members": []
+  },
+  {
     "id": "filter.bilateralFilter",
     "module": "filter",
     "name": "bilateralFilter",
     "owner": "",
     "kind": "func",
     "signature": "func bilateralFilter(img: Image, radius: int, sigmaSpace: float, sigmaColor: float) -> Image",
-    "line": 224,
+    "line": 345,
     "file": "src/filter.up",
     "documented": true,
     "summary": "Smooth flat regions while preserving sharp edges using a joint spatial and color range bilateral filter.",
@@ -5280,13 +6581,67 @@ export const API_SYMBOLS = [
     "members": []
   },
   {
+    "id": "filter.erode",
+    "module": "filter",
+    "name": "erode",
+    "owner": "",
+    "kind": "func",
+    "signature": "func erode(img: Image, radius: int) -> Image",
+    "line": 383,
+    "file": "src/filter.up",
+    "documented": true,
+    "summary": "Perform morphological erosion with a square kernel of half-width radius, shrinking bright structures.",
+    "params": [
+      {
+        "name": "img",
+        "desc": "Source Image."
+      },
+      {
+        "name": "radius",
+        "desc": "Neighborhood half-width in pixels (minimum 1)."
+      }
+    ],
+    "returns": "Eroded Image preserving original alpha.",
+    "examples": [
+      "shrunk = erode(img, 2)"
+    ],
+    "members": []
+  },
+  {
+    "id": "filter.dilate",
+    "module": "filter",
+    "name": "dilate",
+    "owner": "",
+    "kind": "func",
+    "signature": "func dilate(img: Image, radius: int) -> Image",
+    "line": 410,
+    "file": "src/filter.up",
+    "documented": true,
+    "summary": "Perform morphological dilation with a square kernel of half-width radius, expanding bright structures.",
+    "params": [
+      {
+        "name": "img",
+        "desc": "Source Image."
+      },
+      {
+        "name": "radius",
+        "desc": "Neighborhood half-width in pixels (minimum 1)."
+      }
+    ],
+    "returns": "Dilated Image preserving original alpha.",
+    "examples": [
+      "expanded = dilate(img, 2)"
+    ],
+    "members": []
+  },
+  {
     "id": "filter.erode3x3",
     "module": "filter",
     "name": "erode3x3",
     "owner": "",
     "kind": "func",
     "signature": "func erode3x3(img: Image) -> Image",
-    "line": 260,
+    "line": 435,
     "file": "src/filter.up",
     "documented": true,
     "summary": "Perform 3x3 morphological erosion (per-channel neighborhood minimum), shrinking bright structures.",
@@ -5307,7 +6662,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func dilate3x3(img: Image) -> Image",
-    "line": 283,
+    "line": 442,
     "file": "src/filter.up",
     "documented": true,
     "summary": "Perform 3x3 morphological dilation (per-channel neighborhood maximum), expanding bright structures.",
@@ -5328,7 +6683,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func ditherFloydSteinberg(img: Image, levels: int) -> Image",
-    "line": 307,
+    "line": 450,
     "file": "src/filter.up",
     "documented": true,
     "summary": "Quantize luminance into a specified number of tone levels using Floyd-Steinberg error diffusion dithering.",
@@ -5353,7 +6708,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func genCheckerboard(w: int, h: int, cell: int, c1: Color, c2: Color) -> Image",
-    "line": 342,
+    "line": 485,
     "file": "src/filter.up",
     "documented": true,
     "summary": "Generate a procedural checkerboard pattern image alternating between c1 and c2.",
@@ -5390,7 +6745,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func genMandelbrot(w: int, h: int, maxIter: int) -> Image",
-    "line": 360,
+    "line": 503,
     "file": "src/filter.up",
     "documented": true,
     "summary": "Render a colorized Mandelbrot fractal image with escape-time iteration count maxIter.",
@@ -5419,7 +6774,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func genPlasma(w: int, h: int, freq: float) -> Image",
-    "line": 389,
+    "line": 532,
     "file": "src/filter.up",
     "documented": true,
     "summary": "Generate a procedural trigonometric plasma texture mapped to HSL color waves.",
@@ -6150,13 +7505,132 @@ export const API_SYMBOLS = [
     "members": []
   },
   {
+    "id": "codec_formats.pgmEncode",
+    "module": "codec_formats",
+    "name": "pgmEncode",
+    "owner": "",
+    "kind": "func",
+    "signature": "func pgmEncode(img: Image) -> Bytes",
+    "line": 403,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Encode an Image into a binary Netpbm P5 PGM grayscale byte stream using Rec. 709 luminance.",
+    "params": [
+      {
+        "name": "img",
+        "desc": "Source Image."
+      }
+    ],
+    "returns": "Encoded PGM file bytes.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_formats.pgmDecode",
+    "module": "codec_formats",
+    "name": "pgmDecode",
+    "owner": "",
+    "kind": "func",
+    "signature": "func pgmDecode(data: Bytes) -> Image",
+    "line": 422,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Decode a binary Netpbm P5 PGM grayscale byte stream into an opaque RGBA8 Image.",
+    "params": [
+      {
+        "name": "data",
+        "desc": "Raw PGM file bytes."
+      }
+    ],
+    "returns": "Decoded grayscale RGBA8 Image. Throws Error on invalid or incomplete header.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_formats.createFilmstrip",
+    "module": "codec_formats",
+    "name": "createFilmstrip",
+    "owner": "",
+    "kind": "func",
+    "signature": "func createFilmstrip(frames: List<Image>, gap: int, bg: Color) -> Image",
+    "line": 464,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Compose a list of Image frames side by side into a single horizontal filmstrip image.",
+    "params": [
+      {
+        "name": "frames",
+        "desc": "Ordered list of Image frames to arrange horizontally."
+      },
+      {
+        "name": "gap",
+        "desc": "Horizontal spacing in pixels between adjacent frames (minimum 0)."
+      },
+      {
+        "name": "bg",
+        "desc": "Background fill Color for gaps and padding behind shorter frames."
+      }
+    ],
+    "returns": "Combined horizontal filmstrip Image.",
+    "examples": [
+      "strip = createFilmstrip([orig, blurred, edges], 8, rgb(16, 16, 16))"
+    ],
+    "members": []
+  },
+  {
+    "id": "codec_formats.savePgm",
+    "module": "codec_formats",
+    "name": "savePgm",
+    "owner": "",
+    "kind": "func",
+    "signature": "func savePgm(path: str, img: Image) -> int",
+    "line": 493,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Encode an Image as Netpbm P5 PGM grayscale and write it to disk at path.",
+    "params": [
+      {
+        "name": "path",
+        "desc": "Destination file path."
+      },
+      {
+        "name": "img",
+        "desc": "Source Image."
+      }
+    ],
+    "returns": "Number of bytes written.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_formats.loadPgm",
+    "module": "codec_formats",
+    "name": "loadPgm",
+    "owner": "",
+    "kind": "func",
+    "signature": "func loadPgm(path: str) -> Image",
+    "line": 498,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Read a P5 PGM file from disk at path and decode it into an opaque RGBA8 Image.",
+    "params": [
+      {
+        "name": "path",
+        "desc": "Source PGM file path."
+      }
+    ],
+    "returns": "Decoded grayscale RGBA8 Image.",
+    "examples": [],
+    "members": []
+  },
+  {
     "id": "codec_formats.saveQoi",
     "module": "codec_formats",
     "name": "saveQoi",
     "owner": "",
     "kind": "func",
     "signature": "func saveQoi(path: str, img: Image) -> int",
-    "line": 404,
+    "line": 504,
     "file": "src/codec_formats.up",
     "documented": true,
     "summary": "Encode an Image as lossless QOI and write it to disk at path.",
@@ -6181,7 +7655,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func loadQoi(path: str) -> Image",
-    "line": 409,
+    "line": 509,
     "file": "src/codec_formats.up",
     "documented": true,
     "summary": "Read a QOI file from disk at path and decode it into an RGBA8 Image.",

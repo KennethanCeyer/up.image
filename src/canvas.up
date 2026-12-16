@@ -208,6 +208,40 @@ class Canvas {
         }
     }
 
+    ## Stroke the outline of an anti-aliased rounded rectangle using an exact signed distance field.
+    ## @param x Left edge coordinate.
+    ## @param y Top edge coordinate.
+    ## @param w Rectangle width.
+    ## @param h Rectangle height.
+    ## @param radius Corner radius clamped to half the shorter side.
+    ## @param c Stroke Color.
+    ## @param thickness Stroke width in pixels.
+    func strokeRoundedRect(x: float, y: float, w: float, h: float, radius: float, c: Color, thickness: float) -> nil {
+        r = min(radius, min(w * 0.5, h * 0.5))
+        halfW = max(0.5, thickness * 0.5)
+        cx = x + w * 0.5
+        cy = y + h * 0.5
+        bx = w * 0.5 - r
+        by = h * 0.5 - r
+        pad = halfW + 1.5
+        x0 = max(this.clipX, int(floor(x - pad)))
+        y0 = max(this.clipY, int(floor(y - pad)))
+        x1 = min(this.clipX + this.clipW - 1, int(ceil(x + w + pad)))
+        y1 = min(this.clipY + this.clipH - 1, int(ceil(y + h + pad)))
+        for py in range(y0, y1 + 1) {
+            qy = abs(float(py) + 0.5 - cy) - by
+            for px in range(x0, x1 + 1) {
+                qx = abs(float(px) + 0.5 - cx) - bx
+                ox = max(qx, 0.0)
+                oy = max(qy, 0.0)
+                dist = abs(sqrt(ox * ox + oy * oy) + min(max(qx, qy), 0.0) - r) - halfW
+                if dist < 0.5 {
+                    this.plotAA(px, py, c, clamp01(0.5 - dist))
+                }
+            }
+        }
+    }
+
     ## Fill an anti-aliased circle centered at (cx, cy) with radius r.
     ## @param cx Center x coordinate.
     ## @param cy Center y coordinate.
@@ -399,6 +433,20 @@ class Canvas {
                     this.plotAA(px, py, c, float(hits) * 0.25)
                 }
             }
+        }
+    }
+
+    ## Stroke the closed outline of an arbitrary polygon defined by vertex coordinate lists xs and ys.
+    ## @param xs List of vertex x coordinates (length >= 3).
+    ## @param ys List of vertex y coordinates matching len(xs).
+    ## @param c Stroke Color.
+    ## @param thickness Stroke width in pixels.
+    func strokePolygon(xs: List<float>, ys: List<float>, c: Color, thickness: float) -> nil {
+        n = len(xs)
+        if n < 3 || len(ys) != n { return }
+        for i in range(n) {
+            j = (i + 1) % n
+            this.drawLine(xs[i], ys[i], xs[j], ys[j], c, thickness)
         }
     }
 

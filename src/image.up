@@ -2,7 +2,34 @@
 
 import bytes
 import math
-import Color, BlendMode, rgba, clampByte, clamp01, blendPixel from color
+import Color, BlendMode, rgba, fromHsl, clampByte, clamp01, blendPixel from color
+
+## Evaluate the Catmull-Rom cubic interpolation kernel weight for normalized distance t.
+## @param t Distance from sample center in pixels.
+## @return Kernel weight in [-0.1, 1.0].
+func cubicWeight(t: float) -> float {
+    x = abs(t)
+    if x < 1.0 {
+        return (1.5 * x - 2.5) * x * x + 1.0
+    }
+    if x < 2.0 {
+        return ((-0.5 * x + 2.5) * x - 4.0) * x + 2.0
+    }
+    return 0.0
+}
+
+## Evaluate the windowed sinc Lanczos kernel weight of lobe radius a at distance x.
+## @param x Distance from sample center in pixels.
+## @param a Lanczos window lobe count (typically 3.0).
+## @return Lanczos kernel weight.
+func lanczosWeight(x: float, a: float) -> float {
+    ax = abs(x)
+    if ax < 1e-8 { return 1.0 }
+    if ax >= a { return 0.0 }
+    pi = 3.14159265358979323846
+    px = pi * ax
+    return (a * math.sin(px) * math.sin(px / a)) / (px * px)
+}
 
 ## Contiguous RGBA8 raster pixel buffer with geometric transforms, resampling, tone adjustments, and compositing.
 ## @example img = imgNew(640, 480, rgb(255, 255, 255))
@@ -99,6 +126,25 @@ class Image {
         for dy in range(h) {
             for dx in range(w) {
                 out.setPixel(dx, dy, this.getPixel(x + dx, y + dy))
+            }
+        }
+        return out
+    }
+
+    ## Expand the image canvas by adding solid-color border padding around all 4 edges.
+    ## @param top Number of pixels to add above the image.
+    ## @param right Number of pixels to add to the right edge.
+    ## @param bottom Number of pixels to add below the image.
+    ## @param left Number of pixels to add to the left edge.
+    ## @param border Fill Color for the padded border area.
+    ## @return Padded Image of size (width + left + right) x (height + top + bottom).
+    ## @example framed = img.pad(16, 16, 16, 16, rgb(255, 255, 255))
+    func pad(top: int, right: int, bottom: int, left: int, border: Color) -> Image {
+        t = max(0, top); r = max(0, right); b = max(0, bottom); l = max(0, left)
+        out = imgNew(this.width + l + r, this.height + t + b, border)
+        for y in range(this.height) {
+            for x in range(this.width) {
+                out.setPixel(x + l, y + t, this.getPixel(x, y))
             }
         }
         return out
@@ -223,6 +269,120 @@ class Image {
         return out
     }
 
+    ## Sample the image at continuous coordinates (fx, fy) using 4x4 Catmull-Rom bicubic interpolation.
+    ## @param fx Floating point horizontal coordinate.
+    ## @param fy Floating point vertical coordinate.
+    ## @return Bicubically interpolated RGBA8 Color.
+    func sampleBicubic(fx: float, fy: float) -> Color {
+        ix = int(floor(fx))
+        iy = int(floor(fy))
+        tx = fx - float(ix)
+        ty = fy - float(iy)
+        sr = 0.0; sg = 0.0; sb = 0.0; sa = 0.0; wSum = 0.0
+        for ky in range(-1, 3) {
+            wy = cubicWeight(float(ky) - ty)
+            sy = clamp(iy + ky, 0, this.height - 1)
+            for kx in range(-1, 3) {
+                w = cubicWeight(float(kx) - tx) * wy
+                sx = clamp(ix + kx, 0, this.width - 1)
+                c = this.getPixel(sx, sy)
+                sr += float(c.r) * w
+                sg += float(c.g) * w
+                sb += float(c.b) * w
+                sa += float(c.a) * w
+                wSum += w
+            }
+        }
+        if abs(wSum) > 1e-9 {
+            inv = 1.0 / wSum
+            return Color(int(round(sr * inv)), int(round(sg * inv)), int(round(sb * inv)), int(round(sa * inv)))
+        }
+        return Color(int(round(sr)), int(round(sg)), int(round(sb)), int(round(sa)))
+    }
+
+    ## Resize the image to (nw, nh) using Catmull-Rom bicubic interpolation for sharper detail preservation.
+    ## @param nw Target width in pixels.
+    ## @param nh Target height in pixels.
+    ## @return Bicubically resampled Image of size nw x nh.
+    ## @example sharp = img.resizeBicubic(640, 480)
+    func resizeBicubic(nw: int, nh: int) -> Image {
+        out = imgNew(nw, nh, Color(0, 0, 0, 0))
+        scaleX = float(this.width) / float(nw)
+        scaleY = float(this.height) / float(nh)
+        for y in range(nh) {
+            fy = (float(y) + 0.5) * scaleY - 0.5
+            for x in range(nw) {
+                fx = (float(x) + 0.5) * scaleX - 0.5
+                out.setPixel(x, y, this.sampleBicubic(fx, fy))
+            }
+        }
+        return out
+    }
+
+    ## Resize the image to (nw, nh) using 2 pass separable Lanczos3 windowed sinc resampling.
+    ## @param nw Target width in pixels.
+    ## @param nh Target height in pixels.
+    ## @return High-quality Lanczos3 resampled Image of size nw x nh.
+    ## @example thumb = img.resizeLanczos(320, 240)
+    func resizeLanczos(nw: int, nh: int) -> Image {
+        a = 3.0
+        # Horizontal pass: (width x height) -> (nw x height)
+        tmp = imgNew(nw, this.height, Color(0, 0, 0, 0))
+        scaleX = float(this.width) / float(nw)
+        supportX = a * max(1.0, scaleX)
+        invScaleX = 1.0 / max(1.0, scaleX)
+        for y in range(this.height) {
+            for x in range(nw) {
+                cx = (float(x) + 0.5) * scaleX - 0.5
+                x0 = max(0, int(floor(cx - supportX)))
+                x1 = min(this.width - 1, int(ceil(cx + supportX)))
+                sr = 0.0; sg = 0.0; sb = 0.0; sa = 0.0; wSum = 0.0
+                for sx in range(x0, x1 + 1) {
+                    w = lanczosWeight((float(sx) - cx) * invScaleX, a)
+                    c = this.getPixel(sx, y)
+                    sr += float(c.r) * w; sg += float(c.g) * w; sb += float(c.b) * w; sa += float(c.a) * w
+                    wSum += w
+                }
+                if abs(wSum) > 1e-9 {
+                    inv = 1.0 / wSum
+                    tmp.setPixel(x, y, Color(int(round(sr * inv)), int(round(sg * inv)), int(round(sb * inv)), int(round(sa * inv))))
+                }
+            }
+        }
+        # Vertical pass: (nw x height) -> (nw x nh)
+        out = imgNew(nw, nh, Color(0, 0, 0, 0))
+        scaleY = float(this.height) / float(nh)
+        supportY = a * max(1.0, scaleY)
+        invScaleY = 1.0 / max(1.0, scaleY)
+        for y in range(nh) {
+            cy = (float(y) + 0.5) * scaleY - 0.5
+            y0 = max(0, int(floor(cy - supportY)))
+            y1 = min(this.height - 1, int(ceil(cy + supportY)))
+            for x in range(nw) {
+                sr = 0.0; sg = 0.0; sb = 0.0; sa = 0.0; wSum = 0.0
+                for sy in range(y0, y1 + 1) {
+                    w = lanczosWeight((float(sy) - cy) * invScaleY, a)
+                    c = tmp.getPixel(x, sy)
+                    sr += float(c.r) * w; sg += float(c.g) * w; sb += float(c.b) * w; sa += float(c.a) * w
+                    wSum += w
+                }
+                if abs(wSum) > 1e-9 {
+                    inv = 1.0 / wSum
+                    out.setPixel(x, y, Color(int(round(sr * inv)), int(round(sg * inv)), int(round(sb * inv)), int(round(sa * inv))))
+                }
+            }
+        }
+        return out
+    }
+
+    ## Rotate the image around its center by an arbitrary angle in degrees using bilinear sampling.
+    ## @param deg Rotation angle in degrees (clockwise).
+    ## @param bg Background fill Color for pixels outside the rotated source bounds.
+    ## @return Rotated Image with original dimensions.
+    func rotate(deg: float, bg: Color) -> Image {
+        return this.rotateAngle(deg, bg)
+    }
+
     ## Rotate the image around its center by an arbitrary angle in degrees using bilinear sampling.
     ## @param deg Rotation angle in degrees (clockwise).
     ## @param bg Background fill Color for pixels outside the rotated source bounds.
@@ -325,6 +485,39 @@ class Image {
         return out
     }
 
+    ## Scale HSL color saturation across all pixels while preserving hue, lightness, and alpha.
+    ## @param factor Saturation multiplier (0.0 desaturates to gray, 1.0 leaves unchanged, > 1.0 boosts chroma).
+    ## @return Saturation-adjusted Image.
+    ## @example vivid = img.adjustSaturation(1.35)
+    func adjustSaturation(factor: float) -> Image {
+        f = max(0.0, factor)
+        out = imgNew(this.width, this.height, Color(0, 0, 0, 0))
+        for y in range(this.height) {
+            for x in range(this.width) {
+                c = this.getPixel(x, y)
+                hsl = c.toHsl()
+                out.setPixel(x, y, fromHsl(hsl[0], clamp01(hsl[1] * f), hsl[2], c.a))
+            }
+        }
+        return out
+    }
+
+    ## Rotate the HSL hue of every pixel by degrees while preserving saturation, lightness, and alpha.
+    ## @param degrees Hue rotation in degrees (positive or negative).
+    ## @return Hue-shifted Image.
+    ## @example shifted = img.hueShift(90.0)
+    func hueShift(degrees: float) -> Image {
+        out = imgNew(this.width, this.height, Color(0, 0, 0, 0))
+        for y in range(this.height) {
+            for x in range(this.width) {
+                c = this.getPixel(x, y)
+                hsl = c.toHsl()
+                out.setPixel(x, y, fromHsl(hsl[0] + degrees, hsl[1], hsl[2], c.a))
+            }
+        }
+        return out
+    }
+
     ## Binarize the image to black (0) or white (255) by comparing luminance against a threshold level.
     ## @param level Luminance cutoff in [0, 255].
     ## @return Binary thresholded Image preserving original alpha.
@@ -352,6 +545,70 @@ class Image {
             }
         }
         return hist
+    }
+
+    ## Compute separate 256 bin histograms for the red, green, and blue channels.
+    ## @return 3 element list [histR, histG, histB] where each inner list has 256 counts.
+    func histogramRgb() -> List<List<int>> {
+        hr = listFill(256, 0)
+        hg = listFill(256, 0)
+        hb = listFill(256, 0)
+        for y in range(this.height) {
+            for x in range(this.width) {
+                c = this.getPixel(x, y)
+                hr[c.r] += 1
+                hg[c.g] += 1
+                hb[c.b] += 1
+            }
+        }
+        return [hr, hg, hb]
+    }
+
+    ## Stretch global contrast using cumulative luminance histogram equalization while preserving color ratios.
+    ## @return Histogram-equalized Image.
+    ## @example eq = img.equalizeHistogram()
+    func equalizeHistogram() -> Image {
+        hist = this.histogramLuma()
+        total = this.width * this.height
+        cdf = listFill(256, 0)
+        acc = 0
+        cdfMin = -1
+        for i in range(256) {
+            acc += hist[i]
+            cdf[i] = acc
+            if cdfMin < 0 && acc > 0 { cdfMin = acc }
+        }
+        lut = listFill(256, 0)
+        denom = total - cdfMin
+        for i in range(256) {
+            if denom <= 0 {
+                lut[i] = i
+            } else {
+                lut[i] = clampByte(int(round(float(cdf[i] - cdfMin) * 255.0 / float(denom))))
+            }
+        }
+        out = imgNew(this.width, this.height, Color(0, 0, 0, 0))
+        for y in range(this.height) {
+            for x in range(this.width) {
+                c = this.getPixel(x, y)
+                luma = c.luminance()
+                gi = clampByte(int(round(luma)))
+                target = float(lut[gi])
+                if luma > 1.0 {
+                    scale = target / luma
+                    out.setPixel(x, y, Color(
+                        int(round(float(c.r) * scale)),
+                        int(round(float(c.g) * scale)),
+                        int(round(float(c.b) * scale)),
+                        c.a
+                    ))
+                } else {
+                    t = clampByte(int(round(target)))
+                    out.setPixel(x, y, Color(t, t, t, c.a))
+                }
+            }
+        }
+        return out
     }
 
     ## Compute the optimal global binarization threshold using Otsu between-class variance maximization.
@@ -393,6 +650,29 @@ class Image {
                 dx = ox + x
                 if dx < 0 || dx >= this.width { continue }
                 this.blendAt(dx, dy, overlay.getPixel(x, y), mode)
+            }
+        }
+    }
+
+    ## Composite an overlay Image onto this image at offset (ox, oy) with a global opacity multiplier in [0.0, 1.0].
+    ## @param overlay Source Image to draw on top.
+    ## @param ox Horizontal destination offset in pixels.
+    ## @param oy Vertical destination offset in pixels.
+    ## @param mode BlendMode enum value.
+    ## @param opacity Global opacity multiplier clamped to [0.0, 1.0].
+    ## @example base.compositeWithOpacity(badge, 16, 16, BlendMode.Screen, 0.75)
+    func compositeWithOpacity(overlay: Image, ox: int, oy: int, mode: int, opacity: float) -> nil {
+        op = clamp01(opacity)
+        if op <= 0.0 { return }
+        for y in range(overlay.height) {
+            dy = oy + y
+            if dy < 0 || dy >= this.height { continue }
+            for x in range(overlay.width) {
+                dx = ox + x
+                if dx < 0 || dx >= this.width { continue }
+                sc = overlay.getPixel(x, y)
+                sa = clampByte(int(round(float(sc.a) * op)))
+                this.blendAt(dx, dy, Color(sc.r, sc.g, sc.b, sa), mode)
             }
         }
     }

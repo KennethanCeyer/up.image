@@ -1,16 +1,16 @@
 # up.image API Reference
 
-Generated directly from `src/**/*.up` docstrings (116/116 public symbols documented, 100% coverage across 7 modules).
+Generated directly from `src/**/*.up` docstrings (144/144 public symbols documented, 100% coverage across 7 modules).
 
 ## Modules
 
 - [Module Entry (`src/mod.up`)](#mod): 1 symbols
-- [Color & Blending (`src/color.up`)](#color): 21 symbols
-- [Image Buffer (`src/image.up`)](#image): 27 symbols
-- [2D Vector Canvas (`src/canvas.up`)](#canvas): 21 symbols
-- [Image Filters (`src/filter.up`)](#filter): 16 symbols
+- [Color & Blending (`src/color.up`)](#color): 26 symbols
+- [Image Buffer (`src/image.up`)](#image): 39 symbols
+- [2D Vector Canvas (`src/canvas.up`)](#canvas): 23 symbols
+- [Image Filters (`src/filter.up`)](#filter): 20 symbols
 - [PNG Codec (`src/codec_png.up`)](#codec-png): 6 symbols
-- [BMP, PPM, TGA, QOI & SVG Codecs (`src/codec_formats.up`)](#codec-formats): 24 symbols
+- [BMP, PPM, TGA, QOI & SVG Codecs (`src/codec_formats.up`)](#codec-formats): 29 symbols
 
 ## Module Entry
 
@@ -188,6 +188,65 @@ Convert this RGB color to HSV [hueDegrees, saturation, value].
 
 **Returns**: 3 element list [h, s, v] with h in [0, 360) and s, v in [0, 1].
 
+### `Color.toLinearRgb`
+
+```up
+Color.toLinearRgb() -> List<float>
+```
+
+Convert this sRGB color to linear-light RGB channels in [0.0, 1.0].
+
+**Returns**: 3 element list [linR, linG, linB] in linear-light space.
+
+### `srgbToLinear`
+
+```up
+func srgbToLinear(c: float) -> float
+```
+
+Convert a normalized sRGB channel value in [0.0, 1.0] to linear-light intensity using the IEC 61966-2-1 transfer function.
+
+**Parameters**
+
+- `c`: Normalized sRGB channel value.
+
+**Returns**: Linear-light intensity in [0.0, 1.0].
+
+### `linearToSrgb`
+
+```up
+func linearToSrgb(c: float) -> float
+```
+
+Convert a normalized linear-light channel value in [0.0, 1.0] to sRGB using the IEC 61966-2-1 transfer function.
+
+**Parameters**
+
+- `c`: Normalized linear-light intensity.
+
+**Returns**: Gamma-encoded sRGB channel value in [0.0, 1.0].
+
+### `fromLinearRgb`
+
+```up
+func fromLinearRgb(r: float, g: float, b: float, a: int) -> Color
+```
+
+Construct an RGBA8 sRGB Color from linear-light RGB floats in [0.0, 1.0] and an alpha byte.
+
+**Parameters**
+
+- `r`: Linear red intensity in [0.0, 1.0].
+- `g`: Linear green intensity in [0.0, 1.0].
+- `b`: Linear blue intensity in [0.0, 1.0].
+- `a`: Alpha channel byte in [0, 255].
+
+**Returns**: Encoded sRGB Color.
+
+```up
+c = fromLinearRgb(0.5, 0.25, 0.1, 255)
+```
+
 ### `rgba`
 
 ```up
@@ -356,11 +415,59 @@ Composite a source color over a destination color using Porter-Duff source-over 
 out = blendPixel(rgb(200, 200, 200), rgba(40, 80, 220, 128), BlendMode.Multiply)
 ```
 
+### `sourceOver`
+
+```up
+func sourceOver(dst: Color, src: Color) -> Color
+```
+
+Composite a foreground color over a backdrop color using standard Porter-Duff source-over alpha blending.
+
+**Parameters**
+
+- `dst`: Backdrop Color.
+- `src`: Foreground Color.
+
+**Returns**: Composited RGBA8 Color.
+
+```up
+c = sourceOver(rgb(255, 255, 255), rgba(16, 18, 22, 128))
+```
+
 ## Image Buffer
 
 Source: `src/image.up`
 
 Contiguous RGBA8 raster buffers, geometric transforms, resampling, tone curves, histograms, and compositing.
+
+### `cubicWeight`
+
+```up
+func cubicWeight(t: float) -> float
+```
+
+Evaluate the Catmull-Rom cubic interpolation kernel weight for normalized distance t.
+
+**Parameters**
+
+- `t`: Distance from sample center in pixels.
+
+**Returns**: Kernel weight in [-0.1, 1.0].
+
+### `lanczosWeight`
+
+```up
+func lanczosWeight(x: float, a: float) -> float
+```
+
+Evaluate the windowed sinc Lanczos kernel weight of lobe radius a at distance x.
+
+**Parameters**
+
+- `x`: Distance from sample center in pixels.
+- `a`: Lanczos window lobe count (typically 3.0).
+
+**Returns**: Lanczos kernel weight.
 
 ### `Image`
 
@@ -473,6 +580,28 @@ Extract a rectangular sub-region starting at (x, y) with dimensions (w, h).
 
 **Returns**: Cropped Image of size w x h.
 
+### `Image.pad`
+
+```up
+Image.pad(top: int, right: int, bottom: int, left: int, border: Color) -> Image
+```
+
+Expand the image canvas by adding solid-color border padding around all 4 edges.
+
+**Parameters**
+
+- `top`: Number of pixels to add above the image.
+- `right`: Number of pixels to add to the right edge.
+- `bottom`: Number of pixels to add below the image.
+- `left`: Number of pixels to add to the left edge.
+- `border`: Fill Color for the padded border area.
+
+**Returns**: Padded Image of size (width + left + right) x (height + top + bottom).
+
+```up
+framed = img.pad(16, 16, 16, 16, rgb(255, 255, 255))
+```
+
 ### `Image.flipH`
 
 ```up
@@ -568,6 +697,74 @@ Resize the image to (nw, nh) using center-aligned bilinear interpolation.
 
 **Returns**: Smoothly resampled Image of size nw x nh.
 
+### `Image.sampleBicubic`
+
+```up
+Image.sampleBicubic(fx: float, fy: float) -> Color
+```
+
+Sample the image at continuous coordinates (fx, fy) using 4x4 Catmull-Rom bicubic interpolation.
+
+**Parameters**
+
+- `fx`: Floating point horizontal coordinate.
+- `fy`: Floating point vertical coordinate.
+
+**Returns**: Bicubically interpolated RGBA8 Color.
+
+### `Image.resizeBicubic`
+
+```up
+Image.resizeBicubic(nw: int, nh: int) -> Image
+```
+
+Resize the image to (nw, nh) using Catmull-Rom bicubic interpolation for sharper detail preservation.
+
+**Parameters**
+
+- `nw`: Target width in pixels.
+- `nh`: Target height in pixels.
+
+**Returns**: Bicubically resampled Image of size nw x nh.
+
+```up
+sharp = img.resizeBicubic(640, 480)
+```
+
+### `Image.resizeLanczos`
+
+```up
+Image.resizeLanczos(nw: int, nh: int) -> Image
+```
+
+Resize the image to (nw, nh) using 2 pass separable Lanczos3 windowed sinc resampling.
+
+**Parameters**
+
+- `nw`: Target width in pixels.
+- `nh`: Target height in pixels.
+
+**Returns**: High-quality Lanczos3 resampled Image of size nw x nh.
+
+```up
+thumb = img.resizeLanczos(320, 240)
+```
+
+### `Image.rotate`
+
+```up
+Image.rotate(deg: float, bg: Color) -> Image
+```
+
+Rotate the image around its center by an arbitrary angle in degrees using bilinear sampling.
+
+**Parameters**
+
+- `deg`: Rotation angle in degrees (clockwise).
+- `bg`: Background fill Color for pixels outside the rotated source bounds.
+
+**Returns**: Rotated Image with original dimensions.
+
 ### `Image.rotateAngle`
 
 ```up
@@ -645,6 +842,42 @@ Apply gamma correction using a precomputed 256 entry lookup table.
 
 **Returns**: Gamma-corrected Image.
 
+### `Image.adjustSaturation`
+
+```up
+Image.adjustSaturation(factor: float) -> Image
+```
+
+Scale HSL color saturation across all pixels while preserving hue, lightness, and alpha.
+
+**Parameters**
+
+- `factor`: Saturation multiplier (0.0 desaturates to gray, 1.0 leaves unchanged, > 1.0 boosts chroma).
+
+**Returns**: Saturation-adjusted Image.
+
+```up
+vivid = img.adjustSaturation(1.35)
+```
+
+### `Image.hueShift`
+
+```up
+Image.hueShift(degrees: float) -> Image
+```
+
+Rotate the HSL hue of every pixel by degrees while preserving saturation, lightness, and alpha.
+
+**Parameters**
+
+- `degrees`: Hue rotation in degrees (positive or negative).
+
+**Returns**: Hue-shifted Image.
+
+```up
+shifted = img.hueShift(90.0)
+```
+
 ### `Image.threshold`
 
 ```up
@@ -668,6 +901,30 @@ Image.histogramLuma() -> List<int>
 Compute a 256 bin luminance histogram across all pixels in the image.
 
 **Returns**: List of 256 integer pixel counts indexed by luminance [0..255].
+
+### `Image.histogramRgb`
+
+```up
+Image.histogramRgb() -> List<List<int>>
+```
+
+Compute separate 256 bin histograms for the red, green, and blue channels.
+
+**Returns**: 3 element list [histR, histG, histB] where each inner list has 256 counts.
+
+### `Image.equalizeHistogram`
+
+```up
+Image.equalizeHistogram() -> Image
+```
+
+Stretch global contrast using cumulative luminance histogram equalization while preserving color ratios.
+
+**Returns**: Histogram-equalized Image.
+
+```up
+eq = img.equalizeHistogram()
+```
 
 ### `Image.otsuThreshold`
 
@@ -693,6 +950,26 @@ Composite an overlay Image onto this image at offset (ox, oy) using the specifie
 - `ox`: Horizontal destination offset in pixels.
 - `oy`: Vertical destination offset in pixels.
 - `mode`: BlendMode enum value.
+
+### `Image.compositeWithOpacity`
+
+```up
+Image.compositeWithOpacity(overlay: Image, ox: int, oy: int, mode: int, opacity: float) -> nil
+```
+
+Composite an overlay Image onto this image at offset (ox, oy) with a global opacity multiplier in [0.0, 1.0].
+
+**Parameters**
+
+- `overlay`: Source Image to draw on top.
+- `ox`: Horizontal destination offset in pixels.
+- `oy`: Vertical destination offset in pixels.
+- `mode`: BlendMode enum value.
+- `opacity`: Global opacity multiplier clamped to [0.0, 1.0].
+
+```up
+base.compositeWithOpacity(badge, 16, 16, BlendMode.Screen, 0.75)
+```
 
 ### `imgNew`
 
@@ -869,6 +1146,24 @@ Fill an anti-aliased rounded rectangle using an exact signed distance field.
 - `radius`: Corner radius clamped to half the shorter side.
 - `c`: Fill Color.
 
+### `Canvas.strokeRoundedRect`
+
+```up
+Canvas.strokeRoundedRect(x: float, y: float, w: float, h: float, radius: float, c: Color, thickness: float) -> nil
+```
+
+Stroke the outline of an anti-aliased rounded rectangle using an exact signed distance field.
+
+**Parameters**
+
+- `x`: Left edge coordinate.
+- `y`: Top edge coordinate.
+- `w`: Rectangle width.
+- `h`: Rectangle height.
+- `radius`: Corner radius clamped to half the shorter side.
+- `c`: Stroke Color.
+- `thickness`: Stroke width in pixels.
+
 ### `Canvas.fillCircle`
 
 ```up
@@ -986,6 +1281,21 @@ Fill an arbitrary polygon defined by vertex coordinate lists xs and ys using 2x2
 - `xs`: List of vertex x coordinates (length >= 3).
 - `ys`: List of vertex y coordinates matching len(xs).
 - `c`: Fill Color.
+
+### `Canvas.strokePolygon`
+
+```up
+Canvas.strokePolygon(xs: List<float>, ys: List<float>, c: Color, thickness: float) -> nil
+```
+
+Stroke the closed outline of an arbitrary polygon defined by vertex coordinate lists xs and ys.
+
+**Parameters**
+
+- `xs`: List of vertex x coordinates (length >= 3).
+- `ys`: List of vertex y coordinates matching len(xs).
+- `c`: Stroke Color.
+- `thickness`: Stroke width in pixels.
 
 ### `Canvas.fillLinearGradient`
 
@@ -1204,6 +1514,45 @@ Detect edges using a 4 neighbor 3x3 Laplacian operator on the grayscale image.
 
 **Returns**: Grayscale Laplacian edge response Image.
 
+### `cannyEdges`
+
+```up
+func cannyEdges(img: Image, lowThresh: float, highThresh: float) -> Image
+```
+
+Detect crisp 1 pixel wide edges using the 4 stage Canny edge detector (Gaussian smooth, Sobel gradients, non-maximum suppression, and double-threshold hysteresis).
+
+**Parameters**
+
+- `img`: Source Image.
+- `lowThresh`: Weak edge gradient threshold (typically 25.0 to 50.0).
+- `highThresh`: Strong edge gradient threshold (typically 70.0 to 140.0).
+
+**Returns**: Opaque binary grayscale edge map Image (0 or 255).
+
+```up
+edges = cannyEdges(img, 30.0, 90.0)
+```
+
+### `medianBlur`
+
+```up
+func medianBlur(img: Image, radius: int) -> Image
+```
+
+Remove impulse and salt-and-pepper noise using a per-channel square neighborhood median filter.
+
+**Parameters**
+
+- `img`: Source Image.
+- `radius`: Neighborhood half-width in pixels (radius 1 uses a 3x3 window).
+
+**Returns**: Median-filtered Image preserving alpha.
+
+```up
+clean = medianBlur(noisy, 1)
+```
+
 ### `bilateralFilter`
 
 ```up
@@ -1220,6 +1569,44 @@ Smooth flat regions while preserving sharp edges using a joint spatial and color
 - `sigmaColor`: Color-distance Gaussian standard deviation in channel units [0..255].
 
 **Returns**: Edge-preserving smoothed Image.
+
+### `erode`
+
+```up
+func erode(img: Image, radius: int) -> Image
+```
+
+Perform morphological erosion with a square kernel of half-width radius, shrinking bright structures.
+
+**Parameters**
+
+- `img`: Source Image.
+- `radius`: Neighborhood half-width in pixels (minimum 1).
+
+**Returns**: Eroded Image preserving original alpha.
+
+```up
+shrunk = erode(img, 2)
+```
+
+### `dilate`
+
+```up
+func dilate(img: Image, radius: int) -> Image
+```
+
+Perform morphological dilation with a square kernel of half-width radius, expanding bright structures.
+
+**Parameters**
+
+- `img`: Source Image.
+- `radius`: Neighborhood half-width in pixels (minimum 1).
+
+**Returns**: Dilated Image preserving original alpha.
+
+```up
+expanded = dilate(img, 2)
+```
 
 ### `erode3x3`
 
@@ -1753,6 +2140,83 @@ Read an uncompressed TGA file from disk at path and decode it into an RGBA8 Imag
 - `path`: Source TGA file path.
 
 **Returns**: Decoded RGBA8 Image.
+
+### `pgmEncode`
+
+```up
+func pgmEncode(img: Image) -> Bytes
+```
+
+Encode an Image into a binary Netpbm P5 PGM grayscale byte stream using Rec. 709 luminance.
+
+**Parameters**
+
+- `img`: Source Image.
+
+**Returns**: Encoded PGM file bytes.
+
+### `pgmDecode`
+
+```up
+func pgmDecode(data: Bytes) -> Image
+```
+
+Decode a binary Netpbm P5 PGM grayscale byte stream into an opaque RGBA8 Image.
+
+**Parameters**
+
+- `data`: Raw PGM file bytes.
+
+**Returns**: Decoded grayscale RGBA8 Image. Throws Error on invalid or incomplete header.
+
+### `createFilmstrip`
+
+```up
+func createFilmstrip(frames: List<Image>, gap: int, bg: Color) -> Image
+```
+
+Compose a list of Image frames side by side into a single horizontal filmstrip image.
+
+**Parameters**
+
+- `frames`: Ordered list of Image frames to arrange horizontally.
+- `gap`: Horizontal spacing in pixels between adjacent frames (minimum 0).
+- `bg`: Background fill Color for gaps and padding behind shorter frames.
+
+**Returns**: Combined horizontal filmstrip Image.
+
+```up
+strip = createFilmstrip([orig, blurred, edges], 8, rgb(16, 16, 16))
+```
+
+### `savePgm`
+
+```up
+func savePgm(path: str, img: Image) -> int
+```
+
+Encode an Image as Netpbm P5 PGM grayscale and write it to disk at path.
+
+**Parameters**
+
+- `path`: Destination file path.
+- `img`: Source Image.
+
+**Returns**: Number of bytes written.
+
+### `loadPgm`
+
+```up
+func loadPgm(path: str) -> Image
+```
+
+Read a P5 PGM file from disk at path and decode it into an opaque RGBA8 Image.
+
+**Parameters**
+
+- `path`: Source PGM file path.
+
+**Returns**: Decoded grayscale RGBA8 Image.
 
 ### `saveQoi`
 

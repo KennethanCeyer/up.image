@@ -45,6 +45,16 @@ test "up.image: colors, HSL/HSV conversions, hex, and blend modes" {
     _ = blendPixel(dst, src, BlendMode.Add)
     assertEq(blendPixel(dst, rgba(0, 0, 0, 0), BlendMode.Normal).r, 100)
     assertEq(dst.withAlpha(64).a, 64)
+
+    lin = rgb(128, 64, 255).toLinearRgb()
+    assertTrue(lin[0] > 0.2 && lin[0] < 0.25)
+    assertTrue(srgbToLinear(0.02) < 0.01)
+    assertTrue(linearToSrgb(0.001) < 0.02)
+    backLin = fromLinearRgb(lin[0], lin[1], lin[2], 255)
+    assertTrue(abs(backLin.r - 128) <= 1)
+    assertEq(backLin.b, 255)
+    so = sourceOver(rgb(200, 200, 200), rgba(0, 0, 0, 128))
+    assertTrue(so.r < 120 && so.r > 80)
 }
 
 test "up.image: Image transforms, resampling, tone adjustments, and Otsu threshold" {
@@ -57,6 +67,10 @@ test "up.image: Image transforms, resampling, tone adjustments, and Otsu thresho
 
     cr = im.crop(4, 4, 8, 8)
     assertEq(cr.width, 8)
+    pd = cr.pad(2, 3, 4, 5, rgb(10, 20, 30))
+    assertEq(pd.width, 16)
+    assertEq(pd.height, 14)
+    assertEq(pd.getPixel(0, 0).r, 10)
     _ = im.flipH()
     _ = im.flipV()
     r90 = im.rotate90()
@@ -64,11 +78,18 @@ test "up.image: Image transforms, resampling, tone adjustments, and Otsu thresho
     _ = im.rotate180()
     _ = im.rotate270()
     _ = im.rotateAngle(30.0, rgb(0, 0, 0))
+    _ = im.rotate(45.0, rgb(0, 0, 0))
 
     rn = im.resizeNearest(8, 8)
     assertEq(rn.width, 8)
     rb = im.resizeBilinear(24, 24)
     assertEq(rb.width, 24)
+    rc = im.resizeBicubic(20, 20)
+    assertEq(rc.width, 20)
+    rl = im.resizeLanczos(12, 12)
+    assertEq(rl.width, 12)
+    rlUp = cr.resizeLanczos(14, 14)
+    assertEq(rlUp.width, 14)
 
     _ = im.toGrayscale()
     inv = im.invert()
@@ -76,6 +97,15 @@ test "up.image: Image transforms, resampling, tone adjustments, and Otsu thresho
     _ = im.adjustBrightness(20)
     _ = im.adjustContrast(1.5)
     _ = im.adjustGamma(2.2)
+    sat = im.adjustSaturation(1.4)
+    assertEq(sat.width, 16)
+    hs = im.hueShift(90.0)
+    assertEq(hs.width, 16)
+    hrgb = im.histogramRgb()
+    assertEq(len(hrgb), 3)
+    assertEq(len(hrgb[0]), 256)
+    eq = im.equalizeHistogram()
+    assertEq(eq.width, 16)
     ot = im.otsuThreshold()
     assertTrue(ot >= 20 && ot <= 240)
     _ = im.threshold(ot)
@@ -83,6 +113,8 @@ test "up.image: Image transforms, resampling, tone adjustments, and Otsu thresho
     ov = imgNew(6, 6, rgba(255, 0, 0, 128))
     cp.composite(ov, 2, 2, BlendMode.Normal)
     assertTrue(cp.getPixel(3, 3).r > 100)
+    cp.compositeWithOpacity(ov, 4, 4, BlendMode.Screen, 0.5)
+    cp.compositeWithOpacity(ov, 4, 4, BlendMode.Normal, 0.0)
 }
 
 test "up.image: Canvas vector rendering, Bezier curves, gradients, polygons, and typography" {
@@ -95,6 +127,7 @@ test "up.image: Canvas vector rendering, Bezier curves, gradients, polygons, and
     cv.fillRect(8, 8, 20, 14, rgb(240, 240, 245))
     cv.strokeRect(8, 8, 20, 14, rgb(20, 20, 24), 1.5)
     cv.fillRoundedRect(34.0, 8.0, 26.0, 16.0, 5.0, rgb(90, 180, 255))
+    cv.strokeRoundedRect(34.0, 8.0, 26.0, 16.0, 5.0, rgb(255, 255, 255), 1.5)
     cv.fillCircle(74.0, 20.0, 10.0, rgb(255, 90, 110))
     cv.strokeCircle(74.0, 20.0, 10.0, rgb(255, 255, 255), 1.5)
     cv.fillEllipse(24.0, 44.0, 14.0, 8.0, rgba(80, 230, 160, 200))
@@ -102,6 +135,7 @@ test "up.image: Canvas vector rendering, Bezier curves, gradients, polygons, and
     cv.drawQuadBezier(10.0, 40.0, 48.0, 10.0, 86.0, 40.0, rgb(255, 255, 255), 1.5)
     cv.drawCubicBezier(10.0, 50.0, 30.0, 20.0, 66.0, 60.0, 86.0, 30.0, rgb(160, 220, 255), 1.5)
     cv.fillPolygon([48.0, 62.0, 34.0], [26.0, 52.0, 52.0], rgba(255, 120, 60, 220))
+    cv.strokePolygon([48.0, 62.0, 34.0], [26.0, 52.0, 52.0], rgb(255, 255, 255), 1.5)
     cv.resetClip()
 
     assertTrue(cv.measureTextWidth("UP.IMAGE 0.1", 1) > 50)
@@ -119,10 +153,22 @@ test "up.image: spatial filters, morphology, dithering, procedural generators, a
     _ = emboss(base)
     _ = sobelEdges(base)
     _ = laplacianEdges(base)
+    cn = cannyEdges(genCheckerboard(24, 24, 6, rgb(10, 10, 10), rgb(245, 245, 245)), 30.0, 80.0)
+    assertEq(cn.width, 24)
+    mb = medianBlur(base, 1)
+    assertEq(mb.width, 32)
     _ = bilateralFilter(base, 1, 2.0, 35.0)
     _ = erode3x3(base)
     _ = dilate3x3(base)
+    _ = erode(base, 2)
+    _ = dilate(base, 2)
     _ = ditherFloydSteinberg(base, 2)
+
+    strip = createFilmstrip([base, mb], 4, rgb(0, 0, 0))
+    assertEq(strip.width, 68)
+    assertEq(strip.height, 24)
+    emptyStrip = createFilmstrip(List<Image>(), 4, rgb(0, 0, 0))
+    assertEq(emptyStrip.width, 1)
 
     pid = str(os.pid())
     td = file.tempDir()
@@ -151,6 +197,14 @@ test "up.image: spatial filters, morphology, dithering, procedural generators, a
     decPpm = loadPpm(ppmPath)
     assertEq(decPpm.getPixel(7, 8).b, base.getPixel(7, 8).b)
     file.remove(ppmPath)
+
+    # PGM roundtrip
+    pgmPath = td + "/up_img_test_" + pid + ".pgm"
+    assertTrue(savePgm(pgmPath, base) > 10)
+    decPgm = loadPgm(pgmPath)
+    assertEq(decPgm.width, 32)
+    assertEq(decPgm.height, 24)
+    file.remove(pgmPath)
 
     # TGA roundtrip
     tgaPath = td + "/up_img_test_" + pid + ".tga"
