@@ -64,7 +64,12 @@ func gaussianKernel1D(sigma: float) -> List<float> {
 ## @param img Source Image.
 ## @param sigma Standard deviation in pixels.
 ## @return Blurred Image.
-## @example soft = gaussianBlur(img, 2.0)
+## @example import mod
+## @example func main() {
+## @example     img = genPlasma(64, 48, 3.0)
+## @example     soft = gaussianBlur(img, 2.0)
+## @example     print(soft.width, soft.height)
+## @example }
 func gaussianBlur(img: Image, sigma: float) -> Image {
     kf = gaussianKernel1D(sigma)
     sz = len(kf)
@@ -369,7 +374,12 @@ func emboss(img: Image) -> Image {
 ## Detect edges by computing the 3x3 Sobel gradient magnitude on Rec. 709 pixel luminance.
 ## @param img Source Image.
 ## @return Opaque grayscale edge magnitude Image.
-## @example edges = sobelEdges(img)
+## @example import mod
+## @example func main() {
+## @example     img = genMandelbrot(64, 48, 32)
+## @example     edges = sobelEdges(img)
+## @example     print(edges.width, edges.height)
+## @example }
 func sobelEdges(img: Image) -> Image {
     w = img.width
     h = img.height
@@ -462,7 +472,12 @@ func laplacianEdges(img: Image) -> Image {
 ## @param lowThresh Weak edge gradient threshold (typically 25.0 to 50.0).
 ## @param highThresh Strong edge gradient threshold (typically 70.0 to 140.0).
 ## @return Opaque binary grayscale edge map Image (0 or 255).
-## @example edges = cannyEdges(img, 30.0, 90.0)
+## @example import mod
+## @example func main() {
+## @example     img = genMandelbrot(64, 48, 32)
+## @example     edges = cannyEdges(img, 30.0, 90.0)
+## @example     print(edges.width, edges.height)
+## @example }
 func cannyEdges(img: Image, lowThresh: float, highThresh: float) -> Image {
     smooth = gaussianBlur(img, 1.0)
     w = smooth.width
@@ -540,7 +555,12 @@ func cannyEdges(img: Image, lowThresh: float, highThresh: float) -> Image {
 ## @param img Source Image.
 ## @param radius Neighborhood half-width in pixels (radius 1 uses a 3x3 window).
 ## @return Median-filtered Image preserving alpha.
-## @example clean = medianBlur(noisy, 1)
+## @example import mod
+## @example func main() {
+## @example     noisy = genPlasma(64, 48, 3.0)
+## @example     clean = medianBlur(noisy, 1)
+## @example     print(clean.width, clean.height)
+## @example }
 func medianBlur(img: Image, radius: int) -> Image {
     rad = max(1, radius)
     w = img.width; h = img.height
@@ -631,7 +651,12 @@ func bilateralFilter(img: Image, radius: int, sigmaSpace: float, sigmaColor: flo
 ## @param img Source Image.
 ## @param radius Neighborhood half-width in pixels (minimum 1).
 ## @return Eroded Image preserving original alpha.
-## @example shrunk = erode(img, 2)
+## @example import mod
+## @example func main() {
+## @example     img = genPlasma(64, 48, 3.0)
+## @example     shrunk = erode(img, 2)
+## @example     print(shrunk.width, shrunk.height)
+## @example }
 func erode(img: Image, radius: int) -> Image {
     rad = max(1, radius)
     w = img.width; h = img.height
@@ -675,7 +700,12 @@ func erode(img: Image, radius: int) -> Image {
 ## @param img Source Image.
 ## @param radius Neighborhood half-width in pixels (minimum 1).
 ## @return Dilated Image preserving original alpha.
-## @example expanded = dilate(img, 2)
+## @example import mod
+## @example func main() {
+## @example     img = genPlasma(64, 48, 3.0)
+## @example     expanded = dilate(img, 2)
+## @example     print(expanded.width, expanded.height)
+## @example }
 func dilate(img: Image, radius: int) -> Image {
     rad = max(1, radius)
     w = img.width; h = img.height

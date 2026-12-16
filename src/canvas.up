@@ -88,7 +88,11 @@ func glyphBits5x7(ch: int) -> List<int> {
 }
 
 ## 2D anti-aliased vector and raster drawing surface backed by an RGBA8 Image with clipping support.
-## @example cv = Canvas(800, 600, rgb(12, 14, 18))
+## @example import mod
+## @example func main() {
+## @example     cv = Canvas(128, 96, rgb(12, 14, 18))
+## @example     print(cv.img.width, cv.img.height)
+## @example }
 class Canvas {
     img: Image
     clipX: int
@@ -514,7 +518,12 @@ class Canvas {
     ## @param y Top coordinate in pixels.
     ## @param scale Integer pixel scale factor (minimum 1).
     ## @param c Text Color.
-    ## @example cv.drawText("UP.IMAGE", 24, 24, 3, rgb(255, 255, 255))
+    ## @example import mod
+    ## @example func main() {
+    ## @example     cv = Canvas(240, 80, rgb(12, 14, 18))
+    ## @example     cv.drawText("UP.IMAGE", 24, 24, 3, rgb(255, 255, 255))
+    ## @example     print(cv.measureTextWidth("UP.IMAGE", 3))
+    ## @example }
     func drawText(text: str, x: int, y: int, scale: int, c: Color) -> nil {
         sc = max(1, scale)
         curX = x

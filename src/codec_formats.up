@@ -209,7 +209,12 @@ func tgaDecode(data: Bytes) -> Image {
 ## Encode an RGBA8 Image into a lossless QOI (Quite OK Image) byte stream with full RUN, INDEX, DIFF, LUMA, RGB, and RGBA ops.
 ## @param img Source Image.
 ## @return Encoded QOI file bytes.
-## @example raw = qoiEncode(img)
+## @example import mod
+## @example func main() {
+## @example     img = imgNew(32, 32, rgb(24, 24, 27))
+## @example     raw = qoiEncode(img)
+## @example     print("qoi bytes:", raw.len())
+## @example }
 func qoiEncode(img: Image) -> Bytes {
     w = img.width; h = img.height
     n = w * h
@@ -312,7 +317,12 @@ func qoiEncode(img: Image) -> Bytes {
 ## Decode a QOI (Quite OK Image) byte stream into an RGBA8 Image.
 ## @param data Raw QOI file bytes.
 ## @return Decoded RGBA8 Image. Throws Error on invalid QOI signature.
-## @example img = qoiDecode(file.readBytes("sprite.qoi"))
+## @example import mod
+## @example func main() {
+## @example     raw = qoiEncode(imgNew(32, 32, rgb(24, 24, 27)))
+## @example     img = qoiDecode(raw)
+## @example     print(img.width, img.height)
+## @example }
 func qoiDecode(data: Bytes) -> Image {
     dlen = data.len()
     if dlen < 22 || data.get(0) != 113 || data.get(1) != 111 || data.get(2) != 105 || data.get(3) != 102 {
@@ -412,7 +422,12 @@ func qoiDecode(data: Bytes) -> Image {
 # ==================== SVG Vector Scene Export ====================
 
 ## Lightweight vector SVG document builder for emitting resolution-independent shapes and text.
-## @example doc = SvgDoc(640, 360)
+## @example import mod
+## @example func main() {
+## @example     doc = SvgDoc(640, 360)
+## @example     doc.addRect(0.0, 0.0, 640.0, 360.0, 0.0, "#0a0a0a")
+## @example     print(len(doc.toSvg()))
+## @example }
 class SvgDoc {
     width: int
     height: int
@@ -581,7 +596,12 @@ func pgmDecode(data: Bytes) -> Image {
 ## @param gap Horizontal spacing in pixels between adjacent frames (minimum 0).
 ## @param bg Background fill Color for gaps and padding behind shorter frames.
 ## @return Combined horizontal filmstrip Image.
-## @example strip = createFilmstrip([orig, blurred, edges], 8, rgb(16, 16, 16))
+## @example import mod
+## @example func main() {
+## @example     orig = genMandelbrot(64, 48, 32)
+## @example     strip = createFilmstrip([orig, gaussianBlur(orig, 1.5), sobelEdges(orig)], 8, rgb(16, 16, 16))
+## @example     print(strip.width, strip.height)
+## @example }
 func createFilmstrip(frames: List<Image>, gap: int, bg: Color) -> Image {
     n = len(frames)
     if n == 0 { return imgNew(1, 1, bg) }

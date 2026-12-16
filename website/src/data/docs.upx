@@ -128,7 +128,7 @@ export const DOC_CHAPTERS = [
                 body: "Transforms return new Image instances without mutating the source buffer. Choose resizeNearest for pixel art, resizeBilinear for fast previews, resizeBicubic for sharp edges, or resizeLanczos for publication-grade downscaling.",
                 codeTitle: "Crop, pad, resample, and rotate",
                 codeLang: "up",
-                code: "src = genPlasma(512, 512, 4.0)\ncropped = src.crop(64, 64, 384, 384)\nsharp = cropped.resizeLanczos(256, 256)\nframed = sharp.pad(16, 16, 16, 16, rgb(12, 14, 18))\ntilted = framed.rotate(15.0, rgb(12, 14, 18))\n_ = savePng(\"transformed.png\", tilted)",
+                code: "import mod\n\nfunc main() {\n    src = genPlasma(256, 256, 4.0)\n    cropped = src.crop(32, 32, 192, 192)\n    sharp = cropped.resizeLanczos(128, 128)\n    framed = sharp.pad(16, 16, 16, 16, rgb(12, 14, 18))\n    tilted = framed.rotate(15.0, rgb(12, 14, 18))\n    written = savePng(\"transformed.png\", tilted)\n    print(\"transformed:\", tilted.width, \"x\", tilted.height, \"bytes=\", written)\n}",
                 table: {
                     headers: ["Method", "Output Size", "Use Case"],
                     rows: [
@@ -150,7 +150,7 @@ export const DOC_CHAPTERS = [
                 body: "Adjust brightness, contrast, gamma, saturation, and hue, compute per-channel RGB or luminance histograms, equalize global contrast with equalizeHistogram, or compute automatic binarization thresholds with otsuThreshold.",
                 codeTitle: "Tone pipeline and histogram equalization",
                 codeLang: "up",
-                code: "eq = img.equalizeHistogram().adjustSaturation(1.2).hueShift(15.0)\nrgbHist = eq.histogramRgb()\ncutoff = eq.otsuThreshold()\nbinary = eq.threshold(cutoff)\nprint(\"Otsu cutoff:\", cutoff, \"red[255]:\", rgbHist[0][255])"
+                code: "import mod\n\nfunc main() {\n    img = genMandelbrot(160, 120, 48)\n    eq = img.equalizeHistogram().adjustSaturation(1.2).hueShift(15.0)\n    rgbHist = eq.histogramRgb()\n    cutoff = eq.otsuThreshold()\n    binary = eq.threshold(cutoff)\n    print(\"Otsu cutoff:\", cutoff, \"red[255]:\", rgbHist[0][255], \"size:\", binary.width, \"x\", binary.height)\n}"
             }
         ]
     },
@@ -167,7 +167,7 @@ export const DOC_CHAPTERS = [
                 body: "Construct colors with rgb, rgba, or hexColor. Every channel is clamped to [0, 255] on initialization, and toHex outputs #rrggbb for opaque colors or #rrggbbaa when alpha is below 255.",
                 codeTitle: "Construct and format colors",
                 codeLang: "up",
-                code: "ink = rgb(16, 18, 22)\nveil = rgba(255, 255, 255, 160)\nparsed = hexColor(\"#38bdf8cc\")\nprint(ink.toHex(), parsed.r, parsed.g, parsed.b, parsed.a)"
+                code: "import mod\n\nfunc main() {\n    ink = rgb(16, 18, 22)\n    veil = rgba(255, 255, 255, 160)\n    parsed = hexColor(\"#38bdf8cc\")\n    print(ink.toHex(), veil.toHex(), parsed.r, parsed.g, parsed.b, parsed.a)\n}"
             },
             {
                 id: "hsl-hsv-linear",
@@ -175,7 +175,7 @@ export const DOC_CHAPTERS = [
                 body: "Convert directly between sRGB, cylindrical HSL/HSV, and IEC 61966-2-1 linear light space for physically accurate blending and procedural palettes.",
                 codeTitle: "Color space conversions",
                 codeLang: "up",
-                code: "c = fromHsl(210.0, 0.80, 0.52, 255)\nhsl = c.toHsl()\nhsv = c.toHsv()\nlin = c.toLinearRgb()\nback = fromLinearRgb(lin[0], lin[1], lin[2], 255)\nprint(back.toHex(), c.luminance())"
+                code: "import mod\n\nfunc main() {\n    c = fromHsl(210.0, 0.80, 0.52, 255)\n    hsl = c.toHsl()\n    hsv = c.toHsv()\n    lin = c.toLinearRgb()\n    back = fromLinearRgb(lin[0], lin[1], lin[2], 255)\n    print(back.toHex(), hsl[0], hsv[2], c.luminance())\n}"
             },
             {
                 id: "blend-modes",
@@ -183,7 +183,7 @@ export const DOC_CHAPTERS = [
                 body: "sourceOver, blendPixel, Image.blendAt, Image.composite, and Image.compositeWithOpacity evaluate Porter-Duff source-over alpha compositing across 8 blend modes.",
                 codeTitle: "Composite an overlay with opacity",
                 codeLang: "up",
-                code: "backdrop = genPlasma(256, 256, 3.0)\noverlay = imgNew(128, 128, rgb(255, 255, 255))\nbackdrop.compositeWithOpacity(overlay, 64, 64, BlendMode.Overlay, 0.65)\n_ = savePng(\"composited.png\", backdrop)",
+                code: "import mod\n\nfunc main() {\n    backdrop = genPlasma(256, 256, 3.0)\n    overlay = imgNew(128, 128, rgb(255, 255, 255))\n    backdrop.compositeWithOpacity(overlay, 64, 64, BlendMode.Overlay, 0.65)\n    written = savePng(\"composited.png\", backdrop)\n    print(\"composited bytes=\", written)\n}",
                 table: {
                     headers: ["BlendMode", "Equation (normalized 0..1)", "Visual Effect"],
                     rows: [
@@ -213,7 +213,7 @@ export const DOC_CHAPTERS = [
                 body: "Canvas owns an RGBA8 Image (canvas.img) and maintains an active clip rectangle. Restrict rendering to a safe viewport with setClip and restore full bounds with resetClip.",
                 codeTitle: "Clipped canvas drawing",
                 codeLang: "up",
-                code: "cv = Canvas(640, 360, rgb(14, 16, 20))\ncv.setClip(24, 24, 592, 312)\ncv.fillRoundedRect(32.0, 32.0, 576.0, 296.0, 16.0, rgb(28, 30, 36))\ncv.strokeRoundedRect(32.0, 32.0, 576.0, 296.0, 16.0, rgb(228, 228, 231), 2.0)\ncv.resetClip()"
+                code: "import mod\n\nfunc main() {\n    cv = Canvas(640, 360, rgb(14, 16, 20))\n    cv.setClip(24, 24, 592, 312)\n    cv.fillRoundedRect(32.0, 32.0, 576.0, 296.0, 16.0, rgb(28, 30, 36))\n    cv.strokeRoundedRect(32.0, 32.0, 576.0, 296.0, 16.0, rgb(228, 228, 231), 2.0)\n    cv.resetClip()\n    print(\"canvas:\", cv.img.width, \"x\", cv.img.height)\n}"
             },
             {
                 id: "shapes-curves",
@@ -221,7 +221,7 @@ export const DOC_CHAPTERS = [
                 body: "Circles, rounded rectangles, and line segments evaluate exact signed distance fields for sub-pixel coverage. Polygons support both 2x2 supersampled fills (fillPolygon) and anti-aliased closed outlines (strokePolygon).",
                 codeTitle: "Vector primitives and Bezier curves",
                 codeLang: "up",
-                code: "cv.fillCircle(180.0, 180.0, 64.0, rgba(240, 240, 240, 220))\ncv.strokeCircle(180.0, 180.0, 72.0, rgb(128, 128, 128), 2.5)\ncv.drawCubicBezier(40.0, 280.0, 180.0, 80.0, 460.0, 320.0, 600.0, 140.0, rgb(255, 255, 255), 3.0)\nxs = [420.0, 520.0, 470.0]\nys = [260.0, 260.0, 140.0]\ncv.fillPolygon(xs, ys, rgba(200, 200, 200, 180))\ncv.strokePolygon(xs, ys, rgb(255, 255, 255), 2.0)"
+                code: "import mod\n\nfunc main() {\n    cv = Canvas(640, 360, rgb(14, 16, 20))\n    cv.fillCircle(180.0, 180.0, 64.0, rgba(240, 240, 240, 220))\n    cv.strokeCircle(180.0, 180.0, 72.0, rgb(128, 128, 128), 2.5)\n    cv.drawCubicBezier(40.0, 280.0, 180.0, 80.0, 460.0, 320.0, 600.0, 140.0, rgb(255, 255, 255), 3.0)\n    xs = [420.0, 520.0, 470.0]\n    ys = [260.0, 260.0, 140.0]\n    cv.fillPolygon(xs, ys, rgba(200, 200, 200, 180))\n    cv.strokePolygon(xs, ys, rgb(255, 255, 255), 2.0)\n    written = savePng(\"shapes.png\", cv.img)\n    print(\"shapes bytes=\", written)\n}"
             },
             {
                 id: "gradients-text",
@@ -229,7 +229,7 @@ export const DOC_CHAPTERS = [
                 body: "Fill regions with linear or radial gradients and measure text widths ahead of time with measureTextWidth before drawing scaled ASCII strings.",
                 codeTitle: "Centered label on gradient",
                 codeLang: "up",
-                code: "cv.fillLinearGradient(0, 0, 640, 360, rgb(12, 12, 14), rgb(38, 40, 46), false)\ncv.fillRadialGradient(320.0, 180.0, 180.0, rgba(255, 255, 255, 48), rgba(255, 255, 255, 0))\nlabel = \"UP.IMAGE 0.1\"\nw = cv.measureTextWidth(label, 3)\ncv.drawText(label, (640 - w) / 2, 160, 3, rgb(255, 255, 255))\n_ = savePng(\"banner.png\", cv.img)"
+                code: "import mod\n\nfunc main() {\n    cv = Canvas(640, 360, rgb(12, 12, 14))\n    cv.fillLinearGradient(0, 0, 640, 360, rgb(12, 12, 14), rgb(38, 40, 46), false)\n    cv.fillRadialGradient(320.0, 180.0, 180.0, rgba(255, 255, 255, 48), rgba(255, 255, 255, 0))\n    label = \"UP.IMAGE 0.1\"\n    w = cv.measureTextWidth(label, 3)\n    cv.drawText(label, (640 - w) / 2, 160, 3, rgb(255, 255, 255))\n    written = savePng(\"banner.png\", cv.img)\n    print(\"banner bytes=\", written)\n}"
             }
         ]
     },
@@ -246,7 +246,7 @@ export const DOC_CHAPTERS = [
                 body: "gaussianBlur decomposes a 2D Gaussian into horizontal and vertical 1D passes. Use medianBlur to strip salt-and-pepper impulse noise without blurring edges, or unsharpMask to amplify fine detail.",
                 codeTitle: "Blur, median denoise, and unsharp mask",
                 codeLang: "up",
-                code: "src = genMandelbrot(512, 384, 64)\nsoft = gaussianBlur(src, 2.0)\nclean = medianBlur(src, 1)\ncrisp = unsharpMask(src, 1.5, 1.25)"
+                code: "import mod\n\nfunc main() {\n    src = genMandelbrot(256, 192, 48)\n    soft = gaussianBlur(src, 2.0)\n    clean = medianBlur(src, 1)\n    crisp = unsharpMask(src, 1.5, 1.25)\n    print(soft.width, clean.width, crisp.width)\n}"
             },
             {
                 id: "edges-canny",
@@ -254,7 +254,7 @@ export const DOC_CHAPTERS = [
                 body: "Extract gradient magnitudes with sobelEdges, compute 4 neighbor second derivatives with laplacianEdges, or run cannyEdges for 1 pixel wide edges using Gaussian smoothing, non-maximum suppression, and hysteresis thresholding.",
                 codeTitle: "Canny and Sobel edge detection",
                 codeLang: "up",
-                code: "sobel = sobelEdges(src)\ncanny = cannyEdges(src, 30.0, 90.0)\nstrip = createFilmstrip([src, sobel, canny], 8, rgb(16, 16, 18))\n_ = savePng(\"edges_strip.png\", strip)"
+                code: "import mod\n\nfunc main() {\n    src = genMandelbrot(256, 192, 48)\n    sobel = sobelEdges(src)\n    canny = cannyEdges(src, 30.0, 90.0)\n    strip = createFilmstrip([src, sobel, canny], 8, rgb(16, 16, 18))\n    written = savePng(\"edges_strip.png\", strip)\n    print(\"edges strip bytes=\", written)\n}"
             },
             {
                 id: "denoise-morph-dither",
@@ -262,7 +262,7 @@ export const DOC_CHAPTERS = [
                 body: "Smooth flat surfaces while preserving edges with bilateralFilter, shrink or expand bright structures at any radius with erode and dilate, or quantize grayscale output with Floyd-Steinberg error diffusion.",
                 codeTitle: "Morphology and dithering",
                 codeLang: "up",
-                code: "denoised = bilateralFilter(src, 2, 2.0, 28.0)\nopened = dilate(erode(denoised, 2), 2)\ndithered = ditherFloydSteinberg(denoised, 4)\n_ = savePng(\"dithered.png\", dithered)",
+                code: "import mod\n\nfunc main() {\n    src = genMandelbrot(128, 96, 32)\n    denoised = bilateralFilter(src, 2, 2.0, 28.0)\n    opened = dilate(erode(denoised, 2), 2)\n    dithered = ditherFloydSteinberg(opened, 4)\n    written = savePng(\"dithered.png\", dithered)\n    print(\"dithered bytes=\", written)\n}",
                 table: {
                     headers: ["Filter", "Complexity", "Primary Purpose"],
                     rows: [
@@ -291,7 +291,7 @@ export const DOC_CHAPTERS = [
                 body: "pngEncode writes RFC 2083 RGBA8 streams using Sub scanline filtering and zlib level 6 compression. qoiEncode runs at 40.05 MP/s on 512x512 frames and beats PNG size on smooth fractal images like mandelbrot.png.",
                 codeTitle: "Roundtrip PNG, QOI, and PGM",
                 codeLang: "up",
-                code: "img = genPlasma(512, 512, 4.0)\n_ = savePng(\"frame.png\", img)\n_ = saveQoi(\"frame.qoi\", img)\n_ = savePgm(\"frame_gray.pgm\", img)\nreloaded = loadQoi(\"frame.qoi\")\nprint(reloaded.width, reloaded.height)",
+                code: "import mod\n\nfunc main() {\n    img = genPlasma(256, 256, 4.0)\n    _ = savePng(\"frame.png\", img)\n    _ = saveQoi(\"frame.qoi\", img)\n    _ = savePgm(\"frame_gray.pgm\", img)\n    reloaded = loadQoi(\"frame.qoi\")\n    print(reloaded.width, reloaded.height)\n}",
                 table: {
                     headers: ["Format", "Alpha", "Mandelbrot 640x360", "Poster 640x360", "512x512 Enc / Dec"],
                     rows: [
@@ -311,7 +311,7 @@ export const DOC_CHAPTERS = [
                 body: "Compose animation frames or before/after filter galleries horizontally with createFilmstrip, or emit resolution-independent vector XML with SvgDoc.",
                 codeTitle: "Filmstrip and SVG export",
                 codeLang: "up",
-                code: "strip = createFilmstrip([orig, gaussianBlur(orig, 2.0), sobelEdges(orig)], 8, rgb(16, 16, 18))\n_ = savePng(\"strip.png\", strip)\n\ndoc = SvgDoc(480, 240)\ndoc.addRect(0.0, 0.0, 480.0, 240.0, 12.0, \"#0a0a0a\")\ndoc.addCircle(120.0, 120.0, 56.0, \"#ffffff\", \"#8c8c8c\", 2.0)\ndoc.addText(\"UP.IMAGE SVG\", 200.0, 126.0, 18, \"#ffffff\")\n_ = doc.save(\"diagram.svg\")"
+                code: "import mod\n\nfunc main() {\n    orig = genMandelbrot(160, 120, 32)\n    strip = createFilmstrip([orig, gaussianBlur(orig, 2.0), sobelEdges(orig)], 8, rgb(16, 16, 18))\n    _ = savePng(\"strip.png\", strip)\n\n    doc = SvgDoc(480, 240)\n    doc.addRect(0.0, 0.0, 480.0, 240.0, 12.0, \"#0a0a0a\")\n    doc.addCircle(120.0, 120.0, 56.0, \"#ffffff\", \"#8c8c8c\", 2.0)\n    doc.addText(\"UP.IMAGE SVG\", 200.0, 126.0, 18, \"#ffffff\")\n    written = doc.save(\"diagram.svg\")\n    print(\"svg bytes=\", written)\n}"
             }
         ]
     }

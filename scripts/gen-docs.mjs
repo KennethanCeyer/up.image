@@ -91,7 +91,9 @@ function parseDocLines(rawLines) {
     } else if (trimmed.startsWith("@return ")) {
       returns = trimmed.slice(8).trim();
     } else if (trimmed.startsWith("@example ")) {
-      examples.push(trimmed.slice(9).trim());
+      examples.push(line.replace(/^\s*##\s*@example /, ""));
+    } else if (trimmed === "@example") {
+      examples.push("");
     } else {
       summaryParts.push(trimmed);
     }

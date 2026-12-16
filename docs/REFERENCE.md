@@ -29,7 +29,10 @@ Return the semantic version string of the up.image package.
 **Returns**: Package version string such as "0.1.0".
 
 ```up
-v = upImageVersion()
+import mod
+func main() {
+    print(upImageVersion())
+}
 ```
 
 ## Color & Blending
@@ -101,7 +104,11 @@ Immutable RGBA8 color value with channel range [0, 255] and color space conversi
 **Fields**: `r: int`, `g: int`, `b: int`, `a: int`
 
 ```up
-c = Color(24, 144, 255, 255)
+import mod
+func main() {
+    c = Color(24, 144, 255, 255)
+    print(c.toHex())
+}
 ```
 
 ### `Color.init`
@@ -244,7 +251,11 @@ Construct an RGBA8 sRGB Color from linear-light RGB floats in [0.0, 1.0] and an 
 **Returns**: Encoded sRGB Color.
 
 ```up
-c = fromLinearRgb(0.5, 0.25, 0.1, 255)
+import mod
+func main() {
+    c = fromLinearRgb(0.5, 0.25, 0.1, 255)
+    print(c.toHex())
+}
 ```
 
 ### `rgba`
@@ -265,7 +276,11 @@ Create an RGBA8 Color with explicit red, green, blue, and alpha channels.
 **Returns**: New Color instance.
 
 ```up
-tint = rgba(255, 128, 0, 180)
+import mod
+func main() {
+    tint = rgba(255, 128, 0, 180)
+    print(tint.toHex())
+}
 ```
 
 ### `rgb`
@@ -285,7 +300,11 @@ Create an opaque RGBA8 Color with alpha set to 255.
 **Returns**: Opaque Color instance.
 
 ```up
-ink = rgb(16, 18, 22)
+import mod
+func main() {
+    ink = rgb(16, 18, 22)
+    print(ink.toHex())
+}
 ```
 
 ### `hexColor`
@@ -303,7 +322,11 @@ Parse a hexadecimal color string (#RRGGBB or #RRGGBBAA, with or without leading 
 **Returns**: Parsed Color value. Throws Error on invalid length.
 
 ```up
-accent = hexColor("#18181b")
+import mod
+func main() {
+    accent = hexColor("#18181b")
+    print(accent.r, accent.g, accent.b)
+}
 ```
 
 ### `hueToRgb`
@@ -355,7 +378,11 @@ Construct an RGBA8 Color from HSL components and an alpha byte.
 **Returns**: Converted Color value.
 
 ```up
-c = fromHsl(210.0, 0.8, 0.5, 255)
+import mod
+func main() {
+    c = fromHsl(210.0, 0.8, 0.5, 255)
+    print(c.toHex())
+}
 ```
 
 ### `fromHsv`
@@ -376,7 +403,11 @@ Construct an RGBA8 Color from HSV components and an alpha byte.
 **Returns**: Converted Color value.
 
 ```up
-c = fromHsv(120.0, 0.6, 0.9, 255)
+import mod
+func main() {
+    c = fromHsv(120.0, 0.6, 0.9, 255)
+    print(c.toHex())
+}
 ```
 
 ### `blendChannel`
@@ -412,7 +443,11 @@ Composite a source color over a destination color using Porter-Duff source-over 
 **Returns**: Composited RGBA8 Color.
 
 ```up
-out = blendPixel(rgb(200, 200, 200), rgba(40, 80, 220, 128), BlendMode.Multiply)
+import mod
+func main() {
+    out = blendPixel(rgb(200, 200, 200), rgba(40, 80, 220, 128), BlendMode.Multiply)
+    print(out.toHex())
+}
 ```
 
 ### `sourceOver`
@@ -431,7 +466,11 @@ Composite a foreground color over a backdrop color using standard Porter-Duff so
 **Returns**: Composited RGBA8 Color.
 
 ```up
-c = sourceOver(rgb(255, 255, 255), rgba(16, 18, 22, 128))
+import mod
+func main() {
+    c = sourceOver(rgb(255, 255, 255), rgba(16, 18, 22, 128))
+    print(c.toHex())
+}
 ```
 
 ## Image Buffer
@@ -497,7 +536,11 @@ Contiguous RGBA8 raster pixel buffer backed by packed 32 bit pixels for cache-fr
 **Fields**: `width: int`, `height: int`, `data: List<int>`, `pixels: Bytes`
 
 ```up
-img = imgNew(640, 480, rgb(255, 255, 255))
+import mod
+func main() {
+    img = imgNew(64, 48, rgb(255, 255, 255))
+    print(img.width, img.height)
+}
 ```
 
 ### `Image.init`
@@ -626,7 +669,12 @@ Expand the image canvas by adding solid-color border padding around all 4 edges.
 **Returns**: Padded Image of size (width + left + right) x (height + top + bottom).
 
 ```up
-framed = img.pad(16, 16, 16, 16, rgb(255, 255, 255))
+import mod
+func main() {
+    img = imgNew(64, 48, rgb(24, 24, 27))
+    framed = img.pad(16, 16, 16, 16, rgb(255, 255, 255))
+    print(framed.width, framed.height)
+}
 ```
 
 ### `Image.flipH`
@@ -755,7 +803,12 @@ Resize the image to (nw, nh) using 2 pass separable Catmull-Rom bicubic interpol
 **Returns**: Bicubically resampled Image of size nw x nh.
 
 ```up
-sharp = img.resizeBicubic(640, 480)
+import mod
+func main() {
+    img = genPlasma(64, 48, 3.0)
+    sharp = img.resizeBicubic(96, 72)
+    print(sharp.width, sharp.height)
+}
 ```
 
 ### `Image.resizeLanczos`
@@ -774,7 +827,12 @@ Resize the image to (nw, nh) using 2 pass separable Lanczos3 windowed sinc resam
 **Returns**: High-quality Lanczos3 resampled Image of size nw x nh.
 
 ```up
-thumb = img.resizeLanczos(320, 240)
+import mod
+func main() {
+    img = genPlasma(96, 72, 3.0)
+    thumb = img.resizeLanczos(48, 36)
+    print(thumb.width, thumb.height)
+}
 ```
 
 ### `Image.rotate`
@@ -884,7 +942,12 @@ Scale HSL color saturation across all pixels while preserving hue, lightness, an
 **Returns**: Saturation-adjusted Image.
 
 ```up
-vivid = img.adjustSaturation(1.35)
+import mod
+func main() {
+    img = genPlasma(64, 48, 3.0)
+    vivid = img.adjustSaturation(1.35)
+    print(vivid.width, vivid.height)
+}
 ```
 
 ### `Image.hueShift`
@@ -902,7 +965,12 @@ Rotate the HSL hue of every pixel by degrees while preserving saturation, lightn
 **Returns**: Hue-shifted Image.
 
 ```up
-shifted = img.hueShift(90.0)
+import mod
+func main() {
+    img = genPlasma(64, 48, 3.0)
+    shifted = img.hueShift(90.0)
+    print(shifted.width, shifted.height)
+}
 ```
 
 ### `Image.threshold`
@@ -950,7 +1018,12 @@ Stretch global contrast using cumulative luminance histogram equalization while 
 **Returns**: Histogram-equalized Image.
 
 ```up
-eq = img.equalizeHistogram()
+import mod
+func main() {
+    img = genMandelbrot(64, 48, 32)
+    eq = img.equalizeHistogram()
+    print(eq.width, eq.height)
+}
 ```
 
 ### `Image.otsuThreshold`
@@ -995,7 +1068,13 @@ Composite an overlay Image onto this image at offset (ox, oy) with a global opac
 - `opacity`: Global opacity multiplier clamped to [0.0, 1.0].
 
 ```up
-base.compositeWithOpacity(badge, 16, 16, BlendMode.Screen, 0.75)
+import mod
+func main() {
+    base = imgNew(64, 64, rgb(24, 24, 27))
+    badge = imgNew(32, 32, rgb(255, 255, 255))
+    base.compositeWithOpacity(badge, 16, 16, BlendMode.Screen, 0.75)
+    print(base.getPixel(20, 20).toHex())
+}
 ```
 
 ### `imgFromData`
@@ -1031,7 +1110,11 @@ Allocate a new RGBA8 Image of size (w, h) initialized to background color bg.
 **Returns**: Newly allocated Image.
 
 ```up
-img = imgNew(512, 512, rgb(0, 0, 0))
+import mod
+func main() {
+    img = imgNew(64, 64, rgb(0, 0, 0))
+    print(img.width, img.height)
+}
 ```
 
 ## 2D Vector Canvas
@@ -1084,7 +1167,11 @@ class Canvas
 **Fields**: `img: Image`, `clipX: int`, `clipY: int`, `clipW: int`, `clipH: int`
 
 ```up
-cv = Canvas(800, 600, rgb(12, 14, 18))
+import mod
+func main() {
+    cv = Canvas(128, 96, rgb(12, 14, 18))
+    print(cv.img.width, cv.img.height)
+}
 ```
 
 ### `Canvas.init`
@@ -1406,7 +1493,12 @@ Render ASCII text at top-left coordinate (x, y) using the built-in 5x7 bitmap fo
 - `c`: Text Color.
 
 ```up
-cv.drawText("UP.IMAGE", 24, 24, 3, rgb(255, 255, 255))
+import mod
+func main() {
+    cv = Canvas(240, 80, rgb(12, 14, 18))
+    cv.drawText("UP.IMAGE", 24, 24, 3, rgb(255, 255, 255))
+    print(cv.measureTextWidth("UP.IMAGE", 3))
+}
 ```
 
 ## Image Filters
@@ -1462,7 +1554,12 @@ Apply a 2 pass separable Gaussian blur across all RGBA channels using 64 bit SWA
 **Returns**: Blurred Image.
 
 ```up
-soft = gaussianBlur(img, 2.0)
+import mod
+func main() {
+    img = genPlasma(64, 48, 3.0)
+    soft = gaussianBlur(img, 2.0)
+    print(soft.width, soft.height)
+}
 ```
 
 ### `boxBlur`
@@ -1540,7 +1637,12 @@ Detect edges by computing the 3x3 Sobel gradient magnitude on Rec. 709 pixel lum
 **Returns**: Opaque grayscale edge magnitude Image.
 
 ```up
-edges = sobelEdges(img)
+import mod
+func main() {
+    img = genMandelbrot(64, 48, 32)
+    edges = sobelEdges(img)
+    print(edges.width, edges.height)
+}
 ```
 
 ### `laplacianEdges`
@@ -1574,7 +1676,12 @@ Detect crisp 1 pixel wide edges using the 4 stage Canny edge detector (Gaussian 
 **Returns**: Opaque binary grayscale edge map Image (0 or 255).
 
 ```up
-edges = cannyEdges(img, 30.0, 90.0)
+import mod
+func main() {
+    img = genMandelbrot(64, 48, 32)
+    edges = cannyEdges(img, 30.0, 90.0)
+    print(edges.width, edges.height)
+}
 ```
 
 ### `medianBlur`
@@ -1593,7 +1700,12 @@ Remove impulse and salt-and-pepper noise using a per-channel square neighborhood
 **Returns**: Median-filtered Image preserving alpha.
 
 ```up
-clean = medianBlur(noisy, 1)
+import mod
+func main() {
+    noisy = genPlasma(64, 48, 3.0)
+    clean = medianBlur(noisy, 1)
+    print(clean.width, clean.height)
+}
 ```
 
 ### `bilateralFilter`
@@ -1629,7 +1741,12 @@ Perform morphological erosion with a square kernel of half-width radius, shrinki
 **Returns**: Eroded Image preserving original alpha.
 
 ```up
-shrunk = erode(img, 2)
+import mod
+func main() {
+    img = genPlasma(64, 48, 3.0)
+    shrunk = erode(img, 2)
+    print(shrunk.width, shrunk.height)
+}
 ```
 
 ### `dilate`
@@ -1648,7 +1765,12 @@ Perform morphological dilation with a square kernel of half-width radius, expand
 **Returns**: Dilated Image preserving original alpha.
 
 ```up
-expanded = dilate(img, 2)
+import mod
+func main() {
+    img = genPlasma(64, 48, 3.0)
+    expanded = dilate(img, 2)
+    print(expanded.width, expanded.height)
+}
 ```
 
 ### `erode3x3`
@@ -1795,7 +1917,12 @@ Encode an RGBA8 Image into a standard RFC 2083 PNG byte stream using Sub scanlin
 **Returns**: Encoded PNG file bytes.
 
 ```up
-raw = pngEncode(img)
+import mod
+func main() {
+    img = imgNew(32, 32, rgb(24, 24, 27))
+    raw = pngEncode(img)
+    print("png bytes:", raw.len())
+}
 ```
 
 ### `pngDecode`
@@ -1813,7 +1940,12 @@ Decode an RFC 2083 PNG byte stream (grayscale, RGB, palette, grayscale+alpha, or
 **Returns**: Decoded RGBA8 Image. Throws Error on invalid signature, unsupported bit depth, or truncated data.
 
 ```up
-img = pngDecode(file.readBytes("photo.png"))
+import mod
+func main() {
+    raw = pngEncode(imgNew(32, 32, rgb(24, 24, 27)))
+    img = pngDecode(raw)
+    print(img.width, img.height)
+}
 ```
 
 ### `savePng`
@@ -1832,7 +1964,12 @@ Encode an Image as PNG and write the resulting bytes to disk at path.
 **Returns**: Number of bytes written.
 
 ```up
-_ = savePng("out.png", img)
+import mod
+func main() {
+    img = imgNew(32, 32, rgb(24, 24, 27))
+    written = savePng("out.png", img)
+    print("written:", written)
+}
 ```
 
 ### `loadPng`
@@ -1850,7 +1987,12 @@ Read a PNG file from disk at path and decode it into an RGBA8 Image.
 **Returns**: Decoded RGBA8 Image.
 
 ```up
-img = loadPng("input.png")
+import mod
+func main() {
+    _ = savePng("input.png", imgNew(32, 32, rgb(24, 24, 27)))
+    img = loadPng("input.png")
+    print(img.width, img.height)
+}
 ```
 
 ## BMP, PPM, TGA, QOI & SVG Codecs
@@ -1958,7 +2100,12 @@ Encode an RGBA8 Image into a lossless QOI (Quite OK Image) byte stream with full
 **Returns**: Encoded QOI file bytes.
 
 ```up
-raw = qoiEncode(img)
+import mod
+func main() {
+    img = imgNew(32, 32, rgb(24, 24, 27))
+    raw = qoiEncode(img)
+    print("qoi bytes:", raw.len())
+}
 ```
 
 ### `qoiDecode`
@@ -1976,7 +2123,12 @@ Decode a QOI (Quite OK Image) byte stream into an RGBA8 Image.
 **Returns**: Decoded RGBA8 Image. Throws Error on invalid QOI signature.
 
 ```up
-img = qoiDecode(file.readBytes("sprite.qoi"))
+import mod
+func main() {
+    raw = qoiEncode(imgNew(32, 32, rgb(24, 24, 27)))
+    img = qoiDecode(raw)
+    print(img.width, img.height)
+}
 ```
 
 ### `SvgDoc`
@@ -1990,7 +2142,12 @@ Lightweight vector SVG document builder for emitting resolution-independent shap
 **Fields**: `width: int`, `height: int`, `body: StrBuf`
 
 ```up
-doc = SvgDoc(640, 360)
+import mod
+func main() {
+    doc = SvgDoc(640, 360)
+    doc.addRect(0.0, 0.0, 640.0, 360.0, 0.0, "#0a0a0a")
+    print(len(doc.toSvg()))
+}
 ```
 
 ### `SvgDoc.init`
@@ -2229,7 +2386,12 @@ Compose a list of Image frames side by side into a single horizontal filmstrip i
 **Returns**: Combined horizontal filmstrip Image.
 
 ```up
-strip = createFilmstrip([orig, blurred, edges], 8, rgb(16, 16, 16))
+import mod
+func main() {
+    orig = genMandelbrot(64, 48, 32)
+    strip = createFilmstrip([orig, gaussianBlur(orig, 1.5), sobelEdges(orig)], 8, rgb(16, 16, 16))
+    print(strip.width, strip.height)
+}
 ```
 
 ### `savePgm`

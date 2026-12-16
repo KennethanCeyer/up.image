@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { CodeBlock, SegmentedControl } from 'wrapup'
 
 const SOURCES = [
-    { value: "/gallery/mandelbrot.png", label: "mandelbrot.png", file: "mandelbrot.png" },
-    { value: "/gallery/vector_poster.png", label: "vector_poster.png", file: "vector_poster.png" },
-    { value: "/gallery/vector_primitives.png", label: "vector_primitives.png", file: "vector_primitives.png" }
+    { value: "/gallery/mandelbrot.png", label: "mandelbrot.png", file: "docs/assets/mandelbrot.png" },
+    { value: "/gallery/vector_poster.png", label: "vector_poster.png", file: "docs/assets/vector_poster.png" },
+    { value: "/gallery/vector_primitives.png", label: "vector_primitives.png", file: "docs/assets/gallery/vector_primitives.png" }
 ]
 
 const MODES = [
@@ -238,7 +238,7 @@ export func LiveFilterCanvas({ compact }) {
             "    out = img.clone()\n" +
             "    out.compositeWithOpacity(overlay.img, 0, 0, BlendMode." + blendMode + ", 0.85)\n"
     }
-    generatedCode = generatedCode + "    _ = savePng(\"output.png\", out)\n}"
+    generatedCode = generatedCode + "    written = savePng(\"output.png\", out)\n    print(\"Saved output.png:\", out.width, \"x\", out.height, \"bytes=\", written)\n}"
 
     return <div className="live-studio">
         <div className="live-studio-controls">

@@ -42,7 +42,11 @@ func lanczosWeight(x: float, a: float) -> float {
 }
 
 ## Contiguous RGBA8 raster pixel buffer backed by packed 32 bit pixels for cache-friendly SIMD-width loops.
-## @example img = imgNew(640, 480, rgb(255, 255, 255))
+## @example import mod
+## @example func main() {
+## @example     img = imgNew(64, 48, rgb(255, 255, 255))
+## @example     print(img.width, img.height)
+## @example }
 class Image {
     width: int
     height: int
@@ -199,7 +203,12 @@ class Image {
     ## @param left Number of pixels to add to the left edge.
     ## @param border Fill Color for the padded border area.
     ## @return Padded Image of size (width + left + right) x (height + top + bottom).
-    ## @example framed = img.pad(16, 16, 16, 16, rgb(255, 255, 255))
+    ## @example import mod
+    ## @example func main() {
+    ## @example     img = imgNew(64, 48, rgb(24, 24, 27))
+    ## @example     framed = img.pad(16, 16, 16, 16, rgb(255, 255, 255))
+    ## @example     print(framed.width, framed.height)
+    ## @example }
     func pad(top: int, right: int, bottom: int, left: int, border: Color) -> Image {
         t = max(0, top); r = max(0, right); b = max(0, bottom); l = max(0, left)
         nw = this.width + l + r
@@ -448,7 +457,12 @@ class Image {
     ## @param nw Target width in pixels.
     ## @param nh Target height in pixels.
     ## @return Bicubically resampled Image of size nw x nh.
-    ## @example sharp = img.resizeBicubic(640, 480)
+    ## @example import mod
+    ## @example func main() {
+    ## @example     img = genPlasma(64, 48, 3.0)
+    ## @example     sharp = img.resizeBicubic(96, 72)
+    ## @example     print(sharp.width, sharp.height)
+    ## @example }
     func resizeBicubic(nw: int, nh: int) -> Image {
         sw = this.width; sh = this.height
         src = this.data
@@ -526,7 +540,12 @@ class Image {
     ## @param nw Target width in pixels.
     ## @param nh Target height in pixels.
     ## @return High-quality Lanczos3 resampled Image of size nw x nh.
-    ## @example thumb = img.resizeLanczos(320, 240)
+    ## @example import mod
+    ## @example func main() {
+    ## @example     img = genPlasma(96, 72, 3.0)
+    ## @example     thumb = img.resizeLanczos(48, 36)
+    ## @example     print(thumb.width, thumb.height)
+    ## @example }
     func resizeLanczos(nw: int, nh: int) -> Image {
         a = 3.0
         sw = this.width; sh = this.height
@@ -735,7 +754,12 @@ class Image {
     ## Scale HSL color saturation across all pixels while preserving hue, lightness, and alpha.
     ## @param factor Saturation multiplier (0.0 desaturates to gray, 1.0 leaves unchanged, > 1.0 boosts chroma).
     ## @return Saturation-adjusted Image.
-    ## @example vivid = img.adjustSaturation(1.35)
+    ## @example import mod
+    ## @example func main() {
+    ## @example     img = genPlasma(64, 48, 3.0)
+    ## @example     vivid = img.adjustSaturation(1.35)
+    ## @example     print(vivid.width, vivid.height)
+    ## @example }
     func adjustSaturation(factor: float) -> Image {
         f = max(0.0, factor)
         n = this.width * this.height
@@ -754,7 +778,12 @@ class Image {
     ## Rotate the HSL hue of every pixel by degrees while preserving saturation, lightness, and alpha.
     ## @param degrees Hue rotation in degrees (positive or negative).
     ## @return Hue-shifted Image.
-    ## @example shifted = img.hueShift(90.0)
+    ## @example import mod
+    ## @example func main() {
+    ## @example     img = genPlasma(64, 48, 3.0)
+    ## @example     shifted = img.hueShift(90.0)
+    ## @example     print(shifted.width, shifted.height)
+    ## @example }
     func hueShift(degrees: float) -> Image {
         n = this.width * this.height
         src = this.data
@@ -819,7 +848,12 @@ class Image {
 
     ## Stretch global contrast using cumulative luminance histogram equalization while preserving color ratios.
     ## @return Histogram-equalized Image.
-    ## @example eq = img.equalizeHistogram()
+    ## @example import mod
+    ## @example func main() {
+    ## @example     img = genMandelbrot(64, 48, 32)
+    ## @example     eq = img.equalizeHistogram()
+    ## @example     print(eq.width, eq.height)
+    ## @example }
     func equalizeHistogram() -> Image {
         hist = this.histogramLuma()
         total = this.width * this.height
@@ -1006,7 +1040,13 @@ class Image {
     ## @param oy Vertical destination offset in pixels.
     ## @param mode BlendMode enum value.
     ## @param opacity Global opacity multiplier clamped to [0.0, 1.0].
-    ## @example base.compositeWithOpacity(badge, 16, 16, BlendMode.Screen, 0.75)
+    ## @example import mod
+    ## @example func main() {
+    ## @example     base = imgNew(64, 64, rgb(24, 24, 27))
+    ## @example     badge = imgNew(32, 32, rgb(255, 255, 255))
+    ## @example     base.compositeWithOpacity(badge, 16, 16, BlendMode.Screen, 0.75)
+    ## @example     print(base.getPixel(20, 20).toHex())
+    ## @example }
     func compositeWithOpacity(overlay: Image, ox: int, oy: int, mode: int, opacity: float) -> nil {
         op = clamp01(opacity)
         if op <= 0.0 { return }
@@ -1066,7 +1106,11 @@ func imgFromData(w: int, h: int, buf: List<int>) -> Image {
 ## @param h Image height in pixels.
 ## @param bg Initial fill Color.
 ## @return Newly allocated Image.
-## @example img = imgNew(512, 512, rgb(0, 0, 0))
+## @example import mod
+## @example func main() {
+## @example     img = imgNew(64, 64, rgb(0, 0, 0))
+## @example     print(img.width, img.height)
+## @example }
 func imgNew(w: int, h: int, bg: Color) -> Image {
     packed = (bg.r & 255) | ((bg.g & 255) << 8) | ((bg.b & 255) << 16) | ((bg.a & 255) << 24)
     return imgFromData(w, h, listFill(w * h, packed))

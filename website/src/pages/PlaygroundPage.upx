@@ -113,7 +113,7 @@ const PIPELINE_STEPS = [
         kernelLabel: "Identity 3x3",
         kernel: ["0", "0", "0", "0", "1", "0", "0", "0", "0"],
         metric: "0.00 ms",
-        code: "src = genMandelbrot(256, 192, 64)\nprint(src.width, src.height, len(src.data))"
+        code: "import mod\n\nfunc main() {\n    src = genMandelbrot(256, 192, 64)\n    print(src.width, src.height, len(src.data))\n}"
     },
     {
         id: "gaussian",
@@ -123,7 +123,7 @@ const PIPELINE_STEPS = [
         kernelLabel: "1D Gaussian (5 tap)",
         kernel: ["0.06", "0.24", "0.40", "0.24", "0.06"],
         metric: BENCHMARK_DATA.crossLanguage[0].upMpPerSec.toFixed(1) + " MP/s",
-        code: "soft = gaussianBlur(src, 2.2)\n_ = savePng(\"gaussian_blur.png\", soft)"
+        code: "import mod\n\nfunc main() {\n    src = genMandelbrot(256, 192, 64)\n    soft = gaussianBlur(src, 2.2)\n    written = savePng(\"gaussian_blur.png\", soft)\n    print(\"gaussian_blur.png bytes=\", written)\n}"
     },
     {
         id: "sobel",
@@ -133,7 +133,7 @@ const PIPELINE_STEPS = [
         kernelLabel: "Sobel Gx 3x3",
         kernel: ["-1", "0", "+1", "-2", "0", "+2", "-1", "0", "+1"],
         metric: BENCHMARK_DATA.crossLanguage[1].upMpPerSec.toFixed(1) + " MP/s",
-        code: "edges = sobelEdges(src)\n_ = savePng(\"sobel_edges.png\", edges)"
+        code: "import mod\n\nfunc main() {\n    src = genMandelbrot(256, 192, 64)\n    edges = sobelEdges(src)\n    written = savePng(\"sobel_edges.png\", edges)\n    print(\"sobel_edges.png bytes=\", written)\n}"
     },
     {
         id: "canny",
@@ -143,7 +143,7 @@ const PIPELINE_STEPS = [
         kernelLabel: "Hysteresis Thresholds",
         kernel: ["G=1.0", "NMS", "Low 30", "High 90", "1 px"],
         metric: BENCHMARK_DATA.extendedOperations[3].mpPerSec.toFixed(1) + " MP/s",
-        code: "thin = cannyEdges(src, 30.0, 90.0)\n_ = savePng(\"canny_edges.png\", thin)"
+        code: "import mod\n\nfunc main() {\n    src = genMandelbrot(256, 192, 64)\n    thin = cannyEdges(src, 30.0, 90.0)\n    written = savePng(\"canny_edges.png\", thin)\n    print(\"canny_edges.png bytes=\", written)\n}"
     },
     {
         id: "unsharp",
@@ -153,7 +153,7 @@ const PIPELINE_STEPS = [
         kernelLabel: "Sharpen 3x3",
         kernel: ["0", "-1", "0", "-1", "+5", "-1", "0", "-1", "0"],
         metric: "sigma 1.5, amount 1.4",
-        code: "crisp = unsharpMask(src, 1.5, 1.4)\n_ = savePng(\"unsharp_mask.png\", crisp)"
+        code: "import mod\n\nfunc main() {\n    src = genMandelbrot(256, 192, 64)\n    crisp = unsharpMask(src, 1.5, 1.4)\n    written = savePng(\"unsharp_mask.png\", crisp)\n    print(\"unsharp_mask.png bytes=\", written)\n}"
     },
     {
         id: "equalize",
@@ -163,7 +163,7 @@ const PIPELINE_STEPS = [
         kernelLabel: "256 Bin CDF LUT",
         kernel: ["Hist", "CDF", "LUT", "Scale", "Clamp"],
         metric: BENCHMARK_DATA.extendedOperations[2].mpPerSec.toFixed(1) + " MP/s",
-        code: "eq = src.equalizeHistogram()\n_ = savePng(\"equalize_hist.png\", eq)"
+        code: "import mod\n\nfunc main() {\n    src = genMandelbrot(256, 192, 64)\n    eq = src.equalizeHistogram()\n    written = savePng(\"equalize_hist.png\", eq)\n    print(\"equalize_hist.png bytes=\", written)\n}"
     }
 ]
 
@@ -284,11 +284,12 @@ export func PlaygroundPage() {
     const bb = Math.round((blendCh(128 / 255, bVal / 255, blendMode) * sa + (128 / 255) * (1 - sa)) * 255)
     const blendedHex = "#" + toHexByte(br) + toHexByte(bg) + toHexByte(bb)
 
-    const colorCode = "base = rgb(128, 128, 128)\n" +
-        "fg = rgba(" + rVal + ", " + gVal + ", " + bVal + ", " + aVal + ")\n" +
-        "lin = fg.toLinearRgb()\n" +
-        "out = blendPixel(base, fg, BlendMode." + blendMode + ")\n" +
-        "print(fg.toHex(), out.toHex()) # " + hexStr + " -> " + blendedHex
+    const colorCode = "import mod\n\nfunc main() {\n" +
+        "    base = rgb(128, 128, 128)\n" +
+        "    fg = rgba(" + rVal + ", " + gVal + ", " + bVal + ", " + aVal + ")\n" +
+        "    lin = fg.toLinearRgb()\n" +
+        "    out = blendPixel(base, fg, BlendMode." + blendMode + ")\n" +
+        "    print(fg.toHex(), out.toHex(), lin[0]) # " + hexStr + " -> " + blendedHex + "\n}"
 
     const sceneInfo = CODEC_SCENES[codecScene] || CODEC_SCENES.mandelbrot
     const codecRows = BENCHMARK_DATA.codecs.map((c) => {
