@@ -64,7 +64,7 @@ func gaussianKernel1D(sigma: float) -> List<float> {
 ## @param img Source Image.
 ## @param sigma Standard deviation in pixels.
 ## @return Blurred Image.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     img = genPlasma(64, 48, 3.0)
 ## @example     soft = gaussianBlur(img, 2.0)
@@ -374,7 +374,7 @@ func emboss(img: Image) -> Image {
 ## Detect edges by computing the 3x3 Sobel gradient magnitude on Rec. 709 pixel luminance.
 ## @param img Source Image.
 ## @return Opaque grayscale edge magnitude Image.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     img = genMandelbrot(64, 48, 32)
 ## @example     edges = sobelEdges(img)
@@ -472,7 +472,7 @@ func laplacianEdges(img: Image) -> Image {
 ## @param lowThresh Weak edge gradient threshold (typically 25.0 to 50.0).
 ## @param highThresh Strong edge gradient threshold (typically 70.0 to 140.0).
 ## @return Opaque binary grayscale edge map Image (0 or 255).
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     img = genMandelbrot(64, 48, 32)
 ## @example     edges = cannyEdges(img, 30.0, 90.0)
@@ -555,7 +555,7 @@ func cannyEdges(img: Image, lowThresh: float, highThresh: float) -> Image {
 ## @param img Source Image.
 ## @param radius Neighborhood half-width in pixels (radius 1 uses a 3x3 window).
 ## @return Median-filtered Image preserving alpha.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     noisy = genPlasma(64, 48, 3.0)
 ## @example     clean = medianBlur(noisy, 1)
@@ -651,7 +651,7 @@ func bilateralFilter(img: Image, radius: int, sigmaSpace: float, sigmaColor: flo
 ## @param img Source Image.
 ## @param radius Neighborhood half-width in pixels (minimum 1).
 ## @return Eroded Image preserving original alpha.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     img = genPlasma(64, 48, 3.0)
 ## @example     shrunk = erode(img, 2)
@@ -700,7 +700,7 @@ func erode(img: Image, radius: int) -> Image {
 ## @param img Source Image.
 ## @param radius Neighborhood half-width in pixels (minimum 1).
 ## @return Dilated Image preserving original alpha.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     img = genPlasma(64, 48, 3.0)
 ## @example     expanded = dilate(img, 2)

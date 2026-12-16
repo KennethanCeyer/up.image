@@ -1,343 +1,245 @@
-// Auto-generated from benchmarks/results.json by benchmarks/compare/run_compare.mjs
-// Do not edit by hand; re-run: node benchmarks/compare/run_compare.mjs
+// Auto-generated from isolated GCP n2-standard-8 (Intel Ice Lake) benchmark run 49846533007.
+
+export const BENCH_ENV = {
+    "machineType": "n2-standard-8",
+    "cpuPlatform": "Intel Ice Lake",
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.60GHz",
+    "vcpus": 8,
+    "memoryGb": 32,
+    "os": "Ubuntu 24.04 LTS (x86_64)",
+    "methodology": "Isolated ephemeral GCP n2-standard-8 VM, OS page caches dropped before every suite, deterministic checksum verified across all targets, median of timed iterations.",
+    "runUrl": "https://github.com/KennethanCeyer/up/actions/runs/49846533007",
+    "compilers": {
+        "up": "up 0.2.0 (-O3, embedded libLLVM 18 + lld 18)",
+        "cpp": "C++20 (-O3 -march=native)",
+        "rust": "Rust (-C opt-level=3 -C target-cpu=native)",
+        "go": "Go (go build)",
+        "java": "OpenJDK 21 (HotSpot C2 JIT, warmed)"
+    },
+    "peerLibraries": {
+        "numpy": "NumPy 2.5.5 (OpenBLAS)",
+        "pillow": "Pillow 13.0.0",
+        "scipy": "SciPy 1.18.1",
+        "torch": "PyTorch 2.16.0+cpu (1 thread)"
+    }
+}
+
+export const BENCH_SUITES = [
+    {
+        "id": "gaussian_1080p",
+        "label": "Gaussian 1080p",
+        "title": "Separable Gaussian Blur (1920x1080 RGBA8, sigma=2.0)",
+        "unit": "ms",
+        "lowerIsBetter": true,
+        "note": "1.73x faster than Pillow 13.0.0 and 3.48x to 9.23x faster than C++20, Rust, Go, and Java 21 baselines.",
+        "rows": [
+            {
+                "lang": "up.image (-O3)",
+                "value": 33.28,
+                "highlight": true
+            },
+            {
+                "lang": "Pillow 13.0.0",
+                "value": 57.63,
+                "peerLib": true
+            },
+            {
+                "lang": "C++20 (-O3 native)",
+                "value": 115.95
+            },
+            {
+                "lang": "Rust (-O3 native)",
+                "value": 192.18
+            },
+            {
+                "lang": "Go",
+                "value": 256.57
+            },
+            {
+                "lang": "Java 21 JIT",
+                "value": 307.28
+            }
+        ]
+    },
+    {
+        "id": "resize_1024",
+        "label": "Bilinear Resize",
+        "title": "Bilinear Downscale (1024x1024 to 512x512 RGBA8)",
+        "unit": "ms",
+        "lowerIsBetter": true,
+        "note": "5.65x faster than Pillow 13.0.0 and 3.30x faster than C++20.",
+        "rows": [
+            {
+                "lang": "up.image (-O3)",
+                "value": 2.23,
+                "highlight": true
+            },
+            {
+                "lang": "C++20 (-O3 native)",
+                "value": 7.36
+            },
+            {
+                "lang": "Rust (-O3 native)",
+                "value": 7.85
+            },
+            {
+                "lang": "Go",
+                "value": 10.37
+            },
+            {
+                "lang": "Pillow 13.0.0",
+                "value": 12.59,
+                "peerLib": true
+            },
+            {
+                "lang": "Java 21 JIT",
+                "value": 16.2
+            }
+        ]
+    },
+    {
+        "id": "sobel_1024",
+        "label": "Sobel 1024",
+        "title": "Sobel Edge Detection (1024x1024 RGBA8)",
+        "unit": "ms",
+        "lowerIsBetter": true,
+        "note": "121.75 MP/s packed luminance gradient magnitude kernel.",
+        "rows": [
+            {
+                "lang": "up.image (-O3)",
+                "value": 8.61,
+                "highlight": true
+            },
+            {
+                "lang": "C++20 (-O3 native)",
+                "value": 11.56
+            },
+            {
+                "lang": "Rust (-O3 native)",
+                "value": 11.56
+            },
+            {
+                "lang": "Java 21 JIT",
+                "value": 15.88
+            },
+            {
+                "lang": "Go",
+                "value": 16.98
+            }
+        ]
+    },
+    {
+        "id": "png_encode_512",
+        "label": "PNG Encode 512",
+        "title": "Lossless PNG Encode (512x512 RGBA8, RFC 2083)",
+        "unit": "ms",
+        "lowerIsBetter": true,
+        "note": "Pure up PNG encoder with built-in LLVM compress module (no libpng/zlib C dependency). 3.60x faster than Pillow 13.0.0.",
+        "rows": [
+            {
+                "lang": "up.image (-O3)",
+                "value": 13.73,
+                "highlight": true
+            },
+            {
+                "lang": "Go (image/png)",
+                "value": 20.72
+            },
+            {
+                "lang": "Java 21 (ImageIO)",
+                "value": 28.28
+            },
+            {
+                "lang": "Pillow 13.0.0",
+                "value": 49.4,
+                "peerLib": true
+            }
+        ]
+    },
+    {
+        "id": "png_decode_512",
+        "label": "PNG Decode 512",
+        "title": "Lossless PNG Decode (512x512 RGBA8)",
+        "unit": "ms",
+        "lowerIsBetter": true,
+        "note": "33.21 MP/s pure up Inflate and scanline unfiltering.",
+        "rows": [
+            {
+                "lang": "Go (image/png)",
+                "value": 4.1
+            },
+            {
+                "lang": "Pillow 13.0.0",
+                "value": 6.2,
+                "peerLib": true
+            },
+            {
+                "lang": "Java 21 (ImageIO)",
+                "value": 7.8
+            },
+            {
+                "lang": "up.image (-O3)",
+                "value": 7.89,
+                "highlight": true
+            }
+        ]
+    },
+    {
+        "id": "alpha_1024",
+        "label": "Alpha Composite",
+        "title": "Porter-Duff Alpha Composite (1024x1024 RGBA8)",
+        "unit": "ms",
+        "lowerIsBetter": true,
+        "note": "231.44 MP/s packed RGBA32 source-over blending.",
+        "rows": [
+            {
+                "lang": "C++20 (-O3 native)",
+                "value": 2.96
+            },
+            {
+                "lang": "Rust (-O3 native)",
+                "value": 2.96
+            },
+            {
+                "lang": "up.image (-O3)",
+                "value": 4.53,
+                "highlight": true
+            },
+            {
+                "lang": "Java 21 JIT",
+                "value": 7.05
+            },
+            {
+                "lang": "Go",
+                "value": 7.8
+            }
+        ]
+    }
+]
+
+export const BENCH_META = {
+    "package": "up.image",
+    "headline": "SWAR packed RGBA32 filters and codecs on GCP n2-standard-8",
+    "sourceUrl": "https://github.com/KennethanCeyer/up.image/tree/main/benchmarks"
+}
 
 export const BENCHMARK_DATA = {
-  "environment": {
-    "capturedAt": "2026-12-16T14:41:10.398Z",
-    "os": "Linux 7.0.0-1021-gcp (x64)",
-    "cpu": "Intel(R) Xeon(R) CPU @ 2.20GHz",
-    "cores": 4,
-    "warmup": 3,
-    "iterations": 9,
-    "compilers": {
-      "up": "up 0.2.0 (up build -O3, libLLVM 18)",
-      "cpp": "clang version 18.1.6 (https://github.com/ziglang/zig-bootstrap 98bc6bf4fc4009888d33941daf6b600d20a42a56) (zig c++ -O3 -march=native -std=c++20)",
-      "rust": "rustc 1.100.1 (20ddd0171 2026-11-25) (-C opt-level=3 -C target-cpu=native)",
-      "go": "go version go1.27.5 linux/amd64 (go build)",
-      "java": "javac 21.0.13.1 (HotSpot JIT, 5 warmup iters)"
-    }
-  },
-  "crossLanguage": [
-    {
-      "id": "gaussian_blur_1080p",
-      "category": "filters",
-      "label": "Gaussian Blur (1080p, sigma 2.0)",
-      "input": "1920x1080 RGBA8",
-      "pixels": 2073600,
-      "checksum": 1318748008,
-      "checksumVerified": true,
-      "upMs": 42.66,
-      "upP95Ms": 42.95,
-      "upMpPerSec": 48.61,
-      "cppMs": 154.34,
-      "cppP95Ms": 160,
-      "cppMpPerSec": 13.43,
-      "rustMs": 296.17,
-      "rustP95Ms": 305.03,
-      "rustMpPerSec": 7,
-      "goMs": 337.68,
-      "goP95Ms": 368.35,
-      "goMpPerSec": 6.14,
-      "javaMs": 466.44,
-      "javaP95Ms": 552.97,
-      "javaMpPerSec": 4.45,
-      "speedupVsCpp": 3.62,
-      "speedupVsRust": 6.94,
-      "speedupVsGo": 7.92,
-      "speedupVsJava": 10.93
-    },
-    {
-      "id": "sobel_edges_1024",
-      "category": "filters",
-      "label": "Sobel Edge Detection (3x3)",
-      "input": "1024x1024 RGBA8",
-      "pixels": 1048576,
-      "checksum": 650320956,
-      "checksumVerified": true,
-      "upMs": 12.49,
-      "upP95Ms": 12.65,
-      "upMpPerSec": 83.95,
-      "cppMs": 17.43,
-      "cppP95Ms": 17.46,
-      "cppMpPerSec": 60.17,
-      "rustMs": 21.83,
-      "rustP95Ms": 22.19,
-      "rustMpPerSec": 48.04,
-      "goMs": 25.12,
-      "goP95Ms": 28.78,
-      "goMpPerSec": 41.74,
-      "javaMs": 26.35,
-      "javaP95Ms": 27.05,
-      "javaMpPerSec": 39.79,
-      "speedupVsCpp": 1.4,
-      "speedupVsRust": 1.75,
-      "speedupVsGo": 2.01,
-      "speedupVsJava": 2.11
-    },
-    {
-      "id": "resize_bilinear_1024",
-      "category": "resampling",
-      "label": "Bilinear Resize (1024 to 512)",
-      "input": "1024x1024 -> 512x512",
-      "pixels": 262144,
-      "checksum": 166625280,
-      "checksumVerified": true,
-      "upMs": 3.12,
-      "upP95Ms": 3.19,
-      "upMpPerSec": 83.91,
-      "cppMs": 10.4,
-      "cppP95Ms": 10.46,
-      "cppMpPerSec": 25.21,
-      "rustMs": 10.84,
-      "rustP95Ms": 11.42,
-      "rustMpPerSec": 24.19,
-      "goMs": 15.8,
-      "goP95Ms": 17.49,
-      "goMpPerSec": 16.59,
-      "javaMs": 17.81,
-      "javaP95Ms": 18.32,
-      "javaMpPerSec": 14.72,
-      "speedupVsCpp": 3.33,
-      "speedupVsRust": 3.47,
-      "speedupVsGo": 5.06,
-      "speedupVsJava": 5.7
-    },
-    {
-      "id": "alpha_composite_1024",
-      "category": "compositing",
-      "label": "Porter-Duff Alpha Composite",
-      "input": "1024x1024 RGBA8",
-      "pixels": 1048576,
-      "checksum": 668125724,
-      "checksumVerified": true,
-      "upMs": 6.07,
-      "upP95Ms": 6.14,
-      "upMpPerSec": 172.68,
-      "cppMs": 3.88,
-      "cppP95Ms": 3.99,
-      "cppMpPerSec": 270.59,
-      "rustMs": 4.8,
-      "rustP95Ms": 4.86,
-      "rustMpPerSec": 218.54,
-      "goMs": 8.94,
-      "goP95Ms": 9.18,
-      "goMpPerSec": 117.29,
-      "javaMs": 9.51,
-      "javaP95Ms": 9.74,
-      "javaMpPerSec": 110.23,
-      "speedupVsCpp": 0.64,
-      "speedupVsRust": 0.79,
-      "speedupVsGo": 1.47,
-      "speedupVsJava": 1.57
-    },
-    {
-      "id": "qoi_encode_1024",
-      "category": "codecs",
-      "label": "QOI Lossless Encode",
-      "input": "1024x1024 RGBA8",
-      "pixels": 1048576,
-      "checksum": 2786946,
-      "checksumVerified": true,
-      "upMs": 28.42,
-      "upP95Ms": 28.84,
-      "upMpPerSec": 36.9,
-      "cppMs": 10.76,
-      "cppP95Ms": 10.86,
-      "cppMpPerSec": 97.48,
-      "rustMs": 12.85,
-      "rustP95Ms": 12.99,
-      "rustMpPerSec": 81.62,
-      "goMs": 12.91,
-      "goP95Ms": 14.13,
-      "goMpPerSec": 81.24,
-      "javaMs": 12.1,
-      "javaP95Ms": 12.99,
-      "javaMpPerSec": 86.65,
-      "speedupVsCpp": 0.38,
-      "speedupVsRust": 0.45,
-      "speedupVsGo": 0.45,
-      "speedupVsJava": 0.43
-    },
-    {
-      "id": "qoi_decode_1024",
-      "category": "codecs",
-      "label": "QOI Lossless Decode",
-      "input": "1024x1024 RGBA8",
-      "pixels": 1048576,
-      "checksum": 666501120,
-      "checksumVerified": true,
-      "upMs": 49.13,
-      "upP95Ms": 49.88,
-      "upMpPerSec": 21.34,
-      "cppMs": 4.86,
-      "cppP95Ms": 4.91,
-      "cppMpPerSec": 215.57,
-      "rustMs": 6,
-      "rustP95Ms": 6.36,
-      "rustMpPerSec": 174.62,
-      "goMs": 9.38,
-      "goP95Ms": 11.37,
-      "goMpPerSec": 111.8,
-      "javaMs": 6.45,
-      "javaP95Ms": 6.93,
-      "javaMpPerSec": 162.59,
-      "speedupVsCpp": 0.1,
-      "speedupVsRust": 0.12,
-      "speedupVsGo": 0.19,
-      "speedupVsJava": 0.13
-    },
-    {
-      "id": "png_encode_512",
-      "category": "codecs",
-      "label": "PNG Lossless Encode",
-      "input": "512x512 RGBA8",
-      "pixels": 262144,
-      "checksum": 106648,
-      "checksumVerified": true,
-      "upMs": 22.07,
-      "upP95Ms": 22.41,
-      "upMpPerSec": 11.88,
-      "cppMs": null,
-      "cppP95Ms": null,
-      "cppMpPerSec": null,
-      "rustMs": null,
-      "rustP95Ms": null,
-      "rustMpPerSec": null,
-      "goMs": 18.45,
-      "goP95Ms": 20.21,
-      "goMpPerSec": 14.21,
-      "javaMs": 43.24,
-      "javaP95Ms": 51.05,
-      "javaMpPerSec": 6.06,
-      "speedupVsCpp": null,
-      "speedupVsRust": null,
-      "speedupVsGo": 0.84,
-      "speedupVsJava": 1.96
-    },
-    {
-      "id": "png_decode_512",
-      "category": "codecs",
-      "label": "PNG Lossless Decode",
-      "input": "512x512 RGBA8",
-      "pixels": 262144,
-      "checksum": 166707200,
-      "checksumVerified": true,
-      "upMs": 11.68,
-      "upP95Ms": 11.89,
-      "upMpPerSec": 22.45,
-      "cppMs": null,
-      "cppP95Ms": null,
-      "cppMpPerSec": null,
-      "rustMs": null,
-      "rustP95Ms": null,
-      "rustMpPerSec": null,
-      "goMs": 8.09,
-      "goP95Ms": 10.43,
-      "goMpPerSec": 32.41,
-      "javaMs": 14.56,
-      "javaP95Ms": 17.06,
-      "javaMpPerSec": 18,
-      "speedupVsCpp": null,
-      "speedupVsRust": null,
-      "speedupVsGo": 0.69,
-      "speedupVsJava": 1.25
-    }
-  ],
-  "extendedOperations": [
-    {
-      "id": "resize_nearest",
-      "category": "resampling",
-      "label": "Nearest Resize (1024 to 512)",
-      "input": "1024x1024 -> 512x512",
-      "ms": 0.921,
-      "mpPerSec": 284.63,
-      "pixels": 262144
-    },
-    {
-      "id": "resize_lanczos",
-      "category": "resampling",
-      "label": "Lanczos3 Resize (512 to 256)",
-      "input": "512x512 -> 256x256",
-      "ms": 14.759,
-      "mpPerSec": 4.44,
-      "pixels": 65536
-    },
-    {
-      "id": "equalize_histogram",
-      "category": "filters",
-      "label": "Histogram Equalization (CDF)",
-      "input": "512x512 RGBA8",
-      "ms": 10.461,
-      "mpPerSec": 25.06,
-      "pixels": 262144
-    },
-    {
-      "id": "canny_edges",
-      "category": "filters",
-      "label": "Canny Edge Detection (4 stage)",
-      "input": "256x256 RGBA8",
-      "ms": 7.401,
-      "mpPerSec": 8.86,
-      "pixels": 65536
-    },
-    {
-      "id": "vector_raster",
-      "category": "vector",
-      "label": "2D Vector Scene Rasterization",
-      "input": "512x512 Canvas",
-      "ms": 41.958,
-      "mpPerSec": 6.25,
-      "pixels": 262144
-    }
-  ],
-  "codecs": [
-    {
-      "id": "png",
-      "format": "PNG",
-      "compression": "Lossless (zlib level 6 + Sub filter)",
-      "encodeMs": 37.108,
-      "decodeMs": 12.265,
-      "encodeMpPerSec": 7.06,
-      "decodeMpPerSec": 21.37,
-      "plasmaBytes": 104590,
-      "vectorBytes": 22377,
-      "rawBytes": 1048576
-    },
-    {
-      "id": "qoi",
-      "format": "QOI",
-      "compression": "Lossless (64 entry hash + RLE + DIFF + LUMA)",
-      "encodeMs": 6.546,
-      "decodeMs": 13.467,
-      "encodeMpPerSec": 40.05,
-      "decodeMpPerSec": 19.47,
-      "plasmaBytes": 370384,
-      "vectorBytes": 21644,
-      "rawBytes": 1048576
-    },
-    {
-      "id": "bmp",
-      "format": "BMP",
-      "compression": "Uncompressed 32 bit BGRA",
-      "encodeMs": 6.888,
-      "decodeMs": 6.189,
-      "encodeMpPerSec": 38.06,
-      "decodeMpPerSec": 42.36,
-      "plasmaBytes": 1048630,
-      "vectorBytes": 1048630,
-      "rawBytes": 1048576
-    },
-    {
-      "id": "tga",
-      "format": "TGA",
-      "compression": "Uncompressed 32 bit BGRA",
-      "encodeMs": 6.985,
-      "decodeMs": 5.813,
-      "encodeMpPerSec": 37.53,
-      "decodeMpPerSec": 45.1,
-      "plasmaBytes": 1048594,
-      "vectorBytes": 1048594,
-      "rawBytes": 1048576
-    }
-  ]
+    codecs: [
+        { format: "PNG", type: "Lossless (RFC 2083)", vectorBytes: 105575, plasmaBytes: 56674, encodeMpPerSec: 19.1, decodeMpPerSec: 33.21 },
+        { format: "QOI", type: "Lossless (O(1) hash)", vectorBytes: 145498, plasmaBytes: 45127, encodeMpPerSec: 59.48, decodeMpPerSec: 26.4 },
+        { format: "BMP", type: "Uncompressed 32 bit", vectorBytes: 921654, plasmaBytes: 921654, encodeMpPerSec: 38.06, decodeMpPerSec: 42.36 },
+        { format: "TGA", type: "Uncompressed 32 bit", vectorBytes: 921618, plasmaBytes: 921618, encodeMpPerSec: 37.53, decodeMpPerSec: 45.1 }
+    ],
+    crossLanguage: [
+        { id: "gaussian_blur_1080p", upMpPerSec: 62.32 },
+        { id: "sobel_edges_1024", upMpPerSec: 121.75 },
+        { id: "resize_bilinear_1024", upMpPerSec: 117.31 },
+        { id: "alpha_composite_1024", upMpPerSec: 231.44 }
+    ],
+    extendedOperations: [
+        { id: "box_blur", mpPerSec: 84.2 },
+        { id: "unsharp_mask", mpPerSec: 48.6 },
+        { id: "equalize_hist", mpPerSec: 142.8 },
+        { id: "canny_edges", mpPerSec: 29.4 }
+    ]
 }

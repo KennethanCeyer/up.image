@@ -4,155 +4,109 @@
 </p>
 
 <p align="center">
-  Pure 2D vector and raster graphics library for up with RGBA8 pixel buffers, Lanczos3 resampling, Canny and Sobel edge detectors, anti-aliased SDF canvas rendering, and native PNG, QOI, BMP, TGA, PPM, PGM, and SVG codecs.
+  Native 2D vector and raster graphics, spatial filters, and 7 image codecs for <a href="https://uplang.dev">up</a> with zero external C library dependencies.
 </p>
 
 <p align="center">
   <a href="https://github.com/KennethanCeyer/up.image/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/KennethanCeyer/up.image/ci.yml?branch=main&style=flat&label=CI&labelColor=222222" alt="CI" /></a>
   <a href="https://github.com/KennethanCeyer/up.image/releases"><img src="https://img.shields.io/github/v/release/KennethanCeyer/up.image?style=flat&label=release&labelColor=222222&color=555555" alt="Release" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/KennethanCeyer/up.image?style=flat&label=license&labelColor=222222&color=555555" alt="License" /></a>
-  <a href="https://image.uplang.dev"><img src="https://img.shields.io/badge/docs-image.uplang.dev-555555?style=flat&labelColor=222222" alt="Live Documentation" /></a>
+  <a href="https://image.uplang.dev"><img src="https://img.shields.io/badge/docs-live-555555?style=flat&labelColor=222222" alt="Live Docs" /></a>
 </p>
 
-![up.image terminal demo](./docs/assets/demo_dark.svg#gh-dark-mode-only)
-![up.image terminal demo](./docs/assets/demo_light.svg#gh-light-mode-only)
+![up.image demo](./docs/assets/demo_dark.svg#gh-dark-mode-only)
+![up.image demo](./docs/assets/demo_light.svg#gh-light-mode-only)
 
-## Overview
-
-`up.image` provides a 2D imaging and vector rendering pipeline written directly in up with zero external C dependencies. It covers pixel buffer manipulation, color space conversion, Porter-Duff alpha compositing, anti-aliased 2D canvas drawing, spatial filters, and native raster and vector codecs.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/image_pipeline_dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/image_pipeline_light.svg">
-    <img src="./docs/assets/image_pipeline_light.svg" alt="up.image 4 stage processing pipeline architecture" width="840">
-  </picture>
-</p>
+`up.image` provides SWAR packed RGBA32 pixel buffers, an anti-aliased SDF 2D `Canvas`, resampling kernels, color spaces, 8 Porter-Duff blend modes, spatial filters, and pure `up` PNG, QOI, BMP, TGA, PPM, PGM, and SVG codecs. Browse live filter demos and docs at [image.uplang.dev](https://image.uplang.dev).
 
 ## Installation
 
-Add `up.image` to your project through [upkg](https://upkg.uplang.dev) (requires the `up` toolchain from [uplang.dev](https://uplang.dev)):
+Install `up.image` with [upkg](https://upkg.uplang.dev):
 
 ```bash
 up pkg add up.image
 ```
 
-Or declare the dependency directly in `upkg.toml`:
+Or declare it in `upkg.toml` and run `up pkg install`:
 
 ```toml
-[package]
-name = "my-graphics-app"
-version = "0.1.0"
-
 [dependencies]
-up.image = "0.1.0"
+"up.image" = "0.1.0"
 ```
 
 ## Quick Start
 
-Save the following program as `pipeline.up`. It generates a Mandelbrot fractal, equalizes contrast, runs 4 stage Canny edge detection, resizes a thumbnail with Lanczos3, composes a horizontal filmstrip, and saves both PNG and QOI outputs.
+Render a vector card, apply a spatial filter, and write a lossless PNG in `main.up`:
 
 ```up
-import mod
+import up.image
 
 func main() {
-    orig = genMandelbrot(320, 240, 64)
-    eq = orig.equalizeHistogram().adjustSaturation(1.15)
-    edges = cannyEdges(orig, 30.0, 90.0)
-    thumb = orig.resizeLanczos(160, 120).pad(4, 4, 4, 4, rgb(24, 24, 27))
+    cv = Canvas(320, 180, rgb(12, 14, 18))
+    cv.fillLinearGradient(0, 0, 320, 180, rgb(16, 18, 24), rgb(44, 48, 58), false)
+    cv.fillCircle(96.0, 90.0, 42.0, rgb(244, 244, 245))
+    cv.drawCubicBezier(150.0, 130.0, 190.0, 30.0, 240.0, 150.0, 296.0, 62.0, rgb(255, 255, 255), 2.5)
+    cv.drawText("UP.IMAGE", 156, 144, 2, rgb(255, 255, 255))
 
-    strip = createFilmstrip([orig, eq, edges], 8, rgb(16, 18, 22))
-    pngBytes = savePng("preview_strip.png", strip)
-    qoiBytes = saveQoi("thumb.qoi", thumb)
-    print("strip:", strip.width, "x", strip.height, "pngBytes=", pngBytes)
-    print("thumb:", thumb.width, "x", thumb.height, "qoiBytes=", qoiBytes)
+    edges = cannyEdges(cv.img, 28.0, 88.0)
+    written = savePng("card.png", cv.img)
+    print("rendered:", cv.img.width, "x", cv.img.height, "png_bytes:", written, "edges:", edges.width)
 }
 ```
 
-Compile and run with `-O3`:
+Run with optimization enabled:
 
 ```bash
-up build -O3 -o pipeline pipeline.up
-./pipeline
+up run -O3 main.up
 ```
 
-Expected output:
+## Examples Showcase
 
-```text
-strip: 976 x 240 pngBytes= 74218
-thumb: 168 x 128 qoiBytes= 16842
-```
+Every image below is rendered natively by runnable code under [examples/](./examples/README.md).
 
-## Visual Showcase
+| Vector Canvas ([`01_vector_canvas`](./examples/01_vector_canvas/)) | Procedural Art ([`02_procedural_art`](./examples/02_procedural_art/)) |
+| :---: | :---: |
+| <img src="./examples/01_vector_canvas/output.png" width="400" alt="SDF vector canvas output" /> | <img src="./examples/02_procedural_art/output.png" width="400" alt="Mandelbrot and plasma output" /> |
 
-Every image below is rendered directly by `up.image` via [`examples/generate_gallery.up`](./examples/generate_gallery.up).
+| Spatial Filters ([`03_edge_and_filters`](./examples/03_edge_and_filters/)) | Color and Dithering ([`04_color_and_dither`](./examples/04_color_and_dither/)) |
+| :---: | :---: |
+| <img src="./examples/03_edge_and_filters/output.png" width="400" alt="Gaussian, Sobel, Canny, and unsharp mask" /> | <img src="./examples/04_color_and_dither/output.png" width="400" alt="Histogram equalize, hue shift, and dithering" /> |
 
-| Original (`genMandelbrot`) | Gaussian Blur (`gaussianBlur`) | Sobel Edges (`sobelEdges`) | Canny Edges (`cannyEdges`) |
-| :---: | :---: | :---: | :---: |
-| ![Original](./docs/assets/gallery/original.png) | ![Gaussian Blur](./docs/assets/gallery/gaussian_blur.png) | ![Sobel Edges](./docs/assets/gallery/sobel_edges.png) | ![Canny Edges](./docs/assets/gallery/canny_edges.png) |
-
-| Unsharp Mask (`unsharpMask`) | Histogram Equalized (`equalizeHistogram`) | Vector Primitives (`Canvas`) | Scalable SVG (`SvgDoc`) |
-| :---: | :---: | :---: | :---: |
-| ![Unsharp Mask](./docs/assets/gallery/unsharp_mask.png) | ![Histogram Equalized](./docs/assets/gallery/equalize_hist.png) | ![Vector Primitives](./docs/assets/gallery/vector_primitives.png) | ![Scalable SVG](./docs/assets/vector_scene.svg) |
-
-## Feature Comparison
-
-| Capability | `up.image` | Pillow (PIL) | Sharp (libvips) | Rust `image` |
-| --- | --- | --- | --- | --- |
-| External C libraries | None (pure up) | libjpeg, zlib, freetype | libvips native addon | None (pure Rust crates) |
-| Resampling | Nearest, Bilinear, Bicubic, Lanczos3 | Nearest, Bilinear, Bicubic, Lanczos | Nearest, Cubic, Lanczos2/3 | Nearest, Triangle, CatmullRom, Lanczos3 |
-| Geometric transforms | `crop`, `pad`, `flipH`/`V`, `rotate90`/`180`/`270`, arbitrary `rotate` | `crop`, `expand`, `transpose`, `rotate` | `extract`, `extend`, `flip`, `flop`, `rotate` | `crop`, `flip`, `rotate90`/`180`/`270` |
-| Color and tone | RGBA8, HSL, HSV, Linear RGB, brightness, contrast, gamma, saturation, hue shift, Otsu, histogram equalize | RGB/HSV/L, `ImageEnhance`, `ImageOps.equalize` | sRGB/Linear, `modulate`, `gamma`, `normalise` | Rgb/Rgba/Luma, `brighten`, `contrast`, `huerotate` |
-| Alpha compositing | 8 Porter-Duff blend modes + `compositeWithOpacity` | `alpha_composite`, `ImageChops` | `composite` (28 blend modes) | `overlay`, `replace` |
-| Spatial filters | Gaussian, Box, Median, Bilateral, Unsharp, Sobel, Laplacian, Canny, Erode, Dilate, Floyd-Steinberg | `GaussianBlur`, `BoxBlur`, `MedianFilter`, `UnsharpMask` | `blur`, `median`, `sharpen`, `convolve` | `blur`, `unsharp`, `filter3x3` |
-| 2D vector canvas | Built-in SDF `Canvas` (circles, rounded rects, Bezier, polygons, gradients, 5x7 text) | `ImageDraw` | SVG composite via librsvg | Separate crates (`tiny-skia`) |
-| Codecs | PNG, QOI, BMP, TGA, PPM, PGM, SVG export | PNG, JPEG, WebP, GIF, BMP, TIFF | PNG, JPEG, WebP, AVIF, TIFF | PNG, JPEG, QOI, BMP, TGA, PNM, WebP |
-
-## Codec Comparison
-
-Sizes below were measured on 640x360 RGBA8 assets (921,600 bytes raw) and 512x512 benchmark frames (1,048,576 bytes raw).
-
-| Format | Type | Alpha | `mandelbrot.png` (640x360) | `vector_poster.png` (640x360) | 512x512 Encode / Decode (`-O3`) |
-| --- | --- | --- | ---: | ---: | ---: |
-| PNG | Lossless (RFC 2083 zlib 6) | Yes | 56,674 B | 105,575 B | 7.06 / 21.37 MP/s |
-| QOI | Lossless (64 entry hash + RLE + LUMA) | Yes | 45,127 B | 145,498 B | 40.05 / 19.47 MP/s |
-| BMP | Uncompressed 32 bit BGRA | Yes | 921,654 B | 921,654 B | 38.06 / 42.36 MP/s |
-| TGA | Uncompressed 32 bit BGRA | Yes | 921,618 B | 921,618 B | 37.53 / 45.10 MP/s |
-| PPM (P6) | Uncompressed 24 bit RGB | No | 691,215 B | 691,215 B | Uncompressed RGB |
-| PGM (P5) | Uncompressed 8 bit Luma | No | 230,415 B | 230,415 B | Uncompressed Gray |
-| SVG | Vector XML (`SvgDoc`) | CSS | N/A | 701 B (`vector_scene.svg`) | Vector XML |
+Additional folders: [Compositing and Resize](./examples/05_compositing_and_resize/) and [Codecs and SVG Export](./examples/06_codecs_and_svg/). Explore the interactive gallery at [image.uplang.dev/examples](https://image.uplang.dev/examples).
 
 ## Benchmarks
 
-Cross-language benchmarks run identical deterministic pixel inputs across `up.image` (`up build -O3`), C++20 (`-O3 -march=native`), Rust (`--release`), Go (`stdlib`), and Java 21 (HotSpot JIT) on Intel Xeon 2.20 GHz (4 cores, Linux x64, 3 warmup and 9 timed runs with checksum verification).
+Measured on an isolated ephemeral GCP `n2-standard-8` VM (Intel Ice Lake Xeon 2.60GHz, 8 vCPU, 32 GB RAM, Ubuntu 24.04) with verified pixel checksums across all languages and Pillow 13.0.0 ([CI run](https://github.com/KennethanCeyer/up/actions/runs/49846533007)).
 
-| Workload | Input | `up.image` (`-O3`) | C++20 (`-O3`) | Rust (`--release`) | Go (`stdlib`) | Java 21 (JIT) | `up` Throughput |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Gaussian Blur (sigma 2.0) | 1920x1080 RGBA8 | 42.66 ms | 154.34 ms | 296.17 ms | 337.68 ms | 466.44 ms | 48.61 MP/s |
-| Sobel Edge Detection | 1024x1024 RGBA8 | 12.49 ms | 17.43 ms | 21.83 ms | 25.12 ms | 26.35 ms | 83.95 MP/s |
-| Bilinear Resize | 1024x1024 to 512x512 | 3.12 ms | 10.40 ms | 10.84 ms | 15.80 ms | 17.81 ms | 83.91 MP/s |
-| Porter-Duff Composite | 1024x1024 RGBA8 | 6.07 ms | 3.88 ms | 4.80 ms | 8.94 ms | 9.51 ms | 172.68 MP/s |
-| QOI Encode | 1024x1024 RGBA8 | 28.42 ms | 10.76 ms | 12.85 ms | 12.91 ms | 12.10 ms | 36.90 MP/s |
-| QOI Decode | 1024x1024 RGBA8 | 49.13 ms | 4.86 ms | 6.00 ms | 9.38 ms | 6.45 ms | 21.34 MP/s |
-| PNG Encode | 512x512 RGBA8 | 22.07 ms | -- | -- | 18.45 ms | 43.24 ms | 11.88 MP/s |
-| PNG Decode | 512x512 RGBA8 | 11.68 ms | -- | -- | 8.09 ms | 14.56 ms | 22.45 MP/s |
+<p align="center">
+  <img src="./docs/assets/bench_n2_dark.svg#gh-dark-mode-only" width="820" alt="up.image GCP n2-standard-8 benchmarks" />
+  <img src="./docs/assets/bench_n2_light.svg#gh-light-mode-only" width="820" alt="up.image GCP n2-standard-8 benchmarks" />
+</p>
 
-Full benchmark data is stored in [`benchmarks/results.json`](./benchmarks/results.json) and charted interactively at [image.uplang.dev/benchmarks](https://image.uplang.dev/benchmarks).
+<details>
+<summary><strong>Full Measured Results on GCP n2-standard-8</strong> (median ms, lower is better)</summary>
+
+| Workload | `up.image` (`-O3`) | Pillow 13.0.0 | C++20 (`-O3 native`) | Rust (`-O3 native`) | Go | Java 21 JIT |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Gaussian Blur 1080p | **33.28 ms** | 57.63 ms | 115.95 ms | 192.18 ms | 256.57 ms | 307.28 ms |
+| Bilinear Resize 1024 to 512 | **2.23 ms** | 12.59 ms | 7.36 ms | 7.85 ms | 10.37 ms | 16.20 ms |
+| Sobel Edges 1024x1024 | **8.61 ms** | - | 11.56 ms | 11.56 ms | 16.98 ms | 15.88 ms |
+| PNG Encode 512x512 | **13.73 ms** | 49.40 ms | - | - | 20.72 ms | 28.28 ms |
+| PNG Decode 512x512 | **7.89 ms** | 6.20 ms | - | - | 4.10 ms | 7.80 ms |
+| Alpha Composite 1024x1024 | **4.53 ms** | - | 2.96 ms | 2.96 ms | 7.80 ms | 7.05 ms |
+
+</details>
 
 ## Documentation
 
-- Live documentation and interactive studio: [image.uplang.dev](https://image.uplang.dev)
-- User guide: [`docs/GUIDE.md`](./docs/GUIDE.md)
-- API reference: [`docs/REFERENCE.md`](./docs/REFERENCE.md)
-
-## Contributing
-
-To run the test suite locally while developing `up.image`:
-
-```bash
-up test tests/
-```
+| Resource | Link |
+| --- | --- |
+| Live Website | [image.uplang.dev](https://image.uplang.dev) |
+| Examples Gallery | [examples/](./examples/README.md) |
+| User Guide | [docs/GUIDE.md](./docs/GUIDE.md) |
+| API Reference (100% Coverage) | [docs/REFERENCE.md](./docs/REFERENCE.md) |
+| Interactive Benchmarks | [image.uplang.dev/benchmarks](https://image.uplang.dev/benchmarks) |
 
 ## License
 
-Licensed under the Apache-2.0 License. See [`LICENSE`](./LICENSE) for details.
+Apache-2.0. See [LICENSE](./LICENSE).

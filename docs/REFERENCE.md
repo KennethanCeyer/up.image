@@ -29,7 +29,7 @@ Return the semantic version string of the up.image package.
 **Returns**: Package version string such as "0.1.0".
 
 ```up
-import mod
+import up.image
 func main() {
     print(upImageVersion())
 }
@@ -104,7 +104,7 @@ Immutable RGBA8 color value with channel range [0, 255] and color space conversi
 **Fields**: `r: int`, `g: int`, `b: int`, `a: int`
 
 ```up
-import mod
+import up.image
 func main() {
     c = Color(24, 144, 255, 255)
     print(c.toHex())
@@ -251,7 +251,7 @@ Construct an RGBA8 sRGB Color from linear-light RGB floats in [0.0, 1.0] and an 
 **Returns**: Encoded sRGB Color.
 
 ```up
-import mod
+import up.image
 func main() {
     c = fromLinearRgb(0.5, 0.25, 0.1, 255)
     print(c.toHex())
@@ -276,7 +276,7 @@ Create an RGBA8 Color with explicit red, green, blue, and alpha channels.
 **Returns**: New Color instance.
 
 ```up
-import mod
+import up.image
 func main() {
     tint = rgba(255, 128, 0, 180)
     print(tint.toHex())
@@ -300,7 +300,7 @@ Create an opaque RGBA8 Color with alpha set to 255.
 **Returns**: Opaque Color instance.
 
 ```up
-import mod
+import up.image
 func main() {
     ink = rgb(16, 18, 22)
     print(ink.toHex())
@@ -322,7 +322,7 @@ Parse a hexadecimal color string (#RRGGBB or #RRGGBBAA, with or without leading 
 **Returns**: Parsed Color value. Throws Error on invalid length.
 
 ```up
-import mod
+import up.image
 func main() {
     accent = hexColor("#18181b")
     print(accent.r, accent.g, accent.b)
@@ -378,7 +378,7 @@ Construct an RGBA8 Color from HSL components and an alpha byte.
 **Returns**: Converted Color value.
 
 ```up
-import mod
+import up.image
 func main() {
     c = fromHsl(210.0, 0.8, 0.5, 255)
     print(c.toHex())
@@ -403,7 +403,7 @@ Construct an RGBA8 Color from HSV components and an alpha byte.
 **Returns**: Converted Color value.
 
 ```up
-import mod
+import up.image
 func main() {
     c = fromHsv(120.0, 0.6, 0.9, 255)
     print(c.toHex())
@@ -443,7 +443,7 @@ Composite a source color over a destination color using Porter-Duff source-over 
 **Returns**: Composited RGBA8 Color.
 
 ```up
-import mod
+import up.image
 func main() {
     out = blendPixel(rgb(200, 200, 200), rgba(40, 80, 220, 128), BlendMode.Multiply)
     print(out.toHex())
@@ -466,7 +466,7 @@ Composite a foreground color over a backdrop color using standard Porter-Duff so
 **Returns**: Composited RGBA8 Color.
 
 ```up
-import mod
+import up.image
 func main() {
     c = sourceOver(rgb(255, 255, 255), rgba(16, 18, 22, 128))
     print(c.toHex())
@@ -536,7 +536,7 @@ Contiguous RGBA8 raster pixel buffer backed by packed 32 bit pixels for cache-fr
 **Fields**: `width: int`, `height: int`, `data: List<int>`, `pixels: Bytes`
 
 ```up
-import mod
+import up.image
 func main() {
     img = imgNew(64, 48, rgb(255, 255, 255))
     print(img.width, img.height)
@@ -1110,7 +1110,7 @@ Allocate a new RGBA8 Image of size (w, h) initialized to background color bg.
 **Returns**: Newly allocated Image.
 
 ```up
-import mod
+import up.image
 func main() {
     img = imgNew(64, 64, rgb(0, 0, 0))
     print(img.width, img.height)
@@ -1167,7 +1167,7 @@ class Canvas
 **Fields**: `img: Image`, `clipX: int`, `clipY: int`, `clipW: int`, `clipH: int`
 
 ```up
-import mod
+import up.image
 func main() {
     cv = Canvas(128, 96, rgb(12, 14, 18))
     print(cv.img.width, cv.img.height)
@@ -1554,7 +1554,7 @@ Apply a 2 pass separable Gaussian blur across all RGBA channels using 64 bit SWA
 **Returns**: Blurred Image.
 
 ```up
-import mod
+import up.image
 func main() {
     img = genPlasma(64, 48, 3.0)
     soft = gaussianBlur(img, 2.0)
@@ -1637,7 +1637,7 @@ Detect edges by computing the 3x3 Sobel gradient magnitude on Rec. 709 pixel lum
 **Returns**: Opaque grayscale edge magnitude Image.
 
 ```up
-import mod
+import up.image
 func main() {
     img = genMandelbrot(64, 48, 32)
     edges = sobelEdges(img)
@@ -1676,7 +1676,7 @@ Detect crisp 1 pixel wide edges using the 4 stage Canny edge detector (Gaussian 
 **Returns**: Opaque binary grayscale edge map Image (0 or 255).
 
 ```up
-import mod
+import up.image
 func main() {
     img = genMandelbrot(64, 48, 32)
     edges = cannyEdges(img, 30.0, 90.0)
@@ -1700,7 +1700,7 @@ Remove impulse and salt-and-pepper noise using a per-channel square neighborhood
 **Returns**: Median-filtered Image preserving alpha.
 
 ```up
-import mod
+import up.image
 func main() {
     noisy = genPlasma(64, 48, 3.0)
     clean = medianBlur(noisy, 1)
@@ -1741,7 +1741,7 @@ Perform morphological erosion with a square kernel of half-width radius, shrinki
 **Returns**: Eroded Image preserving original alpha.
 
 ```up
-import mod
+import up.image
 func main() {
     img = genPlasma(64, 48, 3.0)
     shrunk = erode(img, 2)
@@ -1765,7 +1765,7 @@ Perform morphological dilation with a square kernel of half-width radius, expand
 **Returns**: Dilated Image preserving original alpha.
 
 ```up
-import mod
+import up.image
 func main() {
     img = genPlasma(64, 48, 3.0)
     expanded = dilate(img, 2)
@@ -1917,7 +1917,7 @@ Encode an RGBA8 Image into a standard RFC 2083 PNG byte stream using Sub scanlin
 **Returns**: Encoded PNG file bytes.
 
 ```up
-import mod
+import up.image
 func main() {
     img = imgNew(32, 32, rgb(24, 24, 27))
     raw = pngEncode(img)
@@ -1940,7 +1940,7 @@ Decode an RFC 2083 PNG byte stream (grayscale, RGB, palette, grayscale+alpha, or
 **Returns**: Decoded RGBA8 Image. Throws Error on invalid signature, unsupported bit depth, or truncated data.
 
 ```up
-import mod
+import up.image
 func main() {
     raw = pngEncode(imgNew(32, 32, rgb(24, 24, 27)))
     img = pngDecode(raw)
@@ -1964,7 +1964,7 @@ Encode an Image as PNG and write the resulting bytes to disk at path.
 **Returns**: Number of bytes written.
 
 ```up
-import mod
+import up.image
 func main() {
     img = imgNew(32, 32, rgb(24, 24, 27))
     written = savePng("out.png", img)
@@ -1987,7 +1987,7 @@ Read a PNG file from disk at path and decode it into an RGBA8 Image.
 **Returns**: Decoded RGBA8 Image.
 
 ```up
-import mod
+import up.image
 func main() {
     _ = savePng("input.png", imgNew(32, 32, rgb(24, 24, 27)))
     img = loadPng("input.png")
@@ -2100,7 +2100,7 @@ Encode an RGBA8 Image into a lossless QOI (Quite OK Image) byte stream with full
 **Returns**: Encoded QOI file bytes.
 
 ```up
-import mod
+import up.image
 func main() {
     img = imgNew(32, 32, rgb(24, 24, 27))
     raw = qoiEncode(img)
@@ -2123,7 +2123,7 @@ Decode a QOI (Quite OK Image) byte stream into an RGBA8 Image.
 **Returns**: Decoded RGBA8 Image. Throws Error on invalid QOI signature.
 
 ```up
-import mod
+import up.image
 func main() {
     raw = qoiEncode(imgNew(32, 32, rgb(24, 24, 27)))
     img = qoiDecode(raw)
@@ -2142,7 +2142,7 @@ Lightweight vector SVG document builder for emitting resolution-independent shap
 **Fields**: `width: int`, `height: int`, `body: StrBuf`
 
 ```up
-import mod
+import up.image
 func main() {
     doc = SvgDoc(640, 360)
     doc.addRect(0.0, 0.0, 640.0, 360.0, 0.0, "#0a0a0a")
@@ -2386,7 +2386,7 @@ Compose a list of Image frames side by side into a single horizontal filmstrip i
 **Returns**: Combined horizontal filmstrip Image.
 
 ```up
-import mod
+import up.image
 func main() {
     orig = genMandelbrot(64, 48, 32)
     strip = createFilmstrip([orig, gaussianBlur(orig, 1.5), sobelEdges(orig)], 8, rgb(16, 16, 16))

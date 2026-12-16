@@ -14,7 +14,10 @@ const ECOSYSTEM_SITES = [
     { label: "coffee-bun", href: "https://coffee-bun.uplang.dev" },
     { label: "wrapup", href: "https://wrapup.uplang.dev" },
     { label: "milo", href: "https://milo.uplang.dev" },
-    { label: "up.image", href: "https://image.uplang.dev", current: true }
+    { label: "up.num", href: "https://num.uplang.dev" },
+    { label: "up.image", href: "https://image.uplang.dev", current: true },
+    { label: "up.audio", href: "https://audio.uplang.dev" },
+    { label: "up.ml", href: "https://ml.uplang.dev" }
 ]
 
 export func Footer({ navigate }) {
@@ -23,6 +26,7 @@ export func Footer({ navigate }) {
         metaText="Apache-2.0. Pure 2D graphics and codecs for up."
         links={[
             { label: "Docs", href: "/docs" },
+            { label: "Examples", href: "/examples" },
             { label: "Playground", href: "/playground" },
             { label: "Reference", href: "/reference" },
             { label: "Benchmarks", href: "/benchmarks" },

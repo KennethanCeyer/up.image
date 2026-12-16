@@ -22,7 +22,7 @@ up.image = "0.1.0"
 An `Image` stores pixels in a contiguous packed RGBA8 buffer. Allocate a new buffer with `imgNew`, read or write pixels with bounds-safe accessors, and chain immutable transforms such as `crop`, `pad`, `flipH`, `rotate90`, `rotate`, `resizeBilinear`, `resizeBicubic`, and `resizeLanczos`.
 
 ```up
-import mod
+import up.image
 
 func main() {
     src = genPlasma(512, 512, 4.0)
@@ -40,7 +40,7 @@ Use `resizeNearest` for pixel art or maximum speed, `resizeBilinear` for fast pr
 `Color` clamps every RGBA channel to `[0, 255]` on construction and converts cleanly between RGB, hex strings (`#rrggbb` or `#rrggbbaa`), HSL, HSV, and Linear RGB.
 
 ```up
-import mod
+import up.image
 
 func main() {
     base = hexColor("#18181b")
@@ -57,7 +57,7 @@ func main() {
 `Canvas` wraps an `Image` with an active clip rectangle and signed-distance-field anti-aliasing for crisp sub-pixel edges on circles, rounded rectangles, lines, polygons, and Bezier curves.
 
 ```up
-import mod
+import up.image
 
 func main() {
     cv = Canvas(640, 360, rgb(14, 16, 20))
@@ -77,7 +77,7 @@ Call `measureTextWidth(text, scale)` before `drawText` to center or right-align 
 The `filter` module provides separable blurs, 3x3 spatial convolution, Sobel, Laplacian, and Canny edge detectors, median and bilateral denoising, morphological operations, and Floyd-Steinberg error diffusion dithering.
 
 ```up
-import mod
+import up.image
 
 func main() {
     img = genMandelbrot(512, 384, 64)

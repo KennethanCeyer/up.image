@@ -43,7 +43,7 @@ func hexDigitVal(b: int) -> int {
 }
 
 ## Immutable RGBA8 color value with channel range [0, 255] and color space conversion helpers.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     c = Color(24, 144, 255, 255)
 ## @example     print(c.toHex())
@@ -199,7 +199,7 @@ func linearToSrgb(c: float) -> float {
 ## @param b Linear blue intensity in [0.0, 1.0].
 ## @param a Alpha channel byte in [0, 255].
 ## @return Encoded sRGB Color.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     c = fromLinearRgb(0.5, 0.25, 0.1, 255)
 ## @example     print(c.toHex())
@@ -219,7 +219,7 @@ func fromLinearRgb(r: float, g: float, b: float, a: int) -> Color {
 ## @param b Blue channel value in [0, 255].
 ## @param a Alpha channel value in [0, 255].
 ## @return New Color instance.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     tint = rgba(255, 128, 0, 180)
 ## @example     print(tint.toHex())
@@ -233,7 +233,7 @@ func rgba(r: int, g: int, b: int, a: int) -> Color {
 ## @param g Green channel value in [0, 255].
 ## @param b Blue channel value in [0, 255].
 ## @return Opaque Color instance.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     ink = rgb(16, 18, 22)
 ## @example     print(ink.toHex())
@@ -245,7 +245,7 @@ func rgb(r: int, g: int, b: int) -> Color {
 ## Parse a hexadecimal color string (#RRGGBB or #RRGGBBAA, with or without leading '#').
 ## @param s Hex string to parse.
 ## @return Parsed Color value. Throws Error on invalid length.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     accent = hexColor("#18181b")
 ## @example     print(accent.r, accent.g, accent.b)
@@ -300,7 +300,7 @@ func fmodPos(x: float, m: float) -> float {
 ## @param l Lightness in [0.0, 1.0].
 ## @param a Alpha channel in [0, 255].
 ## @return Converted Color value.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     c = fromHsl(210.0, 0.8, 0.5, 255)
 ## @example     print(c.toHex())
@@ -326,7 +326,7 @@ func fromHsl(hDeg: float, s: float, l: float, a: int) -> Color {
 ## @param v Value (brightness) in [0.0, 1.0].
 ## @param a Alpha channel in [0, 255].
 ## @return Converted Color value.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     c = fromHsv(120.0, 0.6, 0.9, 255)
 ## @example     print(c.toHex())
@@ -371,7 +371,7 @@ func blendChannel(d: float, s: float, mode: int) -> float {
 ## @param src Source (foreground) Color.
 ## @param mode BlendMode enum value.
 ## @return Composited RGBA8 Color.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     out = blendPixel(rgb(200, 200, 200), rgba(40, 80, 220, 128), BlendMode.Multiply)
 ## @example     print(out.toHex())
@@ -396,7 +396,7 @@ func blendPixel(dst: Color, src: Color, mode: int) -> Color {
 ## @param dst Backdrop Color.
 ## @param src Foreground Color.
 ## @return Composited RGBA8 Color.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     c = sourceOver(rgb(255, 255, 255), rgba(16, 18, 22, 128))
 ## @example     print(c.toHex())

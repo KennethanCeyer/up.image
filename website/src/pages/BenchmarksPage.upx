@@ -1,294 +1,85 @@
-import { useState } from 'react'
-import { CodeBlock, SegmentedControl, Tabs } from 'wrapup'
-import { BENCHMARK_DATA } from '../data/benchmarks.upx'
-import { BenchBarChart } from '../components/BenchBarChart.upx'
+import { CodeBlock } from 'wrapup'
+import { BenchmarkChart } from '../components/BenchmarkChart.upx'
+import { BENCH_ENV, BENCH_META, BENCH_SUITES } from '../data/benchmarks.upx'
+
+func fmtVal(v) {
+    if v < 10 { return v.toFixed(3) }
+    if v < 100 { return v.toFixed(2) }
+    return v.toFixed(1)
+}
 
 export func BenchmarksPage() {
-    const [tab, setTab] = useState("cross")
-    const [metric, setMetric] = useState("throughput")
-    const [sizeScene, setSizeScene] = useState("vector")
-
-    const env = BENCHMARK_DATA.environment
-    const cross = BENCHMARK_DATA.crossLanguage
-    const extended = BENCHMARK_DATA.extendedOperations
-    const codecs = BENCHMARK_DATA.codecs
-
-    const crossRows = cross.map((op) => {
-        if metric === "throughput" {
-            const bars = [
-                { label: "up.image -O3", value: op.upMpPerSec, tone: "primary", display: op.upMpPerSec.toFixed(2) + " MP/s" }
-            ]
-            if op.cppMpPerSec != null {
-                bars.push({ label: "C++20 -O3", value: op.cppMpPerSec, tone: "secondary", display: op.cppMpPerSec.toFixed(2) + " MP/s" })
-            }
-            if op.rustMpPerSec != null {
-                bars.push({ label: "Rust --release", value: op.rustMpPerSec, tone: "muted", display: op.rustMpPerSec.toFixed(2) + " MP/s" })
-            }
-            if op.goMpPerSec != null {
-                bars.push({ label: "Go stdlib", value: op.goMpPerSec, tone: "muted", display: op.goMpPerSec.toFixed(2) + " MP/s" })
-            }
-            if op.javaMpPerSec != null {
-                bars.push({ label: "Java 21 JIT", value: op.javaMpPerSec, tone: "muted", display: op.javaMpPerSec.toFixed(2) + " MP/s" })
-            }
-            let tag = op.input
-            if op.speedupVsCpp != null && op.speedupVsCpp >= 1.0 {
-                tag = op.speedupVsCpp.toFixed(2) + "x vs C++20"
-            } else if op.speedupVsJava != null && op.speedupVsJava >= 1.0 {
-                tag = op.speedupVsJava.toFixed(2) + "x vs Java 21"
-            }
-            return { id: op.id, label: op.label, tag: tag, bars: bars }
-        }
-
-        const bars = [
-            { label: "up.image -O3", value: op.upMs, tone: "primary", display: op.upMs.toFixed(2) + " ms" }
-        ]
-        if op.cppMs != null {
-            bars.push({ label: "C++20 -O3", value: op.cppMs, tone: "secondary", display: op.cppMs.toFixed(2) + " ms" })
-        }
-        if op.rustMs != null {
-            bars.push({ label: "Rust --release", value: op.rustMs, tone: "muted", display: op.rustMs.toFixed(2) + " ms" })
-        }
-        if op.goMs != null {
-            bars.push({ label: "Go stdlib", value: op.goMs, tone: "muted", display: op.goMs.toFixed(2) + " ms" })
-        }
-        if op.javaMs != null {
-            bars.push({ label: "Java 21 JIT", value: op.javaMs, tone: "muted", display: op.javaMs.toFixed(2) + " ms" })
-        }
-        return { id: op.id, label: op.label, tag: op.input, bars: bars }
-    })
-
-    const extendedRows = extended.map((op) => ({
-        id: op.id,
-        label: op.label,
-        tag: op.ms.toFixed(2) + " ms",
-        bars: [
-            { label: "up.image -O3", value: op.mpPerSec, tone: "primary", display: op.mpPerSec.toFixed(2) + " MP/s" }
-        ]
-    }))
-
-    const codecSpeedRows = codecs.map((c) => ({
-        id: c.id,
-        label: c.format + " (512x512)",
-        tag: c.compression,
-        bars: [
-            { label: "Encode", value: c.encodeMpPerSec, tone: "primary", display: c.encodeMpPerSec.toFixed(2) + " MP/s (" + c.encodeMs.toFixed(1) + " ms)" },
-            { label: "Decode", value: c.decodeMpPerSec, tone: "secondary", display: c.decodeMpPerSec.toFixed(2) + " MP/s (" + c.decodeMs.toFixed(1) + " ms)" }
-        ]
-    }))
-
-    const codecSizeRows = codecs.map((c) => {
-        const bytes = sizeScene === "vector" ? c.vectorBytes : c.plasmaBytes
-        const kb = Number((bytes / 1024).toFixed(1))
-        const ratio = Number((c.rawBytes / bytes).toFixed(2))
-        return {
-            id: c.id,
-            label: c.format,
-            tag: ratio + "x smaller than raw",
-            bars: [
-                { label: sizeScene === "vector" ? "Vector 512x512" : "Plasma 512x512", value: kb, tone: c.id === "png" ? "primary" : (c.id === "qoi" ? "secondary" : "muted"), display: kb.toFixed(1) + " KB" }
-            ]
-        }
-    })
-
-    return <div className="page-shell">
-        <header className="page-header">
-            <p className="eyebrow">Cross-Language Benchmarks</p>
-            <h1 className="page-title">up.image vs C++20, Rust, Go, and Java 21</h1>
-            <p className="page-lead">
-                Every workload executes identical deterministic pixel inputs and algorithms across all 5 languages with full production optimization flags, {env.warmup} warmup runs, {env.iterations} timed iterations, and strict output checksum verification.
-            </p>
-        </header>
-
-        <section className="content-section">
-            <div className="env-strip tnum">
-                <div className="env-cell">
-                    <span className="env-label">Host Hardware</span>
-                    <span className="env-val">{env.cpu} ({env.cores} cores, {env.os})</span>
-                </div>
-                <div className="env-cell">
-                    <span className="env-label">up.image</span>
-                    <span className="env-val">{env.compilers.up}</span>
-                </div>
-                <div className="env-cell">
-                    <span className="env-label">C++20 / Rust</span>
-                    <span className="env-val">Clang 18 (-O3 -march=native), rustc (-C opt-level=3 -C target-cpu=native)</span>
-                </div>
-                <div className="env-cell">
-                    <span className="env-label">Go / Java 21</span>
-                    <span className="env-val">go build (stdlib image), Temurin JDK 21 HotSpot JIT</span>
-                </div>
+    return <div className="eco-page-wrap">
+        <div className="eco-section-head">
+            <div>
+                <p className="eco-eyebrow">GCP {BENCH_ENV.machineType}</p>
+                <h1 className="eco-h2">{BENCH_META.headline}</h1>
+                <p className="eco-sub">
+                    Every workload runs on an isolated ephemeral GCP {BENCH_ENV.machineType} ({BENCH_ENV.cpuPlatform}, {BENCH_ENV.vcpus} vCPU, {BENCH_ENV.memoryGb} GB RAM) with OS page caches dropped and verified checksums across all languages and peer libraries.
+                </p>
             </div>
-        </section>
+            <a
+                href={BENCH_ENV.runUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="eco-btn-secondary"
+            >
+                <i className="ri-external-link-line" aria-hidden="true" />
+                <span>View CI Run</span>
+            </a>
+        </div>
 
-        <section className="content-section">
-            <Tabs
-                tabs={[
-                    { id: "cross", label: "Cross-Language (5 Languages)" },
-                    { id: "extended", label: "Extended Filters & Vector" },
-                    { id: "codec-size", label: "Codec Throughput & Sizes" }
-                ]}
-                activeId={tab}
-                onChange={setTab}
-                ariaLabel="Benchmark categories"
-            />
+        <BenchmarkChart />
 
-            {tab === "cross" && <div className="bench-panel">
-                <div className="studio-toolbar">
-                    <span className="toolbar-label">Metric View</span>
-                    <SegmentedControl
-                        options={[
-                            { value: "throughput", label: "Throughput (MP/s)" },
-                            { value: "latency", label: "Median Latency (ms)" }
-                        ]}
-                        value={metric}
-                        onChange={setMetric}
-                        ariaLabel="Select metric view"
-                    />
-                </div>
-
-                <BenchBarChart
-                    title={metric === "throughput" ? "Cross-Language Throughput (MP/s, higher is better)" : "Cross-Language Median Latency (ms, lower is faster)"}
-                    subtitle="All 5 implementations verified with deterministic pixel checksums on identical inputs."
-                    unit={metric === "throughput" ? "MP/s" : "ms"}
-                    rows={crossRows}
-                    legend={[
-                        { label: "up.image (-O3)", tone: "primary" },
-                        { label: "C++20 (-O3)", tone: "secondary" },
-                        { label: "Rust / Go / Java 21", tone: "muted" }
-                    ]}
-                />
-
-                <div className="table-scroll">
-                    <table className="data-table tnum">
-                        <thead>
-                            <tr>
-                                <th>Workload</th>
-                                <th>up.image (-O3)</th>
-                                <th>C++20 (-O3)</th>
-                                <th>Rust (--release)</th>
-                                <th>Go (stdlib)</th>
-                                <th>Java 21 (JIT)</th>
-                                <th>up Throughput</th>
+        <div style={{ marginTop: 40 }}>
+            <h2 className="eco-h2" style={{ fontSize: 20, marginBottom: 14 }}>All Measured Workloads</h2>
+            <div className="eco-table-wrap">
+                <table className="eco-table">
+                    <thead>
+                        <tr>
+                            <th>Workload</th>
+                            <th>Direction</th>
+                            <th style={{ textAlign: "right" }}>{BENCH_META.package} (-O3)</th>
+                            <th style={{ textAlign: "right" }}>Fastest Peer</th>
+                            <th>Peer Name</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {BENCH_SUITES.map((s) => {
+                            let upRow = s.rows[0]
+                            let bestPeer = null
+                            for (let i = 0; i < s.rows.length; i = i + 1) {
+                                const r = s.rows[i]
+                                if r.highlight {
+                                    upRow = r
+                                } else if bestPeer == null || (s.lowerIsBetter ? r.value < bestPeer.value : r.value > bestPeer.value) {
+                                    bestPeer = r
+                                }
+                            }
+                            return <tr key={s.id}>
+                                <td><strong>{s.title}</strong></td>
+                                <td>{s.lowerIsBetter ? "Lower is better" : "Higher is better"}</td>
+                                <td className="eco-num-cell"><strong>{fmtVal(upRow.value) + " " + s.unit}</strong></td>
+                                <td className="eco-num-cell">{bestPeer ? fmtVal(bestPeer.value) + " " + s.unit : "-"}</td>
+                                <td>{bestPeer ? bestPeer.lang : "-"}</td>
                             </tr>
-                        </thead>
-                        <tbody>
-                            {cross.map((op) => <tr key={op.id}>
-                                <td><strong>{op.label}</strong></td>
-                                <td><strong>{op.upMs.toFixed(2)} ms</strong></td>
-                                <td>{op.cppMs != null ? (op.cppMs.toFixed(2) + " ms") : "--"}</td>
-                                <td>{op.rustMs != null ? (op.rustMs.toFixed(2) + " ms") : "--"}</td>
-                                <td>{op.goMs != null ? (op.goMs.toFixed(2) + " ms") : "--"}</td>
-                                <td>{op.javaMs != null ? (op.javaMs.toFixed(2) + " ms") : "--"}</td>
-                                <td>{op.upMpPerSec.toFixed(2)} MP/s</td>
-                            </tr>)}
-                        </tbody>
-                    </table>
-                </div>
-            </div>}
+                        })}
+                    </tbody>
+                </table>
+            </div>
+        </div>
 
-            {tab === "extended" && <div className="bench-panel">
-                <BenchBarChart
-                    title="Extended Raster, Resampling, and Vector Kernels (MP/s)"
-                    subtitle="Measured with up build -O3 using packed RGBA32 buffers and separable 2 pass kernels."
-                    unit="MP/s"
-                    rows={extendedRows}
-                    legend={[{ label: "up.image (-O3)", tone: "primary" }]}
-                />
-
-                <div className="table-scroll">
-                    <table className="data-table tnum">
-                        <thead>
-                            <tr>
-                                <th>Workload</th>
-                                <th>Input</th>
-                                <th>Median Time</th>
-                                <th>Throughput</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {extended.map((op) => <tr key={op.id}>
-                                <td><strong>{op.label}</strong></td>
-                                <td>{op.input}</td>
-                                <td>{op.ms.toFixed(2)} ms</td>
-                                <td>{op.mpPerSec.toFixed(2)} MP/s</td>
-                            </tr>)}
-                        </tbody>
-                    </table>
-                </div>
-            </div>}
-
-            {tab === "codec-size" && <div className="bench-panel">
-                <BenchBarChart
-                    title="Codec Encode and Decode Throughput (MP/s, 512x512 RGBA8)"
-                    subtitle="Pure up implementations compiled with up build -O3."
-                    unit="MP/s"
-                    rows={codecSpeedRows}
-                    legend={[
-                        { label: "Encode (MP/s)", tone: "primary" },
-                        { label: "Decode (MP/s)", tone: "secondary" }
-                    ]}
-                />
-
-                <div className="studio-toolbar">
-                    <span className="toolbar-label">512x512 RGBA8 Test Input (1024.0 KB raw)</span>
-                    <SegmentedControl
-                        options={[
-                            { value: "vector", label: "Vector Scene" },
-                            { value: "plasma", label: "Plasma Texture" }
-                        ]}
-                        value={sizeScene}
-                        onChange={setSizeScene}
-                        ariaLabel="Select test image for size comparison"
-                    />
-                </div>
-
-                <BenchBarChart
-                    title="Encoded Output Size (KB, lower is smaller)"
-                    subtitle="Exact byte counts measured from benchmarks/bench_image.up."
-                    unit="KB"
-                    rows={codecSizeRows}
-                    legend={[
-                        { label: "PNG (zlib 6)", tone: "primary" },
-                        { label: "QOI (with LUMA)", tone: "secondary" },
-                        { label: "BMP / TGA", tone: "muted" }
-                    ]}
-                />
-
-                <div className="table-scroll">
-                    <table className="data-table tnum">
-                        <thead>
-                            <tr>
-                                <th>Format</th>
-                                <th>Compression</th>
-                                <th>Vector 512x512</th>
-                                <th>Plasma 512x512</th>
-                                <th>Vector Ratio</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {codecs.map((c) => <tr key={c.id}>
-                                <td><strong>{c.format}</strong></td>
-                                <td>{c.compression}</td>
-                                <td>{(c.vectorBytes / 1024).toFixed(1)} KB ({c.vectorBytes} B)</td>
-                                <td>{(c.plasmaBytes / 1024).toFixed(1)} KB ({c.plasmaBytes} B)</td>
-                                <td>{(c.rawBytes / c.vectorBytes).toFixed(1)}x</td>
-                            </tr>)}
-                        </tbody>
-                    </table>
-                </div>
-            </div>}
-        </section>
-
-        <section className="content-section">
-            <h2 className="section-title">Reproduce Locally</h2>
-            <p className="studio-desc">
-                Run the cross-language harness from the repository root to compile all 5 benchmarks with full optimization flags, verify output checksums, and regenerate benchmarks/results.json.
-            </p>
+        <div style={{ marginTop: 40 }}>
+            <h2 className="eco-h2" style={{ fontSize: 20, marginBottom: 14 }}>Reproduce on n2-standard-8</h2>
             <CodeBlock
-                title="Reproduce cross-language benchmarks"
+                title="reproduce.sh"
                 lang="bash"
-                code={"git clone https://github.com/KennethanCeyer/up.image.git\ncd up.image\nnode benchmarks/compare/run_compare.mjs"}
+                code={`# Run locally on your machine
+node benchmarks/compare/run_compare.mjs
+
+# Or run the isolated GCP n2-standard-8 workflow
+gh workflow run bench-n2-gcp.yml -R KennethanCeyer/up --ref main -f ref=main -f suite=ecosystem`}
             />
-        </section>
+        </div>
     </div>
 }

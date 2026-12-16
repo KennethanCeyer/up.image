@@ -28,7 +28,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "Package version string such as \"0.1.0\".",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    print(upImageVersion())",
           "}"
@@ -145,7 +145,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    c = Color(24, 144, 255, 255)",
           "    print(c.toHex())",
@@ -390,7 +390,7 @@ export const API_MODULES = [
         ],
         "returns": "Encoded sRGB Color.",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    c = fromLinearRgb(0.5, 0.25, 0.1, 255)",
           "    print(c.toHex())",
@@ -429,7 +429,7 @@ export const API_MODULES = [
         ],
         "returns": "New Color instance.",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    tint = rgba(255, 128, 0, 180)",
           "    print(tint.toHex())",
@@ -464,7 +464,7 @@ export const API_MODULES = [
         ],
         "returns": "Opaque Color instance.",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    ink = rgb(16, 18, 22)",
           "    print(ink.toHex())",
@@ -491,7 +491,7 @@ export const API_MODULES = [
         ],
         "returns": "Parsed Color value. Throws Error on invalid length.",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    accent = hexColor(\"#18181b\")",
           "    print(accent.r, accent.g, accent.b)",
@@ -584,7 +584,7 @@ export const API_MODULES = [
         ],
         "returns": "Converted Color value.",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    c = fromHsl(210.0, 0.8, 0.5, 255)",
           "    print(c.toHex())",
@@ -623,7 +623,7 @@ export const API_MODULES = [
         ],
         "returns": "Converted Color value.",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    c = fromHsv(120.0, 0.6, 0.9, 255)",
           "    print(c.toHex())",
@@ -687,7 +687,7 @@ export const API_MODULES = [
         ],
         "returns": "Composited RGBA8 Color.",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    out = blendPixel(rgb(200, 200, 200), rgba(40, 80, 220, 128), BlendMode.Multiply)",
           "    print(out.toHex())",
@@ -718,7 +718,7 @@ export const API_MODULES = [
         ],
         "returns": "Composited RGBA8 Color.",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    c = sourceOver(rgb(255, 255, 255), rgba(16, 18, 22, 128))",
           "    print(c.toHex())",
@@ -827,7 +827,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    img = imgNew(64, 48, rgb(255, 255, 255))",
           "    print(img.width, img.height)",
@@ -1757,7 +1757,7 @@ export const API_MODULES = [
         ],
         "returns": "Newly allocated Image.",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    img = imgNew(64, 64, rgb(0, 0, 0))",
           "    print(img.width, img.height)",
@@ -1849,7 +1849,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    cv = Canvas(128, 96, rgb(12, 14, 18))",
           "    print(cv.img.width, cv.img.height)",
@@ -2690,7 +2690,7 @@ export const API_MODULES = [
         ],
         "returns": "Blurred Image.",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    img = genPlasma(64, 48, 3.0)",
           "    soft = gaussianBlur(img, 2.0)",
@@ -2818,7 +2818,7 @@ export const API_MODULES = [
         ],
         "returns": "Opaque grayscale edge magnitude Image.",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    img = genMandelbrot(64, 48, 32)",
           "    edges = sobelEdges(img)",
@@ -2875,7 +2875,7 @@ export const API_MODULES = [
         ],
         "returns": "Opaque binary grayscale edge map Image (0 or 255).",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    img = genMandelbrot(64, 48, 32)",
           "    edges = cannyEdges(img, 30.0, 90.0)",
@@ -2907,7 +2907,7 @@ export const API_MODULES = [
         ],
         "returns": "Median-filtered Image preserving alpha.",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    noisy = genPlasma(64, 48, 3.0)",
           "    clean = medianBlur(noisy, 1)",
@@ -2972,7 +2972,7 @@ export const API_MODULES = [
         ],
         "returns": "Eroded Image preserving original alpha.",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    img = genPlasma(64, 48, 3.0)",
           "    shrunk = erode(img, 2)",
@@ -3004,7 +3004,7 @@ export const API_MODULES = [
         ],
         "returns": "Dilated Image preserving original alpha.",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    img = genPlasma(64, 48, 3.0)",
           "    expanded = dilate(img, 2)",
@@ -3260,7 +3260,7 @@ export const API_MODULES = [
         ],
         "returns": "Encoded PNG file bytes.",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    img = imgNew(32, 32, rgb(24, 24, 27))",
           "    raw = pngEncode(img)",
@@ -3288,7 +3288,7 @@ export const API_MODULES = [
         ],
         "returns": "Decoded RGBA8 Image. Throws Error on invalid signature, unsupported bit depth, or truncated data.",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    raw = pngEncode(imgNew(32, 32, rgb(24, 24, 27)))",
           "    img = pngDecode(raw)",
@@ -3320,7 +3320,7 @@ export const API_MODULES = [
         ],
         "returns": "Number of bytes written.",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    img = imgNew(32, 32, rgb(24, 24, 27))",
           "    written = savePng(\"out.png\", img)",
@@ -3348,7 +3348,7 @@ export const API_MODULES = [
         ],
         "returns": "Decoded RGBA8 Image.",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    _ = savePng(\"input.png\", imgNew(32, 32, rgb(24, 24, 27)))",
           "    img = loadPng(\"input.png\")",
@@ -3510,7 +3510,7 @@ export const API_MODULES = [
         ],
         "returns": "Encoded QOI file bytes.",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    img = imgNew(32, 32, rgb(24, 24, 27))",
           "    raw = qoiEncode(img)",
@@ -3538,7 +3538,7 @@ export const API_MODULES = [
         ],
         "returns": "Decoded RGBA8 Image. Throws Error on invalid QOI signature.",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    raw = qoiEncode(imgNew(32, 32, rgb(24, 24, 27)))",
           "    img = qoiDecode(raw)",
@@ -3561,7 +3561,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    doc = SvgDoc(640, 360)",
           "    doc.addRect(0.0, 0.0, 640.0, 360.0, 0.0, \"#0a0a0a\")",
@@ -4003,7 +4003,7 @@ export const API_MODULES = [
         ],
         "returns": "Combined horizontal filmstrip Image.",
         "examples": [
-          "import mod",
+          "import up.image",
           "func main() {",
           "    orig = genMandelbrot(64, 48, 32)",
           "    strip = createFilmstrip([orig, gaussianBlur(orig, 1.5), sobelEdges(orig)], 8, rgb(16, 16, 16))",
@@ -4123,7 +4123,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "Package version string such as \"0.1.0\".",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    print(upImageVersion())",
       "}"
@@ -4232,7 +4232,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    c = Color(24, 144, 255, 255)",
       "    print(c.toHex())",
@@ -4477,7 +4477,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Encoded sRGB Color.",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    c = fromLinearRgb(0.5, 0.25, 0.1, 255)",
       "    print(c.toHex())",
@@ -4516,7 +4516,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "New Color instance.",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    tint = rgba(255, 128, 0, 180)",
       "    print(tint.toHex())",
@@ -4551,7 +4551,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Opaque Color instance.",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    ink = rgb(16, 18, 22)",
       "    print(ink.toHex())",
@@ -4578,7 +4578,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Parsed Color value. Throws Error on invalid length.",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    accent = hexColor(\"#18181b\")",
       "    print(accent.r, accent.g, accent.b)",
@@ -4671,7 +4671,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Converted Color value.",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    c = fromHsl(210.0, 0.8, 0.5, 255)",
       "    print(c.toHex())",
@@ -4710,7 +4710,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Converted Color value.",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    c = fromHsv(120.0, 0.6, 0.9, 255)",
       "    print(c.toHex())",
@@ -4774,7 +4774,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Composited RGBA8 Color.",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    out = blendPixel(rgb(200, 200, 200), rgba(40, 80, 220, 128), BlendMode.Multiply)",
       "    print(out.toHex())",
@@ -4805,7 +4805,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Composited RGBA8 Color.",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    c = sourceOver(rgb(255, 255, 255), rgba(16, 18, 22, 128))",
       "    print(c.toHex())",
@@ -4906,7 +4906,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    img = imgNew(64, 48, rgb(255, 255, 255))",
       "    print(img.width, img.height)",
@@ -5836,7 +5836,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Newly allocated Image.",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    img = imgNew(64, 64, rgb(0, 0, 0))",
       "    print(img.width, img.height)",
@@ -5920,7 +5920,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    cv = Canvas(128, 96, rgb(12, 14, 18))",
       "    print(cv.img.width, cv.img.height)",
@@ -6753,7 +6753,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Blurred Image.",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    img = genPlasma(64, 48, 3.0)",
       "    soft = gaussianBlur(img, 2.0)",
@@ -6881,7 +6881,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Opaque grayscale edge magnitude Image.",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    img = genMandelbrot(64, 48, 32)",
       "    edges = sobelEdges(img)",
@@ -6938,7 +6938,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Opaque binary grayscale edge map Image (0 or 255).",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    img = genMandelbrot(64, 48, 32)",
       "    edges = cannyEdges(img, 30.0, 90.0)",
@@ -6970,7 +6970,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Median-filtered Image preserving alpha.",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    noisy = genPlasma(64, 48, 3.0)",
       "    clean = medianBlur(noisy, 1)",
@@ -7035,7 +7035,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Eroded Image preserving original alpha.",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    img = genPlasma(64, 48, 3.0)",
       "    shrunk = erode(img, 2)",
@@ -7067,7 +7067,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Dilated Image preserving original alpha.",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    img = genPlasma(64, 48, 3.0)",
       "    expanded = dilate(img, 2)",
@@ -7315,7 +7315,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Encoded PNG file bytes.",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    img = imgNew(32, 32, rgb(24, 24, 27))",
       "    raw = pngEncode(img)",
@@ -7343,7 +7343,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Decoded RGBA8 Image. Throws Error on invalid signature, unsupported bit depth, or truncated data.",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    raw = pngEncode(imgNew(32, 32, rgb(24, 24, 27)))",
       "    img = pngDecode(raw)",
@@ -7375,7 +7375,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Number of bytes written.",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    img = imgNew(32, 32, rgb(24, 24, 27))",
       "    written = savePng(\"out.png\", img)",
@@ -7403,7 +7403,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Decoded RGBA8 Image.",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    _ = savePng(\"input.png\", imgNew(32, 32, rgb(24, 24, 27)))",
       "    img = loadPng(\"input.png\")",
@@ -7557,7 +7557,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Encoded QOI file bytes.",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    img = imgNew(32, 32, rgb(24, 24, 27))",
       "    raw = qoiEncode(img)",
@@ -7585,7 +7585,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Decoded RGBA8 Image. Throws Error on invalid QOI signature.",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    raw = qoiEncode(imgNew(32, 32, rgb(24, 24, 27)))",
       "    img = qoiDecode(raw)",
@@ -7608,7 +7608,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    doc = SvgDoc(640, 360)",
       "    doc.addRect(0.0, 0.0, 640.0, 360.0, 0.0, \"#0a0a0a\")",
@@ -8050,7 +8050,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Combined horizontal filmstrip Image.",
     "examples": [
-      "import mod",
+      "import up.image",
       "func main() {",
       "    orig = genMandelbrot(64, 48, 32)",
       "    strip = createFilmstrip([orig, gaussianBlur(orig, 1.5), sobelEdges(orig)], 8, rgb(16, 16, 16))",

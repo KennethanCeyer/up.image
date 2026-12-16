@@ -9,7 +9,7 @@ import codec_formats
 
 ## Return the semantic version string of the up.image package.
 ## @return Package version string such as "0.1.0".
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     print(upImageVersion())
 ## @example }

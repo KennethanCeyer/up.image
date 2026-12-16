@@ -1,0 +1,38 @@
+# Vector Canvas: SDF Primitives, Gradients, Cubic Bezier, SSAA Polygons, and Typography
+# Run from repo root: up run -O3 examples/01_vector_canvas/main.up
+
+import up.image
+
+func main() {
+    w = 640
+    h = 400
+    cv = Canvas(w, h, rgb(10, 11, 14))
+    cv.fillLinearGradient(0, 0, w, h, rgb(12, 14, 18), rgb(34, 38, 46), false)
+    cv.fillRadialGradient(470.0, 140.0, 180.0, rgba(255, 255, 255, 68), rgba(255, 255, 255, 0))
+
+    # Rounded glass card with crisp SDF outline
+    cv.fillRoundedRect(36.0, 44.0, 260.0, 168.0, 16.0, rgba(255, 255, 255, 22))
+    cv.strokeRoundedRect(36.0, 44.0, 260.0, 168.0, 16.0, rgb(228, 228, 231), 1.8)
+
+    # Anti-aliased circles
+    cv.fillCircle(104.0, 118.0, 34.0, rgb(244, 244, 245))
+    cv.strokeCircle(104.0, 118.0, 46.0, rgb(161, 161, 170), 1.6)
+    cv.fillCircle(206.0, 118.0, 22.0, rgba(228, 228, 231, 150))
+
+    # 2x2 supersampled polygon
+    px = [370.0, 488.0, 566.0, 512.0, 392.0]
+    py = [74.0, 56.0, 162.0, 242.0, 194.0]
+    cv.fillPolygon(px, py, rgba(212, 212, 216, 56))
+    cv.strokePolygon(px, py, rgb(255, 255, 255), 2.0)
+
+    # Sweeping cubic Bezier curves
+    cv.drawCubicBezier(36.0, 296.0, 190.0, 198.0, 410.0, 356.0, 604.0, 244.0, rgb(255, 255, 255), 3.0)
+    cv.drawCubicBezier(36.0, 318.0, 210.0, 228.0, 420.0, 376.0, 604.0, 272.0, rgb(161, 161, 170), 1.6)
+
+    # Built-in 5x7 crisp bitmap typography
+    cv.drawText("UP.IMAGE SDF CANVAS", 36, 348, 3, rgb(255, 255, 255))
+    cv.drawText("640X400 RGBA8 PNG", 36, 376, 2, rgb(161, 161, 170))
+
+    written = savePng("examples/01_vector_canvas/output.png", cv.img)
+    print("canvas:", cv.img.width, "x", cv.img.height, "png_bytes:", written)
+}

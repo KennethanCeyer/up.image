@@ -1,274 +1,167 @@
 import { useState } from 'react'
-import { CopyButton, ImageLightbox, TermrecPlayer } from 'wrapup'
 import { mountTermrecPlayer } from '@kennethanceyer/termrec-player'
-import { DEMO_CAST } from '../data/demoCast.upx'
-import { BENCHMARK_DATA } from '../data/benchmarks.upx'
-import { API_STATS } from '../data/reference.upx'
-import { BenchBarChart } from '../components/BenchBarChart.upx'
+import { AsciiHeroCanvas, CopyButton, ImageLightbox, ShowcaseMarquee, TermrecPlayer } from 'wrapup'
+import { BenchmarkChart } from '../components/BenchmarkChart.upx'
 import { LiveFilterCanvas } from '../components/LiveFilterCanvas.upx'
-
-const GALLERY_ITEMS = [
-    {
-        id: "poster",
-        src: "/gallery/vector_poster.png",
-        alt: "Vector poster rendered by up.image Canvas and PNG encoder",
-        title: "Vector Canvas",
-        meta: "640x360 PNG",
-        caption: "Anti-aliased circles, Bezier curves, linear gradients, and 5x7 typography rendered with Canvas and saved via savePng."
-    },
-    {
-        id: "canny",
-        src: "/gallery/canny_edges.png",
-        alt: "Canny edge detection rendered by up.image",
-        title: "Canny Edges",
-        meta: "4 stage Canny",
-        caption: "Gaussian smooth, Sobel gradients, non-maximum suppression, and double-threshold hysteresis."
-    },
-    {
-        id: "equalize",
-        src: "/gallery/equalize_hist.png",
-        alt: "Histogram equalized output rendered by up.image",
-        title: "Histogram Equalize",
-        meta: "CDF stretch",
-        caption: "Luminance CDF histogram equalization preserving RGB chroma ratios."
-    },
-    {
-        id: "primitives",
-        src: "/gallery/vector_primitives.png",
-        alt: "Vector primitives and gradients rendered by up.image Canvas",
-        title: "SDF Primitives",
-        meta: "Canvas + Bezier",
-        caption: "Rounded rects, polygon strokes, radial gradients, and cubic Bezier paths."
-    }
-]
+import { SponsorSection } from '../components/SponsorSection.upx'
+import { DEMO_CAST } from '../data/demoCast.upx'
+import { SHOWCASE_EXAMPLES } from '../data/examples.upx'
+import { API_STATS } from '../data/reference.upx'
 
 const CAPABILITIES = [
     {
         icon: "ri-grid-line",
-        title: "RGBA8 Buffers & Resampling",
-        desc: "Bounds-safe get/set access, crop, pad, flip, orthogonal and arbitrary rotation, nearest, bilinear, bicubic, and Lanczos3 resampling."
-    },
-    {
-        icon: "ri-contrast-drop-2-line",
-        title: "Color Spaces & Blending",
-        desc: "RGBA8, Hex, HSL, HSV, Linear RGB, and Rec. 709 luminance conversions with 8 Porter-Duff blend modes and opacity control."
+        title: "Packed RGBA32 Buffers",
+        desc: "Bounds-safe pixel access, crop, pad, rotate, and Nearest, Bilinear, Bicubic, and Lanczos resampling."
     },
     {
         icon: "ri-pen-nib-line",
-        title: "2D Anti-Aliased Canvas",
-        desc: "Exact SDF circles, filled and stroked rounded rects, Bezier curves, 2x2 supersampled polygons, gradients, clipping, and 5x7 text."
+        title: "2D SDF Vector Canvas",
+        desc: "Anti-aliased circles, rounded rects, cubic Bezier curves, supersampled polygons, gradients, and 5x7 text."
+    },
+    {
+        icon: "ri-contrast-drop-2-line",
+        title: "Filters and Color Spaces",
+        desc: "Gaussian, Median, Bilateral, Sobel, 4 stage Canny, Unsharp, Otsu, histogram equalize, and 8 blend modes."
     },
     {
         icon: "ri-file-code-line",
-        title: "7 Native Codecs",
-        desc: "Pure up encoders and decoders for PNG, QOI, BMP, TGA, PPM, and PGM plus SvgDoc vector export and filmstrip compositing."
+        title: "Seven Native Codecs",
+        desc: "Pure up PNG, QOI, BMP, TGA, PPM, PGM encoders and decoders plus SvgDoc vector export with zero C libs."
     }
 ]
 
 export func HomePage({ navigate, theme }) {
     const [zoomItem, setZoomItem] = useState(null)
 
-    const cl = BENCHMARK_DATA.crossLanguage
-    const highlightRows = [
-        {
-            id: "gauss",
-            label: "Gaussian Blur 1080p (sigma 2.0)",
-            tag: cl[0].speedupVsCpp + "x vs C++20, " + cl[0].speedupVsRust + "x vs Rust",
-            bars: [
-                { label: "up.image -O3", value: cl[0].upMpPerSec, tone: "primary", display: cl[0].upMpPerSec.toFixed(1) + " MP/s" },
-                { label: "C++20 -O3", value: cl[0].cppMpPerSec, tone: "secondary", display: cl[0].cppMpPerSec.toFixed(1) + " MP/s" },
-                { label: "Rust --release", value: cl[0].rustMpPerSec, tone: "muted", display: cl[0].rustMpPerSec.toFixed(1) + " MP/s" }
-            ]
-        },
-        {
-            id: "sobel",
-            label: "Sobel Edge Detection (1024x1024)",
-            tag: cl[1].speedupVsCpp + "x vs C++20, " + cl[1].speedupVsGo + "x vs Go",
-            bars: [
-                { label: "up.image -O3", value: cl[1].upMpPerSec, tone: "primary", display: cl[1].upMpPerSec.toFixed(1) + " MP/s" },
-                { label: "C++20 -O3", value: cl[1].cppMpPerSec, tone: "secondary", display: cl[1].cppMpPerSec.toFixed(1) + " MP/s" },
-                { label: "Go stdlib", value: cl[1].goMpPerSec, tone: "muted", display: cl[1].goMpPerSec.toFixed(1) + " MP/s" }
-            ]
-        },
-        {
-            id: "bilin",
-            label: "Bilinear Resize (1024 to 512)",
-            tag: cl[2].speedupVsCpp + "x vs C++20, " + cl[2].speedupVsJava + "x vs Java 21",
-            bars: [
-                { label: "up.image -O3", value: cl[2].upMpPerSec, tone: "primary", display: cl[2].upMpPerSec.toFixed(1) + " MP/s" },
-                { label: "C++20 -O3", value: cl[2].cppMpPerSec, tone: "secondary", display: cl[2].cppMpPerSec.toFixed(1) + " MP/s" },
-                { label: "Java 21 JIT", value: cl[2].javaMpPerSec, tone: "muted", display: cl[2].javaMpPerSec.toFixed(1) + " MP/s" }
-            ]
+    const go = (path) => (e) => {
+        if navigate {
+            e.preventDefault()
+            navigate(path)
         }
-    ]
+    }
 
-    const pipelineSrc = theme === "dark" ? "/assets/image_pipeline_dark.svg" : "/assets/image_pipeline_light.svg"
-
-    return <div className="page-shell">
-        <section className="hero-section">
-            <div className="hero-grid">
-                <div className="hero-copy">
-                    <p className="eyebrow">2D Graphics Library for up</p>
-                    <h1 className="hero-title">2D vector and raster graphics for up.</h1>
-                    <p className="hero-lead">
-                        Contiguous RGBA8 buffers, Lanczos3 resampling, Canny edge detection, anti-aliased SDF canvas primitives, and native PNG, QOI, BMP, TGA, PPM, PGM, and SVG codecs with zero C dependencies.
+    return <div>
+        <section className="eco-hero-wrap">
+            <AsciiHeroCanvas theme={theme} glyphs=".:+*#%@" cellSize={26} className="eco-hero-canvas" />
+            <div className="eco-hero-inner">
+                <div className="eco-hero-copy">
+                    <span className="eco-kicker">up.image v0.1.0 | Pure up + LLVM 18</span>
+                    <h1 className="eco-h1">Native 2D graphics, filters, and image codecs.</h1>
+                    <p className="eco-lead">
+                        SWAR packed RGBA32 pixel processing, anti-aliased SDF vector canvas, spatial filters, and 7 native codecs with zero libpng or ImageMagick dependencies.
                     </p>
-
-                    <div className="install-pill">
-                        <code className="install-cmd">up pkg add up.image</code>
-                        <CopyButton text="up pkg add up.image" label="Copy" />
+                    <div className="eco-install-bar">
+                        <span className="eco-install-cmd">up pkg add up.image</span>
+                        <CopyButton text="up pkg add up.image" />
                     </div>
-
-                    <div className="hero-actions">
-                        <button type="button" className="btn-primary" onClick={() => navigate("/docs/getting-started")}>
-                            <span>Quick Start</span>
-                            <i className="ri-arrow-right-line" aria-hidden="true" />
-                        </button>
-                        <button type="button" className="btn-secondary" onClick={() => navigate("/playground")}>
-                            <i className="ri-sliders-2-line" aria-hidden="true" />
-                            <span>Open Studio</span>
-                        </button>
-                        <button type="button" className="btn-ghost" onClick={() => navigate("/reference")}>
-                            <span>API Reference</span>
-                        </button>
+                    <div className="eco-hero-actions">
+                        <a href="/examples" onClick={go("/examples")} className="eco-btn-primary">
+                            <i className="ri-gallery-line" aria-hidden="true" />
+                            <span>Explore Gallery</span>
+                        </a>
+                        <a href="/docs" onClick={go("/docs")} className="eco-btn-secondary">
+                            <i className="ri-book-open-line" aria-hidden="true" />
+                            <span>Read Docs</span>
+                        </a>
+                        <a href="/playground" onClick={go("/playground")} className="eco-btn-secondary">
+                            <i className="ri-sliders-line" aria-hidden="true" />
+                            <span>Filter Lab</span>
+                        </a>
+                    </div>
+                    <div className="eco-hero-stats">
+                        <div className="eco-stat">
+                            <span className="eco-stat-val">3.60x</span>
+                            <span className="eco-stat-lbl">PNG Encode vs Pillow</span>
+                        </div>
+                        <div className="eco-stat">
+                            <span className="eco-stat-val">{String(API_STATS.totalSymbols)}</span>
+                            <span className="eco-stat-lbl">Documented APIs (100%)</span>
+                        </div>
+                        <div className="eco-stat">
+                            <span className="eco-stat-val">0 B</span>
+                            <span className="eco-stat-lbl">Memory Leaks</span>
+                        </div>
                     </div>
                 </div>
 
-                <div className="hero-terminal">
+                <div className="eco-hero-media">
                     <TermrecPlayer
                         cast={DEMO_CAST}
+                        theme={theme}
+                        title="up run -O3 examples/01_vector_canvas/main.up"
                         mountPlayer={mountTermrecPlayer}
-                        title="up.image quickstart"
-                        autoplay={true}
-                        loop={true}
                     />
                 </div>
             </div>
         </section>
 
-        <section className="content-section">
-            <div className="section-head">
-                <div>
-                    <p className="eyebrow">Interactive Preview</p>
-                    <h2 className="section-title">Live filter studio with before and after split</h2>
-                </div>
-                <button type="button" className="link-btn" onClick={() => navigate("/playground")}>
-                    <span>Full Playground & Codec Comparator</span>
-                    <i className="ri-arrow-right-line" aria-hidden="true" />
-                </button>
-            </div>
-            <LiveFilterCanvas compact={true} />
-        </section>
+        <ShowcaseMarquee
+            id="showcase"
+            projects={SHOWCASE_EXAMPLES}
+            theme={theme}
+            eyebrow="Rendered Showcase"
+            title="Six visual pipelines rendered natively by up.image."
+            lead="Every image below is generated directly from examples/ using Canvas, spatial filters, and the built-in PNG and SVG encoders."
+            hint="Drag or pause to inspect each rendered output"
+        />
 
-        <section className="content-section">
-            <div className="section-head">
-                <div>
-                    <p className="eyebrow">Pipeline Architecture</p>
-                    <h2 className="section-title">{API_STATS.moduleCount} modules, {API_STATS.total} public APIs</h2>
-                </div>
-                <button type="button" className="link-btn" onClick={() => navigate("/docs/install")}>
-                    <span>Installation & Setup</span>
-                    <i className="ri-arrow-right-line" aria-hidden="true" />
-                </button>
-            </div>
-
-            <div className="diagram-frame">
-                <img src={pipelineSrc} alt="up.image 4 stage processing pipeline architecture" loading="eager" />
-            </div>
-
-            <div className="feature-grid">
-                {CAPABILITIES.map((cap) => <div key={cap.title} className="feature-item">
-                    <div className="feature-icon">
-                        <i className={cap.icon} aria-hidden="true" />
+        <section className="eco-section">
+            <div className="eco-container">
+                <div className="eco-section-head">
+                    <div>
+                        <p className="eco-eyebrow">Interactive Filter Studio</p>
+                        <h2 className="eco-h2">Preview blur, edge detection, and tone transforms live.</h2>
                     </div>
-                    <h3 className="feature-title">{cap.title}</h3>
-                    <p className="feature-desc">{cap.desc}</p>
-                </div>)}
-            </div>
-        </section>
-
-        <section className="content-section">
-            <div className="section-head">
-                <div>
-                    <p className="eyebrow">Rendered by up.image</p>
-                    <h2 className="section-title">Real outputs from the native pipeline</h2>
-                </div>
-                <button type="button" className="link-btn" onClick={() => navigate("/playground")}>
-                    <span>Inspect all 8 gallery outputs</span>
-                    <i className="ri-arrow-right-line" aria-hidden="true" />
-                </button>
-            </div>
-
-            <div className="gallery-grid">
-                {GALLERY_ITEMS.map((item) => <button
-                    key={item.id}
-                    type="button"
-                    className="gallery-card"
-                    onClick={() => setZoomItem(item)}
-                >
-                    <div className="gallery-media">
-                        <img src={item.src} alt={item.alt} loading="eager" decoding="async" />
-                    </div>
-                    <div className="gallery-meta">
-                        <span className="gallery-title">{item.title}</span>
-                        <span className="gallery-tag">{item.meta}</span>
-                    </div>
-                </button>)}
-            </div>
-        </section>
-
-        <section className="content-section">
-            <div className="section-head">
-                <div>
-                    <p className="eyebrow">Measured Performance</p>
-                    <h2 className="section-title">Compiled with up build -O3</h2>
-                </div>
-                <button type="button" className="link-btn" onClick={() => navigate("/benchmarks")}>
-                    <span>Full benchmark suite</span>
-                    <i className="ri-arrow-right-line" aria-hidden="true" />
-                </button>
-            </div>
-
-            <BenchBarChart
-                title="Cross-Language Throughput Highlights (MP/s, higher is better)"
-                subtitle={"Measured on " + BENCHMARK_DATA.environment.cpu + " with identical deterministic inputs and checksum verification"}
-                unit="MP/s"
-                rows={highlightRows}
-                legend={[
-                    { label: "up.image (-O3)", tone: "primary" },
-                    { label: "C++20 (-O3)", tone: "secondary" },
-                    { label: "Rust / Go / Java 21", tone: "muted" }
-                ]}
-            />
-        </section>
-
-        <section className="content-section">
-            <div className="sponsor-strip">
-                <div className="sponsor-copy">
-                    <div className="sponsor-lockup">
-                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
-                            <path d="M12 20.5C12 20.5 4 15.2 4 9.2C4 6.6 6 4.5 8.5 4.5C10.1 4.5 11.4 5.3 12 6.5C12.6 5.3 13.9 4.5 15.5 4.5C18 4.5 20 6.6 20 9.2C20 15.2 12 20.5 12 20.5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-                        </svg>
-                        <span>Open Source & GitHub Sponsors</span>
-                    </div>
-                    <p className="sponsor-text">
-                        up.image is Apache-2.0 licensed and maintained independently as part of the up standard package ecosystem. Sponsorship funds cross-platform CI, codec testing, and documentation tooling.
-                    </p>
-                </div>
-                <div className="sponsor-actions">
-                    <a
-                        href="https://github.com/sponsors/KennethanCeyer"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn-primary"
-                    >
-                        <i className="ri-heart-line" aria-hidden="true" />
-                        <span>Sponsor on GitHub</span>
+                    <a href="/examples" onClick={go("/examples")} className="eco-btn-secondary">
+                        <span>All 6 Examples</span>
+                        <i className="ri-arrow-right-line" aria-hidden="true" />
                     </a>
                 </div>
+                <LiveFilterCanvas />
             </div>
         </section>
 
-        <ImageLightbox item={zoomItem} onClose={() => setZoomItem(null)} />
+        <section className="eco-section eco-section-muted">
+            <div className="eco-container">
+                <div className="eco-section-head">
+                    <div>
+                        <p className="eco-eyebrow">Standard Hardware Benchmarks</p>
+                        <h2 className="eco-h2">Measured on isolated GCP n2-standard-8.</h2>
+                        <p className="eco-sub">
+                            Intel Ice Lake 8 vCPU VM with verified pixel checksums across up.image, Pillow 13.0.0, C++20, Rust, Go, and Java 21.
+                        </p>
+                    </div>
+                    <a href="/benchmarks" onClick={go("/benchmarks")} className="eco-btn-secondary">
+                        <span>Full Benchmarks</span>
+                        <i className="ri-bar-chart-horizontal-line" aria-hidden="true" />
+                    </a>
+                </div>
+                <BenchmarkChart compact={true} />
+            </div>
+        </section>
+
+        <section className="eco-section">
+            <div className="eco-container">
+                <div className="eco-cap-grid">
+                    {CAPABILITIES.map((cap) => <div key={cap.title} className="eco-cap-item">
+                        <i className={cap.icon + " eco-cap-icon"} aria-hidden="true" />
+                        <h3 className="eco-cap-title">{cap.title}</h3>
+                        <p className="eco-cap-desc">{cap.desc}</p>
+                    </div>)}
+                </div>
+            </div>
+        </section>
+
+        <SponsorSection pkgName="up.image" repoUrl="https://github.com/KennethanCeyer/up.image" />
+
+        <ImageLightbox
+            open={zoomItem != null}
+            src={zoomItem ? zoomItem.src : ""}
+            alt={zoomItem ? zoomItem.alt : ""}
+            title={zoomItem ? zoomItem.title : ""}
+            caption={zoomItem ? zoomItem.caption : ""}
+            onClose={() => setZoomItem(null)}
+        />
     </div>
 }

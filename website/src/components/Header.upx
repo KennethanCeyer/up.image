@@ -20,6 +20,7 @@ export func Header({ route, navigate, theme, toggleTheme, onOpenSearch }) {
         brand={{ name: "up.image", badge: "v0.1", href: "/", ariaLabel: "up.image home", logoNode: <BrandLogo /> }}
         navItems={[
             { label: "Docs", href: "/docs", isDocs: true },
+            { label: "Examples", href: "/examples" },
             { label: "Playground", href: "/playground" },
             { label: "Reference", href: "/reference" },
             { label: "Benchmarks", href: "/benchmarks" },
@@ -29,8 +30,9 @@ export func Header({ route, navigate, theme, toggleTheme, onOpenSearch }) {
         docsGroups={DOC_GROUPS}
         defaultDocSlug="getting-started"
         extraDocsLinks={[
-            { title: "API Reference", subtitle: "147 public symbols across 7 modules", href: "/reference" },
-            { title: "Benchmarks", subtitle: "up.image vs C++, Rust, Go, and Java", href: "/benchmarks" }
+            { title: "Examples Gallery", subtitle: "6 rendered pipelines with outputs", href: "/examples" },
+            { title: "API Reference", subtitle: "Complete public symbols across 7 modules", href: "/reference" },
+            { title: "Benchmarks", subtitle: "GCP n2-standard-8 results", href: "/benchmarks" }
         ]}
         route={route}
         navigate={navigate}

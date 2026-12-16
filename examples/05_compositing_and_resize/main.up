@@ -1,0 +1,30 @@
+# Compositing and Resampling: Porter-Duff Blend Modes and Lanczos3 Resize
+# Run from repo root: up run -O3 examples/05_compositing_and_resize/main.up
+
+import up.image
+
+func main() {
+    bg = genCheckerboard(308, 188, 16, rgb(24, 24, 27), rgb(44, 44, 50))
+    ov = Canvas(308, 188, rgba(0, 0, 0, 0))
+    ov.fillRadialGradient(154.0, 94.0, 110.0, rgba(255, 255, 255, 220), rgba(120, 120, 130, 0))
+    ov.fillRoundedRect(48.0, 42.0, 212.0, 104.0, 14.0, rgba(220, 220, 228, 160))
+
+    compOver = genCheckerboard(308, 188, 16, rgb(24, 24, 27), rgb(44, 44, 50))
+    compOver.compositeWithOpacity(ov.img, 0, 0, 0, 0.90)
+    compScreen = genCheckerboard(308, 188, 16, rgb(24, 24, 27), rgb(44, 44, 50))
+    compScreen.compositeWithOpacity(ov.img, 0, 0, 2, 0.90)
+
+    # Compare Nearest vs Lanczos3 downscale/upscale
+    mini = genMandelbrot(96, 60, 64)
+    upNear = mini.resizeNearest(308, 188)
+    upLanc = mini.resizeLanczos(308, 188)
+
+    topRow = createFilmstrip([compOver, compScreen], 8, rgb(10, 11, 14))
+    botRow = createFilmstrip([upNear, upLanc], 8, rgb(10, 11, 14))
+
+    cv = Canvas(640, 400, rgb(10, 11, 14))
+    cv.img.composite(topRow, 8, 8, 0)
+    cv.img.composite(botRow, 8, 204, 0)
+    outBytes = savePng("examples/05_compositing_and_resize/output.png", cv.img)
+    print("compositing_grid:", cv.img.width, "x", cv.img.height, "png_bytes:", outBytes)
+}

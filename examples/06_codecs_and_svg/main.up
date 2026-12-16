@@ -1,0 +1,39 @@
+# Native Codecs and SVG Export: PNG, QOI, BMP, TGA, PPM, PGM, and SvgDoc
+# Run from repo root: up run -O3 examples/06_codecs_and_svg/main.up
+
+import bytes
+import file
+import up.image
+
+func main() {
+    img = genMandelbrot(320, 200, 64)
+    bPng = pngEncode(img)
+    bQoi = qoiEncode(img)
+    bBmp = bmpEncode(img)
+    bTga = tgaEncode(img)
+    bPpm = ppmEncode(img)
+    bPgm = pgmEncode(img)
+
+    # Verify lossless decode dimensions
+    dPng = pngDecode(bPng)
+    dQoi = qoiDecode(bQoi)
+
+    # Export clean monochrome vector scene via SvgDoc
+    svg = SvgDoc(640, 400)
+    svg.addRect(0.0, 0.0, 640.0, 400.0, 0.0, "#0a0a0a")
+    svg.addRect(32.0, 32.0, 576.0, 336.0, 8.0, "#141417")
+    svg.addCircle(160.0, 185.0, 74.0, "none", "#ffffff", 2.0)
+    svg.addCircle(160.0, 185.0, 46.0, "#ffffff", "none", 0.0)
+    svg.addLine(280.0, 128.0, 560.0, 128.0, "#52525b", 1.5)
+    svg.addLine(280.0, 185.0, 560.0, 185.0, "#a1a1aa", 2.0)
+    svg.addLine(280.0, 242.0, 560.0, 242.0, "#ffffff", 2.5)
+    svg.addText("UP.IMAGE PURE CODECS", 280.0, 108.0, 16, "#ffffff")
+    svg.addText("PNG  QOI  BMP  TGA  PPM  PGM  SVG", 280.0, 286.0, 12, "#a1a1aa")
+    _ = svg.save("examples/06_codecs_and_svg/output.svg")
+
+    print("raw_rgba8_bytes:", img.width * img.height * 4)
+    print("png_bytes:", bPng.len(), "decoded:", dPng.width, "x", dPng.height)
+    print("qoi_bytes:", bQoi.len(), "decoded:", dQoi.width, "x", dQoi.height)
+    print("bmp_bytes:", bBmp.len(), "tga_bytes:", bTga.len())
+    print("ppm_bytes:", bPpm.len(), "pgm_bytes:", bPgm.len())
+}

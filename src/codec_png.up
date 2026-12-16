@@ -41,7 +41,7 @@ func pngAppendChunk(chunks: List<Bytes>, tag: str, data: Bytes) -> nil {
 ## Encode an RGBA8 Image into a standard RFC 2083 PNG byte stream using Sub scanline filtering and zlib level 6.
 ## @param img Source Image to encode.
 ## @return Encoded PNG file bytes.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     img = imgNew(32, 32, rgb(24, 24, 27))
 ## @example     raw = pngEncode(img)
@@ -107,7 +107,7 @@ func pngEncode(img: Image) -> Bytes {
 ## Decode an RFC 2083 PNG byte stream (grayscale, RGB, palette, grayscale+alpha, or RGBA) into an RGBA8 Image.
 ## @param data Raw PNG file bytes.
 ## @return Decoded RGBA8 Image. Throws Error on invalid signature, unsupported bit depth, or truncated data.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     raw = pngEncode(imgNew(32, 32, rgb(24, 24, 27)))
 ## @example     img = pngDecode(raw)
@@ -258,7 +258,7 @@ func pngDecode(data: Bytes) -> Image {
 ## @param path Destination file path.
 ## @param img Source Image.
 ## @return Number of bytes written.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     img = imgNew(32, 32, rgb(24, 24, 27))
 ## @example     written = savePng("out.png", img)
@@ -271,7 +271,7 @@ func savePng(path: str, img: Image) -> int {
 ## Read a PNG file from disk at path and decode it into an RGBA8 Image.
 ## @param path Source PNG file path.
 ## @return Decoded RGBA8 Image.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     _ = savePng("input.png", imgNew(32, 32, rgb(24, 24, 27)))
 ## @example     img = loadPng("input.png")

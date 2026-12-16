@@ -42,7 +42,7 @@ func lanczosWeight(x: float, a: float) -> float {
 }
 
 ## Contiguous RGBA8 raster pixel buffer backed by packed 32 bit pixels for cache-friendly SIMD-width loops.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     img = imgNew(64, 48, rgb(255, 255, 255))
 ## @example     print(img.width, img.height)
@@ -1106,7 +1106,7 @@ func imgFromData(w: int, h: int, buf: List<int>) -> Image {
 ## @param h Image height in pixels.
 ## @param bg Initial fill Color.
 ## @return Newly allocated Image.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     img = imgNew(64, 64, rgb(0, 0, 0))
 ## @example     print(img.width, img.height)

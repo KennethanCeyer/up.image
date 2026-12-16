@@ -1,0 +1,5 @@
+raw_rgba8_bytes: 256000
+png_bytes: 18479 decoded: 320 x 200
+qoi_bytes: 14521 decoded: 320 x 200
+bmp_bytes: 256054 tga_bytes: 256018
+ppm_bytes: 192015 pgm_bytes: 64015

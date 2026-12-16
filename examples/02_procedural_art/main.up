@@ -1,0 +1,17 @@
+# Procedural Art: Mandelbrot Set and Harmonic Plasma Synthesis
+# Run from repo root: up run -O3 examples/02_procedural_art/main.up
+
+import up.image
+
+func main() {
+    mb = genMandelbrot(640, 400, 96)
+    pl = genPlasma(640, 400, 3.2)
+
+    b1 = savePng("examples/02_procedural_art/mandelbrot.png", mb)
+    b2 = savePng("examples/02_procedural_art/plasma.png", pl)
+
+    # Side-by-side preview strip for gallery cards
+    strip = createFilmstrip([mb.resizeBilinear(312, 360), pl.resizeBilinear(312, 360)], 8, rgb(10, 11, 14))
+    b3 = savePng("examples/02_procedural_art/output.png", strip)
+    print("mandelbrot_bytes:", b1, "plasma_bytes:", b2, "strip_bytes:", b3)
+}

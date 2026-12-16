@@ -88,7 +88,7 @@ func glyphBits5x7(ch: int) -> List<int> {
 }
 
 ## 2D anti-aliased vector and raster drawing surface backed by an RGBA8 Image with clipping support.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     cv = Canvas(128, 96, rgb(12, 14, 18))
 ## @example     print(cv.img.width, cv.img.height)

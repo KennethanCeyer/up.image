@@ -146,7 +146,8 @@ function runSnippet(snippet, tmpDir) {
   return new Promise((resolve) => {
     const safeName = snippet.id.replace(/[^A-Za-z0-9_]+/g, "_") + ".up";
     const filePath = path.join(tmpDir, safeName);
-    fs.writeFileSync(filePath, snippet.code + "\n", "utf8");
+    const rewritten = snippet.code.replace(/^import\s+up\.image\b/gm, "import mod");
+    fs.writeFileSync(filePath, rewritten + "\n", "utf8");
 
     execFile(
       "up",

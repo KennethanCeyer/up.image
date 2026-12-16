@@ -209,7 +209,7 @@ func tgaDecode(data: Bytes) -> Image {
 ## Encode an RGBA8 Image into a lossless QOI (Quite OK Image) byte stream with full RUN, INDEX, DIFF, LUMA, RGB, and RGBA ops.
 ## @param img Source Image.
 ## @return Encoded QOI file bytes.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     img = imgNew(32, 32, rgb(24, 24, 27))
 ## @example     raw = qoiEncode(img)
@@ -317,7 +317,7 @@ func qoiEncode(img: Image) -> Bytes {
 ## Decode a QOI (Quite OK Image) byte stream into an RGBA8 Image.
 ## @param data Raw QOI file bytes.
 ## @return Decoded RGBA8 Image. Throws Error on invalid QOI signature.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     raw = qoiEncode(imgNew(32, 32, rgb(24, 24, 27)))
 ## @example     img = qoiDecode(raw)
@@ -422,7 +422,7 @@ func qoiDecode(data: Bytes) -> Image {
 # ==================== SVG Vector Scene Export ====================
 
 ## Lightweight vector SVG document builder for emitting resolution-independent shapes and text.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     doc = SvgDoc(640, 360)
 ## @example     doc.addRect(0.0, 0.0, 640.0, 360.0, 0.0, "#0a0a0a")
@@ -596,7 +596,7 @@ func pgmDecode(data: Bytes) -> Image {
 ## @param gap Horizontal spacing in pixels between adjacent frames (minimum 0).
 ## @param bg Background fill Color for gaps and padding behind shorter frames.
 ## @return Combined horizontal filmstrip Image.
-## @example import mod
+## @example import up.image
 ## @example func main() {
 ## @example     orig = genMandelbrot(64, 48, 32)
 ## @example     strip = createFilmstrip([orig, gaussianBlur(orig, 1.5), sobelEdges(orig)], 8, rgb(16, 16, 16))

@@ -1,4 +1,4 @@
-import mod
+import up.image
 
 func main() {
     cv = Canvas(640, 360, rgb(12, 14, 20))
