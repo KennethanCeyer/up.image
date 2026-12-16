@@ -195,16 +195,16 @@ jobs:
             ubuntu|debian)
               export DEBIAN_FRONTEND=noninteractive
               apt-get update -qq
-              apt-get install -y -qq --no-install-recommends bash ca-certificates curl tar gzip coreutils
+              apt-get install -y -qq --no-install-recommends bash ca-certificates curl tar gzip xz-utils coreutils
               ;;
             alpine)
               apk add --no-cache bash ca-certificates curl git tar xz coreutils
               ;;
             fedora)
-              dnf install -y -q bash ca-certificates curl-minimal tar gzip coreutils findutils
+              dnf install -y -q bash ca-certificates curl-minimal tar gzip xz coreutils findutils
               ;;
             arch)
-              pacman -Sy --noconfirm --needed bash ca-certificates curl tar gzip coreutils
+              pacman -Sy --noconfirm --needed bash ca-certificates curl tar gzip xz coreutils
               ;;
           esac
 
@@ -249,9 +249,21 @@ jobs:
             cp -f /tmp/up-musl-boot/up-musl "$HOME/.local/bin/up"
           else
             curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/main/install.sh | sh
-            up version --verbose
-            up version --verbose | grep -q "libLLVM 18 in-process"
-            export UP_BACKEND=embedded
+            VER_OUT="$(up version --verbose)"
+            echo "$VER_OUT"
+            if echo "$VER_OUT" | grep -q "libLLVM 18 in-process"; then
+              export UP_BACKEND=embedded
+            elif echo "$VER_OUT" | grep -q "driver (zig cc)"; then
+              echo "${{ matrix.label }} uses driver (zig cc) backend; installing Zig 0.13.0..."
+              mkdir -p "$HOME/.local/opt" "$HOME/.local/bin"
+              curl -fsSL "https://ziglang.org/download/0.13.0/zig-linux-x86_64-0.13.0.tar.xz" \
+                | tar -xJ -C "$HOME/.local/opt"
+              ln -sf "$HOME/.local/opt/zig-linux-x86_64-0.13.0/zig" "$HOME/.local/bin/zig"
+              "$HOME/.local/bin/zig" version
+            else
+              echo "Unexpected up backend output on ${{ matrix.label }}: $VER_OUT" >&2
+              exit 1
+            fi
           fi
           chmod +x "$HOME/.local/bin/up"
           cd pkg
