@@ -3,6 +3,8 @@
 
 import c
 import asyncio
+import file
+import os
 import math
 import Color, BlendMode, clampByte, clamp01 from color
 import Image, imgFromData, packRgba from image
@@ -1019,20 +1021,39 @@ func pixelateParallel(img: Image, blockSize: int = 8, workers: int = 4) -> Image
     return ptrToImage(dp, w, h)
 }
 
-## Asyncio helper reading a file via up's non-blocking asyncio runtime (io_uring on Linux).
+## Return true when native Linux io_uring asyncio is available (native Linux outside seccomp-restricted containers).
+## @return True if asyncio.readFile/writeFile io_uring path should be used; false falls back to multi-threaded upflow file I/O.
+## @example import up.image
+## @example func main() {
+## @example     print(canUseIoUring() || !canUseIoUring())
+## @example }
+func canUseIoUring() -> bool {
+    if os.platform() != "linux" { return false }
+    if file.exists("/.dockerenv") || file.exists("/run/.containerenv") { return false }
+    return true
+}
+
+## Asyncio helper reading a file via Linux io_uring (asyncio.readFile) when available, or portable file.readAll on macOS/Windows/containers.
 ## @param path File path to read.
 ## @param maxBytes Maximum byte count to read (default 16 MiB).
 ## @return File contents as string.
 func asyncReadFile(path: str, maxBytes: int = 16777216) -> str {
-    return asyncio.readFile(path, maxBytes)
+    if canUseIoUring() {
+        return asyncio.readFile(path, maxBytes)
+    }
+    return file.readAll(path)
 }
 
-## Asyncio helper writing string bytes to a file via up's non-blocking asyncio runtime.
+## Asyncio helper writing string bytes to a file via Linux io_uring (asyncio.writeFile) when available, or portable file.writeAll on macOS/Windows/containers.
 ## @param path Destination file path.
 ## @param content Payload bytes as string.
 ## @return Number of bytes written.
 func asyncWriteFile(path: str, content: str) -> int {
-    return asyncio.writeFile(path, content)
+    if canUseIoUring() {
+        return asyncio.writeFile(path, content)
+    }
+    file.writeAll(path, content)
+    return len(content)
 }
 
 ## Encode and save a batch of Images concurrently as PPM files using non-blocking asyncio upflows.

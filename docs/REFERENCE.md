@@ -1,6 +1,6 @@
 # up.image API Reference
 
-Complete API reference for `up.image` across 10 modules (395 public symbols).
+Complete API reference for `up.image` across 10 modules (396 public symbols).
 
 ## Modules
 
@@ -11,7 +11,7 @@ Complete API reference for `up.image` across 10 modules (395 public symbols).
 - [2D Vector Canvas (`src/canvas.up`)](#canvas): 66 symbols
 - [Typography & Glyph Processing (`src/text.up`)](#text): 25 symbols
 - [Image Filters (`src/filter.up`)](#filter): 71 symbols
-- [Parallel Engine & Asyncio Pipelines (`src/parallel.up`)](#parallel): 38 symbols
+- [Parallel Engine & Asyncio Pipelines (`src/parallel.up`)](#parallel): 39 symbols
 - [PNG Codec (`src/codec_png.up`)](#codec-png): 6 symbols
 - [BMP, PPM, PGM, TGA, QOI & SVG Codecs (`src/codec_formats.up`)](#codec-formats): 29 symbols
 
@@ -6448,13 +6448,30 @@ func main() {
 }
 ```
 
+### `canUseIoUring`
+
+```up
+func canUseIoUring() -> bool
+```
+
+Return true when native Linux io_uring asyncio is available (native Linux outside seccomp-restricted containers).
+
+**Returns**: True if asyncio.readFile/writeFile io_uring path should be used; false falls back to multi-threaded upflow file I/O.
+
+```up
+import up.image
+func main() {
+    print(canUseIoUring() || !canUseIoUring())
+}
+```
+
 ### `asyncReadFile`
 
 ```up
 func asyncReadFile(path: str, maxBytes: int = 16777216) -> str
 ```
 
-Asyncio helper reading a file via up's non-blocking asyncio runtime (io_uring on Linux).
+Asyncio helper reading a file via Linux io_uring (asyncio.readFile) when available, or portable file.readAll on macOS/Windows/containers.
 
 **Parameters**
 
@@ -6469,7 +6486,7 @@ Asyncio helper reading a file via up's non-blocking asyncio runtime (io_uring on
 func asyncWriteFile(path: str, content: str) -> int
 ```
 
-Asyncio helper writing string bytes to a file via up's non-blocking asyncio runtime.
+Asyncio helper writing string bytes to a file via Linux io_uring (asyncio.writeFile) when available, or portable file.writeAll on macOS/Windows/containers.
 
 **Parameters**
 

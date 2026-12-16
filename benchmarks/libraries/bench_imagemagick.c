@@ -89,11 +89,11 @@ int main(void) {
     const int iters = 5;
     double times[5];
 
-    /* 1. Gaussian Blur 1080p (sigma=2.0) */
+    /* 1. Separable Gaussian Blur 1080p (sigma=2.0) — MagickBlurImage is ImageMagick's fast 2-pass separable Gaussian */
     for (int i = 0; i < warmup + iters; i++) {
         MagickWand *c = CloneMagickWand(w1080);
         double t0 = now_ms();
-        MagickGaussianBlurImage(c, 0.0, 2.0);
+        MagickBlurImage(c, 0.0, 2.0);
         double t1 = now_ms();
         if (i >= warmup) times[i - warmup] = t1 - t0;
         DestroyMagickWand(c);

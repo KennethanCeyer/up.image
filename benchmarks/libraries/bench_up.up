@@ -89,9 +89,9 @@ func main() {
     rOut = img512
     for _ in range(iters) {
         t0 = clockMs()
-        for _ in range(5) { rOut = img1024.resizeBilinear(512, 512) }
+        for _ in range(10) { rOut = img1024.resizeBilinear(512, 512) }
         t1 = clockMs()
-        tRes.push(float(t1 - t0) / 5.0)
+        tRes.push(float(t1 - t0) / 10.0)
     }
     print("BENCH|resize_1024|" + str(medianMs(tRes)) + "|" + str(rOut.getPixel(200, 200).r))
 
@@ -101,9 +101,9 @@ func main() {
     tComp = List<float>()
     for _ in range(iters) {
         t0 = clockMs()
-        for _ in range(5) { compBuf.composite(ov1024, 0, 0, BlendMode.Normal) }
+        for _ in range(10) { compBuf.composite(ov1024, 0, 0, BlendMode.Normal) }
         t1 = clockMs()
-        tComp.push(float(t1 - t0) / 5.0)
+        tComp.push(float(t1 - t0) / 10.0)
     }
     print("BENCH|alpha_1024|" + str(medianMs(tComp)) + "|" + str(compBuf.getPixel(200, 200).r))
 
@@ -113,9 +113,9 @@ func main() {
     grOut = img1080
     for _ in range(iters) {
         t0 = clockMs()
-        for _ in range(5) { grOut = img1080.toGrayscale() }
+        for _ in range(10) { grOut = img1080.toGrayscale() }
         t1 = clockMs()
-        tGray.push(float(t1 - t0) / 5.0)
+        tGray.push(float(t1 - t0) / 10.0)
     }
     print("BENCH|grayscale_1080p|" + str(medianMs(tGray)) + "|" + str(grOut.getPixel(500, 500).r))
 
@@ -125,9 +125,9 @@ func main() {
     eb = png512
     for _ in range(iters) {
         t0 = clockMs()
-        eb = pngEncode(img512)
+        for _ in range(5) { eb = pngEncode(img512) }
         t1 = clockMs()
-        tEnc.push(float(t1 - t0))
+        tEnc.push(float(t1 - t0) / 5.0)
     }
     print("BENCH|png_encode_512|" + str(medianMs(tEnc)) + "|" + str(eb.len()))
 
@@ -137,9 +137,9 @@ func main() {
     dOut = img512
     for _ in range(iters) {
         t0 = clockMs()
-        dOut = pngDecode(png512)
+        for _ in range(5) { dOut = pngDecode(png512) }
         t1 = clockMs()
-        tDec.push(float(t1 - t0))
+        tDec.push(float(t1 - t0) / 5.0)
     }
     print("BENCH|png_decode_512|" + str(medianMs(tDec)) + "|" + str(dOut.getPixel(100, 100).r))
 }
