@@ -136,9 +136,11 @@ try {
   results.up = parseOutput(run(upBin, []));
   results.up.version = "up.image (-O3)";
 
-  // 2. Pillow
+  // 2. Pillow (prefer bench-venv on GCP n2-standard-8, fallback to system python3)
   console.log("[lib-bench] Running Pillow...");
-  const pilRes = tryRun("python3", ["benchmarks/libraries/bench_pillow.py"]);
+  const venvPy = path.join(os.homedir(), "bench-venv", "bin", "python");
+  const pyBin = fs.existsSync(venvPy) ? venvPy : "python3";
+  const pilRes = tryRun(pyBin, ["benchmarks/libraries/bench_pillow.py"]);
   if (pilRes.status === 0) {
     results.pillow = parseOutput(pilRes.stdout);
   } else {
@@ -245,8 +247,18 @@ try {
   const cpuModel = (os.cpus()[0]?.model || "x86_64 CPU").trim();
   const vcpus = os.cpus().length;
   const memGb = Math.round(os.totalmem() / (1024 * 1024 * 1024));
-  const machineType = process.env.BENCH_MACHINE || `${vcpus}-vCPU Linux`;
-  const cpuPlatform = process.env.BENCH_CPU_PLATFORM || cpuModel;
+  let gcpMachine = "";
+  let gcpPlatform = "";
+  const mtProbe = tryRun("curl", ["-fs", "--max-time", "1", "-H", "Metadata-Flavor: Google", "http://metadata.google.internal/computeMetadata/v1/instance/machine-type"]);
+  if (mtProbe.status === 0 && mtProbe.stdout.trim()) {
+    gcpMachine = mtProbe.stdout.trim().split("/").pop();
+  }
+  const cpProbe = tryRun("curl", ["-fs", "--max-time", "1", "-H", "Metadata-Flavor: Google", "http://metadata.google.internal/computeMetadata/v1/instance/cpu-platform"]);
+  if (cpProbe.status === 0 && cpProbe.stdout.trim()) {
+    gcpPlatform = cpProbe.stdout.trim();
+  }
+  const machineType = process.env.BENCH_MACHINE || gcpMachine || `${vcpus}-vCPU Linux`;
+  const cpuPlatform = process.env.BENCH_CPU_PLATFORM || gcpPlatform || cpuModel;
   const runUrl = process.env.BENCH_RUN_URL
     || (process.env.GITHUB_RUN_ID
       ? `https://github.com/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`
@@ -277,12 +289,12 @@ try {
       },
     },
     package: "up.image",
-    headline: "up.image vs. Pillow, ImageMagick, Rust image, and Go imaging on GCP n2-standard-8",
+    headline: `up.image vs. Pillow, ImageMagick, Rust image, and Go imaging on GCP ${machineType}`,
     sourceUrl: "https://github.com/KennethanCeyer/up.image/tree/main/benchmarks/libraries",
     suites,
   };
 
-  if (process.argv.includes("--write")) {
+  if (!process.argv.includes("--dry-run")) {
     fs.writeFileSync(path.join(rootDir, "benchmarks/results.json"), JSON.stringify(payload, null, 2) + "\n", "utf8");
     const envLabel = `GCP ${machineType} (${cpuPlatform}, ${vcpus} vCPU, ${memGb} GB RAM)`;
     fs.writeFileSync(path.join(rootDir, "docs/assets/bench_n2_dark.svg"), renderMonochromeSvg(suites, "dark", envLabel), "utf8");
