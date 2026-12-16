@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { CopyButton, ImageLightbox, TermrecPlayer } from 'wrapup'
 import { mountTermrecPlayer } from '@kennethanceyer/termrec-player'
 import { DEMO_CAST } from '../data/demoCast.upx'
-import { BENCHMARK_RESULTS } from '../data/benchmarks.upx'
+import { BENCHMARK_DATA } from '../data/benchmarks.upx'
 import { API_STATS } from '../data/reference.upx'
 import { BenchBarChart } from '../components/BenchBarChart.upx'
 import { LiveFilterCanvas } from '../components/LiveFilterCanvas.upx'
@@ -68,38 +68,36 @@ const CAPABILITIES = [
 export func HomePage({ navigate, theme }) {
     const [zoomItem, setZoomItem] = useState(null)
 
+    const cl = BENCHMARK_DATA.crossLanguage
     const highlightRows = [
         {
-            id: "qoi",
-            label: "QOI Encode (512x512)",
-            tag: BENCHMARK_RESULTS.codecs[1].encodeMs.toFixed(1) + " ms",
+            id: "gauss",
+            label: "Gaussian Blur 1080p (sigma 2.0)",
+            tag: cl[0].speedupVsCpp + "x vs C++20, " + cl[0].speedupVsRust + "x vs Rust",
             bars: [
-                { label: "up.image -O3", value: BENCHMARK_RESULTS.codecs[1].encodeMpPerSec, tone: "primary", display: BENCHMARK_RESULTS.codecs[1].encodeMpPerSec.toFixed(2) + " MP/s" }
+                { label: "up.image -O3", value: cl[0].upMpPerSec, tone: "primary", display: cl[0].upMpPerSec.toFixed(1) + " MP/s" },
+                { label: "C++20 -O3", value: cl[0].cppMpPerSec, tone: "secondary", display: cl[0].cppMpPerSec.toFixed(1) + " MP/s" },
+                { label: "Rust --release", value: cl[0].rustMpPerSec, tone: "muted", display: cl[0].rustMpPerSec.toFixed(1) + " MP/s" }
             ]
         },
         {
-            id: "near",
-            label: "Nearest Resize (1024 to 512)",
-            tag: BENCHMARK_RESULTS.operations[3].upMs.toFixed(1) + " ms",
+            id: "sobel",
+            label: "Sobel Edge Detection (1024x1024)",
+            tag: cl[1].speedupVsCpp + "x vs C++20, " + cl[1].speedupVsGo + "x vs Go",
             bars: [
-                { label: "up.image -O3", value: BENCHMARK_RESULTS.operations[3].upMpPerSec, tone: "primary", display: BENCHMARK_RESULTS.operations[3].upMpPerSec.toFixed(2) + " MP/s" }
-            ]
-        },
-        {
-            id: "eq",
-            label: "Histogram Equalization (512x512)",
-            tag: BENCHMARK_RESULTS.operations[5].upMs.toFixed(1) + " ms",
-            bars: [
-                { label: "up.image -O3", value: BENCHMARK_RESULTS.operations[5].upMpPerSec, tone: "primary", display: BENCHMARK_RESULTS.operations[5].upMpPerSec.toFixed(2) + " MP/s" }
+                { label: "up.image -O3", value: cl[1].upMpPerSec, tone: "primary", display: cl[1].upMpPerSec.toFixed(1) + " MP/s" },
+                { label: "C++20 -O3", value: cl[1].cppMpPerSec, tone: "secondary", display: cl[1].cppMpPerSec.toFixed(1) + " MP/s" },
+                { label: "Go stdlib", value: cl[1].goMpPerSec, tone: "muted", display: cl[1].goMpPerSec.toFixed(1) + " MP/s" }
             ]
         },
         {
             id: "bilin",
             label: "Bilinear Resize (1024 to 512)",
-            tag: BENCHMARK_RESULTS.operations[2].speedupVsPy + "x vs Python 3",
+            tag: cl[2].speedupVsCpp + "x vs C++20, " + cl[2].speedupVsJava + "x vs Java 21",
             bars: [
-                { label: "up.image -O3", value: BENCHMARK_RESULTS.operations[2].upMpPerSec, tone: "primary", display: BENCHMARK_RESULTS.operations[2].upMpPerSec.toFixed(2) + " MP/s" },
-                { label: "Python 3", value: BENCHMARK_RESULTS.operations[2].pyMpPerSec, tone: "muted", display: BENCHMARK_RESULTS.operations[2].pyMpPerSec.toFixed(2) + " MP/s" }
+                { label: "up.image -O3", value: cl[2].upMpPerSec, tone: "primary", display: cl[2].upMpPerSec.toFixed(1) + " MP/s" },
+                { label: "C++20 -O3", value: cl[2].cppMpPerSec, tone: "secondary", display: cl[2].cppMpPerSec.toFixed(1) + " MP/s" },
+                { label: "Java 21 JIT", value: cl[2].javaMpPerSec, tone: "muted", display: cl[2].javaMpPerSec.toFixed(1) + " MP/s" }
             ]
         }
     ]
@@ -232,13 +230,14 @@ export func HomePage({ navigate, theme }) {
             </div>
 
             <BenchBarChart
-                title="Throughput Highlights (MP/s, higher is better)"
-                subtitle={"Measured on " + BENCHMARK_RESULTS.environment.cpu + " (" + BENCHMARK_RESULTS.environment.upVersion + ", -O3)"}
+                title="Cross-Language Throughput Highlights (MP/s, higher is better)"
+                subtitle={"Measured on " + BENCHMARK_DATA.environment.cpu + " with identical deterministic inputs and checksum verification"}
                 unit="MP/s"
                 rows={highlightRows}
                 legend={[
                     { label: "up.image (-O3)", tone: "primary" },
-                    { label: "Python 3.12", tone: "muted" }
+                    { label: "C++20 (-O3)", tone: "secondary" },
+                    { label: "Rust / Go / Java 21", tone: "muted" }
                 ]}
             />
         </section>

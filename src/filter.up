@@ -2,7 +2,7 @@
 
 import math
 import Color, BlendMode, rgba, fromHsl, clampByte, clamp01 from color
-import Image, imgNew from image
+import Image, imgNew, imgFromData from image
 
 ## Apply a general 3x3 spatial convolution kernel to RGB channels with clamped edge padding, preserving alpha.
 ## @param img Source Image.
@@ -13,32 +13,31 @@ import Image, imgNew from image
 func convolve3x3(img: Image, kernel: List<float>, divisor: float, bias: float) -> Image {
     w = img.width
     h = img.height
-    out = imgNew(w, h, Color(0, 0, 0, 255))
+    src = img.data
+    dst = listFill(w * h, 0)
     invD = 1.0 / divisor
+    k0 = kernel[0] * invD; k1 = kernel[1] * invD; k2 = kernel[2] * invD
+    k3 = kernel[3] * invD; k4 = kernel[4] * invD; k5 = kernel[5] * invD
+    k6 = kernel[6] * invD; k7 = kernel[7] * invD; k8 = kernel[8] * invD
     for y in range(h) {
+        ym = y - 1; if ym < 0 { ym = 0 }
+        yp = y + 1; if yp >= h { yp = h - 1 }
+        r0 = ym * w; r1 = y * w; r2 = yp * w
         for x in range(w) {
-            sr = 0.0; sg = 0.0; sb = 0.0
-            for ky in range(-1, 2) {
-                sy = clamp(y + ky, 0, h - 1)
-                for kx in range(-1, 2) {
-                    sx = clamp(x + kx, 0, w - 1)
-                    k = kernel[(ky + 1) * 3 + (kx + 1)]
-                    p = img.getPixel(sx, sy)
-                    sr += float(p.r) * k
-                    sg += float(p.g) * k
-                    sb += float(p.b) * k
-                }
-            }
-            orig = img.getPixel(x, y)
-            out.setPixel(x, y, Color(
-                clampByte(int(round(sr * invD + bias))),
-                clampByte(int(round(sg * invD + bias))),
-                clampByte(int(round(sb * invD + bias))),
-                orig.a
-            ))
+            xm = x - 1; if xm < 0 { xm = 0 }
+            xp = x + 1; if xp >= w { xp = w - 1 }
+            p0 = src[r0 + xm]; p1 = src[r0 + x]; p2 = src[r0 + xp]
+            p3 = src[r1 + xm]; p4 = src[r1 + x]; p5 = src[r1 + xp]
+            p6 = src[r2 + xm]; p7 = src[r2 + x]; p8 = src[r2 + xp]
+
+            sr = float(p0 & 255) * k0 + float(p1 & 255) * k1 + float(p2 & 255) * k2 + float(p3 & 255) * k3 + float(p4 & 255) * k4 + float(p5 & 255) * k5 + float(p6 & 255) * k6 + float(p7 & 255) * k7 + float(p8 & 255) * k8 + bias
+            sg = float((p0 >> 8) & 255) * k0 + float((p1 >> 8) & 255) * k1 + float((p2 >> 8) & 255) * k2 + float((p3 >> 8) & 255) * k3 + float((p4 >> 8) & 255) * k4 + float((p5 >> 8) & 255) * k5 + float((p6 >> 8) & 255) * k6 + float((p7 >> 8) & 255) * k7 + float((p8 >> 8) & 255) * k8 + bias
+            sb = float((p0 >> 16) & 255) * k0 + float((p1 >> 16) & 255) * k1 + float((p2 >> 16) & 255) * k2 + float((p3 >> 16) & 255) * k3 + float((p4 >> 16) & 255) * k4 + float((p5 >> 16) & 255) * k5 + float((p6 >> 16) & 255) * k6 + float((p7 >> 16) & 255) * k7 + float((p8 >> 16) & 255) * k8 + bias
+
+            dst[r1 + x] = clampByte(int(round(sr))) | (clampByte(int(round(sg))) << 8) | (clampByte(int(round(sb))) << 16) | (p4 & (255 << 24))
         }
     }
-    return out
+    return imgFromData(w, h, dst)
 }
 
 ## Build a normalized 1D Gaussian kernel with radius ceil(sigma * 2.5) and minimum sigma 0.3.
@@ -61,54 +60,220 @@ func gaussianKernel1D(sigma: float) -> List<float> {
     return k
 }
 
-## Apply a 2 pass separable Gaussian blur across all RGBA channels.
+## Apply a 2 pass separable Gaussian blur across all RGBA channels using 64 bit SWAR fixed-point accumulation and symmetric tap pairing.
 ## @param img Source Image.
 ## @param sigma Standard deviation in pixels.
 ## @return Blurred Image.
 ## @example soft = gaussianBlur(img, 2.0)
 func gaussianBlur(img: Image, sigma: float) -> Image {
-    k = gaussianKernel1D(sigma)
-    rad = len(k) / 2
+    kf = gaussianKernel1D(sigma)
+    sz = len(kf)
+    rad = sz / 2
     w = img.width
     h = img.height
+    src = img.data
+
+    # Convert normalized kernel to 16-bit fixed-point (sum = 65536)
+    ki = listFill(sz, 0)
+    sumI = 0
+    for i in range(sz) {
+        v = int(round(kf[i] * 65536.0))
+        ki[i] = v
+        sumI += v
+    }
+    ki[rad] += 65536 - sumI
+
+    half = 32768 | (32768 << 32)
+    tmp = listFill(w * h, 0)
+    out = listFill(w * h, 0)
+
     # Horizontal pass
-    tmp = imgNew(w, h, Color(0, 0, 0, 255))
-    for y in range(h) {
-        for x in range(w) {
-            sr = 0.0; sg = 0.0; sb = 0.0; sa = 0.0
-            for i in range(-rad, rad + 1) {
-                sx = clamp(x + i, 0, w - 1)
-                wt = k[i + rad]
-                p = img.getPixel(sx, y)
-                sr += float(p.r) * wt
-                sg += float(p.g) * wt
-                sb += float(p.b) * wt
-                sa += float(p.a) * wt
+    w0 = ki[rad]
+    if rad == 5 && w > 10 {
+        w1 = ki[rad + 1]; w2 = ki[rad + 2]; w3 = ki[rad + 3]; w4 = ki[rad + 4]; w5 = ki[rad + 5]
+        for y in range(h) {
+            row = y * w
+            # Left border
+            for x in range(5) {
+                srb = half; sga = half
+                for d in range(-5, 6) {
+                    sx = x + d; if sx < 0 { sx = 0 }
+                    p = src[row + sx]; wt = ki[d + 5]
+                    srb += ((p & 255) | (((p >> 16) & 255) << 32)) * wt
+                    sga += (((p >> 8) & 255) | (((p >> 24) & 255) << 32)) * wt
+                }
+                tmp[row + x] = ((srb >> 16) & 255) | (((sga >> 16) & 255) << 8) | (((srb >> 48) & 255) << 16) | (((sga >> 48) & 255) << 24)
             }
-            tmp.setPixel(x, y, Color(int(round(sr)), int(round(sg)), int(round(sb)), int(round(sa))))
+            # Interior: zero clamp, unrolled symmetric 11-tap SWAR
+            for x in range(5, w - 5) {
+                idx = row + x
+                p = src[idx]
+                srb = half + (((p & 255) | (((p >> 16) & 255) << 32)) * w0)
+                sga = half + ((((p >> 8) & 255) | (((p >> 24) & 255) << 32)) * w0)
+
+                pa = src[idx - 1]; pb = src[idx + 1]
+                srb += (((pa & 255) + (pb & 255)) | ((((pa >> 16) & 255) + ((pb >> 16) & 255)) << 32)) * w1
+                sga += ((((pa >> 8) & 255) + ((pb >> 8) & 255)) | ((((pa >> 24) & 255) + ((pb >> 24) & 255)) << 32)) * w1
+
+                pa = src[idx - 2]; pb = src[idx + 2]
+                srb += (((pa & 255) + (pb & 255)) | ((((pa >> 16) & 255) + ((pb >> 16) & 255)) << 32)) * w2
+                sga += ((((pa >> 8) & 255) + ((pb >> 8) & 255)) | ((((pa >> 24) & 255) + ((pb >> 24) & 255)) << 32)) * w2
+
+                pa = src[idx - 3]; pb = src[idx + 3]
+                srb += (((pa & 255) + (pb & 255)) | ((((pa >> 16) & 255) + ((pb >> 16) & 255)) << 32)) * w3
+                sga += ((((pa >> 8) & 255) + ((pb >> 8) & 255)) | ((((pa >> 24) & 255) + ((pb >> 24) & 255)) << 32)) * w3
+
+                pa = src[idx - 4]; pb = src[idx + 4]
+                srb += (((pa & 255) + (pb & 255)) | ((((pa >> 16) & 255) + ((pb >> 16) & 255)) << 32)) * w4
+                sga += ((((pa >> 8) & 255) + ((pb >> 8) & 255)) | ((((pa >> 24) & 255) + ((pb >> 24) & 255)) << 32)) * w4
+
+                pa = src[idx - 5]; pb = src[idx + 5]
+                srb += (((pa & 255) + (pb & 255)) | ((((pa >> 16) & 255) + ((pb >> 16) & 255)) << 32)) * w5
+                sga += ((((pa >> 8) & 255) + ((pb >> 8) & 255)) | ((((pa >> 24) & 255) + ((pb >> 24) & 255)) << 32)) * w5
+
+                tmp[idx] = ((srb >> 16) & 255) | (((sga >> 16) & 255) << 8) | (((srb >> 48) & 255) << 16) | (((sga >> 48) & 255) << 24)
+            }
+            # Right border
+            for x in range(w - 5, w) {
+                srb = half; sga = half
+                for d in range(-5, 6) {
+                    sx = x + d; if sx >= w { sx = w - 1 }
+                    p = src[row + sx]; wt = ki[d + 5]
+                    srb += ((p & 255) | (((p >> 16) & 255) << 32)) * wt
+                    sga += (((p >> 8) & 255) | (((p >> 24) & 255) << 32)) * wt
+                }
+                tmp[row + x] = ((srb >> 16) & 255) | (((sga >> 16) & 255) << 8) | (((srb >> 48) & 255) << 16) | (((sga >> 48) & 255) << 24)
+            }
+        }
+    } else {
+        for y in range(h) {
+            row = y * w
+            for x in range(w) {
+                srb = half; sga = half
+                if x >= rad && x < w - rad {
+                    idx = row + x
+                    p = src[idx]
+                    srb += ((p & 255) | (((p >> 16) & 255) << 32)) * w0
+                    sga += (((p >> 8) & 255) | (((p >> 24) & 255) << 32)) * w0
+                    for d in range(1, rad + 1) {
+                        wt = ki[rad + d]
+                        pa = src[idx - d]; pb = src[idx + d]
+                        srb += (((pa & 255) + (pb & 255)) | ((((pa >> 16) & 255) + ((pb >> 16) & 255)) << 32)) * wt
+                        sga += ((((pa >> 8) & 255) + ((pb >> 8) & 255)) | ((((pa >> 24) & 255) + ((pb >> 24) & 255)) << 32)) * wt
+                    }
+                } else {
+                    for d in range(-rad, rad + 1) {
+                        sx = clamp(x + d, 0, w - 1)
+                        p = src[row + sx]; wt = ki[d + rad]
+                        srb += ((p & 255) | (((p >> 16) & 255) << 32)) * wt
+                        sga += (((p >> 8) & 255) | (((p >> 24) & 255) << 32)) * wt
+                    }
+                }
+                tmp[row + x] = ((srb >> 16) & 255) | (((sga >> 16) & 255) << 8) | (((srb >> 48) & 255) << 16) | (((sga >> 48) & 255) << 24)
+            }
         }
     }
+
     # Vertical pass
-    out = imgNew(w, h, Color(0, 0, 0, 255))
-    for y in range(h) {
-        for x in range(w) {
-            sr = 0.0; sg = 0.0; sb = 0.0; sa = 0.0
-            for i in range(-rad, rad + 1) {
-                sy = clamp(y + i, 0, h - 1)
-                wt = k[i + rad]
-                p = tmp.getPixel(x, sy)
-                sr += float(p.r) * wt
-                sg += float(p.g) * wt
-                sb += float(p.b) * wt
-                sa += float(p.a) * wt
+    if rad == 5 && h > 10 {
+        w1 = ki[rad + 1]; w2 = ki[rad + 2]; w3 = ki[rad + 3]; w4 = ki[rad + 4]; w5 = ki[rad + 5]
+        w2s = w * 2; w3s = w * 3; w4s = w * 4; w5s = w * 5
+        # Top border
+        for y in range(5) {
+            row = y * w
+            for x in range(w) {
+                srb = half; sga = half
+                for d in range(-5, 6) {
+                    sy = y + d; if sy < 0 { sy = 0 }
+                    p = tmp[sy * w + x]; wt = ki[d + 5]
+                    srb += ((p & 255) | (((p >> 16) & 255) << 32)) * wt
+                    sga += (((p >> 8) & 255) | (((p >> 24) & 255) << 32)) * wt
+                }
+                out[row + x] = ((srb >> 16) & 255) | (((sga >> 16) & 255) << 8) | (((srb >> 48) & 255) << 16) | (((sga >> 48) & 255) << 24)
             }
-            out.setPixel(x, y, Color(int(round(sr)), int(round(sg)), int(round(sb)), int(round(sa))))
+        }
+        # Interior: zero clamp, unrolled symmetric 11-tap SWAR
+        for y in range(5, h - 5) {
+            row = y * w
+            for x in range(w) {
+                idx = row + x
+                p = tmp[idx]
+                srb = half + (((p & 255) | (((p >> 16) & 255) << 32)) * w0)
+                sga = half + ((((p >> 8) & 255) | (((p >> 24) & 255) << 32)) * w0)
+
+                pa = tmp[idx - w]; pb = tmp[idx + w]
+                srb += (((pa & 255) + (pb & 255)) | ((((pa >> 16) & 255) + ((pb >> 16) & 255)) << 32)) * w1
+                sga += ((((pa >> 8) & 255) + ((pb >> 8) & 255)) | ((((pa >> 24) & 255) + ((pb >> 24) & 255)) << 32)) * w1
+
+                pa = tmp[idx - w2s]; pb = tmp[idx + w2s]
+                srb += (((pa & 255) + (pb & 255)) | ((((pa >> 16) & 255) + ((pb >> 16) & 255)) << 32)) * w2
+                sga += ((((pa >> 8) & 255) + ((pb >> 8) & 255)) | ((((pa >> 24) & 255) + ((pb >> 24) & 255)) << 32)) * w2
+
+                pa = tmp[idx - w3s]; pb = tmp[idx + w3s]
+                srb += (((pa & 255) + (pb & 255)) | ((((pa >> 16) & 255) + ((pb >> 16) & 255)) << 32)) * w3
+                sga += ((((pa >> 8) & 255) + ((pb >> 8) & 255)) | ((((pa >> 24) & 255) + ((pb >> 24) & 255)) << 32)) * w3
+
+                pa = tmp[idx - w4s]; pb = tmp[idx + w4s]
+                srb += (((pa & 255) + (pb & 255)) | ((((pa >> 16) & 255) + ((pb >> 16) & 255)) << 32)) * w4
+                sga += ((((pa >> 8) & 255) + ((pb >> 8) & 255)) | ((((pa >> 24) & 255) + ((pb >> 24) & 255)) << 32)) * w4
+
+                pa = tmp[idx - w5s]; pb = tmp[idx + w5s]
+                srb += (((pa & 255) + (pb & 255)) | ((((pa >> 16) & 255) + ((pb >> 16) & 255)) << 32)) * w5
+                sga += ((((pa >> 8) & 255) + ((pb >> 8) & 255)) | ((((pa >> 24) & 255) + ((pb >> 24) & 255)) << 32)) * w5
+
+                out[idx] = ((srb >> 16) & 255) | (((sga >> 16) & 255) << 8) | (((srb >> 48) & 255) << 16) | (((sga >> 48) & 255) << 24)
+            }
+        }
+        # Bottom border
+        for y in range(h - 5, h) {
+            row = y * w
+            for x in range(w) {
+                srb = half; sga = half
+                for d in range(-5, 6) {
+                    sy = y + d; if sy >= h { sy = h - 1 }
+                    p = tmp[sy * w + x]; wt = ki[d + 5]
+                    srb += ((p & 255) | (((p >> 16) & 255) << 32)) * wt
+                    sga += (((p >> 8) & 255) | (((p >> 24) & 255) << 32)) * wt
+                }
+                out[row + x] = ((srb >> 16) & 255) | (((sga >> 16) & 255) << 8) | (((srb >> 48) & 255) << 16) | (((sga >> 48) & 255) << 24)
+            }
+        }
+    } else {
+        for y in range(h) {
+            row = y * w
+            if y >= rad && y < h - rad {
+                for x in range(w) {
+                    idx = row + x
+                    p = tmp[idx]
+                    srb = half + (((p & 255) | (((p >> 16) & 255) << 32)) * w0)
+                    sga = half + ((((p >> 8) & 255) | (((p >> 24) & 255) << 32)) * w0)
+                    for d in range(1, rad + 1) {
+                        wt = ki[rad + d]
+                        off = d * w
+                        pa = tmp[idx - off]; pb = tmp[idx + off]
+                        srb += (((pa & 255) + (pb & 255)) | ((((pa >> 16) & 255) + ((pb >> 16) & 255)) << 32)) * wt
+                        sga += ((((pa >> 8) & 255) + ((pb >> 8) & 255)) | ((((pa >> 24) & 255) + ((pb >> 24) & 255)) << 32)) * wt
+                    }
+                    out[idx] = ((srb >> 16) & 255) | (((sga >> 16) & 255) << 8) | (((srb >> 48) & 255) << 16) | (((sga >> 48) & 255) << 24)
+                }
+            } else {
+                for x in range(w) {
+                    srb = half; sga = half
+                    for d in range(-rad, rad + 1) {
+                        sy = clamp(y + d, 0, h - 1)
+                        p = tmp[sy * w + x]; wt = ki[d + rad]
+                        srb += ((p & 255) | (((p >> 16) & 255) << 32)) * wt
+                        sga += (((p >> 8) & 255) | (((p >> 24) & 255) << 32)) * wt
+                    }
+                    out[row + x] = ((srb >> 16) & 255) | (((sga >> 16) & 255) << 8) | (((srb >> 48) & 255) << 16) | (((sga >> 48) & 255) << 24)
+                }
+            }
         }
     }
-    return out
+    return imgFromData(w, h, out)
 }
 
-## Apply a 2 pass separable uniform box blur with half-window size radius.
+## Apply a 2 pass separable uniform box blur with half-window size radius using O(1) sliding sums.
 ## @param img Source Image.
 ## @param radius Kernel radius in pixels (minimum 1).
 ## @return Box-blurred Image.
@@ -116,30 +281,51 @@ func boxBlur(img: Image, radius: int) -> Image {
     rad = max(1, radius)
     w = img.width
     h = img.height
-    invN = 1.0 / float(rad * 2 + 1)
-    tmp = imgNew(w, h, Color(0, 0, 0, 255))
+    src = img.data
+    win = rad * 2 + 1
+    invScale = (65536 + (win / 2)) / win
+    tmp = listFill(w * h, 0)
+    out = listFill(w * h, 0)
+
+    # Horizontal sliding sum
     for y in range(h) {
-        for x in range(w) {
-            sr = 0.0; sg = 0.0; sb = 0.0; sa = 0.0
-            for i in range(-rad, rad + 1) {
-                p = img.getPixel(clamp(x + i, 0, w - 1), y)
-                sr += float(p.r); sg += float(p.g); sb += float(p.b); sa += float(p.a)
-            }
-            tmp.setPixel(x, y, Color(int(round(sr * invN)), int(round(sg * invN)), int(round(sb * invN)), int(round(sa * invN))))
+        row = y * w
+        sr = 0; sg = 0; sb = 0; sa = 0
+        for i in range(-rad, rad + 1) {
+            p = src[row + clamp(i, 0, w - 1)]
+            sr += p & 255; sg += (p >> 8) & 255; sb += (p >> 16) & 255; sa += (p >> 24) & 255
+        }
+        tmp[row] = (((sr * invScale + 32768) >> 16) & 255) | ((((sg * invScale + 32768) >> 16) & 255) << 8) | ((((sb * invScale + 32768) >> 16) & 255) << 16) | ((((sa * invScale + 32768) >> 16) & 255) << 24)
+        for x in range(1, w) {
+            pOut = src[row + clamp(x - rad - 1, 0, w - 1)]
+            pIn = src[row + clamp(x + rad, 0, w - 1)]
+            sr += (pIn & 255) - (pOut & 255)
+            sg += ((pIn >> 8) & 255) - ((pOut >> 8) & 255)
+            sb += ((pIn >> 16) & 255) - ((pOut >> 16) & 255)
+            sa += ((pIn >> 24) & 255) - ((pOut >> 24) & 255)
+            tmp[row + x] = (((sr * invScale + 32768) >> 16) & 255) | ((((sg * invScale + 32768) >> 16) & 255) << 8) | ((((sb * invScale + 32768) >> 16) & 255) << 16) | ((((sa * invScale + 32768) >> 16) & 255) << 24)
         }
     }
-    out = imgNew(w, h, Color(0, 0, 0, 255))
-    for y in range(h) {
-        for x in range(w) {
-            sr = 0.0; sg = 0.0; sb = 0.0; sa = 0.0
-            for i in range(-rad, rad + 1) {
-                p = tmp.getPixel(x, clamp(y + i, 0, h - 1))
-                sr += float(p.r); sg += float(p.g); sb += float(p.b); sa += float(p.a)
-            }
-            out.setPixel(x, y, Color(int(round(sr * invN)), int(round(sg * invN)), int(round(sb * invN)), int(round(sa * invN))))
+
+    # Vertical sliding sum
+    for x in range(w) {
+        sr = 0; sg = 0; sb = 0; sa = 0
+        for i in range(-rad, rad + 1) {
+            p = tmp[clamp(i, 0, h - 1) * w + x]
+            sr += p & 255; sg += (p >> 8) & 255; sb += (p >> 16) & 255; sa += (p >> 24) & 255
+        }
+        out[x] = (((sr * invScale + 32768) >> 16) & 255) | ((((sg * invScale + 32768) >> 16) & 255) << 8) | ((((sb * invScale + 32768) >> 16) & 255) << 16) | ((((sa * invScale + 32768) >> 16) & 255) << 24)
+        for y in range(1, h) {
+            pOut = tmp[clamp(y - rad - 1, 0, h - 1) * w + x]
+            pIn = tmp[clamp(y + rad, 0, h - 1) * w + x]
+            sr += (pIn & 255) - (pOut & 255)
+            sg += ((pIn >> 8) & 255) - ((pOut >> 8) & 255)
+            sb += ((pIn >> 16) & 255) - ((pOut >> 16) & 255)
+            sa += ((pIn >> 24) & 255) - ((pOut >> 24) & 255)
+            out[y * w + x] = (((sr * invScale + 32768) >> 16) & 255) | ((((sg * invScale + 32768) >> 16) & 255) << 8) | ((((sb * invScale + 32768) >> 16) & 255) << 16) | ((((sa * invScale + 32768) >> 16) & 255) << 24)
         }
     }
-    return out
+    return imgFromData(w, h, out)
 }
 
 ## Sharpen an image using a 3x3 cross Laplacian boost kernel scaled by amount.
@@ -158,20 +344,19 @@ func sharpen(img: Image, amount: float) -> Image {
 ## @return Unsharp-masked Image.
 func unsharpMask(img: Image, sigma: float, amount: float) -> Image {
     blurred = gaussianBlur(img, sigma)
-    w = img.width
-    h = img.height
-    out = imgNew(w, h, Color(0, 0, 0, 255))
-    for y in range(h) {
-        for x in range(w) {
-            o = img.getPixel(x, y)
-            b = blurred.getPixel(x, y)
-            nr = int(round(float(o.r) + amount * float(o.r - b.r)))
-            ng = int(round(float(o.g) + amount * float(o.g - b.g)))
-            nb = int(round(float(o.b) + amount * float(o.b - b.b)))
-            out.setPixel(x, y, Color(nr, ng, nb, o.a))
-        }
+    n = img.width * img.height
+    orig = img.data
+    bl = blurred.data
+    dst = listFill(n, 0)
+    amtFixed = int(round(amount * 256.0))
+    for i in range(n) {
+        po = orig[i]; pb = bl[i]
+        r = (po & 255) + (((((po & 255) - (pb & 255)) * amtFixed) + 128) >> 8)
+        g = ((po >> 8) & 255) + ((((((po >> 8) & 255) - ((pb >> 8) & 255)) * amtFixed) + 128) >> 8)
+        b = ((po >> 16) & 255) + ((((((po >> 16) & 255) - ((pb >> 16) & 255)) * amtFixed) + 128) >> 8)
+        dst[i] = clampByte(r) | (clampByte(g) << 8) | (clampByte(b) << 16) | (po & (255 << 24))
     }
-    return out
+    return imgFromData(img.width, img.height, dst)
 }
 
 ## Apply a directional 3x3 emboss relief filter biased around mid-gray (128).
@@ -181,31 +366,88 @@ func emboss(img: Image) -> Image {
     return convolve3x3(img, [-2.0, -1.0, 0.0, -1.0, 1.0, 1.0, 0.0, 1.0, 2.0], 1.0, 128.0)
 }
 
-## Detect edges by computing the 3x3 Sobel gradient magnitude on pixel luminance.
+## Detect edges by computing the 3x3 Sobel gradient magnitude on Rec. 709 pixel luminance.
 ## @param img Source Image.
 ## @return Opaque grayscale edge magnitude Image.
 ## @example edges = sobelEdges(img)
 func sobelEdges(img: Image) -> Image {
     w = img.width
     h = img.height
-    out = imgNew(w, h, Color(0, 0, 0, 255))
-    for y in range(h) {
-        for x in range(w) {
-            p00 = img.getPixel(clamp(x - 1, 0, w - 1), clamp(y - 1, 0, h - 1)).luminance()
-            p10 = img.getPixel(x, clamp(y - 1, 0, h - 1)).luminance()
-            p20 = img.getPixel(clamp(x + 1, 0, w - 1), clamp(y - 1, 0, h - 1)).luminance()
-            p01 = img.getPixel(clamp(x - 1, 0, w - 1), y).luminance()
-            p21 = img.getPixel(clamp(x + 1, 0, w - 1), y).luminance()
-            p02 = img.getPixel(clamp(x - 1, 0, w - 1), clamp(y + 1, 0, h - 1)).luminance()
-            p12 = img.getPixel(x, clamp(y + 1, 0, h - 1)).luminance()
-            p22 = img.getPixel(clamp(x + 1, 0, w - 1), clamp(y + 1, 0, h - 1)).luminance()
-            gx = -p00 + p20 - 2.0 * p01 + 2.0 * p21 - p02 + p22
-            gy = -p00 - 2.0 * p10 - p20 + p02 + 2.0 * p12 + p22
-            mag = clampByte(int(round(sqrt(gx * gx + gy * gy))))
-            out.setPixel(x, y, Color(mag, mag, mag, 255))
+    n = w * h
+    src = img.data
+    luma = listFill(n, 0)
+    # Single-pass fixed-point Rec. 709 luminance extraction
+    for i in range(n) {
+        p = src[i]
+        luma[i] = (55732 * (p & 255) + 187485 * ((p >> 8) & 255) + 18927 * ((p >> 16) & 255) + 131072) >> 18
+    }
+
+    dst = listFill(n, 255 << 24)
+    alphaOpaque = 255 << 24
+    # Interior: zero bounds checks, sliding 3x3 column reuse (3 loads/pixel instead of 8)
+    if w > 2 && h > 2 {
+        for y in range(1, h - 1) {
+            r0 = (y - 1) * w
+            r1 = y * w
+            r2 = (y + 1) * w
+            p00 = luma[r0]; p10 = luma[r0 + 1]
+            p01 = luma[r1]; p11 = luma[r1 + 1]
+            p02 = luma[r2]; p12 = luma[r2 + 1]
+            for x in range(1, w - 1) {
+                p20 = luma[r0 + x + 1]
+                p21 = luma[r1 + x + 1]
+                p22 = luma[r2 + x + 1]
+                gx = (p20 - p00) + ((p21 - p01) << 1) + (p22 - p02)
+                gy = (p02 - p00) + ((p12 - p10) << 1) + (p22 - p20)
+                sq = gx * gx + gy * gy
+                if sq >= 65025 {
+                    dst[r1 + x] = 16777215 | alphaOpaque
+                } else {
+                    mag = int(sqrt(float(sq)) + 0.5)
+                    if mag > 255 { mag = 255 }
+                    dst[r1 + x] = mag | (mag << 8) | (mag << 16) | alphaOpaque
+                }
+                p00 = p10; p10 = p20
+                p01 = p11; p11 = p21
+                p02 = p12; p12 = p22
+            }
         }
     }
-    return out
+    # Border pixels (top, bottom, left, right)
+    for y in range(h) {
+        ym = y - 1; if ym < 0 { ym = 0 }
+        yp = y + 1; if yp >= h { yp = h - 1 }
+        r0 = ym * w; r1 = y * w; r2 = yp * w
+        if y == 0 || y == h - 1 {
+            for x in range(w) {
+                xm = x - 1; if xm < 0 { xm = 0 }
+                xp = x + 1; if xp >= w { xp = w - 1 }
+                p00 = luma[r0 + xm]; p10 = luma[r0 + x]; p20 = luma[r0 + xp]
+                p01 = luma[r1 + xm];                     p21 = luma[r1 + xp]
+                p02 = luma[r2 + xm]; p12 = luma[r2 + x]; p22 = luma[r2 + xp]
+                gx = (p20 - p00) + ((p21 - p01) << 1) + (p22 - p02)
+                gy = (p02 - p00) + ((p12 - p10) << 1) + (p22 - p20)
+                mag = clampByte(int(round(sqrt(float(gx * gx + gy * gy)))))
+                dst[r1 + x] = mag | (mag << 8) | (mag << 16) | alphaOpaque
+            }
+        } else if w > 0 {
+            # x = 0
+            xp = 1; if xp >= w { xp = w - 1 }
+            gx0 = (luma[r0 + xp] - luma[r0]) + ((luma[r1 + xp] - luma[r1]) << 1) + (luma[r2 + xp] - luma[r2])
+            gy0 = (luma[r2] - luma[r0]) + ((luma[r2] - luma[r0]) << 1) + (luma[r2 + xp] - luma[r0 + xp])
+            m0 = clampByte(int(round(sqrt(float(gx0 * gx0 + gy0 * gy0)))))
+            dst[r1] = m0 | (m0 << 8) | (m0 << 16) | alphaOpaque
+            # x = w - 1
+            if w > 1 {
+                x = w - 1; xm = x - 1
+                gx1 = (luma[r0 + x] - luma[r0 + xm]) + ((luma[r1 + x] - luma[r1 + xm]) << 1) + (luma[r2 + x] - luma[r2 + xm])
+                gy1 = (luma[r2 + xm] - luma[r0 + xm]) + ((luma[r2 + x] - luma[r0 + x]) << 1) + (luma[r2 + x] - luma[r0 + x])
+                m1 = clampByte(int(round(sqrt(float(gx1 * gx1 + gy1 * gy1)))))
+                dst[r1 + x] = m1 | (m1 << 8) | (m1 << 16) | alphaOpaque
+            }
+        }
+    }
+    return imgFromData(w, h, dst)
 }
 
 ## Detect edges using a 4 neighbor 3x3 Laplacian operator on the grayscale image.
@@ -225,21 +467,24 @@ func cannyEdges(img: Image, lowThresh: float, highThresh: float) -> Image {
     smooth = gaussianBlur(img, 1.0)
     w = smooth.width
     h = smooth.height
-    mag = listFill(w * h, 0.0)
-    dir = listFill(w * h, 0)
-    for y in range(h) {
-        for x in range(w) {
-            p00 = smooth.getPixel(clamp(x - 1, 0, w - 1), clamp(y - 1, 0, h - 1)).luminance()
-            p10 = smooth.getPixel(x, clamp(y - 1, 0, h - 1)).luminance()
-            p20 = smooth.getPixel(clamp(x + 1, 0, w - 1), clamp(y - 1, 0, h - 1)).luminance()
-            p01 = smooth.getPixel(clamp(x - 1, 0, w - 1), y).luminance()
-            p21 = smooth.getPixel(clamp(x + 1, 0, w - 1), y).luminance()
-            p02 = smooth.getPixel(clamp(x - 1, 0, w - 1), clamp(y + 1, 0, h - 1)).luminance()
-            p12 = smooth.getPixel(x, clamp(y + 1, 0, h - 1)).luminance()
-            p22 = smooth.getPixel(clamp(x + 1, 0, w - 1), clamp(y + 1, 0, h - 1)).luminance()
+    n = w * h
+    src = smooth.data
+    luma = listFill(n, 0.0)
+    for i in range(n) {
+        p = src[i]
+        luma[i] = 0.2126 * float(p & 255) + 0.7152 * float((p >> 8) & 255) + 0.0722 * float((p >> 16) & 255)
+    }
+    mag = listFill(n, 0.0)
+    dir = listFill(n, 0)
+    for y in range(1, h - 1) {
+        r0 = (y - 1) * w; r1 = y * w; r2 = (y + 1) * w
+        for x in range(1, w - 1) {
+            p00 = luma[r0 + x - 1]; p10 = luma[r0 + x]; p20 = luma[r0 + x + 1]
+            p01 = luma[r1 + x - 1];                     p21 = luma[r1 + x + 1]
+            p02 = luma[r2 + x - 1]; p12 = luma[r2 + x]; p22 = luma[r2 + x + 1]
             gx = -p00 + p20 - 2.0 * p01 + 2.0 * p21 - p02 + p22
             gy = -p00 - 2.0 * p10 - p20 + p02 + 2.0 * p12 + p22
-            idx = y * w + x
+            idx = r1 + x
             mag[idx] = sqrt(gx * gx + gy * gy)
             ang = math.atan2(gy, gx) * 180.0 / 3.14159265358979323846
             if ang < 0.0 { ang += 180.0 }
@@ -249,11 +494,11 @@ func cannyEdges(img: Image, lowThresh: float, highThresh: float) -> Image {
             else { dir[idx] = 135 }
         }
     }
-    # Non-maximum suppression and double thresholding (0=none, 1=weak, 2=strong)
-    state = listFill(w * h, 0)
+    state = listFill(n, 0)
     for y in range(1, h - 1) {
+        row = y * w
         for x in range(1, w - 1) {
-            idx = y * w + x
+            idx = row + x
             m = mag[idx]
             if m < lowThresh { continue }
             d = dir[idx]
@@ -261,36 +506,34 @@ func cannyEdges(img: Image, lowThresh: float, highThresh: float) -> Image {
             if d == 0 {
                 n1 = mag[idx - 1]; n2 = mag[idx + 1]
             } else if d == 45 {
-                n1 = mag[(y - 1) * w + (x + 1)]; n2 = mag[(y + 1) * w + (x - 1)]
+                n1 = mag[idx - w + 1]; n2 = mag[idx + w - 1]
             } else if d == 90 {
-                n1 = mag[(y - 1) * w + x]; n2 = mag[(y + 1) * w + x]
+                n1 = mag[idx - w]; n2 = mag[idx + w]
             } else {
-                n1 = mag[(y - 1) * w + (x - 1)]; n2 = mag[(y + 1) * w + (x + 1)]
+                n1 = mag[idx - w - 1]; n2 = mag[idx + w + 1]
             }
             if m >= n1 && m >= n2 {
                 if m >= highThresh { state[idx] = 2 } else { state[idx] = 1 }
             }
         }
     }
-    # Hysteresis: promote weak edges adjacent to strong edges
-    out = imgNew(w, h, Color(0, 0, 0, 255))
+    dst = listFill(n, 255 << 24)
+    white = 16777215 | (255 << 24)
     for y in range(1, h - 1) {
+        row = y * w
         for x in range(1, w - 1) {
-            idx = y * w + x
-            if state[idx] == 2 {
-                out.setPixel(x, y, Color(255, 255, 255, 255))
-            } else if state[idx] == 1 {
-                connected = false
-                for dy in range(-1, 2) {
-                    for dx in range(-1, 2) {
-                        if state[(y + dy) * w + (x + dx)] == 2 { connected = true }
-                    }
+            idx = row + x
+            st = state[idx]
+            if st == 2 {
+                dst[idx] = white
+            } else if st == 1 {
+                if state[idx - w - 1] == 2 || state[idx - w] == 2 || state[idx - w + 1] == 2 || state[idx - 1] == 2 || state[idx + 1] == 2 || state[idx + w - 1] == 2 || state[idx + w] == 2 || state[idx + w + 1] == 2 {
+                    dst[idx] = white
                 }
-                if connected { out.setPixel(x, y, Color(255, 255, 255, 255)) }
             }
         }
     }
-    return out
+    return imgFromData(w, h, dst)
 }
 
 ## Remove impulse and salt-and-pepper noise using a per-channel square neighborhood median filter.
@@ -301,24 +544,25 @@ func cannyEdges(img: Image, lowThresh: float, highThresh: float) -> Image {
 func medianBlur(img: Image, radius: int) -> Image {
     rad = max(1, radius)
     w = img.width; h = img.height
+    src = img.data
     winSz = (rad * 2 + 1) * (rad * 2 + 1)
     mid = winSz / 2
-    out = imgNew(w, h, Color(0, 0, 0, 255))
+    dst = listFill(w * h, 0)
     vr = listFill(winSz, 0)
     vg = listFill(winSz, 0)
     vb = listFill(winSz, 0)
     for y in range(h) {
+        row = y * w
         for x in range(w) {
             k = 0
             for dy in range(-rad, rad + 1) {
-                sy = clamp(y + dy, 0, h - 1)
+                sy = clamp(y + dy, 0, h - 1) * w
                 for dx in range(-rad, rad + 1) {
-                    p = img.getPixel(clamp(x + dx, 0, w - 1), sy)
-                    vr[k] = p.r; vg[k] = p.g; vb[k] = p.b
+                    p = src[sy + clamp(x + dx, 0, w - 1)]
+                    vr[k] = p & 255; vg[k] = (p >> 8) & 255; vb[k] = (p >> 16) & 255
                     k += 1
                 }
             }
-            # Insertion sort each channel array
             for i in range(1, winSz) {
                 kr = vr[i]; j = i - 1
                 while j >= 0 && vr[j] > kr { vr[j + 1] = vr[j]; j -= 1 }
@@ -330,10 +574,10 @@ func medianBlur(img: Image, radius: int) -> Image {
                 while j >= 0 && vb[j] > kb { vb[j + 1] = vb[j]; j -= 1 }
                 vb[j + 1] = kb
             }
-            out.setPixel(x, y, Color(vr[mid], vg[mid], vb[mid], img.getPixel(x, y).a))
+            dst[row + x] = vr[mid] | (vg[mid] << 8) | (vb[mid] << 16) | (src[row + x] & (255 << 24))
         }
     }
-    return out
+    return imgFromData(w, h, dst)
 }
 
 ## Smooth flat regions while preserving sharp edges using a joint spatial and color range bilateral filter.
@@ -343,36 +587,44 @@ func medianBlur(img: Image, radius: int) -> Image {
 ## @param sigmaColor Color-distance Gaussian standard deviation in channel units [0..255].
 ## @return Edge-preserving smoothed Image.
 func bilateralFilter(img: Image, radius: int, sigmaSpace: float, sigmaColor: float) -> Image {
-    w = img.width
-    h = img.height
-    out = imgNew(w, h, Color(0, 0, 0, 255))
+    w = img.width; h = img.height
+    src = img.data
+    dst = listFill(w * h, 0)
     inv2ss = 1.0 / (2.0 * sigmaSpace * sigmaSpace)
     inv2sc = 1.0 / (2.0 * sigmaColor * sigmaColor)
+    # Precompute spatial weight grid
+    diam = radius * 2 + 1
+    wsGrid = listFill(diam * diam, 0.0)
+    for dy in range(-radius, radius + 1) {
+        for dx in range(-radius, radius + 1) {
+            wsGrid[(dy + radius) * diam + (dx + radius)] = math.exp(-float(dx * dx + dy * dy) * inv2ss)
+        }
+    }
     for y in range(h) {
+        row = y * w
         for x in range(w) {
-            c0 = img.getPixel(x, y)
+            p0 = src[row + x]
+            r0 = p0 & 255; g0 = (p0 >> 8) & 255; b0 = (p0 >> 16) & 255
             sr = 0.0; sg = 0.0; sb = 0.0; wSum = 0.0
             for dy in range(-radius, radius + 1) {
-                sy = clamp(y + dy, 0, h - 1)
+                sy = clamp(y + dy, 0, h - 1) * w
+                wsRow = (dy + radius) * diam
                 for dx in range(-radius, radius + 1) {
-                    sx = clamp(x + dx, 0, w - 1)
-                    p = img.getPixel(sx, sy)
-                    dr = float(p.r - c0.r)
-                    dg = float(p.g - c0.g)
-                    db = float(p.b - c0.b)
-                    ws = math.exp(-float(dx * dx + dy * dy) * inv2ss)
-                    wc = math.exp(-(dr * dr + dg * dg + db * db) * inv2sc)
-                    wt = ws * wc
-                    sr += float(p.r) * wt
-                    sg += float(p.g) * wt
-                    sb += float(p.b) * wt
+                    p = src[sy + clamp(x + dx, 0, w - 1)]
+                    pr = p & 255; pg = (p >> 8) & 255; pb = (p >> 16) & 255
+                    dr = float(pr - r0); dg = float(pg - g0); db = float(pb - b0)
+                    wt = wsGrid[wsRow + dx + radius] * math.exp(-(dr * dr + dg * dg + db * db) * inv2sc)
+                    sr += float(pr) * wt
+                    sg += float(pg) * wt
+                    sb += float(pb) * wt
                     wSum += wt
                 }
             }
-            out.setPixel(x, y, Color(int(round(sr / wSum)), int(round(sg / wSum)), int(round(sb / wSum)), c0.a))
+            invW = 1.0 / wSum
+            dst[row + x] = clampByte(int(round(sr * invW))) | (clampByte(int(round(sg * invW))) << 8) | (clampByte(int(round(sb * invW))) << 16) | (p0 & (255 << 24))
         }
     }
-    return out
+    return imgFromData(w, h, dst)
 }
 
 ## Perform morphological erosion with a square kernel of half-width radius, shrinking bright structures.
@@ -383,23 +635,40 @@ func bilateralFilter(img: Image, radius: int, sigmaSpace: float, sigmaColor: flo
 func erode(img: Image, radius: int) -> Image {
     rad = max(1, radius)
     w = img.width; h = img.height
-    out = imgNew(w, h, Color(0, 0, 0, 255))
+    src = img.data
+    tmp = listFill(w * h, 0)
+    dst = listFill(w * h, 0)
+    # Separable 1D horizontal min
     for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            mr = 255; mg = 255; mb = 255
+            for dx in range(-rad, rad + 1) {
+                p = src[row + clamp(x + dx, 0, w - 1)]
+                r = p & 255; g = (p >> 8) & 255; b = (p >> 16) & 255
+                if r < mr { mr = r }
+                if g < mg { mg = g }
+                if b < mb { mb = b }
+            }
+            tmp[row + x] = mr | (mg << 8) | (mb << 16) | (src[row + x] & (255 << 24))
+        }
+    }
+    # Separable 1D vertical min
+    for y in range(h) {
+        row = y * w
         for x in range(w) {
             mr = 255; mg = 255; mb = 255
             for dy in range(-rad, rad + 1) {
-                sy = clamp(y + dy, 0, h - 1)
-                for dx in range(-rad, rad + 1) {
-                    p = img.getPixel(clamp(x + dx, 0, w - 1), sy)
-                    if p.r < mr { mr = p.r }
-                    if p.g < mg { mg = p.g }
-                    if p.b < mb { mb = p.b }
-                }
+                p = tmp[clamp(y + dy, 0, h - 1) * w + x]
+                r = p & 255; g = (p >> 8) & 255; b = (p >> 16) & 255
+                if r < mr { mr = r }
+                if g < mg { mg = g }
+                if b < mb { mb = b }
             }
-            out.setPixel(x, y, Color(mr, mg, mb, img.getPixel(x, y).a))
+            dst[row + x] = mr | (mg << 8) | (mb << 16) | (src[row + x] & (255 << 24))
         }
     }
-    return out
+    return imgFromData(w, h, dst)
 }
 
 ## Perform morphological dilation with a square kernel of half-width radius, expanding bright structures.
@@ -410,23 +679,40 @@ func erode(img: Image, radius: int) -> Image {
 func dilate(img: Image, radius: int) -> Image {
     rad = max(1, radius)
     w = img.width; h = img.height
-    out = imgNew(w, h, Color(0, 0, 0, 255))
+    src = img.data
+    tmp = listFill(w * h, 0)
+    dst = listFill(w * h, 0)
+    # Separable 1D horizontal max
     for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            mr = 0; mg = 0; mb = 0
+            for dx in range(-rad, rad + 1) {
+                p = src[row + clamp(x + dx, 0, w - 1)]
+                r = p & 255; g = (p >> 8) & 255; b = (p >> 16) & 255
+                if r > mr { mr = r }
+                if g > mg { mg = g }
+                if b > mb { mb = b }
+            }
+            tmp[row + x] = mr | (mg << 8) | (mb << 16) | (src[row + x] & (255 << 24))
+        }
+    }
+    # Separable 1D vertical max
+    for y in range(h) {
+        row = y * w
         for x in range(w) {
             mr = 0; mg = 0; mb = 0
             for dy in range(-rad, rad + 1) {
-                sy = clamp(y + dy, 0, h - 1)
-                for dx in range(-rad, rad + 1) {
-                    p = img.getPixel(clamp(x + dx, 0, w - 1), sy)
-                    if p.r > mr { mr = p.r }
-                    if p.g > mg { mg = p.g }
-                    if p.b > mb { mb = p.b }
-                }
+                p = tmp[clamp(y + dy, 0, h - 1) * w + x]
+                r = p & 255; g = (p >> 8) & 255; b = (p >> 16) & 255
+                if r > mr { mr = r }
+                if g > mg { mg = g }
+                if b > mb { mb = b }
             }
-            out.setPixel(x, y, Color(mr, mg, mb, img.getPixel(x, y).a))
+            dst[row + x] = mr | (mg << 8) | (mb << 16) | (src[row + x] & (255 << 24))
         }
     }
-    return out
+    return imgFromData(w, h, dst)
 }
 
 ## Perform 3x3 morphological erosion (per-channel neighborhood minimum), shrinking bright structures.
@@ -450,29 +736,36 @@ func dilate3x3(img: Image) -> Image {
 func ditherFloydSteinberg(img: Image, levels: int) -> Image {
     lv = max(2, levels)
     w = img.width; h = img.height
-    buf = listFill(w * h, 0.0)
-    for y in range(h) {
-        for x in range(w) { buf[y * w + x] = img.getPixel(x, y).luminance() }
+    n = w * h
+    src = img.data
+    buf = listFill(n, 0.0)
+    for i in range(n) {
+        p = src[i]
+        buf[i] = 0.2126 * float(p & 255) + 0.7152 * float((p >> 8) & 255) + 0.0722 * float((p >> 16) & 255)
     }
     step = 255.0 / float(lv - 1)
-    out = imgNew(w, h, Color(0, 0, 0, 255))
+    dst = listFill(n, 0)
+    alphaOpaque = 255 << 24
     for y in range(h) {
+        row = y * w
         for x in range(w) {
-            old = buf[y * w + x]
+            idx = row + x
+            old = buf[idx]
             q = round(old / step) * step
             q = clamp(q, 0.0, 255.0)
             err = old - q
             v = clampByte(int(round(q)))
-            out.setPixel(x, y, Color(v, v, v, 255))
-            if x + 1 < w { buf[y * w + x + 1] += err * (7.0 / 16.0) }
+            dst[idx] = v | (v << 8) | (v << 16) | alphaOpaque
+            if x + 1 < w { buf[idx + 1] += err * (7.0 / 16.0) }
             if y + 1 < h {
-                if x > 0 { buf[(y + 1) * w + x - 1] += err * (3.0 / 16.0) }
-                buf[(y + 1) * w + x] += err * (5.0 / 16.0)
-                if x + 1 < w { buf[(y + 1) * w + x + 1] += err * (1.0 / 16.0) }
+                nr = idx + w
+                if x > 0 { buf[nr - 1] += err * (3.0 / 16.0) }
+                buf[nr] += err * (5.0 / 16.0)
+                if x + 1 < w { buf[nr + 1] += err * (1.0 / 16.0) }
             }
         }
     }
-    return out
+    return imgFromData(w, h, dst)
 }
 
 ## Generate a procedural checkerboard pattern image alternating between c1 and c2.
@@ -483,16 +776,20 @@ func ditherFloydSteinberg(img: Image, levels: int) -> Image {
 ## @param c2 Alternate tile Color.
 ## @return Procedural checkerboard Image.
 func genCheckerboard(w: int, h: int, cell: int, c1: Color, c2: Color) -> Image {
-    out = imgNew(w, h, c1)
+    p1 = (c1.r & 255) | ((c1.g & 255) << 8) | ((c1.b & 255) << 16) | ((c1.a & 255) << 24)
+    p2 = (c2.r & 255) | ((c2.g & 255) << 8) | ((c2.b & 255) << 16) | ((c2.a & 255) << 24)
+    dst = listFill(w * h, p1)
     cs = max(1, cell)
     for y in range(h) {
+        row = y * w
+        ty = y / cs
         for x in range(w) {
-            if ((x / cs) + (y / cs)) % 2 == 1 {
-                out.setPixel(x, y, c2)
+            if ((x / cs) + ty) % 2 == 1 {
+                dst[row + x] = p2
             }
         }
     }
-    return out
+    return imgFromData(w, h, dst)
 }
 
 ## Render a colorized Mandelbrot fractal image with escape-time iteration count maxIter.
@@ -501,11 +798,16 @@ func genCheckerboard(w: int, h: int, cell: int, c1: Color, c2: Color) -> Image {
 ## @param maxIter Maximum iterations per complex coordinate.
 ## @return Procedural Mandelbrot fractal Image.
 func genMandelbrot(w: int, h: int, maxIter: int) -> Image {
-    out = imgNew(w, h, Color(8, 10, 18, 255))
+    bg = 8 | (10 << 8) | (18 << 16) | (255 << 24)
+    dst = listFill(w * h, bg)
+    invW = 3.2 / float(w)
+    invH = 2.4 / float(h)
+    invMax = 1.0 / float(maxIter)
     for y in range(h) {
-        ci = (float(y) / float(h) - 0.5) * 2.4
+        ci = float(y) * invH - 1.2
+        row = y * w
         for x in range(w) {
-            cr = (float(x) / float(w) - 0.5) * 3.2 - 0.55
+            cr = float(x) * invW - 2.15
             zr = 0.0; zi = 0.0
             it = 0
             while zr * zr + zi * zi <= 4.0 && it < maxIter {
@@ -515,13 +817,14 @@ func genMandelbrot(w: int, h: int, maxIter: int) -> Image {
                 it += 1
             }
             if it < maxIter {
-                t = float(it) / float(maxIter)
+                t = float(it) * invMax
                 hue = 210.0 + t * 180.0
-                out.setPixel(x, y, fromHsl(hue, 0.85, 0.15 + 0.65 * sqrt(t), 255))
+                c = fromHsl(hue, 0.85, 0.15 + 0.65 * sqrt(t), 255)
+                dst[row + x] = c.r | (c.g << 8) | (c.b << 16) | (255 << 24)
             }
         }
     }
-    return out
+    return imgFromData(w, h, dst)
 }
 
 ## Generate a procedural trigonometric plasma texture mapped to HSL color waves.
@@ -530,15 +833,20 @@ func genMandelbrot(w: int, h: int, maxIter: int) -> Image {
 ## @param freq Spatial wave frequency multiplier.
 ## @return Procedural plasma texture Image.
 func genPlasma(w: int, h: int, freq: float) -> Image {
-    out = imgNew(w, h, Color(0, 0, 0, 255))
+    dst = listFill(w * h, 255 << 24)
+    invW = freq / float(w)
+    invH = freq / float(h)
     for y in range(h) {
-        fy = float(y) / float(h) * freq
+        fy = float(y) * invH
+        sy = math.sin(fy * 3.0)
+        row = y * w
         for x in range(w) {
-            fx = float(x) / float(w) * freq
-            v = math.sin(fx * 3.0) + math.sin(fy * 3.0) + math.sin((fx + fy) * 2.5) + math.sin(sqrt(fx * fx + fy * fy) * 4.0)
-            t = (v + 4.0) / 8.0
-            out.setPixel(x, y, fromHsl(t * 320.0 + 180.0, 0.78, 0.52, 255))
+            fx = float(x) * invW
+            v = math.sin(fx * 3.0) + sy + math.sin((fx + fy) * 2.5) + math.sin(sqrt(fx * fx + fy * fy) * 4.0)
+            t = (v + 4.0) * 0.125
+            c = fromHsl(t * 320.0 + 180.0, 0.78, 0.52, 255)
+            dst[row + x] = c.r | (c.g << 8) | (c.b << 16) | (255 << 24)
         }
     }
-    return out
+    return imgFromData(w, h, dst)
 }

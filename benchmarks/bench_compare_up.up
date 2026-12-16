@@ -1,0 +1,187 @@
+# Cross-language benchmark suite: up.image (compiled with up build -O3)
+
+import time
+import mod
+
+func makePattern(w: int, h: int) -> Image {
+    buf = listFill(w * h, 0)
+    for y in range(h) {
+        row = y * w
+        by = y >> 3
+        for x in range(w) {
+            bx = x >> 3
+            r = 0; g = 0; b = 0
+            if ((bx + by) & 3) == 0 {
+                r = (bx * 37) & 255
+                g = (by * 53) & 255
+                b = ((bx + by) * 29) & 255
+            } else {
+                r = (x * 3 + y * 5) & 255
+                g = ((x ^ y) * 7 + y) & 255
+                b = (x * 11 + y * 13) & 255
+            }
+            buf[row + x] = r | (g << 8) | (b << 16) | (255 << 24)
+        }
+    }
+    return imgFromData(w, h, buf)
+}
+
+func makeOverlay(w: int, h: int) -> Image {
+    buf = listFill(w * h, 0)
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            r = (x * 5 + 31) & 255
+            g = (y * 7 + 63) & 255
+            b = ((x + y) * 3) & 255
+            a = 128 + ((x + y) & 63)
+            buf[row + x] = r | (g << 8) | (b << 16) | (a << 24)
+        }
+    }
+    return imgFromData(w, h, buf)
+}
+
+func checksumImg(img: Image) -> int {
+    d = img.data
+    n = img.width * img.height
+    s = 0
+    for i in range(n) {
+        p = d[i]
+        s += (p & 255) + ((p >> 8) & 255) + ((p >> 16) & 255) + ((p >> 24) & 255)
+    }
+    return s
+}
+
+func sortFloats(arr: List<float>) -> List<float> {
+    n = len(arr)
+    for i in range(1, n) {
+        v = arr[i]
+        j = i - 1
+        while j >= 0 && arr[j] > v {
+            arr[j + 1] = arr[j]
+            j -= 1
+        }
+        arr[j + 1] = v
+    }
+    return arr
+}
+
+func report(name: str, samples: List<float>, checksum: int, extra: int) -> nil {
+    s = sortFloats(samples)
+    n = len(s)
+    med = s[n / 2]
+    p95Idx = int(float(n - 1) * 0.95)
+    p95 = s[p95Idx]
+    print("BENCH|" + name + "|" + formatFloat(med, 4) + "|" + formatFloat(p95, 4) + "|" + str(checksum) + "|" + str(extra))
+}
+
+func main() {
+    warmup = 3
+    iters = 9
+
+    img1080 = makePattern(1920, 1080)
+    img1024 = makePattern(1024, 1024)
+    ov1024 = makeOverlay(1024, 1024)
+    img512 = makePattern(512, 512)
+
+    # 1. Gaussian blur 1080p (sigma 2.0)
+    chk = 0
+    for w in range(warmup) { _ = gaussianBlur(img1080, 2.0) }
+    s1 = listFill(iters, 0.0)
+    for it in range(iters) {
+        t0 = time.nowNs()
+        r = gaussianBlur(img1080, 2.0)
+        t1 = time.nowNs()
+        s1[it] = float(t1 - t0) / 1000000.0
+        chk = checksumImg(r)
+    }
+    report("gaussian_blur_1080p", s1, chk, 1920 * 1080)
+
+    # 2. Sobel edge detection 1024x1024
+    for w in range(warmup) { _ = sobelEdges(img1024) }
+    s2 = listFill(iters, 0.0)
+    for it in range(iters) {
+        t0 = time.nowNs()
+        r = sobelEdges(img1024)
+        t1 = time.nowNs()
+        s2[it] = float(t1 - t0) / 1000000.0
+        chk = checksumImg(r)
+    }
+    report("sobel_edges_1024", s2, chk, 1024 * 1024)
+
+    # 3. Bilinear resize 1024x1024 -> 512x512
+    for w in range(warmup) { _ = img1024.resizeBilinear(512, 512) }
+    s3 = listFill(iters, 0.0)
+    for it in range(iters) {
+        t0 = time.nowNs()
+        r = img1024.resizeBilinear(512, 512)
+        t1 = time.nowNs()
+        s3[it] = float(t1 - t0) / 1000000.0
+        chk = checksumImg(r)
+    }
+    report("resize_bilinear_1024", s3, chk, 512 * 512)
+
+    # 4. Porter-Duff alpha composite 1024x1024
+    for w in range(warmup) {
+        b = img1024.clone()
+        b.composite(ov1024, 0, 0, BlendMode.Normal)
+    }
+    s4 = listFill(iters, 0.0)
+    for it in range(iters) {
+        b = img1024.clone()
+        t0 = time.nowNs()
+        b.composite(ov1024, 0, 0, BlendMode.Normal)
+        t1 = time.nowNs()
+        s4[it] = float(t1 - t0) / 1000000.0
+        chk = checksumImg(b)
+    }
+    report("alpha_composite_1024", s4, chk, 1024 * 1024)
+
+    # 5. QOI encode 1024x1024
+    qoiBytes = qoiEncode(img1024)
+    for w in range(warmup) { qoiBytes = qoiEncode(img1024) }
+    s5 = listFill(iters, 0.0)
+    for it in range(iters) {
+        t0 = time.nowNs()
+        qoiBytes = qoiEncode(img1024)
+        t1 = time.nowNs()
+        s5[it] = float(t1 - t0) / 1000000.0
+    }
+    report("qoi_encode_1024", s5, qoiBytes.len(), 1024 * 1024)
+
+    # 6. QOI decode 1024x1024
+    for w in range(warmup) { _ = qoiDecode(qoiBytes) }
+    s6 = listFill(iters, 0.0)
+    for it in range(iters) {
+        t0 = time.nowNs()
+        r = qoiDecode(qoiBytes)
+        t1 = time.nowNs()
+        s6[it] = float(t1 - t0) / 1000000.0
+        chk = checksumImg(r)
+    }
+    report("qoi_decode_1024", s6, chk, 1024 * 1024)
+
+    # 7. PNG encode 512x512
+    pngBytes = pngEncode(img512)
+    for w in range(warmup) { pngBytes = pngEncode(img512) }
+    s7 = listFill(iters, 0.0)
+    for it in range(iters) {
+        t0 = time.nowNs()
+        pngBytes = pngEncode(img512)
+        t1 = time.nowNs()
+        s7[it] = float(t1 - t0) / 1000000.0
+    }
+    report("png_encode_512", s7, pngBytes.len(), 512 * 512)
+
+    # 8. PNG decode 512x512
+    for w in range(warmup) { _ = pngDecode(pngBytes) }
+    s8 = listFill(iters, 0.0)
+    for it in range(iters) {
+        t0 = time.nowNs()
+        r = pngDecode(pngBytes)
+        t1 = time.nowNs()
+        s8[it] = float(t1 - t0) / 1000000.0
+        chk = checksumImg(r)
+    }
+    report("png_decode_512", s8, chk, 512 * 512)
+}

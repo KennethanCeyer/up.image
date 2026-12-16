@@ -30,13 +30,13 @@ export func getRouteMeta(route) {
     if p === "/reference" {
         return {
             title: "API Reference | up.image",
-            description: "Complete 100% docstring-generated API reference for all 7 modules and 144 public symbols in up.image."
+            description: "Complete 100% docstring-generated API reference for all 7 modules and 147 public symbols in up.image."
         }
     }
     if p === "/benchmarks" {
         return {
             title: "Benchmarks | up.image",
-            description: "Reproducible -O3 throughput, latency, and codec output size benchmarks for up.image compared against C and Python baselines."
+            description: "Reproducible cross-language throughput and latency benchmarks comparing up.image (-O3) against C++20, Rust, Go, and Java 21."
         }
     }
     if p === "/docs" || p.startsWith("/docs/") {
@@ -90,7 +90,7 @@ export func App({ initialPath }) {
                 },
                 {
                     title: "API Reference",
-                    subtitle: "116 documented symbols across 7 modules",
+                    subtitle: "147 documented symbols across 7 modules",
                     body: "Color Image Canvas SvgDoc BlendMode gaussianBlur sobelEdges pngEncode qoiEncode",
                     href: "/reference",
                     group: "Reference"

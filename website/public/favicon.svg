@@ -1,4 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#111111" />
-  <text x="32" y="42" text-anchor="middle" font-family="monospace" font-weight="700" font-size="24" fill="#fb923c">image</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <style>
+    .bg { fill: #ffffff; }
+    .frame { fill: #6e6e6e; }
+    .mark { fill: #0a0a0a; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #000000; }
+      .frame { fill: #8c8c8c; }
+      .mark { fill: #ffffff; }
+    }
+  </style>
+  <rect class="bg" width="64" height="64" rx="12" />
+  <rect class="frame" x="10" y="16" width="44" height="4" />
+  <rect class="frame" x="10" y="44" width="44" height="4" />
+  <rect class="frame" x="10" y="16" width="4" height="32" />
+  <rect class="frame" x="50" y="16" width="4" height="32" />
+  <rect class="mark" x="18" y="24" width="4" height="4" />
+  <rect class="mark" x="30" y="28" width="4" height="4" />
+  <rect class="mark" x="26" y="32" width="12" height="4" />
+  <rect class="mark" x="18" y="36" width="28" height="4" />
 </svg>

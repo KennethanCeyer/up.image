@@ -1,12 +1,12 @@
 # up.image API Reference
 
-Generated directly from `src/**/*.up` docstrings (144/144 public symbols documented, 100% coverage across 7 modules).
+Generated directly from `src/**/*.up` docstrings (147/147 public symbols documented, 100% coverage across 7 modules).
 
 ## Modules
 
 - [Module Entry (`src/mod.up`)](#mod): 1 symbols
 - [Color & Blending (`src/color.up`)](#color): 26 symbols
-- [Image Buffer (`src/image.up`)](#image): 39 symbols
+- [Image Buffer (`src/image.up`)](#image): 42 symbols
 - [2D Vector Canvas (`src/canvas.up`)](#canvas): 23 symbols
 - [Image Filters (`src/filter.up`)](#filter): 20 symbols
 - [PNG Codec (`src/codec_png.up`)](#codec-png): 6 symbols
@@ -440,6 +440,23 @@ Source: `src/image.up`
 
 Contiguous RGBA8 raster buffers, geometric transforms, resampling, tone curves, histograms, and compositing.
 
+### `packRgba`
+
+```up
+func packRgba(r: int, g: int, b: int, a: int) -> int
+```
+
+Pack 4 RGBA8 channel integers into a single 32 bit little-endian pixel integer.
+
+**Parameters**
+
+- `r`: Red channel in [0, 255].
+- `g`: Green channel in [0, 255].
+- `b`: Blue channel in [0, 255].
+- `a`: Alpha channel in [0, 255].
+
+**Returns**: Packed RGBA32 integer (r | (g << 8) | (b << 16) | (a << 24)).
+
 ### `cubicWeight`
 
 ```up
@@ -475,9 +492,9 @@ Evaluate the windowed sinc Lanczos kernel weight of lobe radius a at distance x.
 class Image
 ```
 
-Contiguous RGBA8 raster pixel buffer with geometric transforms, resampling, tone adjustments, and compositing.
+Contiguous RGBA8 raster pixel buffer backed by packed 32 bit pixels for cache-friendly SIMD-width loops.
 
-**Fields**: `width: int`, `height: int`, `pixels: Bytes`
+**Fields**: `width: int`, `height: int`, `data: List<int>`, `pixels: Bytes`
 
 ```up
 img = imgNew(640, 480, rgb(255, 255, 255))
@@ -495,7 +512,17 @@ Wrap an existing RGBA8 byte buffer as an Image of the given dimensions.
 
 - `w`: Image width in pixels.
 - `h`: Image height in pixels.
-- `px`: Contiguous RGBA8 byte buffer of length w * h * 4.
+- `px`: Contiguous RGBA8 byte buffer of length w * h * 4 (or empty Bytes when initialized via imgFromData).
+
+### `Image.toBytes`
+
+```up
+Image.toBytes() -> Bytes
+```
+
+Export the contiguous RGBA8 pixel buffer as a raw Bytes object of length width * height * 4.
+
+**Returns**: Raw RGBA8 Bytes buffer.
 
 ### `Image.getPixel`
 
@@ -688,7 +715,7 @@ Sample the image at continuous coordinates (fx, fy) using bilinear interpolation
 Image.resizeBilinear(nw: int, nh: int) -> Image
 ```
 
-Resize the image to (nw, nh) using center-aligned bilinear interpolation.
+Resize the image to (nw, nh) using center-aligned bilinear interpolation with precomputed fixed-point SWAR weights.
 
 **Parameters**
 
@@ -718,7 +745,7 @@ Sample the image at continuous coordinates (fx, fy) using 4x4 Catmull-Rom bicubi
 Image.resizeBicubic(nw: int, nh: int) -> Image
 ```
 
-Resize the image to (nw, nh) using Catmull-Rom bicubic interpolation for sharper detail preservation.
+Resize the image to (nw, nh) using 2 pass separable Catmull-Rom bicubic interpolation for sharper detail preservation.
 
 **Parameters**
 
@@ -820,7 +847,7 @@ Shift RGB channel brightness by a signed integer offset, clamping to [0, 255].
 Image.adjustContrast(factor: float) -> Image
 ```
 
-Scale RGB contrast around midpoint 128 by a multiplicative factor.
+Scale RGB contrast around midpoint 128 by a multiplicative factor using a 256 entry LUT.
 
 **Parameters**
 
@@ -970,6 +997,22 @@ Composite an overlay Image onto this image at offset (ox, oy) with a global opac
 ```up
 base.compositeWithOpacity(badge, 16, 16, BlendMode.Screen, 0.75)
 ```
+
+### `imgFromData`
+
+```up
+func imgFromData(w: int, h: int, buf: List<int>) -> Image
+```
+
+Construct an Image directly from a pre-populated packed RGBA32 List without extra copies.
+
+**Parameters**
+
+- `w`: Image width in pixels.
+- `h`: Image height in pixels.
+- `buf`: Packed RGBA32 pixel list of length w * h.
+
+**Returns**: Image wrapping buf.
 
 ### `imgNew`
 
@@ -1409,7 +1452,7 @@ Build a normalized 1D Gaussian kernel with radius ceil(sigma * 2.5) and minimum 
 func gaussianBlur(img: Image, sigma: float) -> Image
 ```
 
-Apply a 2 pass separable Gaussian blur across all RGBA channels.
+Apply a 2 pass separable Gaussian blur across all RGBA channels using 64 bit SWAR fixed-point accumulation and symmetric tap pairing.
 
 **Parameters**
 
@@ -1428,7 +1471,7 @@ soft = gaussianBlur(img, 2.0)
 func boxBlur(img: Image, radius: int) -> Image
 ```
 
-Apply a 2 pass separable uniform box blur with half-window size radius.
+Apply a 2 pass separable uniform box blur with half-window size radius using O(1) sliding sums.
 
 **Parameters**
 
@@ -1488,7 +1531,7 @@ Apply a directional 3x3 emboss relief filter biased around mid-gray (128).
 func sobelEdges(img: Image) -> Image
 ```
 
-Detect edges by computing the 3x3 Sobel gradient magnitude on pixel luminance.
+Detect edges by computing the 3x3 Sobel gradient magnitude on Rec. 709 pixel luminance.
 
 **Parameters**
 
@@ -1906,7 +1949,7 @@ Decode an uncompressed true-color 24 bit or 32 bit TGA byte stream into an RGBA8
 func qoiEncode(img: Image) -> Bytes
 ```
 
-Encode an RGBA8 Image into a lossless QOI (Quite OK Image) byte stream.
+Encode an RGBA8 Image into a lossless QOI (Quite OK Image) byte stream with full RUN, INDEX, DIFF, LUMA, RGB, and RGBA ops.
 
 **Parameters**
 

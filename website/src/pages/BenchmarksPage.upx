@@ -1,45 +1,70 @@
 import { useState } from 'react'
 import { CodeBlock, SegmentedControl, Tabs } from 'wrapup'
-import { BENCHMARK_RESULTS } from '../data/benchmarks.upx'
+import { BENCHMARK_DATA } from '../data/benchmarks.upx'
 import { BenchBarChart } from '../components/BenchBarChart.upx'
 
 export func BenchmarksPage() {
-    const [tab, setTab] = useState("ops")
-    const [opsMetric, setOpsMetric] = useState("throughput")
+    const [tab, setTab] = useState("cross")
+    const [metric, setMetric] = useState("throughput")
     const [sizeScene, setSizeScene] = useState("vector")
 
-    const env = BENCHMARK_RESULTS.environment
-    const ops = BENCHMARK_RESULTS.operations
-    const codecs = BENCHMARK_RESULTS.codecs
+    const env = BENCHMARK_DATA.environment
+    const cross = BENCHMARK_DATA.crossLanguage
+    const extended = BENCHMARK_DATA.extendedOperations
+    const codecs = BENCHMARK_DATA.codecs
 
-    const opsRows = ops.map((op) => {
-        if opsMetric === "throughput" {
+    const crossRows = cross.map((op) => {
+        if metric === "throughput" {
             const bars = [
                 { label: "up.image -O3", value: op.upMpPerSec, tone: "primary", display: op.upMpPerSec.toFixed(2) + " MP/s" }
             ]
-            if op.pyMpPerSec != null {
-                bars.push({ label: "Python 3.12", value: op.pyMpPerSec, tone: "muted", display: op.pyMpPerSec.toFixed(2) + " MP/s" })
+            if op.cppMpPerSec != null {
+                bars.push({ label: "C++20 -O3", value: op.cppMpPerSec, tone: "secondary", display: op.cppMpPerSec.toFixed(2) + " MP/s" })
             }
-            return {
-                id: op.id,
-                label: op.label,
-                tag: op.speedupVsPy != null ? (op.speedupVsPy.toFixed(1) + "x vs Python") : op.input,
-                bars: bars
+            if op.rustMpPerSec != null {
+                bars.push({ label: "Rust --release", value: op.rustMpPerSec, tone: "muted", display: op.rustMpPerSec.toFixed(2) + " MP/s" })
             }
+            if op.goMpPerSec != null {
+                bars.push({ label: "Go stdlib", value: op.goMpPerSec, tone: "muted", display: op.goMpPerSec.toFixed(2) + " MP/s" })
+            }
+            if op.javaMpPerSec != null {
+                bars.push({ label: "Java 21 JIT", value: op.javaMpPerSec, tone: "muted", display: op.javaMpPerSec.toFixed(2) + " MP/s" })
+            }
+            let tag = op.input
+            if op.speedupVsCpp != null && op.speedupVsCpp >= 1.0 {
+                tag = op.speedupVsCpp.toFixed(2) + "x vs C++20"
+            } else if op.speedupVsJava != null && op.speedupVsJava >= 1.0 {
+                tag = op.speedupVsJava.toFixed(2) + "x vs Java 21"
+            }
+            return { id: op.id, label: op.label, tag: tag, bars: bars }
         }
+
         const bars = [
             { label: "up.image -O3", value: op.upMs, tone: "primary", display: op.upMs.toFixed(2) + " ms" }
         ]
-        if op.cMs != null {
-            bars.push({ label: "C (-O3) Ref", value: op.cMs, tone: "secondary", display: op.cMs.toFixed(2) + " ms" })
+        if op.cppMs != null {
+            bars.push({ label: "C++20 -O3", value: op.cppMs, tone: "secondary", display: op.cppMs.toFixed(2) + " ms" })
         }
-        return {
-            id: op.id,
-            label: op.label,
-            tag: op.input,
-            bars: bars
+        if op.rustMs != null {
+            bars.push({ label: "Rust --release", value: op.rustMs, tone: "muted", display: op.rustMs.toFixed(2) + " ms" })
         }
+        if op.goMs != null {
+            bars.push({ label: "Go stdlib", value: op.goMs, tone: "muted", display: op.goMs.toFixed(2) + " ms" })
+        }
+        if op.javaMs != null {
+            bars.push({ label: "Java 21 JIT", value: op.javaMs, tone: "muted", display: op.javaMs.toFixed(2) + " ms" })
+        }
+        return { id: op.id, label: op.label, tag: op.input, bars: bars }
     })
+
+    const extendedRows = extended.map((op) => ({
+        id: op.id,
+        label: op.label,
+        tag: op.ms.toFixed(2) + " ms",
+        bars: [
+            { label: "up.image -O3", value: op.mpPerSec, tone: "primary", display: op.mpPerSec.toFixed(2) + " MP/s" }
+        ]
+    }))
 
     const codecSpeedRows = codecs.map((c) => ({
         id: c.id,
@@ -67,30 +92,30 @@ export func BenchmarksPage() {
 
     return <div className="page-shell">
         <header className="page-header">
-            <p className="eyebrow">Reproducible Benchmarks</p>
-            <h1 className="page-title">Measured Performance and Codec Sizes</h1>
+            <p className="eyebrow">Cross-Language Benchmarks</p>
+            <h1 className="page-title">up.image vs C++20, Rust, Go, and Java 21</h1>
             <p className="page-lead">
-                Every figure below is measured directly on this host using up build -O3, zig cc -O3, and Python 3.12 with {env.warmup} warmup runs and {env.iterations} to {env.iterationsFast} timed iterations.
+                Every workload executes identical deterministic pixel inputs and algorithms across all 5 languages with full production optimization flags, {env.warmup} warmup runs, {env.iterations} timed iterations, and strict output checksum verification.
             </p>
         </header>
 
         <section className="content-section">
             <div className="env-strip tnum">
                 <div className="env-cell">
-                    <span className="env-label">CPU</span>
-                    <span className="env-val">{env.cpu} ({env.cores} cores)</span>
+                    <span className="env-label">Host Hardware</span>
+                    <span className="env-val">{env.cpu} ({env.cores} cores, {env.os})</span>
                 </div>
                 <div className="env-cell">
-                    <span className="env-label">OS</span>
-                    <span className="env-val">{env.os}</span>
+                    <span className="env-label">up.image</span>
+                    <span className="env-val">{env.compilers.up}</span>
                 </div>
                 <div className="env-cell">
-                    <span className="env-label">up Toolchain</span>
-                    <span className="env-val">{env.upVersion} ({env.upFlags})</span>
+                    <span className="env-label">C++20 / Rust</span>
+                    <span className="env-val">Clang 18 (-O3 -march=native), rustc (-C opt-level=3 -C target-cpu=native)</span>
                 </div>
                 <div className="env-cell">
-                    <span className="env-label">Baselines</span>
-                    <span className="env-val">{env.cCompiler} (-O3), {env.pythonVersion}</span>
+                    <span className="env-label">Go / Java 21</span>
+                    <span className="env-val">go build (stdlib image), Temurin JDK 21 HotSpot JIT</span>
                 </div>
             </div>
         </section>
@@ -98,40 +123,38 @@ export func BenchmarksPage() {
         <section className="content-section">
             <Tabs
                 tabs={[
-                    { id: "ops", label: "Filters & Resampling" },
-                    { id: "codec-speed", label: "Codec Throughput" },
-                    { id: "codec-size", label: "Codec Output Sizes" }
+                    { id: "cross", label: "Cross-Language (5 Languages)" },
+                    { id: "extended", label: "Extended Filters & Vector" },
+                    { id: "codec-size", label: "Codec Throughput & Sizes" }
                 ]}
                 activeId={tab}
                 onChange={setTab}
                 ariaLabel="Benchmark categories"
             />
 
-            {tab === "ops" && <div className="bench-panel">
+            {tab === "cross" && <div className="bench-panel">
                 <div className="studio-toolbar">
                     <span className="toolbar-label">Metric View</span>
                     <SegmentedControl
                         options={[
                             { value: "throughput", label: "Throughput (MP/s)" },
-                            { value: "latency", label: "Latency (ms)" }
+                            { value: "latency", label: "Median Latency (ms)" }
                         ]}
-                        value={opsMetric}
-                        onChange={setOpsMetric}
+                        value={metric}
+                        onChange={setMetric}
                         ariaLabel="Select metric view"
                     />
                 </div>
 
                 <BenchBarChart
-                    title={opsMetric === "throughput" ? "Filter and Resampling Throughput (MP/s, higher is better)" : "Per-Frame Latency (ms, lower is faster)"}
-                    subtitle={opsMetric === "throughput" ? "up.image compiled with -O3 compared against pure Python 3.12" : "up.image compiled with -O3 alongside native C (-O3) reference baseline"}
-                    unit={opsMetric === "throughput" ? "MP/s" : "ms"}
-                    rows={opsRows}
-                    legend={opsMetric === "throughput" ? [
+                    title={metric === "throughput" ? "Cross-Language Throughput (MP/s, higher is better)" : "Cross-Language Median Latency (ms, lower is faster)"}
+                    subtitle="All 5 implementations verified with deterministic pixel checksums on identical inputs."
+                    unit={metric === "throughput" ? "MP/s" : "ms"}
+                    rows={crossRows}
+                    legend={[
                         { label: "up.image (-O3)", tone: "primary" },
-                        { label: "Python 3.12", tone: "muted" }
-                    ] : [
-                        { label: "up.image (-O3)", tone: "primary" },
-                        { label: "C (-O3) Reference", tone: "secondary" }
+                        { label: "C++20 (-O3)", tone: "secondary" },
+                        { label: "Rust / Go / Java 21", tone: "muted" }
                     ]}
                 />
 
@@ -140,31 +163,64 @@ export func BenchmarksPage() {
                         <thead>
                             <tr>
                                 <th>Workload</th>
-                                <th>Input</th>
                                 <th>up.image (-O3)</th>
-                                <th>Throughput</th>
-                                <th>Python 3 Speedup</th>
-                                <th>C (-O3) Ref</th>
+                                <th>C++20 (-O3)</th>
+                                <th>Rust (--release)</th>
+                                <th>Go (stdlib)</th>
+                                <th>Java 21 (JIT)</th>
+                                <th>up Throughput</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {ops.map((op) => <tr key={op.id}>
+                            {cross.map((op) => <tr key={op.id}>
                                 <td><strong>{op.label}</strong></td>
-                                <td>{op.input}</td>
-                                <td>{op.upMs.toFixed(2)} ms</td>
+                                <td><strong>{op.upMs.toFixed(2)} ms</strong></td>
+                                <td>{op.cppMs != null ? (op.cppMs.toFixed(2) + " ms") : "--"}</td>
+                                <td>{op.rustMs != null ? (op.rustMs.toFixed(2) + " ms") : "--"}</td>
+                                <td>{op.goMs != null ? (op.goMs.toFixed(2) + " ms") : "--"}</td>
+                                <td>{op.javaMs != null ? (op.javaMs.toFixed(2) + " ms") : "--"}</td>
                                 <td>{op.upMpPerSec.toFixed(2)} MP/s</td>
-                                <td>{op.speedupVsPy != null ? (op.speedupVsPy.toFixed(1) + "x") : "n/a"}</td>
-                                <td>{op.cMs != null ? (op.cMs.toFixed(2) + " ms") : "n/a"}</td>
                             </tr>)}
                         </tbody>
                     </table>
                 </div>
             </div>}
 
-            {tab === "codec-speed" && <div className="bench-panel">
+            {tab === "extended" && <div className="bench-panel">
+                <BenchBarChart
+                    title="Extended Raster, Resampling, and Vector Kernels (MP/s)"
+                    subtitle="Measured with up build -O3 using packed RGBA32 buffers and separable 2 pass kernels."
+                    unit="MP/s"
+                    rows={extendedRows}
+                    legend={[{ label: "up.image (-O3)", tone: "primary" }]}
+                />
+
+                <div className="table-scroll">
+                    <table className="data-table tnum">
+                        <thead>
+                            <tr>
+                                <th>Workload</th>
+                                <th>Input</th>
+                                <th>Median Time</th>
+                                <th>Throughput</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {extended.map((op) => <tr key={op.id}>
+                                <td><strong>{op.label}</strong></td>
+                                <td>{op.input}</td>
+                                <td>{op.ms.toFixed(2)} ms</td>
+                                <td>{op.mpPerSec.toFixed(2)} MP/s</td>
+                            </tr>)}
+                        </tbody>
+                    </table>
+                </div>
+            </div>}
+
+            {tab === "codec-size" && <div className="bench-panel">
                 <BenchBarChart
                     title="Codec Encode and Decode Throughput (MP/s, 512x512 RGBA8)"
-                    subtitle="Higher is faster. Pure up implementations compiled with up build -O3."
+                    subtitle="Pure up implementations compiled with up build -O3."
                     unit="MP/s"
                     rows={codecSpeedRows}
                     legend={[
@@ -173,33 +229,6 @@ export func BenchmarksPage() {
                     ]}
                 />
 
-                <div className="table-scroll">
-                    <table className="data-table tnum">
-                        <thead>
-                            <tr>
-                                <th>Format</th>
-                                <th>Encode</th>
-                                <th>Decode</th>
-                                <th>Encode MP/s</th>
-                                <th>Decode MP/s</th>
-                                <th>C (-O3) Enc / Dec</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {codecs.map((c) => <tr key={c.id}>
-                                <td><strong>{c.format}</strong></td>
-                                <td>{c.encodeMs.toFixed(2)} ms</td>
-                                <td>{c.decodeMs.toFixed(2)} ms</td>
-                                <td>{c.encodeMpPerSec.toFixed(2)} MP/s</td>
-                                <td>{c.decodeMpPerSec.toFixed(2)} MP/s</td>
-                                <td>{c.cEncodeMs != null ? (c.cEncodeMs.toFixed(2) + " / " + c.cDecodeMs.toFixed(2) + " ms") : "n/a"}</td>
-                            </tr>)}
-                        </tbody>
-                    </table>
-                </div>
-            </div>}
-
-            {tab === "codec-size" && <div className="bench-panel">
                 <div className="studio-toolbar">
                     <span className="toolbar-label">512x512 RGBA8 Test Input (1024.0 KB raw)</span>
                     <SegmentedControl
@@ -220,7 +249,7 @@ export func BenchmarksPage() {
                     rows={codecSizeRows}
                     legend={[
                         { label: "PNG (zlib 6)", tone: "primary" },
-                        { label: "QOI", tone: "secondary" },
+                        { label: "QOI (with LUMA)", tone: "secondary" },
                         { label: "BMP / TGA", tone: "muted" }
                     ]}
                 />
@@ -253,12 +282,12 @@ export func BenchmarksPage() {
         <section className="content-section">
             <h2 className="section-title">Reproduce Locally</h2>
             <p className="studio-desc">
-                Run the benchmark script from the repository root to recompile the -O3 binaries, regenerate benchmarks/results.json, and sync website data. Peak measured RSS for the up.image benchmark process was {env.rssMb} MB.
+                Run the cross-language harness from the repository root to compile all 5 benchmarks with full optimization flags, verify output checksums, and regenerate benchmarks/results.json.
             </p>
             <CodeBlock
-                title="Reproduce benchmark suite"
+                title="Reproduce cross-language benchmarks"
                 lang="bash"
-                code={"git clone https://github.com/KennethanCeyer/up.image.git\ncd up.image\nnode benchmarks/run_benchmarks.mjs"}
+                code={"git clone https://github.com/KennethanCeyer/up.image.git\ncd up.image\nnode benchmarks/compare/run_compare.mjs"}
             />
         </section>
     </div>

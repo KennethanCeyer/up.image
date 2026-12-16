@@ -148,30 +148,28 @@ Sizes below were measured directly by `up.image` on 640x360 RGBA8 assets (921,60
 
 | Format | Type | Alpha | `mandelbrot.png` (640x360) | `vector_poster.png` (640x360) | 512x512 Encode / Decode (`-O3`) |
 | --- | --- | --- | ---: | ---: | ---: |
-| PNG | Lossless (RFC 2083 zlib 6) | Yes | 56,674 B | 105,575 B | 3.77 / 2.38 MP/s |
-| QOI | Lossless (64 entry hash + RLE) | Yes | 45,127 B | 145,498 B | 10.27 / 8.36 MP/s |
-| BMP | Uncompressed 32 bit BGRA | Yes | 921,654 B | 921,654 B | 6.98 / 7.53 MP/s |
-| TGA | Uncompressed 32 bit BGRA | Yes | 921,618 B | 921,618 B | 7.50 / 7.30 MP/s |
+| PNG | Lossless (RFC 2083 zlib 6) | Yes | 56,674 B | 105,575 B | 7.06 / 21.37 MP/s |
+| QOI | Lossless (64 entry hash + RLE + LUMA) | Yes | 45,127 B | 145,498 B | 40.05 / 19.47 MP/s |
+| BMP | Uncompressed 32 bit BGRA | Yes | 921,654 B | 921,654 B | 38.06 / 42.36 MP/s |
+| TGA | Uncompressed 32 bit BGRA | Yes | 921,618 B | 921,618 B | 37.53 / 45.10 MP/s |
 | PPM (P6) | Uncompressed 24 bit RGB | No | 691,215 B | 691,215 B | Uncompressed RGB |
 | PGM (P5) | Uncompressed 8 bit Luma | No | 230,415 B | 230,415 B | Uncompressed Gray |
 | SVG | Vector XML (`SvgDoc`) | CSS | N/A | 701 B (`vector_scene.svg`) | Vector XML |
 
 ## Benchmarks
 
-Reproducible benchmarks are compiled with `up build -O3` (LLVM 18 embedded) and measured against `zig cc -O3` and Python 3.12 on Intel Xeon 2.20 GHz (4 cores, Linux x64, 2 warmup + 8 to 15 measured iterations). Reproduce locally with `node benchmarks/run_benchmarks.mjs`.
+Reproducible cross-language benchmarks execute identical deterministic pixel inputs and algorithms across `up.image` (`up build -O3`, libLLVM 18), C++20 (`zig c++ -O3 -march=native`), Rust (`rustc -C opt-level=3 -C target-cpu=native`), Go (`go build`, stdlib `image`), and Java 21 (Temurin HotSpot JIT) on Intel Xeon 2.20 GHz (4 cores, Linux x64, 3 warmup runs and 9 timed iterations with output checksum verification). Reproduce locally with `node benchmarks/compare/run_compare.mjs`.
 
-| Operation | Input | `up.image` (`-O3`) | Throughput | vs Python 3.12 |
-| --- | --- | ---: | ---: | ---: |
-| QOI Encode | 512x512 RGBA8 | 25.52 ms | 10.27 MP/s | Native codec |
-| Nearest Resize | 1024x1024 to 512x512 | 35.17 ms | 7.45 MP/s | Native resample |
-| 2D Vector Scene | 512x512 Canvas | 69.58 ms | 3.77 MP/s | Native SDF canvas |
-| PNG Encode | 512x512 RGBA8 | 69.47 ms | 3.77 MP/s | Native codec |
-| Histogram Equalization | 512x512 RGBA8 | 80.30 ms | 3.26 MP/s | Native LUT |
-| Bilinear Resize | 1024x1024 to 512x512 | 182.73 ms | 1.43 MP/s | 10.2x faster |
-| Sobel Edge Detection | 512x512 RGBA8 | 431.05 ms | 0.61 MP/s | 2.4x faster |
-| Canny Edge Detection | 256x256 RGBA8 | 166.76 ms | 0.39 MP/s | 4 stage pipeline |
-| Gaussian Blur (sigma 2.0) | 512x512 RGBA8 | 1119.60 ms | 0.23 MP/s | 7.7x faster |
-| Lanczos3 Resize | 512x512 to 256x256 | 418.23 ms | 0.16 MP/s | Separable sinc |
+| Workload | Input | `up.image` (`-O3`) | C++20 (`-O3`) | Rust (`--release`) | Go (`stdlib`) | Java 21 (JIT) | `up` Throughput |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Gaussian Blur (sigma 2.0) | 1920x1080 RGBA8 | 42.66 ms | 154.34 ms | 296.17 ms | 337.68 ms | 466.44 ms | 48.61 MP/s |
+| Sobel Edge Detection | 1024x1024 RGBA8 | 12.49 ms | 17.43 ms | 21.83 ms | 25.12 ms | 26.35 ms | 83.95 MP/s |
+| Bilinear Resize | 1024x1024 to 512x512 | 3.12 ms | 10.40 ms | 10.84 ms | 15.80 ms | 17.81 ms | 83.91 MP/s |
+| Porter-Duff Composite | 1024x1024 RGBA8 | 6.07 ms | 3.88 ms | 4.80 ms | 8.94 ms | 9.51 ms | 172.68 MP/s |
+| QOI Encode | 1024x1024 RGBA8 | 28.42 ms | 10.76 ms | 12.85 ms | 12.91 ms | 12.10 ms | 36.90 MP/s |
+| QOI Decode | 1024x1024 RGBA8 | 49.13 ms | 4.86 ms | 6.00 ms | 9.38 ms | 6.45 ms | 21.34 MP/s |
+| PNG Encode | 512x512 RGBA8 | 22.07 ms | -- | -- | 18.45 ms | 43.24 ms | 11.88 MP/s |
+| PNG Decode | 512x512 RGBA8 | 11.68 ms | -- | -- | 8.09 ms | 14.56 ms | 22.45 MP/s |
 
 Full machine-readable benchmark telemetry is stored in [`benchmarks/results.json`](./benchmarks/results.json) and charted interactively at [image.uplang.dev/benchmarks](https://image.uplang.dev/benchmarks).
 
@@ -179,7 +177,7 @@ Full machine-readable benchmark telemetry is stored in [`benchmarks/results.json
 
 - Live website and interactive studio: [image.uplang.dev](https://image.uplang.dev)
 - User guide: [`docs/GUIDE.md`](./docs/GUIDE.md)
-- Complete 100 percent docstring-generated API reference (144 symbols): [`docs/REFERENCE.md`](./docs/REFERENCE.md)
+- Complete 100 percent docstring-generated API reference (147 symbols): [`docs/REFERENCE.md`](./docs/REFERENCE.md)
 
 ## License
 

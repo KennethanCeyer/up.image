@@ -1,10 +1,10 @@
-# up.image: BMP, PPM, TGA, QOI encoders and decoders, and SVG vector export
+# up.image: BMP, PPM, PGM, TGA, QOI encoders and decoders, filmstrip composer, and SVG vector export
 
 import bytes
 import file
 import math
 import Color, clampByte from color
-import Image, imgNew from image
+import Image, imgNew, imgFromData from image
 
 # ==================== BMP (32 bit BGRA) ====================
 
@@ -24,15 +24,16 @@ func bmpEncode(img: Image) -> Bytes {
     _ = out.writeU16Le(26, 1)
     _ = out.writeU16Le(28, 32)
     _ = out.writeU32Le(34, imgSz)
+    src = img.data
     pos = 54
     y = h - 1
     while y >= 0 {
+        row = y * w
         for x in range(w) {
-            c = img.getPixel(x, y)
-            _ = out.set(pos, c.b)
-            _ = out.set(pos + 1, c.g)
-            _ = out.set(pos + 2, c.r)
-            _ = out.set(pos + 3, c.a)
+            p = src[row + x]
+            # Swap R and B for BGRA little-endian word
+            bgra = ((p >> 16) & 255) | (p & 65280) | ((p & 255) << 16) | (p & (255 << 24))
+            _ = out.writeU32Le(pos, bgra)
             pos += 4
         }
         y -= 1
@@ -52,20 +53,31 @@ func bmpDecode(data: Bytes) -> Image {
     h = data.readU32Le(22)
     bpp = data.readU16Le(28)
     if bpp != 24 && bpp != 32 { throw Error("bmpDecode: only 24/32-bit BMP supported") }
-    out = imgNew(w, h, Color(0, 0, 0, 255))
+    dst = listFill(w * h, 0)
     stride = ((w * (bpp / 8) + 3) / 4) * 4
-    for y in range(h) {
-        srcY = h - 1 - y
-        rowOff = pixOff + srcY * stride
-        for x in range(w) {
-            p = rowOff + x * (bpp / 8)
-            b = data.get(p); g = data.get(p + 1); r = data.get(p + 2)
-            a = 255
-            if bpp == 32 { a = data.get(p + 3) }
-            out.setPixel(x, y, Color(r, g, b, a))
+    if bpp == 32 {
+        for y in range(h) {
+            srcY = h - 1 - y
+            rowOff = pixOff + srcY * stride
+            dRow = y * w
+            for x in range(w) {
+                bgra = data.readU32Le(rowOff + x * 4)
+                dst[dRow + x] = ((bgra >> 16) & 255) | (bgra & 65280) | ((bgra & 255) << 16) | (bgra & (255 << 24))
+            }
+        }
+    } else {
+        for y in range(h) {
+            srcY = h - 1 - y
+            rowOff = pixOff + srcY * stride
+            dRow = y * w
+            for x in range(w) {
+                p = rowOff + x * 3
+                b = data.get(p); g = data.get(p + 1); r = data.get(p + 2)
+                dst[dRow + x] = r | (g << 8) | (b << 16) | (255 << 24)
+            }
         }
     }
-    return out
+    return imgFromData(w, h, dst)
 }
 
 # ==================== PPM (Netpbm P6) ====================
@@ -76,15 +88,17 @@ func bmpDecode(data: Bytes) -> Image {
 func ppmEncode(img: Image) -> Bytes {
     hdr = "P6\n" + str(img.width) + " " + str(img.height) + "\n255\n"
     hb = bytes.fromStr(hdr)
-    out = bytes.alloc(hb.len() + img.width * img.height * 3)
+    n = img.width * img.height
+    out = bytes.alloc(hb.len() + n * 3)
     _ = out.copyFrom(0, hb, 0, hb.len())
+    src = img.data
     pos = hb.len()
-    for y in range(img.height) {
-        for x in range(img.width) {
-            c = img.getPixel(x, y)
-            _ = out.set(pos, c.r); _ = out.set(pos + 1, c.g); _ = out.set(pos + 2, c.b)
-            pos += 3
-        }
+    for i in range(n) {
+        p = src[i]
+        _ = out.set(pos, p & 255)
+        _ = out.set(pos + 1, (p >> 8) & 255)
+        _ = out.set(pos + 2, (p >> 16) & 255)
+        pos += 3
     }
     return out
 }
@@ -115,16 +129,16 @@ func ppmDecode(data: Bytes) -> Image {
     if len(tokens) < 3 { throw Error("ppmDecode: incomplete header") }
     pos += 1
     w = tokens[0]; h = tokens[1]
-    out = imgNew(w, h, Color(0, 0, 0, 255))
-    for y in range(h) {
-        for x in range(w) {
-            if pos + 2 < data.len() {
-                out.setPixel(x, y, Color(data.get(pos), data.get(pos + 1), data.get(pos + 2), 255))
-            }
-            pos += 3
+    n = w * h
+    dst = listFill(n, 255 << 24)
+    dlen = data.len()
+    for i in range(n) {
+        if pos + 2 < dlen {
+            dst[i] = data.get(pos) | (data.get(pos + 1) << 8) | (data.get(pos + 2) << 16) | (255 << 24)
         }
+        pos += 3
     }
-    return out
+    return imgFromData(w, h, dst)
 }
 
 # ==================== TGA (32 bit Uncompressed BGRA) ====================
@@ -134,19 +148,20 @@ func ppmDecode(data: Bytes) -> Image {
 ## @return Encoded TGA file bytes.
 func tgaEncode(img: Image) -> Bytes {
     w = img.width; h = img.height
-    out = bytes.alloc(18 + w * h * 4)
+    n = w * h
+    out = bytes.alloc(18 + n * 4)
     _ = out.set(2, 2) # uncompressed true-color
     _ = out.writeU16Le(12, w)
     _ = out.writeU16Le(14, h)
     _ = out.set(16, 32)
     _ = out.set(17, 40) # top-left origin + 8 bit alpha
+    src = img.data
     pos = 18
-    for y in range(h) {
-        for x in range(w) {
-            c = img.getPixel(x, y)
-            _ = out.set(pos, c.b); _ = out.set(pos + 1, c.g); _ = out.set(pos + 2, c.r); _ = out.set(pos + 3, c.a)
-            pos += 4
-        }
+    for i in range(n) {
+        p = src[i]
+        bgra = ((p >> 16) & 255) | (p & 65280) | ((p & 255) << 16) | (p & (255 << 24))
+        _ = out.writeU32Le(pos, bgra)
+        pos += 4
     }
     return out
 }
@@ -161,80 +176,137 @@ func tgaDecode(data: Bytes) -> Image {
     bpp = data.get(16)
     topOrigin = (data.get(17) & 32) != 0
     step = bpp / 8
-    out = imgNew(w, h, Color(0, 0, 0, 255))
+    dst = listFill(w * h, 0)
     pos = 18 + data.get(0)
-    for y in range(h) {
-        dy = y
-        if !topOrigin { dy = h - 1 - y }
-        for x in range(w) {
-            b = data.get(pos); g = data.get(pos + 1); r = data.get(pos + 2)
-            a = 255
-            if step == 4 { a = data.get(pos + 3) }
-            out.setPixel(x, dy, Color(r, g, b, a))
-            pos += step
+    if step == 4 {
+        for y in range(h) {
+            dy = y
+            if !topOrigin { dy = h - 1 - y }
+            dRow = dy * w
+            for x in range(w) {
+                bgra = data.readU32Le(pos)
+                dst[dRow + x] = ((bgra >> 16) & 255) | (bgra & 65280) | ((bgra & 255) << 16) | (bgra & (255 << 24))
+                pos += 4
+            }
+        }
+    } else {
+        for y in range(h) {
+            dy = y
+            if !topOrigin { dy = h - 1 - y }
+            dRow = dy * w
+            for x in range(w) {
+                b = data.get(pos); g = data.get(pos + 1); r = data.get(pos + 2)
+                dst[dRow + x] = r | (g << 8) | (b << 16) | (255 << 24)
+                pos += step
+            }
         }
     }
-    return out
+    return imgFromData(w, h, dst)
 }
 
 # ==================== QOI (Quite OK Image Format) ====================
 
-## Encode an RGBA8 Image into a lossless QOI (Quite OK Image) byte stream.
+## Encode an RGBA8 Image into a lossless QOI (Quite OK Image) byte stream with full RUN, INDEX, DIFF, LUMA, RGB, and RGBA ops.
 ## @param img Source Image.
 ## @return Encoded QOI file bytes.
 ## @example raw = qoiEncode(img)
 func qoiEncode(img: Image) -> Bytes {
     w = img.width; h = img.height
     n = w * h
-    buf = List<int>()
+    src = img.data
+    maxLen = 14 + n * 5 + 16
+    out = bytes.alloc(maxLen)
     # 14 byte header: "qoif" + width(be32) + height(be32) + channels(4) + colorspace(0)
-    buf.push(113); buf.push(111); buf.push(105); buf.push(102)
-    buf.push((w >> 24) & 255); buf.push((w >> 16) & 255); buf.push((w >> 8) & 255); buf.push(w & 255)
-    buf.push((h >> 24) & 255); buf.push((h >> 16) & 255); buf.push((h >> 8) & 255); buf.push(h & 255)
-    buf.push(4); buf.push(0)
-    idxR = listFill(64, 0); idxG = listFill(64, 0); idxB = listFill(64, 0); idxA = listFill(64, 0)
+    _ = out.writeU32Le(0, 1718185841) # "qoif"
+    _ = out.writeU32Be(4, w)
+    _ = out.writeU32Be(8, h)
+    _ = out.set(12, 4); _ = out.set(13, 0)
+    pos = 14
+
+    idx = listFill(64, 0)
+    prev = 255 << 24 # (0, 0, 0, 255)
     pr = 0; pg = 0; pb = 0; pa = 255
     run = 0
+    last = n - 1
+    obuf = 0
+    obits = 0
+    mask32 = 4294967295
+
     for i in range(n) {
-        off = i * 4
-        r = img.pixels.get(off); g = img.pixels.get(off + 1); b = img.pixels.get(off + 2); a = img.pixels.get(off + 3)
-        if r == pr && g == pg && b == pb && a == pa {
+        px = src[i]
+        if px == prev {
             run += 1
-            if run == 62 || i == n - 1 {
-                buf.push(192 | (run - 1))
+            if run == 62 || i == last {
+                obuf = obuf | ((192 | (run - 1)) << obits)
+                obits += 8
                 run = 0
             }
         } else {
             if run > 0 {
-                buf.push(192 | (run - 1))
+                obuf = obuf | ((192 | (run - 1)) << obits)
+                obits += 8
                 run = 0
+                if obits >= 32 {
+                    _ = out.writeU32Le(pos, obuf & mask32)
+                    pos += 4; obuf = (obuf >> 32) & mask32; obits -= 32
+                }
             }
+            r = px & 255; g = (px >> 8) & 255; b = (px >> 16) & 255; a = (px >> 24) & 255
             hp = (r * 3 + g * 5 + b * 7 + a * 11) & 63
-            if idxR[hp] == r && idxG[hp] == g && idxB[hp] == b && idxA[hp] == a {
-                buf.push(hp)
+            if idx[hp] == px {
+                obuf = obuf | (hp << obits)
+                obits += 8
             } else {
-                idxR[hp] = r; idxG[hp] = g; idxB[hp] = b; idxA[hp] = a
+                idx[hp] = px
                 if a == pa {
                     vr = ((r - pr + 128) & 255) - 128
                     vg = ((g - pg + 128) & 255) - 128
                     vb = ((b - pb + 128) & 255) - 128
                     if vr >= -2 && vr <= 1 && vg >= -2 && vg <= 1 && vb >= -2 && vb <= 1 {
-                        buf.push(64 | ((vr + 2) << 4) | ((vg + 2) << 2) | (vb + 2))
+                        obuf = obuf | ((64 | ((vr + 2) << 4) | ((vg + 2) << 2) | (vb + 2)) << obits)
+                        obits += 8
                     } else {
-                        buf.push(254); buf.push(r); buf.push(g); buf.push(b)
+                        vgR = vr - vg
+                        vgB = vb - vg
+                        if vg >= -32 && vg <= 31 && vgR >= -8 && vgR <= 7 && vgB >= -8 && vgB <= 7 {
+                            w2 = (128 | (vg + 32)) | ((((vgR + 8) << 4) | (vgB + 8)) << 8)
+                            obuf = obuf | (w2 << obits)
+                            obits += 16
+                        } else {
+                            w4 = 254 | (r << 8) | (g << 16) | (b << 24)
+                            obuf = obuf | (w4 << obits)
+                            obits += 32
+                        }
                     }
                 } else {
-                    buf.push(255); buf.push(r); buf.push(g); buf.push(b); buf.push(a)
+                    obuf = obuf | (255 << obits)
+                    obits += 8
+                    if obits >= 32 {
+                        _ = out.writeU32Le(pos, obuf & mask32)
+                        pos += 4; obuf = (obuf >> 32) & mask32; obits -= 32
+                    }
+                    obuf = obuf | ((px & mask32) << obits)
+                    obits += 32
                 }
             }
-            pr = r; pg = g; pb = b; pa = a
+            prev = px; pr = r; pg = g; pb = b; pa = a
+        }
+        if obits >= 32 {
+            _ = out.writeU32Le(pos, obuf & mask32)
+            pos += 4
+            obuf = (obuf >> 32) & mask32
+            obits -= 32
         }
     }
-    for k in range(7) { buf.push(0) }
-    buf.push(1)
-    out = bytes.alloc(len(buf))
-    for i in range(len(buf)) { _ = out.set(i, buf[i]) }
-    return out
+    while obits >= 8 {
+        _ = out.set(pos, obuf & 255)
+        pos += 1
+        obuf = obuf >> 8
+        obits -= 8
+    }
+    _ = out.set(pos + 7, 1)
+    pos += 8
+    return out.slice(0, pos)
 }
 
 ## Decode a QOI (Quite OK Image) byte stream into an RGBA8 Image.
@@ -242,51 +314,99 @@ func qoiEncode(img: Image) -> Bytes {
 ## @return Decoded RGBA8 Image. Throws Error on invalid QOI signature.
 ## @example img = qoiDecode(file.readBytes("sprite.qoi"))
 func qoiDecode(data: Bytes) -> Image {
-    if data.len() < 22 || data.get(0) != 113 || data.get(1) != 111 || data.get(2) != 105 || data.get(3) != 102 {
+    dlen = data.len()
+    if dlen < 22 || data.get(0) != 113 || data.get(1) != 111 || data.get(2) != 105 || data.get(3) != 102 {
         throw Error("qoiDecode: invalid QOI header")
     }
     w = data.readU32Be(4)
     h = data.readU32Be(8)
-    out = imgNew(w, h, Color(0, 0, 0, 255))
-    idxR = listFill(64, 0); idxG = listFill(64, 0); idxB = listFill(64, 0); idxA = listFill(64, 0)
+    n = w * h
+    dst = listFill(n, 0)
+    idx = listFill(64, 0)
     r = 0; g = 0; b = 0; a = 255
+    px = 255 << 24
     run = 0
     pos = 14
-    endPos = data.len() - 8
-    n = w * h
+    endPos = dlen - 8
+    ibuf = 0
+    ibits = 0
+    mask32 = 4294967295
+
     for i in range(n) {
         if run > 0 {
             run -= 1
-        } else if pos < endPos {
-            b1 = data.get(pos)
-            pos += 1
+        } else {
+            if ibits < 40 && pos + 4 <= dlen {
+                ibuf = ibuf | ((data.readU32Le(pos) & mask32) << ibits)
+                pos += 4
+                ibits += 32
+            }
+            if ibits < 8 && pos < dlen {
+                ibuf = ibuf | (data.get(pos) << ibits)
+                pos += 1
+                ibits += 8
+            }
+            b1 = ibuf & 255
+            ibuf = (ibuf >> 8) & 72057594037927935
+            ibits -= 8
             if b1 == 254 {
-                r = data.get(pos); g = data.get(pos + 1); b = data.get(pos + 2); pos += 3
+                if ibits < 24 && pos + 4 <= dlen {
+                    ibuf = ibuf | ((data.readU32Le(pos) & mask32) << ibits)
+                    pos += 4; ibits += 32
+                }
+                while ibits < 24 && pos < dlen {
+                    ibuf = ibuf | (data.get(pos) << ibits)
+                    pos += 1; ibits += 8
+                }
+                r = ibuf & 255; g = (ibuf >> 8) & 255; b = (ibuf >> 16) & 255
+                ibuf = (ibuf >> 24) & 1099511627775
+                ibits -= 24
+                px = r | (g << 8) | (b << 16) | (a << 24)
+                idx[(r * 3 + g * 5 + b * 7 + a * 11) & 63] = px
             } else if b1 == 255 {
-                r = data.get(pos); g = data.get(pos + 1); b = data.get(pos + 2); a = data.get(pos + 3); pos += 4
+                if ibits < 32 && pos + 4 <= dlen {
+                    ibuf = ibuf | ((data.readU32Le(pos) & mask32) << ibits)
+                    pos += 4; ibits += 32
+                }
+                while ibits < 32 && pos < dlen {
+                    ibuf = ibuf | (data.get(pos) << ibits)
+                    pos += 1; ibits += 8
+                }
+                px = ibuf & mask32
+                ibuf = (ibuf >> 32) & mask32
+                ibits -= 32
+                r = px & 255; g = (px >> 8) & 255; b = (px >> 16) & 255; a = (px >> 24) & 255
+                idx[(r * 3 + g * 5 + b * 7 + a * 11) & 63] = px
             } else if (b1 & 192) == 0 {
-                r = idxR[b1]; g = idxG[b1]; b = idxB[b1]; a = idxA[b1]
+                px = idx[b1]
+                r = px & 255; g = (px >> 8) & 255; b = (px >> 16) & 255; a = (px >> 24) & 255
             } else if (b1 & 192) == 64 {
                 r = (r + ((b1 >> 4) & 3) - 2) & 255
                 g = (g + ((b1 >> 2) & 3) - 2) & 255
                 b = (b + (b1 & 3) - 2) & 255
+                px = r | (g << 8) | (b << 16) | (a << 24)
+                idx[(r * 3 + g * 5 + b * 7 + a * 11) & 63] = px
             } else if (b1 & 192) == 128 {
-                b2 = data.get(pos); pos += 1
+                if ibits < 8 && pos < dlen {
+                    ibuf = ibuf | (data.get(pos) << ibits)
+                    pos += 1; ibits += 8
+                }
+                b2 = ibuf & 255
+                ibuf = (ibuf >> 8) & 72057594037927935
+                ibits -= 8
                 vg = (b1 & 63) - 32
                 r = (r + vg - 8 + ((b2 >> 4) & 15)) & 255
                 g = (g + vg) & 255
                 b = (b + vg - 8 + (b2 & 15)) & 255
+                px = r | (g << 8) | (b << 16) | (a << 24)
+                idx[(r * 3 + g * 5 + b * 7 + a * 11) & 63] = px
             } else {
                 run = b1 & 63
             }
-            hp = (r * 3 + g * 5 + b * 7 + a * 11) & 63
-            idxR[hp] = r; idxG[hp] = g; idxB[hp] = b; idxA[hp] = a
         }
-        off = i * 4
-        _ = out.pixels.set(off, r); _ = out.pixels.set(off + 1, g)
-        _ = out.pixels.set(off + 2, b); _ = out.pixels.set(off + 3, a)
+        dst[i] = px
     }
-    return out
+    return imgFromData(w, h, dst)
 }
 
 # ==================== SVG Vector Scene Export ====================
@@ -403,15 +523,16 @@ func loadTga(path: str) -> Image { return tgaDecode(file.readBytes(path)) }
 func pgmEncode(img: Image) -> Bytes {
     hdr = "P5\n" + str(img.width) + " " + str(img.height) + "\n255\n"
     hb = bytes.fromStr(hdr)
-    out = bytes.alloc(hb.len() + img.width * img.height)
+    n = img.width * img.height
+    out = bytes.alloc(hb.len() + n)
     _ = out.copyFrom(0, hb, 0, hb.len())
+    src = img.data
     pos = hb.len()
-    for y in range(img.height) {
-        for x in range(img.width) {
-            g = clampByte(int(round(img.getPixel(x, y).luminance())))
-            _ = out.set(pos, g)
-            pos += 1
-        }
+    for i in range(n) {
+        p = src[i]
+        g = (55732 * (p & 255) + 187485 * ((p >> 8) & 255) + 18927 * ((p >> 16) & 255) + 131072) >> 18
+        _ = out.set(pos, g)
+        pos += 1
     }
     return out
 }
@@ -442,17 +563,17 @@ func pgmDecode(data: Bytes) -> Image {
     if len(tokens) < 3 { throw Error("pgmDecode: incomplete header") }
     pos += 1
     w = tokens[0]; h = tokens[1]
-    out = imgNew(w, h, Color(0, 0, 0, 255))
-    for y in range(h) {
-        for x in range(w) {
-            if pos < data.len() {
-                g = data.get(pos)
-                out.setPixel(x, y, Color(g, g, g, 255))
-            }
-            pos += 1
+    n = w * h
+    dst = listFill(n, 255 << 24)
+    dlen = data.len()
+    for i in range(n) {
+        if pos < dlen {
+            g = data.get(pos)
+            dst[i] = g | (g << 8) | (g << 16) | (255 << 24)
         }
+        pos += 1
     }
-    return out
+    return imgFromData(w, h, dst)
 }
 
 ## Compose a list of Image frames side by side into a single horizontal filmstrip image.
@@ -472,18 +593,23 @@ func createFilmstrip(frames: List<Image>, gap: int, bg: Color) -> Image {
         if i + 1 < n { totalW += sp }
         if frames[i].height > maxH { maxH = frames[i].height }
     }
-    out = imgNew(totalW, maxH, bg)
+    packedBg = (bg.r & 255) | ((bg.g & 255) << 8) | ((bg.b & 255) << 16) | ((bg.a & 255) << 24)
+    dst = listFill(totalW * maxH, packedBg)
     curX = 0
     for i in range(n) {
         f = frames[i]
-        for y in range(f.height) {
-            for x in range(f.width) {
-                out.setPixel(curX + x, y, f.getPixel(x, y))
+        fw = f.width; fh = f.height
+        fsrc = f.data
+        for y in range(fh) {
+            sRow = y * fw
+            dRow = y * totalW + curX
+            for x in range(fw) {
+                dst[dRow + x] = fsrc[sRow + x]
             }
         }
-        curX += f.width + sp
+        curX += fw + sp
     }
-    return out
+    return imgFromData(totalW, maxH, dst)
 }
 
 ## Encode an Image as Netpbm P5 PGM grayscale and write it to disk at path.

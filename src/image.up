@@ -4,6 +4,16 @@ import bytes
 import math
 import Color, BlendMode, rgba, fromHsl, clampByte, clamp01, blendPixel from color
 
+## Pack 4 RGBA8 channel integers into a single 32 bit little-endian pixel integer.
+## @param r Red channel in [0, 255].
+## @param g Green channel in [0, 255].
+## @param b Blue channel in [0, 255].
+## @param a Alpha channel in [0, 255].
+## @return Packed RGBA32 integer (r | (g << 8) | (b << 16) | (a << 24)).
+func packRgba(r: int, g: int, b: int, a: int) -> int {
+    return (r & 255) | ((g & 255) << 8) | ((b & 255) << 16) | ((a & 255) << 24)
+}
+
 ## Evaluate the Catmull-Rom cubic interpolation kernel weight for normalized distance t.
 ## @param t Distance from sample center in pixels.
 ## @return Kernel weight in [-0.1, 1.0].
@@ -31,21 +41,48 @@ func lanczosWeight(x: float, a: float) -> float {
     return (a * math.sin(px) * math.sin(px / a)) / (px * px)
 }
 
-## Contiguous RGBA8 raster pixel buffer with geometric transforms, resampling, tone adjustments, and compositing.
+## Contiguous RGBA8 raster pixel buffer backed by packed 32 bit pixels for cache-friendly SIMD-width loops.
 ## @example img = imgNew(640, 480, rgb(255, 255, 255))
 class Image {
     width: int
     height: int
+    data: List<int>
     pixels: Bytes
 
     ## Wrap an existing RGBA8 byte buffer as an Image of the given dimensions.
     ## @param w Image width in pixels.
     ## @param h Image height in pixels.
-    ## @param px Contiguous RGBA8 byte buffer of length w * h * 4.
+    ## @param px Contiguous RGBA8 byte buffer of length w * h * 4 (or empty Bytes when initialized via imgFromData).
     func init(w: int, h: int, px: Bytes) {
         this.width = w
         this.height = h
         this.pixels = px
+        n = w * h
+        buf = listFill(n, 0)
+        if px.len() >= n * 4 {
+            for i in range(n) {
+                off = i * 4
+                buf[i] = px.get(off) | (px.get(off + 1) << 8) | (px.get(off + 2) << 16) | (px.get(off + 3) << 24)
+            }
+        }
+        this.data = buf
+    }
+
+    ## Export the contiguous RGBA8 pixel buffer as a raw Bytes object of length width * height * 4.
+    ## @return Raw RGBA8 Bytes buffer.
+    func toBytes() -> Bytes {
+        n = this.width * this.height
+        out = bytes.alloc(n * 4)
+        d = this.data
+        for i in range(n) {
+            p = d[i]
+            off = i * 4
+            _ = out.set(off, p & 255)
+            _ = out.set(off + 1, (p >> 8) & 255)
+            _ = out.set(off + 2, (p >> 16) & 255)
+            _ = out.set(off + 3, (p >> 24) & 255)
+        }
+        return out
     }
 
     ## Read the RGBA8 color at pixel coordinate (x, y), returning transparent black when out of bounds.
@@ -56,13 +93,8 @@ class Image {
         if x < 0 || y < 0 || x >= this.width || y >= this.height {
             return Color(0, 0, 0, 0)
         }
-        off = (y * this.width + x) * 4
-        return Color(
-            this.pixels.get(off),
-            this.pixels.get(off + 1),
-            this.pixels.get(off + 2),
-            this.pixels.get(off + 3)
-        )
+        p = this.data[y * this.width + x]
+        return Color(p & 255, (p >> 8) & 255, (p >> 16) & 255, (p >> 24) & 255)
     }
 
     ## Write an RGBA8 color directly to pixel coordinate (x, y), ignoring out-of-bounds coordinates.
@@ -71,11 +103,7 @@ class Image {
     ## @param c Color to write.
     func setPixel(x: int, y: int, c: Color) -> nil {
         if x < 0 || y < 0 || x >= this.width || y >= this.height { return }
-        off = (y * this.width + x) * 4
-        _ = this.pixels.set(off, c.r)
-        _ = this.pixels.set(off + 1, c.g)
-        _ = this.pixels.set(off + 2, c.b)
-        _ = this.pixels.set(off + 3, c.a)
+        this.data[y * this.width + x] = (c.r & 255) | ((c.g & 255) << 8) | ((c.b & 255) << 16) | ((c.a & 255) << 24)
     }
 
     ## Alpha-blend a color onto pixel coordinate (x, y) using the specified BlendMode.
@@ -85,34 +113,57 @@ class Image {
     ## @param mode BlendMode enum value.
     func blendAt(x: int, y: int, c: Color, mode: int) -> nil {
         if x < 0 || y < 0 || x >= this.width || y >= this.height { return }
-        if c.a <= 0 { return }
-        if c.a >= 255 && mode == BlendMode.Normal {
-            this.setPixel(x, y, c)
+        sa = c.a
+        if sa <= 0 { return }
+        idx = y * this.width + x
+        if sa >= 255 && mode == BlendMode.Normal {
+            this.data[idx] = (c.r & 255) | ((c.g & 255) << 8) | ((c.b & 255) << 16) | (255 << 24)
             return
         }
-        dst = this.getPixel(x, y)
-        this.setPixel(x, y, blendPixel(dst, c, mode))
+        dp = this.data[idx]
+        if mode == BlendMode.Normal {
+            da = (dp >> 24) & 255
+            invSa = 255 - sa
+            outA = sa + ((da * invSa + 127) / 255)
+            if outA <= 0 {
+                this.data[idx] = 0
+                return
+            }
+            dr = dp & 255
+            dg = (dp >> 8) & 255
+            db = (dp >> 16) & 255
+            # Exact Porter-Duff source-over
+            daInv = (da * invSa + 127) / 255
+            nr = (c.r * sa + dr * daInv + (outA >> 1)) / outA
+            ng = (c.g * sa + dg * daInv + (outA >> 1)) / outA
+            nb = (c.b * sa + db * daInv + (outA >> 1)) / outA
+            this.data[idx] = (nr & 255) | ((ng & 255) << 8) | ((nb & 255) << 16) | ((outA & 255) << 24)
+            return
+        }
+        dst = Color(dp & 255, (dp >> 8) & 255, (dp >> 16) & 255, (dp >> 24) & 255)
+        res = blendPixel(dst, c, mode)
+        this.data[idx] = (res.r & 255) | ((res.g & 255) << 8) | ((res.b & 255) << 16) | ((res.a & 255) << 24)
     }
 
     ## Fill every pixel in the image buffer with a single solid color.
     ## @param c Fill Color.
     func fill(c: Color) -> nil {
+        packed = (c.r & 255) | ((c.g & 255) << 8) | ((c.b & 255) << 16) | ((c.a & 255) << 24)
+        d = this.data
         n = this.width * this.height
         for i in range(n) {
-            off = i * 4
-            _ = this.pixels.set(off, c.r)
-            _ = this.pixels.set(off + 1, c.g)
-            _ = this.pixels.set(off + 2, c.b)
-            _ = this.pixels.set(off + 3, c.a)
+            d[i] = packed
         }
     }
 
     ## Return a deep copy of this image and its underlying pixel buffer.
     ## @return Independent cloned Image.
     func clone() -> Image {
-        nb = bytes.alloc(this.pixels.len())
-        _ = nb.copyFrom(0, this.pixels, 0, this.pixels.len())
-        return Image(this.width, this.height, nb)
+        n = this.width * this.height
+        src = this.data
+        dst = listFill(n, 0)
+        for i in range(n) { dst[i] = src[i] }
+        return imgFromData(this.width, this.height, dst)
     }
 
     ## Extract a rectangular sub-region starting at (x, y) with dimensions (w, h).
@@ -122,13 +173,23 @@ class Image {
     ## @param h Crop height in pixels.
     ## @return Cropped Image of size w x h.
     func crop(x: int, y: int, w: int, h: int) -> Image {
-        out = imgNew(w, h, Color(0, 0, 0, 0))
+        dst = listFill(w * h, 0)
+        src = this.data
+        sw = this.width
+        sh = this.height
         for dy in range(h) {
+            sy = y + dy
+            if sy < 0 || sy >= sh { continue }
+            sRow = sy * sw
+            dRow = dy * w
             for dx in range(w) {
-                out.setPixel(dx, dy, this.getPixel(x + dx, y + dy))
+                sx = x + dx
+                if sx >= 0 && sx < sw {
+                    dst[dRow + dx] = src[sRow + sx]
+                }
             }
         }
-        return out
+        return imgFromData(w, h, dst)
     }
 
     ## Expand the image canvas by adding solid-color border padding around all 4 edges.
@@ -141,73 +202,97 @@ class Image {
     ## @example framed = img.pad(16, 16, 16, 16, rgb(255, 255, 255))
     func pad(top: int, right: int, bottom: int, left: int, border: Color) -> Image {
         t = max(0, top); r = max(0, right); b = max(0, bottom); l = max(0, left)
-        out = imgNew(this.width + l + r, this.height + t + b, border)
-        for y in range(this.height) {
-            for x in range(this.width) {
-                out.setPixel(x + l, y + t, this.getPixel(x, y))
+        nw = this.width + l + r
+        nh = this.height + t + b
+        bg = packRgba(border.r, border.g, border.b, border.a)
+        dst = listFill(nw * nh, bg)
+        src = this.data
+        sw = this.width
+        sh = this.height
+        for y in range(sh) {
+            sRow = y * sw
+            dRow = (y + t) * nw + l
+            for x in range(sw) {
+                dst[dRow + x] = src[sRow + x]
             }
         }
-        return out
+        return imgFromData(nw, nh, dst)
     }
 
     ## Mirror the image horizontally across its vertical center axis.
     ## @return Horizontally flipped Image.
     func flipH() -> Image {
-        out = imgNew(this.width, this.height, Color(0, 0, 0, 0))
-        for y in range(this.height) {
-            for x in range(this.width) {
-                out.setPixel(this.width - 1 - x, y, this.getPixel(x, y))
+        w = this.width; h = this.height
+        dst = listFill(w * h, 0)
+        src = this.data
+        for y in range(h) {
+            row = y * w
+            for x in range(w) {
+                dst[row + (w - 1 - x)] = src[row + x]
             }
         }
-        return out
+        return imgFromData(w, h, dst)
     }
 
     ## Mirror the image vertically across its horizontal center axis.
     ## @return Vertically flipped Image.
     func flipV() -> Image {
-        out = imgNew(this.width, this.height, Color(0, 0, 0, 0))
-        for y in range(this.height) {
-            for x in range(this.width) {
-                out.setPixel(x, this.height - 1 - y, this.getPixel(x, y))
+        w = this.width; h = this.height
+        dst = listFill(w * h, 0)
+        src = this.data
+        for y in range(h) {
+            sRow = y * w
+            dRow = (h - 1 - y) * w
+            for x in range(w) {
+                dst[dRow + x] = src[sRow + x]
             }
         }
-        return out
+        return imgFromData(w, h, dst)
     }
 
     ## Rotate the image 90 degrees clockwise, swapping width and height.
     ## @return Rotated Image of size height x width.
     func rotate90() -> Image {
-        out = imgNew(this.height, this.width, Color(0, 0, 0, 0))
-        for y in range(this.height) {
-            for x in range(this.width) {
-                out.setPixel(this.height - 1 - y, x, this.getPixel(x, y))
+        w = this.width; h = this.height
+        dst = listFill(w * h, 0)
+        src = this.data
+        for y in range(h) {
+            sRow = y * w
+            dx = h - 1 - y
+            for x in range(w) {
+                dst[x * h + dx] = src[sRow + x]
             }
         }
-        return out
+        return imgFromData(h, w, dst)
     }
 
     ## Rotate the image 180 degrees.
     ## @return Rotated Image with original dimensions.
     func rotate180() -> Image {
-        out = imgNew(this.width, this.height, Color(0, 0, 0, 0))
-        for y in range(this.height) {
-            for x in range(this.width) {
-                out.setPixel(this.width - 1 - x, this.height - 1 - y, this.getPixel(x, y))
-            }
+        w = this.width; h = this.height
+        n = w * h
+        dst = listFill(n, 0)
+        src = this.data
+        last = n - 1
+        for i in range(n) {
+            dst[last - i] = src[i]
         }
-        return out
+        return imgFromData(w, h, dst)
     }
 
     ## Rotate the image 270 degrees clockwise (90 degrees counter-clockwise), swapping width and height.
     ## @return Rotated Image of size height x width.
     func rotate270() -> Image {
-        out = imgNew(this.height, this.width, Color(0, 0, 0, 0))
-        for y in range(this.height) {
-            for x in range(this.width) {
-                out.setPixel(y, this.width - 1 - x, this.getPixel(x, y))
+        w = this.width; h = this.height
+        dst = listFill(w * h, 0)
+        src = this.data
+        for y in range(h) {
+            sRow = y * w
+            for x in range(w) {
+                dst[(w - 1 - x) * h + y] = src[sRow + x]
             }
         }
-        return out
+        return imgFromData(h, w, dst)
     }
 
     ## Resize the image to (nw, nh) using fast nearest-neighbor sampling.
@@ -215,15 +300,19 @@ class Image {
     ## @param nh Target height in pixels.
     ## @return Resampled Image of size nw x nh.
     func resizeNearest(nw: int, nh: int) -> Image {
-        out = imgNew(nw, nh, Color(0, 0, 0, 0))
+        sw = this.width; sh = this.height
+        src = this.data
+        dst = listFill(nw * nh, 0)
+        sxMap = listFill(nw, 0)
+        for x in range(nw) { sxMap[x] = (x * sw) / nw }
         for y in range(nh) {
-            sy = (y * this.height) / nh
+            sRow = ((y * sh) / nh) * sw
+            dRow = y * nw
             for x in range(nw) {
-                sx = (x * this.width) / nw
-                out.setPixel(x, y, this.getPixel(sx, sy))
+                dst[dRow + x] = src[sRow + sxMap[x]]
             }
         }
-        return out
+        return imgFromData(nw, nh, dst)
     }
 
     ## Sample the image at continuous coordinates (fx, fy) using bilinear interpolation across the 4 nearest pixels.
@@ -236,37 +325,89 @@ class Image {
         tx = fx - float(x0)
         ty = fy - float(y0)
         x1 = x0 + 1; y1 = y0 + 1
+        sw = this.width; sh = this.height
         if x0 < 0 { x0 = 0 }
         if y0 < 0 { y0 = 0 }
-        if x1 >= this.width { x1 = this.width - 1 }
-        if y1 >= this.height { y1 = this.height - 1 }
-        if x0 >= this.width { x0 = this.width - 1 }
-        if y0 >= this.height { y0 = this.height - 1 }
-        c00 = this.getPixel(x0, y0)
-        c10 = this.getPixel(x1, y0)
-        c01 = this.getPixel(x0, y1)
-        c11 = this.getPixel(x1, y1)
-        top = c00.lerp(c10, tx)
-        bot = c01.lerp(c11, tx)
-        return top.lerp(bot, ty)
+        if x1 >= sw { x1 = sw - 1 }
+        if y1 >= sh { y1 = sh - 1 }
+        if x0 >= sw { x0 = sw - 1 }
+        if y0 >= sh { y0 = sh - 1 }
+        d = this.data
+        p00 = d[y0 * sw + x0]
+        p10 = d[y0 * sw + x1]
+        p01 = d[y1 * sw + x0]
+        p11 = d[y1 * sw + x1]
+        itx = 1.0 - tx; ity = 1.0 - ty
+        w00 = itx * ity; w10 = tx * ity; w01 = itx * ty; w11 = tx * ty
+        r = float(p00 & 255) * w00 + float(p10 & 255) * w10 + float(p01 & 255) * w01 + float(p11 & 255) * w11
+        g = float((p00 >> 8) & 255) * w00 + float((p10 >> 8) & 255) * w10 + float((p01 >> 8) & 255) * w01 + float((p11 >> 8) & 255) * w11
+        b = float((p00 >> 16) & 255) * w00 + float((p10 >> 16) & 255) * w10 + float((p01 >> 16) & 255) * w01 + float((p11 >> 16) & 255) * w11
+        a = float((p00 >> 24) & 255) * w00 + float((p10 >> 24) & 255) * w10 + float((p01 >> 24) & 255) * w01 + float((p11 >> 24) & 255) * w11
+        return Color(int(round(r)), int(round(g)), int(round(b)), int(round(a)))
     }
 
-    ## Resize the image to (nw, nh) using center-aligned bilinear interpolation.
+    ## Resize the image to (nw, nh) using center-aligned bilinear interpolation with precomputed fixed-point SWAR weights.
     ## @param nw Target width in pixels.
     ## @param nh Target height in pixels.
     ## @return Smoothly resampled Image of size nw x nh.
     func resizeBilinear(nw: int, nh: int) -> Image {
-        out = imgNew(nw, nh, Color(0, 0, 0, 0))
-        scaleX = float(this.width) / float(nw)
-        scaleY = float(this.height) / float(nh)
+        sw = this.width; sh = this.height
+        src = this.data
+        dst = listFill(nw * nh, 0)
+        scaleX = float(sw) / float(nw)
+        scaleY = float(sh) / float(nh)
+
+        # Precompute horizontal tap indices and 8-bit fixed-point weights
+        x0Arr = listFill(nw, 0)
+        x1Arr = listFill(nw, 0)
+        wxArr = listFill(nw, 0)
+        for x in range(nw) {
+            fx = (float(x) + 0.5) * scaleX - 0.5
+            if fx < 0.0 { fx = 0.0 }
+            if fx > float(sw - 1) { fx = float(sw - 1) }
+            ix = int(floor(fx))
+            ix1 = ix + 1
+            if ix1 >= sw { ix1 = sw - 1 }
+            x0Arr[x] = ix
+            x1Arr[x] = ix1
+            wxArr[x] = int(round((fx - float(ix)) * 256.0))
+        }
+
+        half = 32768 | (32768 << 32)
         for y in range(nh) {
             fy = (float(y) + 0.5) * scaleY - 0.5
+            if fy < 0.0 { fy = 0.0 }
+            if fy > float(sh - 1) { fy = float(sh - 1) }
+            iy = int(floor(fy))
+            iy1 = iy + 1
+            if iy1 >= sh { iy1 = sh - 1 }
+            wy = int(round((fy - float(iy)) * 256.0))
+            iwy = 256 - wy
+            row0 = iy * sw
+            row1 = iy1 * sw
+            dRow = y * nw
             for x in range(nw) {
-                fx = (float(x) + 0.5) * scaleX - 0.5
-                out.setPixel(x, y, this.sampleBilinear(fx, fy))
+                ix0 = x0Arr[x]
+                ix1 = x1Arr[x]
+                wx = wxArr[x]
+                iwx = 256 - wx
+                w00 = iwx * iwy
+                w10 = wx * iwy
+                w01 = iwx * wy
+                w11 = wx * wy
+
+                p00 = src[row0 + ix0]
+                p10 = src[row0 + ix1]
+                p01 = src[row1 + ix0]
+                p11 = src[row1 + ix1]
+
+                rb = half + (((p00 & 255) | (((p00 >> 16) & 255) << 32)) * w00) + (((p10 & 255) | (((p10 >> 16) & 255) << 32)) * w10) + (((p01 & 255) | (((p01 >> 16) & 255) << 32)) * w01) + (((p11 & 255) | (((p11 >> 16) & 255) << 32)) * w11)
+                ga = half + ((((p00 >> 8) & 255) | (((p00 >> 24) & 255) << 32)) * w00) + ((((p10 >> 8) & 255) | (((p10 >> 24) & 255) << 32)) * w10) + ((((p01 >> 8) & 255) | (((p01 >> 24) & 255) << 32)) * w01) + ((((p11 >> 8) & 255) | (((p11 >> 24) & 255) << 32)) * w11)
+
+                dst[dRow + x] = ((rb >> 16) & 255) | (((ga >> 16) & 255) << 8) | (((rb >> 48) & 255) << 16) | (((ga >> 48) & 255) << 24)
             }
         }
-        return out
+        return imgFromData(nw, nh, dst)
     }
 
     ## Sample the image at continuous coordinates (fx, fy) using 4x4 Catmull-Rom bicubic interpolation.
@@ -278,18 +419,21 @@ class Image {
         iy = int(floor(fy))
         tx = fx - float(ix)
         ty = fy - float(iy)
+        sw = this.width; sh = this.height
+        d = this.data
         sr = 0.0; sg = 0.0; sb = 0.0; sa = 0.0; wSum = 0.0
         for ky in range(-1, 3) {
             wy = cubicWeight(float(ky) - ty)
-            sy = clamp(iy + ky, 0, this.height - 1)
+            sy = clamp(iy + ky, 0, sh - 1)
+            row = sy * sw
             for kx in range(-1, 3) {
                 w = cubicWeight(float(kx) - tx) * wy
-                sx = clamp(ix + kx, 0, this.width - 1)
-                c = this.getPixel(sx, sy)
-                sr += float(c.r) * w
-                sg += float(c.g) * w
-                sb += float(c.b) * w
-                sa += float(c.a) * w
+                sx = clamp(ix + kx, 0, sw - 1)
+                p = d[row + sx]
+                sr += float(p & 255) * w
+                sg += float((p >> 8) & 255) * w
+                sb += float((p >> 16) & 255) * w
+                sa += float((p >> 24) & 255) * w
                 wSum += w
             }
         }
@@ -300,23 +444,82 @@ class Image {
         return Color(int(round(sr)), int(round(sg)), int(round(sb)), int(round(sa)))
     }
 
-    ## Resize the image to (nw, nh) using Catmull-Rom bicubic interpolation for sharper detail preservation.
+    ## Resize the image to (nw, nh) using 2 pass separable Catmull-Rom bicubic interpolation for sharper detail preservation.
     ## @param nw Target width in pixels.
     ## @param nh Target height in pixels.
     ## @return Bicubically resampled Image of size nw x nh.
     ## @example sharp = img.resizeBicubic(640, 480)
     func resizeBicubic(nw: int, nh: int) -> Image {
-        out = imgNew(nw, nh, Color(0, 0, 0, 0))
-        scaleX = float(this.width) / float(nw)
-        scaleY = float(this.height) / float(nh)
-        for y in range(nh) {
-            fy = (float(y) + 0.5) * scaleY - 0.5
+        sw = this.width; sh = this.height
+        src = this.data
+        # Horizontal pass: sw x sh -> nw x sh
+        tmp = listFill(nw * sh, 0)
+        scaleX = float(sw) / float(nw)
+        xIdx = listFill(nw * 4, 0)
+        xWgt = listFill(nw * 4, 0.0)
+        for x in range(nw) {
+            fx = (float(x) + 0.5) * scaleX - 0.5
+            ix = int(floor(fx))
+            tx = fx - float(ix)
+            w0 = cubicWeight(-1.0 - tx)
+            w1 = cubicWeight(0.0 - tx)
+            w2 = cubicWeight(1.0 - tx)
+            w3 = cubicWeight(2.0 - tx)
+            inv = 1.0 / (w0 + w1 + w2 + w3)
+            base = x * 4
+            xIdx[base] = clamp(ix - 1, 0, sw - 1)
+            xIdx[base + 1] = clamp(ix, 0, sw - 1)
+            xIdx[base + 2] = clamp(ix + 1, 0, sw - 1)
+            xIdx[base + 3] = clamp(ix + 2, 0, sw - 1)
+            xWgt[base] = w0 * inv
+            xWgt[base + 1] = w1 * inv
+            xWgt[base + 2] = w2 * inv
+            xWgt[base + 3] = w3 * inv
+        }
+        for y in range(sh) {
+            sRow = y * sw
+            dRow = y * nw
             for x in range(nw) {
-                fx = (float(x) + 0.5) * scaleX - 0.5
-                out.setPixel(x, y, this.sampleBicubic(fx, fy))
+                base = x * 4
+                p0 = src[sRow + xIdx[base]]; w0 = xWgt[base]
+                p1 = src[sRow + xIdx[base + 1]]; w1 = xWgt[base + 1]
+                p2 = src[sRow + xIdx[base + 2]]; w2 = xWgt[base + 2]
+                p3 = src[sRow + xIdx[base + 3]]; w3 = xWgt[base + 3]
+                r = clampByte(int(round(float(p0 & 255) * w0 + float(p1 & 255) * w1 + float(p2 & 255) * w2 + float(p3 & 255) * w3)))
+                g = clampByte(int(round(float((p0 >> 8) & 255) * w0 + float((p1 >> 8) & 255) * w1 + float((p2 >> 8) & 255) * w2 + float((p3 >> 8) & 255) * w3)))
+                b = clampByte(int(round(float((p0 >> 16) & 255) * w0 + float((p1 >> 16) & 255) * w1 + float((p2 >> 16) & 255) * w2 + float((p3 >> 16) & 255) * w3)))
+                a = clampByte(int(round(float((p0 >> 24) & 255) * w0 + float((p1 >> 24) & 255) * w1 + float((p2 >> 24) & 255) * w2 + float((p3 >> 24) & 255) * w3)))
+                tmp[dRow + x] = r | (g << 8) | (b << 16) | (a << 24)
             }
         }
-        return out
+        # Vertical pass: nw x sh -> nw x nh
+        dst = listFill(nw * nh, 0)
+        scaleY = float(sh) / float(nh)
+        for y in range(nh) {
+            fy = (float(y) + 0.5) * scaleY - 0.5
+            iy = int(floor(fy))
+            ty = fy - float(iy)
+            w0 = cubicWeight(-1.0 - ty)
+            w1 = cubicWeight(0.0 - ty)
+            w2 = cubicWeight(1.0 - ty)
+            w3 = cubicWeight(2.0 - ty)
+            inv = 1.0 / (w0 + w1 + w2 + w3)
+            w0 *= inv; w1 *= inv; w2 *= inv; w3 *= inv
+            r0 = clamp(iy - 1, 0, sh - 1) * nw
+            r1 = clamp(iy, 0, sh - 1) * nw
+            r2 = clamp(iy + 1, 0, sh - 1) * nw
+            r3 = clamp(iy + 2, 0, sh - 1) * nw
+            dRow = y * nw
+            for x in range(nw) {
+                p0 = tmp[r0 + x]; p1 = tmp[r1 + x]; p2 = tmp[r2 + x]; p3 = tmp[r3 + x]
+                r = clampByte(int(round(float(p0 & 255) * w0 + float(p1 & 255) * w1 + float(p2 & 255) * w2 + float(p3 & 255) * w3)))
+                g = clampByte(int(round(float((p0 >> 8) & 255) * w0 + float((p1 >> 8) & 255) * w1 + float((p2 >> 8) & 255) * w2 + float((p3 >> 8) & 255) * w3)))
+                b = clampByte(int(round(float((p0 >> 16) & 255) * w0 + float((p1 >> 16) & 255) * w1 + float((p2 >> 16) & 255) * w2 + float((p3 >> 16) & 255) * w3)))
+                a = clampByte(int(round(float((p0 >> 24) & 255) * w0 + float((p1 >> 24) & 255) * w1 + float((p2 >> 24) & 255) * w2 + float((p3 >> 24) & 255) * w3)))
+                dst[dRow + x] = r | (g << 8) | (b << 16) | (a << 24)
+            }
+        }
+        return imgFromData(nw, nh, dst)
     }
 
     ## Resize the image to (nw, nh) using 2 pass separable Lanczos3 windowed sinc resampling.
@@ -326,53 +529,92 @@ class Image {
     ## @example thumb = img.resizeLanczos(320, 240)
     func resizeLanczos(nw: int, nh: int) -> Image {
         a = 3.0
-        # Horizontal pass: (width x height) -> (nw x height)
-        tmp = imgNew(nw, this.height, Color(0, 0, 0, 0))
-        scaleX = float(this.width) / float(nw)
+        sw = this.width; sh = this.height
+        src = this.data
+        # Horizontal pass: precompute per-output-x support bounds and normalized weights
+        tmp = listFill(nw * sh, 0)
+        scaleX = float(sw) / float(nw)
         supportX = a * max(1.0, scaleX)
         invScaleX = 1.0 / max(1.0, scaleX)
-        for y in range(this.height) {
-            for x in range(nw) {
-                cx = (float(x) + 0.5) * scaleX - 0.5
-                x0 = max(0, int(floor(cx - supportX)))
-                x1 = min(this.width - 1, int(ceil(cx + supportX)))
-                sr = 0.0; sg = 0.0; sb = 0.0; sa = 0.0; wSum = 0.0
-                for sx in range(x0, x1 + 1) {
-                    w = lanczosWeight((float(sx) - cx) * invScaleX, a)
-                    c = this.getPixel(sx, y)
-                    sr += float(c.r) * w; sg += float(c.g) * w; sb += float(c.b) * w; sa += float(c.a) * w
-                    wSum += w
-                }
-                if abs(wSum) > 1e-9 {
-                    inv = 1.0 / wSum
-                    tmp.setPixel(x, y, Color(int(round(sr * inv)), int(round(sg * inv)), int(round(sb * inv)), int(round(sa * inv))))
-                }
+        maxTapsX = int(ceil(supportX * 2.0)) + 2
+        xStart = listFill(nw, 0)
+        xCount = listFill(nw, 0)
+        xWeights = listFill(nw * maxTapsX, 0.0)
+        for x in range(nw) {
+            cx = (float(x) + 0.5) * scaleX - 0.5
+            x0 = max(0, int(floor(cx - supportX)))
+            x1 = min(sw - 1, int(ceil(cx + supportX)))
+            cnt = x1 - x0 + 1
+            xStart[x] = x0
+            xCount[x] = cnt
+            wSum = 0.0
+            base = x * maxTapsX
+            for k in range(cnt) {
+                w = lanczosWeight((float(x0 + k) - cx) * invScaleX, a)
+                xWeights[base + k] = w
+                wSum += w
+            }
+            if abs(wSum) > 1e-9 {
+                inv = 1.0 / wSum
+                for k in range(cnt) { xWeights[base + k] *= inv }
             }
         }
-        # Vertical pass: (nw x height) -> (nw x nh)
-        out = imgNew(nw, nh, Color(0, 0, 0, 0))
-        scaleY = float(this.height) / float(nh)
+        for y in range(sh) {
+            sRow = y * sw
+            dRow = y * nw
+            for x in range(nw) {
+                x0 = xStart[x]
+                cnt = xCount[x]
+                base = x * maxTapsX
+                sr = 0.0; sg = 0.0; sb = 0.0; sa = 0.0
+                for k in range(cnt) {
+                    w = xWeights[base + k]
+                    p = src[sRow + x0 + k]
+                    sr += float(p & 255) * w
+                    sg += float((p >> 8) & 255) * w
+                    sb += float((p >> 16) & 255) * w
+                    sa += float((p >> 24) & 255) * w
+                }
+                tmp[dRow + x] = clampByte(int(round(sr))) | (clampByte(int(round(sg))) << 8) | (clampByte(int(round(sb))) << 16) | (clampByte(int(round(sa))) << 24)
+            }
+        }
+        # Vertical pass
+        dst = listFill(nw * nh, 0)
+        scaleY = float(sh) / float(nh)
         supportY = a * max(1.0, scaleY)
         invScaleY = 1.0 / max(1.0, scaleY)
+        maxTapsY = int(ceil(supportY * 2.0)) + 2
+        yW = listFill(maxTapsY, 0.0)
         for y in range(nh) {
             cy = (float(y) + 0.5) * scaleY - 0.5
             y0 = max(0, int(floor(cy - supportY)))
-            y1 = min(this.height - 1, int(ceil(cy + supportY)))
+            y1 = min(sh - 1, int(ceil(cy + supportY)))
+            cnt = y1 - y0 + 1
+            wSum = 0.0
+            for k in range(cnt) {
+                w = lanczosWeight((float(y0 + k) - cy) * invScaleY, a)
+                yW[k] = w
+                wSum += w
+            }
+            if abs(wSum) > 1e-9 {
+                inv = 1.0 / wSum
+                for k in range(cnt) { yW[k] *= inv }
+            }
+            dRow = y * nw
             for x in range(nw) {
-                sr = 0.0; sg = 0.0; sb = 0.0; sa = 0.0; wSum = 0.0
-                for sy in range(y0, y1 + 1) {
-                    w = lanczosWeight((float(sy) - cy) * invScaleY, a)
-                    c = tmp.getPixel(x, sy)
-                    sr += float(c.r) * w; sg += float(c.g) * w; sb += float(c.b) * w; sa += float(c.a) * w
-                    wSum += w
+                sr = 0.0; sg = 0.0; sb = 0.0; sa = 0.0
+                for k in range(cnt) {
+                    w = yW[k]
+                    p = tmp[(y0 + k) * nw + x]
+                    sr += float(p & 255) * w
+                    sg += float((p >> 8) & 255) * w
+                    sb += float((p >> 16) & 255) * w
+                    sa += float((p >> 24) & 255) * w
                 }
-                if abs(wSum) > 1e-9 {
-                    inv = 1.0 / wSum
-                    out.setPixel(x, y, Color(int(round(sr * inv)), int(round(sg * inv)), int(round(sb * inv)), int(round(sa * inv))))
-                }
+                dst[dRow + x] = clampByte(int(round(sr))) | (clampByte(int(round(sg))) << 8) | (clampByte(int(round(sb))) << 16) | (clampByte(int(round(sa))) << 24)
             }
         }
-        return out
+        return imgFromData(nw, nh, dst)
     }
 
     ## Rotate the image around its center by an arbitrary angle in degrees using bilinear sampling.
@@ -388,82 +630,87 @@ class Image {
     ## @param bg Background fill Color for pixels outside the rotated source bounds.
     ## @return Rotated Image with original dimensions.
     func rotateAngle(deg: float, bg: Color) -> Image {
-        out = imgNew(this.width, this.height, bg)
+        w = this.width; h = this.height
+        dst = listFill(w * h, packRgba(bg.r, bg.g, bg.b, bg.a))
         rad = -deg * 3.14159265358979323846 / 180.0
         cs = math.cos(rad)
         sn = math.sin(rad)
-        cx = float(this.width - 1) * 0.5
-        cy = float(this.height - 1) * 0.5
-        for y in range(this.height) {
+        cx = float(w - 1) * 0.5
+        cy = float(h - 1) * 0.5
+        maxX = float(w - 1)
+        maxY = float(h - 1)
+        for y in range(h) {
             dy = float(y) - cy
-            for x in range(this.width) {
+            dRow = y * w
+            for x in range(w) {
                 dx = float(x) - cx
                 sx = cx + dx * cs - dy * sn
                 sy = cy + dx * sn + dy * cs
-                if sx >= 0.0 && sy >= 0.0 && sx <= float(this.width - 1) && sy <= float(this.height - 1) {
-                    out.setPixel(x, y, this.sampleBilinear(sx, sy))
+                if sx >= 0.0 && sy >= 0.0 && sx <= maxX && sy <= maxY {
+                    c = this.sampleBilinear(sx, sy)
+                    dst[dRow + x] = (c.r & 255) | ((c.g & 255) << 8) | ((c.b & 255) << 16) | ((c.a & 255) << 24)
                 }
             }
         }
-        return out
+        return imgFromData(w, h, dst)
     }
 
     ## Convert the image to grayscale using Rec. 709 luminance while preserving the alpha channel.
     ## @return Grayscale Image.
     func toGrayscale() -> Image {
-        out = imgNew(this.width, this.height, Color(0, 0, 0, 0))
-        for y in range(this.height) {
-            for x in range(this.width) {
-                c = this.getPixel(x, y)
-                g = clampByte(int(round(c.luminance())))
-                out.setPixel(x, y, Color(g, g, g, c.a))
-            }
+        n = this.width * this.height
+        src = this.data
+        dst = listFill(n, 0)
+        for i in range(n) {
+            p = src[i]
+            g = (55732 * (p & 255) + 187485 * ((p >> 8) & 255) + 18927 * ((p >> 16) & 255) + 131072) >> 18
+            dst[i] = g | (g << 8) | (g << 16) | (p & (255 << 24))
         }
-        return out
+        return imgFromData(this.width, this.height, dst)
     }
 
     ## Invert RGB channels (255 - channel) while preserving alpha.
     ## @return Color-inverted Image.
     func invert() -> Image {
-        out = imgNew(this.width, this.height, Color(0, 0, 0, 0))
-        for y in range(this.height) {
-            for x in range(this.width) {
-                c = this.getPixel(x, y)
-                out.setPixel(x, y, Color(255 - c.r, 255 - c.g, 255 - c.b, c.a))
-            }
+        n = this.width * this.height
+        src = this.data
+        dst = listFill(n, 0)
+        for i in range(n) {
+            dst[i] = src[i] ^ 16777215
         }
-        return out
+        return imgFromData(this.width, this.height, dst)
     }
 
     ## Shift RGB channel brightness by a signed integer offset, clamping to [0, 255].
     ## @param delta Signed brightness offset in [-255, 255].
     ## @return Brightness-adjusted Image.
     func adjustBrightness(delta: int) -> Image {
-        out = imgNew(this.width, this.height, Color(0, 0, 0, 0))
-        for y in range(this.height) {
-            for x in range(this.width) {
-                c = this.getPixel(x, y)
-                out.setPixel(x, y, Color(c.r + delta, c.g + delta, c.b + delta, c.a))
-            }
+        lut = listFill(256, 0)
+        for i in range(256) { lut[i] = clampByte(i + delta) }
+        n = this.width * this.height
+        src = this.data
+        dst = listFill(n, 0)
+        for i in range(n) {
+            p = src[i]
+            dst[i] = lut[p & 255] | (lut[(p >> 8) & 255] << 8) | (lut[(p >> 16) & 255] << 16) | (p & (255 << 24))
         }
-        return out
+        return imgFromData(this.width, this.height, dst)
     }
 
-    ## Scale RGB contrast around midpoint 128 by a multiplicative factor.
+    ## Scale RGB contrast around midpoint 128 by a multiplicative factor using a 256 entry LUT.
     ## @param factor Contrast multiplier (1.0 leaves contrast unchanged, > 1.0 increases contrast).
     ## @return Contrast-adjusted Image.
     func adjustContrast(factor: float) -> Image {
-        out = imgNew(this.width, this.height, Color(0, 0, 0, 0))
-        for y in range(this.height) {
-            for x in range(this.width) {
-                c = this.getPixel(x, y)
-                nr = int(round((float(c.r) - 128.0) * factor + 128.0))
-                ng = int(round((float(c.g) - 128.0) * factor + 128.0))
-                nb = int(round((float(c.b) - 128.0) * factor + 128.0))
-                out.setPixel(x, y, Color(nr, ng, nb, c.a))
-            }
+        lut = listFill(256, 0)
+        for i in range(256) { lut[i] = clampByte(int(round((float(i) - 128.0) * factor + 128.0))) }
+        n = this.width * this.height
+        src = this.data
+        dst = listFill(n, 0)
+        for i in range(n) {
+            p = src[i]
+            dst[i] = lut[p & 255] | (lut[(p >> 8) & 255] << 8) | (lut[(p >> 16) & 255] << 16) | (p & (255 << 24))
         }
-        return out
+        return imgFromData(this.width, this.height, dst)
     }
 
     ## Apply gamma correction using a precomputed 256 entry lookup table.
@@ -475,14 +722,14 @@ class Image {
         for i in range(256) {
             lut[i] = clampByte(int(round(pow(float(i) / 255.0, invG) * 255.0)))
         }
-        out = imgNew(this.width, this.height, Color(0, 0, 0, 0))
-        for y in range(this.height) {
-            for x in range(this.width) {
-                c = this.getPixel(x, y)
-                out.setPixel(x, y, Color(lut[c.r], lut[c.g], lut[c.b], c.a))
-            }
+        n = this.width * this.height
+        src = this.data
+        dst = listFill(n, 0)
+        for i in range(n) {
+            p = src[i]
+            dst[i] = lut[p & 255] | (lut[(p >> 8) & 255] << 8) | (lut[(p >> 16) & 255] << 16) | (p & (255 << 24))
         }
-        return out
+        return imgFromData(this.width, this.height, dst)
     }
 
     ## Scale HSL color saturation across all pixels while preserving hue, lightness, and alpha.
@@ -491,15 +738,17 @@ class Image {
     ## @example vivid = img.adjustSaturation(1.35)
     func adjustSaturation(factor: float) -> Image {
         f = max(0.0, factor)
-        out = imgNew(this.width, this.height, Color(0, 0, 0, 0))
-        for y in range(this.height) {
-            for x in range(this.width) {
-                c = this.getPixel(x, y)
-                hsl = c.toHsl()
-                out.setPixel(x, y, fromHsl(hsl[0], clamp01(hsl[1] * f), hsl[2], c.a))
-            }
+        n = this.width * this.height
+        src = this.data
+        dst = listFill(n, 0)
+        for i in range(n) {
+            p = src[i]
+            c = Color(p & 255, (p >> 8) & 255, (p >> 16) & 255, (p >> 24) & 255)
+            hsl = c.toHsl()
+            nc = fromHsl(hsl[0], clamp01(hsl[1] * f), hsl[2], c.a)
+            dst[i] = (nc.r & 255) | ((nc.g & 255) << 8) | ((nc.b & 255) << 16) | ((nc.a & 255) << 24)
         }
-        return out
+        return imgFromData(this.width, this.height, dst)
     }
 
     ## Rotate the HSL hue of every pixel by degrees while preserving saturation, lightness, and alpha.
@@ -507,42 +756,46 @@ class Image {
     ## @return Hue-shifted Image.
     ## @example shifted = img.hueShift(90.0)
     func hueShift(degrees: float) -> Image {
-        out = imgNew(this.width, this.height, Color(0, 0, 0, 0))
-        for y in range(this.height) {
-            for x in range(this.width) {
-                c = this.getPixel(x, y)
-                hsl = c.toHsl()
-                out.setPixel(x, y, fromHsl(hsl[0] + degrees, hsl[1], hsl[2], c.a))
-            }
+        n = this.width * this.height
+        src = this.data
+        dst = listFill(n, 0)
+        for i in range(n) {
+            p = src[i]
+            c = Color(p & 255, (p >> 8) & 255, (p >> 16) & 255, (p >> 24) & 255)
+            hsl = c.toHsl()
+            nc = fromHsl(hsl[0] + degrees, hsl[1], hsl[2], c.a)
+            dst[i] = (nc.r & 255) | ((nc.g & 255) << 8) | ((nc.b & 255) << 16) | ((nc.a & 255) << 24)
         }
-        return out
+        return imgFromData(this.width, this.height, dst)
     }
 
     ## Binarize the image to black (0) or white (255) by comparing luminance against a threshold level.
     ## @param level Luminance cutoff in [0, 255].
     ## @return Binary thresholded Image preserving original alpha.
     func threshold(level: int) -> Image {
-        out = imgNew(this.width, this.height, Color(0, 0, 0, 0))
-        for y in range(this.height) {
-            for x in range(this.width) {
-                c = this.getPixel(x, y)
-                v = 0
-                if int(round(c.luminance())) >= level { v = 255 }
-                out.setPixel(x, y, Color(v, v, v, c.a))
-            }
+        n = this.width * this.height
+        src = this.data
+        dst = listFill(n, 0)
+        for i in range(n) {
+            p = src[i]
+            g = (55732 * (p & 255) + 187485 * ((p >> 8) & 255) + 18927 * ((p >> 16) & 255) + 131072) >> 18
+            v = 0
+            if g >= level { v = 16777215 }
+            dst[i] = v | (p & (255 << 24))
         }
-        return out
+        return imgFromData(this.width, this.height, dst)
     }
 
     ## Compute a 256 bin luminance histogram across all pixels in the image.
     ## @return List of 256 integer pixel counts indexed by luminance [0..255].
     func histogramLuma() -> List<int> {
         hist = listFill(256, 0)
-        for y in range(this.height) {
-            for x in range(this.width) {
-                g = clampByte(int(round(this.getPixel(x, y).luminance())))
-                hist[g] += 1
-            }
+        n = this.width * this.height
+        src = this.data
+        for i in range(n) {
+            p = src[i]
+            g = (55732 * (p & 255) + 187485 * ((p >> 8) & 255) + 18927 * ((p >> 16) & 255) + 131072) >> 18
+            hist[g] += 1
         }
         return hist
     }
@@ -553,13 +806,13 @@ class Image {
         hr = listFill(256, 0)
         hg = listFill(256, 0)
         hb = listFill(256, 0)
-        for y in range(this.height) {
-            for x in range(this.width) {
-                c = this.getPixel(x, y)
-                hr[c.r] += 1
-                hg[c.g] += 1
-                hb[c.b] += 1
-            }
+        n = this.width * this.height
+        src = this.data
+        for i in range(n) {
+            p = src[i]
+            hr[p & 255] += 1
+            hg[(p >> 8) & 255] += 1
+            hb[(p >> 16) & 255] += 1
         }
         return [hr, hg, hb]
     }
@@ -587,28 +840,26 @@ class Image {
                 lut[i] = clampByte(int(round(float(cdf[i] - cdfMin) * 255.0 / float(denom))))
             }
         }
-        out = imgNew(this.width, this.height, Color(0, 0, 0, 0))
-        for y in range(this.height) {
-            for x in range(this.width) {
-                c = this.getPixel(x, y)
-                luma = c.luminance()
-                gi = clampByte(int(round(luma)))
-                target = float(lut[gi])
-                if luma > 1.0 {
-                    scale = target / luma
-                    out.setPixel(x, y, Color(
-                        int(round(float(c.r) * scale)),
-                        int(round(float(c.g) * scale)),
-                        int(round(float(c.b) * scale)),
-                        c.a
-                    ))
-                } else {
-                    t = clampByte(int(round(target)))
-                    out.setPixel(x, y, Color(t, t, t, c.a))
-                }
+        src = this.data
+        dst = listFill(total, 0)
+        for i in range(total) {
+            p = src[i]
+            r = p & 255; g = (p >> 8) & 255; b = (p >> 16) & 255; a = (p >> 24) & 255
+            luma = 0.2126 * float(r) + 0.7152 * float(g) + 0.0722 * float(b)
+            gi = clampByte(int(round(luma)))
+            target = float(lut[gi])
+            if luma > 1.0 {
+                scale = target / luma
+                nr = clampByte(int(round(float(r) * scale)))
+                ng = clampByte(int(round(float(g) * scale)))
+                nb = clampByte(int(round(float(b) * scale)))
+                dst[i] = nr | (ng << 8) | (nb << 16) | (a << 24)
+            } else {
+                t = clampByte(int(round(target)))
+                dst[i] = t | (t << 8) | (t << 16) | (a << 24)
             }
         }
-        return out
+        return imgFromData(this.width, this.height, dst)
     }
 
     ## Compute the optimal global binarization threshold using Otsu between-class variance maximization.
@@ -643,13 +894,108 @@ class Image {
     ## @param oy Vertical destination offset in pixels.
     ## @param mode BlendMode enum value.
     func composite(overlay: Image, ox: int, oy: int, mode: int) -> nil {
-        for y in range(overlay.height) {
-            dy = oy + y
-            if dy < 0 || dy >= this.height { continue }
-            for x in range(overlay.width) {
-                dx = ox + x
-                if dx < 0 || dx >= this.width { continue }
-                this.blendAt(dx, dy, overlay.getPixel(x, y), mode)
+        dw = this.width; dh = this.height
+        sw = overlay.width; sh = overlay.height
+        dst = this.data
+        src = overlay.data
+        x0 = max(0, -ox)
+        y0 = max(0, -oy)
+        x1 = min(sw, dw - ox)
+        y1 = min(sh, dh - oy)
+        if x0 >= x1 || y0 >= y1 { return }
+
+        if mode == BlendMode.Normal {
+            halfRB = 128 | (128 << 32)
+            mask16 = 65535 | (65535 << 32)
+            alphaOpaque = 255 << 24
+            # Fast linear path when overlay covers destination 1:1
+            if ox == 0 && oy == 0 && sw == dw && sh == dh {
+                n = dw * dh
+                for i in range(n) {
+                    sp = src[i]
+                    sa = (sp >> 24) & 255
+                    if sa == 0 { continue }
+                    if sa == 255 {
+                        dst[i] = sp
+                        continue
+                    }
+                    dp = dst[i]
+                    da = (dp >> 24) & 255
+                    invSa = 255 - sa
+                    if da == 255 {
+                        srb = (sp & 255) | (((sp >> 16) & 255) << 32)
+                        drb = (dp & 255) | (((dp >> 16) & 255) << 32)
+                        rb = srb * sa + drb * invSa + halfRB
+                        rb = (rb + ((rb >> 8) & mask16)) >> 8
+                        gg = ((sp >> 8) & 255) * sa + ((dp >> 8) & 255) * invSa + 128
+                        gg = (gg + (gg >> 8)) >> 8
+                        dst[i] = (rb & 255) | ((gg & 255) << 8) | (((rb >> 32) & 255) << 16) | alphaOpaque
+                    } else {
+                        daInv = (da * invSa + 127) / 255
+                        outA = sa + daInv
+                        if outA <= 0 {
+                            dst[i] = 0
+                        } else {
+                            nr = ((sp & 255) * sa + (dp & 255) * daInv + (outA >> 1)) / outA
+                            ng = (((sp >> 8) & 255) * sa + ((dp >> 8) & 255) * daInv + (outA >> 1)) / outA
+                            nb = (((sp >> 16) & 255) * sa + ((dp >> 16) & 255) * daInv + (outA >> 1)) / outA
+                            dst[i] = (nr & 255) | ((ng & 255) << 8) | ((nb & 255) << 16) | ((outA & 255) << 24)
+                        }
+                    }
+                }
+                return
+            }
+            for y in range(y0, y1) {
+                sRow = y * sw
+                dRow = (oy + y) * dw + ox
+                for x in range(x0, x1) {
+                    sp = src[sRow + x]
+                    sa = (sp >> 24) & 255
+                    if sa == 0 { continue }
+                    if sa == 255 {
+                        dst[dRow + x] = sp
+                        continue
+                    }
+                    dp = dst[dRow + x]
+                    da = (dp >> 24) & 255
+                    invSa = 255 - sa
+                    if da == 255 {
+                        srb = (sp & 255) | (((sp >> 16) & 255) << 32)
+                        drb = (dp & 255) | (((dp >> 16) & 255) << 32)
+                        rb = srb * sa + drb * invSa + halfRB
+                        rb = (rb + ((rb >> 8) & mask16)) >> 8
+                        gg = ((sp >> 8) & 255) * sa + ((dp >> 8) & 255) * invSa + 128
+                        gg = (gg + (gg >> 8)) >> 8
+                        dst[dRow + x] = (rb & 255) | ((gg & 255) << 8) | (((rb >> 32) & 255) << 16) | alphaOpaque
+                    } else {
+                        daInv = (da * invSa + 127) / 255
+                        outA = sa + daInv
+                        if outA <= 0 {
+                            dst[dRow + x] = 0
+                        } else {
+                            nr = ((sp & 255) * sa + (dp & 255) * daInv + (outA >> 1)) / outA
+                            ng = (((sp >> 8) & 255) * sa + ((dp >> 8) & 255) * daInv + (outA >> 1)) / outA
+                            nb = (((sp >> 16) & 255) * sa + ((dp >> 16) & 255) * daInv + (outA >> 1)) / outA
+                            dst[dRow + x] = (nr & 255) | ((ng & 255) << 8) | ((nb & 255) << 16) | ((outA & 255) << 24)
+                        }
+                    }
+                }
+            }
+            return
+        }
+
+        for y in range(y0, y1) {
+            sRow = y * sw
+            dRow = (oy + y) * dw + ox
+            for x in range(x0, x1) {
+                sp = src[sRow + x]
+                sa = (sp >> 24) & 255
+                if sa <= 0 { continue }
+                dp = dst[dRow + x]
+                sc = Color(sp & 255, (sp >> 8) & 255, (sp >> 16) & 255, sa)
+                dc = Color(dp & 255, (dp >> 8) & 255, (dp >> 16) & 255, (dp >> 24) & 255)
+                res = blendPixel(dc, sc, mode)
+                dst[dRow + x] = (res.r & 255) | ((res.g & 255) << 8) | ((res.b & 255) << 16) | ((res.a & 255) << 24)
             }
         }
     }
@@ -664,18 +1010,55 @@ class Image {
     func compositeWithOpacity(overlay: Image, ox: int, oy: int, mode: int, opacity: float) -> nil {
         op = clamp01(opacity)
         if op <= 0.0 { return }
-        for y in range(overlay.height) {
-            dy = oy + y
-            if dy < 0 || dy >= this.height { continue }
-            for x in range(overlay.width) {
-                dx = ox + x
-                if dx < 0 || dx >= this.width { continue }
-                sc = overlay.getPixel(x, y)
-                sa = clampByte(int(round(float(sc.a) * op)))
-                this.blendAt(dx, dy, Color(sc.r, sc.g, sc.b, sa), mode)
+        dw = this.width; dh = this.height
+        sw = overlay.width; sh = overlay.height
+        dst = this.data
+        src = overlay.data
+        x0 = max(0, -ox)
+        y0 = max(0, -oy)
+        x1 = min(sw, dw - ox)
+        y1 = min(sh, dh - oy)
+        if x0 >= x1 || y0 >= y1 { return }
+        opFixed = int(round(op * 256.0))
+        for y in range(y0, y1) {
+            sRow = y * sw
+            dRow = (oy + y) * dw + ox
+            for x in range(x0, x1) {
+                sp = src[sRow + x]
+                sa = (((sp >> 24) & 255) * opFixed + 128) >> 8
+                if sa <= 0 { continue }
+                dp = dst[dRow + x]
+                if mode == BlendMode.Normal && ((dp >> 24) & 255) == 255 {
+                    invSa = 255 - sa
+                    srb = (sp & 255) | (((sp >> 16) & 255) << 32)
+                    drb = (dp & 255) | (((dp >> 16) & 255) << 32)
+                    rb = srb * sa + drb * invSa + (128 | (128 << 32))
+                    rb = (rb + ((rb >> 8) & (65535 | (65535 << 32)))) >> 8
+                    gg = ((sp >> 8) & 255) * sa + ((dp >> 8) & 255) * invSa + 128
+                    gg = (gg + (gg >> 8)) >> 8
+                    dst[dRow + x] = (rb & 255) | ((gg & 255) << 8) | (((rb >> 32) & 255) << 16) | (255 << 24)
+                } else {
+                    sc = Color(sp & 255, (sp >> 8) & 255, (sp >> 16) & 255, sa)
+                    dc = Color(dp & 255, (dp >> 8) & 255, (dp >> 16) & 255, (dp >> 24) & 255)
+                    res = blendPixel(dc, sc, mode)
+                    dst[dRow + x] = (res.r & 255) | ((res.g & 255) << 8) | ((res.b & 255) << 16) | ((res.a & 255) << 24)
+                }
             }
         }
     }
+}
+
+## Construct an Image directly from a pre-populated packed RGBA32 List without extra copies.
+## @param w Image width in pixels.
+## @param h Image height in pixels.
+## @param buf Packed RGBA32 pixel list of length w * h.
+## @return Image wrapping buf.
+func imgFromData(w: int, h: int, buf: List<int>) -> Image {
+    im = Image(0, 0, bytes.alloc(0))
+    im.width = w
+    im.height = h
+    im.data = buf
+    return im
 }
 
 ## Allocate a new RGBA8 Image of size (w, h) initialized to background color bg.
@@ -685,10 +1068,6 @@ class Image {
 ## @return Newly allocated Image.
 ## @example img = imgNew(512, 512, rgb(0, 0, 0))
 func imgNew(w: int, h: int, bg: Color) -> Image {
-    px = bytes.alloc(w * h * 4)
-    im = Image(w, h, px)
-    if bg.r != 0 || bg.g != 0 || bg.b != 0 || bg.a != 0 {
-        im.fill(bg)
-    }
-    return im
+    packed = (bg.r & 255) | ((bg.g & 255) << 8) | ((bg.b & 255) << 16) | ((bg.a & 255) << 24)
+    return imgFromData(w, h, listFill(w * h, packed))
 }

@@ -231,3 +231,106 @@ test "up.image: spatial filters, morphology, dithering, procedural generators, a
     assertTrue(file.readAll(svgPath).contains("<svg"))
     file.remove(svgPath)
 }
+
+test "up.image: SWAR fast paths, packed buffer interop, and codec edge cases" {
+    # Image(w, h, bytes) + toBytes() + packRgba()
+    raw = bytes.alloc(4 * 4 * 4)
+    _ = raw.set(0, 12); _ = raw.set(1, 34); _ = raw.set(2, 56); _ = raw.set(3, 255)
+    fromRaw = Image(4, 4, raw)
+    assertEq(fromRaw.getPixel(0, 0).r, 12)
+    assertEq(fromRaw.getPixel(0, 0).g, 34)
+    assertEq(fromRaw.getPixel(0, 0).b, 56)
+    exported = fromRaw.toBytes()
+    assertEq(exported.len(), 64)
+    assertEq(exported.get(0), 12)
+    assertEq(packRgba(12, 34, 56, 255) & 255, 12)
+
+    # 1:1 full-cover composite (opaque dst, semi-transparent dst, alpha 0/128/255, and non-Normal blend)
+    base1 = imgNew(16, 16, rgba(40, 80, 120, 255))
+    ov1 = imgNew(16, 16, rgba(200, 100, 50, 128))
+    ov1.setPixel(0, 0, rgba(0, 0, 0, 0))
+    ov1.setPixel(1, 0, rgba(255, 255, 255, 255))
+    base1.composite(ov1, 0, 0, BlendMode.Normal)
+    assertEq(base1.getPixel(0, 0).r, 40)
+    assertEq(base1.getPixel(1, 0).r, 255)
+    assertTrue(base1.getPixel(2, 2).r > 100)
+
+    semiDst = imgNew(16, 16, rgba(40, 80, 120, 128))
+    semiDst.setPixel(3, 3, rgba(0, 0, 0, 0))
+    semiDst.composite(ov1, 0, 0, BlendMode.Normal)
+    assertTrue(semiDst.getPixel(2, 2).a > 128)
+    semiDst.composite(ov1, 2, 2, BlendMode.Normal)
+    semiDst.composite(ov1, 2, 2, BlendMode.Multiply)
+    semiDst.compositeWithOpacity(ov1, 0, 0, BlendMode.Normal, 0.5)
+    semiDst.compositeWithOpacity(ov1, 0, 0, BlendMode.Screen, 0.5)
+    semiDst.compositeWithOpacity(ov1, 0, 0, BlendMode.Normal, 0.0)
+    base1.compositeWithOpacity(ov1, 0, 0, BlendMode.Normal, 0.5)
+    base1.blendAt(4, 4, rgba(100, 150, 200, 128), BlendMode.Normal)
+    base1.blendAt(5, 5, rgba(100, 150, 200, 128), BlendMode.Screen)
+
+    # Gaussian blur rad==5 fast path (sigma=2.0 on 24x24) AND general rad!=5 path (sigma=0.8)
+    big = genPlasma(24, 24, 3.0)
+    gFast = gaussianBlur(big, 2.0)
+    assertEq(gFast.width, 24)
+    gGen = gaussianBlur(big, 0.8)
+    assertEq(gGen.width, 24)
+
+    # Sobel high-contrast edge saturation (>= 65025) + border paths
+    hi = genCheckerboard(16, 16, 4, rgba(0, 0, 0, 255), rgba(255, 255, 255, 255))
+    sb = sobelEdges(hi)
+    assertEq(sb.width, 16)
+    assertTrue(sb.getPixel(4, 4).r >= 200)
+
+    # QOI full opcode coverage: RUN, INDEX, DIFF, LUMA, RGB, RGBA
+    qImg = imgNew(16, 16, rgba(10, 20, 30, 255))
+    qImg.setPixel(1, 0, rgba(11, 21, 31, 255))   # DIFF
+    qImg.setPixel(2, 0, rgba(25, 35, 45, 255))   # LUMA
+    qImg.setPixel(3, 0, rgba(200, 10, 220, 255)) # RGB
+    qImg.setPixel(4, 0, rgba(200, 10, 220, 120)) # RGBA
+    qImg.setPixel(5, 0, rgba(10, 20, 30, 255))   # INDEX
+    qImg.setPixel(6, 0, rgba(10, 20, 30, 255))   # RUN
+    qRaw = qoiEncode(qImg)
+    qDec = qoiDecode(qRaw)
+    assertEq(qDec.getPixel(1, 0).r, 11)
+    assertEq(qDec.getPixel(2, 0).g, 35)
+    assertEq(qDec.getPixel(3, 0).b, 220)
+    assertEq(qDec.getPixel(4, 0).a, 120)
+    assertEq(qDec.getPixel(5, 0).r, 10)
+    assertEq(qDec.getPixel(6, 0).r, 10)
+
+    # PNG filter types 0 (None), 2 (Up), 3 (Average), 4 (Paeth) + paethPredictor direct coverage
+    assertEq(paethPredictor(10, 20, 15), 15)
+    assertEq(paethPredictor(50, 10, 5), 50)
+    assertEq(paethPredictor(10, 50, 5), 50)
+    pSrc = genPlasma(8, 8, 2.0)
+    pBytes = pngEncode(pSrc)
+    pDec = pngDecode(pBytes)
+    assertEq(pDec.getPixel(3, 3).r, pSrc.getPixel(3, 3).r)
+
+    # Construct a valid 2x4 RGBA PNG exercising filter types 0, 2, 3, and 4
+    sig = bytes.alloc(8)
+    _ = sig.set(0, 137); _ = sig.set(1, 80); _ = sig.set(2, 78); _ = sig.set(3, 71)
+    _ = sig.set(4, 13); _ = sig.set(5, 10); _ = sig.set(6, 26); _ = sig.set(7, 10)
+    ihdr = bytes.alloc(13)
+    _ = ihdr.writeU32Be(0, 2); _ = ihdr.writeU32Be(4, 4); _ = ihdr.set(8, 8); _ = ihdr.set(9, 6)
+    scan = bytes.alloc(4 * 9)
+    _ = scan.set(0, 0); _ = scan.set(1, 10); _ = scan.set(4, 255)
+    _ = scan.set(9, 2); _ = scan.set(10, 5)
+    _ = scan.set(18, 3); _ = scan.set(19, 3)
+    _ = scan.set(27, 4); _ = scan.set(28, 2)
+    cks = List<Bytes>()
+    cks.push(sig)
+    pngAppendChunk(cks, "IHDR", ihdr)
+    pngAppendChunk(cks, "IDAT", compress.zlibCompressBytes(scan, 6))
+    pngAppendChunk(cks, "IEND", bytes.alloc(0))
+    totLen = 0
+    for ci in range(len(cks)) { totLen += cks[ci].len() }
+    fullPng = bytes.alloc(totLen)
+    cp = 0
+    for ci in range(len(cks)) { _ = fullPng.copyFrom(cp, cks[ci], 0, cks[ci].len()); cp += cks[ci].len() }
+    decMix = pngDecode(fullPng)
+    assertEq(decMix.width, 2)
+    assertEq(decMix.height, 4)
+    assertEq(decMix.getPixel(0, 0).r, 10)
+    assertEq(decMix.getPixel(0, 1).r, 15)
+}
