@@ -1,0 +1,142 @@
+{
+  "environment": {
+    "capturedAt": "2026-12-16T13:21:46.089Z",
+    "os": "Linux 7.0.0-1021-gcp (x64)",
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.20GHz",
+    "cores": 4,
+    "upVersion": "up 0.2.0",
+    "cCompiler": "zig cc (0.13.0)",
+    "pythonVersion": "Python 3.12.3",
+    "upFlags": "up build -O3 (LLVM 18 embedded)",
+    "cFlags": "cc -O3 -lm",
+    "warmup": 2,
+    "iterations": 8,
+    "iterationsFast": 15,
+    "rssMb": 88.38
+  },
+  "operations": [
+    {
+      "id": "gaussian_blur",
+      "category": "filters",
+      "label": "Gaussian Blur (sigma 2.0)",
+      "input": "512x512 RGBA8",
+      "pixels": 262144,
+      "upMs": 660.99,
+      "upMpPerSec": 0.4,
+      "cMs": 22.008,
+      "cMpPerSec": 11.91,
+      "pyMpPerSec": 0.03,
+      "speedupVsPy": 13.3
+    },
+    {
+      "id": "sobel_edges",
+      "category": "filters",
+      "label": "Sobel Edge Detection (3x3)",
+      "input": "512x512 RGBA8",
+      "pixels": 262144,
+      "upMs": 201.555,
+      "upMpPerSec": 1.3,
+      "cMs": 8.598,
+      "cMpPerSec": 30.49,
+      "pyMpPerSec": 0.22,
+      "speedupVsPy": 5.9
+    },
+    {
+      "id": "resize_bilinear",
+      "category": "resampling",
+      "label": "Bilinear Resize (1024 to 512)",
+      "input": "1024x1024 -> 512x512",
+      "pixels": 262144,
+      "upMs": 202.206,
+      "upMpPerSec": 1.3,
+      "cMs": 10.083,
+      "cMpPerSec": 26,
+      "pyMpPerSec": 0.11,
+      "speedupVsPy": 11.8
+    },
+    {
+      "id": "resize_nearest",
+      "category": "resampling",
+      "label": "Nearest Resize (1024 to 512)",
+      "input": "1024x1024 -> 512x512",
+      "pixels": 262144,
+      "upMs": 100.091,
+      "upMpPerSec": 2.62,
+      "cMs": 0.393,
+      "cMpPerSec": 667.03,
+      "pyMpPerSec": null,
+      "speedupVsPy": null
+    },
+    {
+      "id": "vector_raster",
+      "category": "vector",
+      "label": "2D Vector Scene Rasterization",
+      "input": "512x512 Canvas",
+      "pixels": 262144,
+      "upMs": 196.984,
+      "upMpPerSec": 1.33,
+      "cMs": null,
+      "cMpPerSec": null,
+      "pyMpPerSec": null,
+      "speedupVsPy": null
+    }
+  ],
+  "codecs": [
+    {
+      "id": "png",
+      "format": "PNG",
+      "compression": "Lossless (zlib level 6 + Sub filter)",
+      "encodeMs": 219.89,
+      "decodeMs": 140.923,
+      "encodeMpPerSec": 1.19,
+      "decodeMpPerSec": 1.86,
+      "cEncodeMs": null,
+      "cDecodeMs": null,
+      "plasmaBytes": 104590,
+      "vectorBytes": 22377,
+      "rawBytes": 1048576
+    },
+    {
+      "id": "qoi",
+      "format": "QOI",
+      "compression": "Lossless (64 entry hash + RLE + diff)",
+      "encodeMs": 24.475,
+      "decodeMs": 33.384,
+      "encodeMpPerSec": 10.71,
+      "decodeMpPerSec": 7.85,
+      "cEncodeMs": 2.825,
+      "cDecodeMs": 2.678,
+      "plasmaBytes": 604526,
+      "vectorBytes": 23076,
+      "rawBytes": 1048576
+    },
+    {
+      "id": "bmp",
+      "format": "BMP",
+      "compression": "Uncompressed 32 bit BGRA",
+      "encodeMs": 48.808,
+      "decodeMs": 33.466,
+      "encodeMpPerSec": 5.37,
+      "decodeMpPerSec": 7.83,
+      "cEncodeMs": 0.21,
+      "cDecodeMs": 0.223,
+      "plasmaBytes": 1048630,
+      "vectorBytes": 1048630,
+      "rawBytes": 1048576
+    },
+    {
+      "id": "tga",
+      "format": "TGA",
+      "compression": "Uncompressed 32 bit BGRA",
+      "encodeMs": 35.784,
+      "decodeMs": 32.97,
+      "encodeMpPerSec": 7.33,
+      "decodeMpPerSec": 7.95,
+      "cEncodeMs": null,
+      "cDecodeMs": null,
+      "plasmaBytes": 1048594,
+      "vectorBytes": 1048594,
+      "rawBytes": 1048576
+    }
+  ]
+}

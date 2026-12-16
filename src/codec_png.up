@@ -1,4 +1,4 @@
-# up.image: RFC 2083 PNG encoder & decoder built directly on up's built-in compress module
+# up.image: RFC 2083 PNG encoder and decoder built directly on the built-in compress module
 
 import bytes
 import compress
@@ -6,6 +6,11 @@ import file
 import Color from color
 import Image, imgNew from image
 
+## Evaluate the RFC 2083 Paeth scanline filter predictor from left (a), above (b), and upper-left (c) bytes.
+## @param a Left neighbor byte.
+## @param b Above neighbor byte.
+## @param c Upper-left neighbor byte.
+## @return Predicted byte value chosen from a, b, or c.
 func paethPredictor(a: int, b: int, c: int) -> int {
     p = a + b - c
     pa = abs(p - a)
@@ -16,6 +21,10 @@ func paethPredictor(a: int, b: int, c: int) -> int {
     return c
 }
 
+## Append a length-prefixed PNG chunk with 4 byte ASCII tag, payload, and CRC-32 checksum to chunks.
+## @param chunks Target list of encoded PNG byte chunks.
+## @param tag 4 character ASCII chunk type such as "IHDR", "IDAT", or "IEND".
+## @param data Raw chunk payload bytes.
 func pngAppendChunk(chunks: List<Bytes>, tag: str, data: Bytes) -> nil {
     dlen = data.len()
     chunk = bytes.alloc(12 + dlen)
@@ -29,18 +38,22 @@ func pngAppendChunk(chunks: List<Bytes>, tag: str, data: Bytes) -> nil {
     chunks.push(chunk)
 }
 
+## Encode an RGBA8 Image into a standard RFC 2083 PNG byte stream using Sub scanline filtering and zlib level 6.
+## @param img Source Image to encode.
+## @return Encoded PNG file bytes.
+## @example raw = pngEncode(img)
 func pngEncode(img: Image) -> Bytes {
     w = img.width
     h = img.height
     chunks = List<Bytes>()
 
-    # 8-byte PNG signature
+    # 8 byte PNG signature
     sig = bytes.alloc(8)
     _ = sig.set(0, 137); _ = sig.set(1, 80); _ = sig.set(2, 78); _ = sig.set(3, 71)
     _ = sig.set(4, 13);  _ = sig.set(5, 10); _ = sig.set(6, 26); _ = sig.set(7, 10)
     chunks.push(sig)
 
-    # IHDR: 8-bit RGBA (color type 6)
+    # IHDR: RGBA8 (color type 6)
     ihdr = bytes.alloc(13)
     _ = ihdr.writeU32Be(0, w)
     _ = ihdr.writeU32Be(4, h)
@@ -81,6 +94,10 @@ func pngEncode(img: Image) -> Bytes {
     return out
 }
 
+## Decode an RFC 2083 PNG byte stream (grayscale, RGB, palette, grayscale+alpha, or RGBA) into an RGBA8 Image.
+## @param data Raw PNG file bytes.
+## @return Decoded RGBA8 Image. Throws Error on invalid signature, unsupported bit depth, or truncated data.
+## @example img = pngDecode(file.readBytes("photo.png"))
 func pngDecode(data: Bytes) -> Image {
     n = data.len()
     if n < 33 { throw Error("pngDecode: file too short") }
@@ -178,10 +195,19 @@ func pngDecode(data: Bytes) -> Image {
     return out
 }
 
+## Encode an Image as PNG and write the resulting bytes to disk at path.
+## @param path Destination file path.
+## @param img Source Image.
+## @return Number of bytes written.
+## @example _ = savePng("out.png", img)
 func savePng(path: str, img: Image) -> int {
     return file.writeBytes(path, pngEncode(img))
 }
 
+## Read a PNG file from disk at path and decode it into an RGBA8 Image.
+## @param path Source PNG file path.
+## @return Decoded RGBA8 Image.
+## @example img = loadPng("input.png")
 func loadPng(path: str) -> Image {
     return pngDecode(file.readBytes(path))
 }

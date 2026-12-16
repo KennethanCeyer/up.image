@@ -1,9 +1,17 @@
-# up.image: 2D anti-aliased vector/raster Canvas, Bezier curves, gradients, polygons, and built-in typography
+# up.image: 2D anti-aliased vector and raster Canvas, Bezier curves, gradients, polygons, and built-in typography
 
 import math
 import Color, BlendMode, rgba, clampByte, clamp01 from color
 import Image, imgNew from image
 
+## Compute the Euclidean signed distance from point (px, py) to the finite line segment (x0, y0)-(x1, y1).
+## @param px Query point x coordinate.
+## @param py Query point y coordinate.
+## @param x0 Segment start x coordinate.
+## @param y0 Segment start y coordinate.
+## @param x1 Segment end x coordinate.
+## @param y1 Segment end y coordinate.
+## @return Non-negative Euclidean distance in pixels.
 func sdfSegmentDist(px: float, py: float, x0: float, y0: float, x1: float, y1: float) -> float {
     vx = x1 - x0
     vy = y1 - y0
@@ -25,8 +33,11 @@ func sdfSegmentDist(px: float, py: float, x0: float, y0: float, x1: float, y1: f
     return sqrt(dx * dx + dy * dy)
 }
 
+## Return the 7 row by 5 bit bitmap glyph mask for an ASCII character code (case-insensitive A-Z, 0-9, and basic punctuation).
+## @param ch ASCII byte code.
+## @return 7 element list of 5 bit row masks.
 func glyphBits5x7(ch: int) -> List<int> {
-    # Compact 7-row x 5-bit bitmap font for crisp built-in rendering
+    # Compact 7 row x 5 bit bitmap font for crisp built-in rendering
     c = ch
     if c >= 97 && c <= 122 { c -= 32 }
     match c {
@@ -76,6 +87,8 @@ func glyphBits5x7(ch: int) -> List<int> {
     }
 }
 
+## 2D anti-aliased vector and raster drawing surface backed by an RGBA8 Image with clipping support.
+## @example cv = Canvas(800, 600, rgb(12, 14, 18))
 class Canvas {
     img: Image
     clipX: int
@@ -83,6 +96,10 @@ class Canvas {
     clipW: int
     clipH: int
 
+    ## Create a new Canvas of size (w, h) cleared to background color bg with a full-surface clip rectangle.
+    ## @param w Surface width in pixels.
+    ## @param h Surface height in pixels.
+    ## @param bg Initial background fill Color.
     func init(w: int, h: int, bg: Color) {
         this.img = imgNew(w, h, bg)
         this.clipX = 0
@@ -91,6 +108,11 @@ class Canvas {
         this.clipH = h
     }
 
+    ## Restrict subsequent drawing operations to the clamped clip rectangle (x, y, w, h).
+    ## @param x Left edge of the clip region.
+    ## @param y Top edge of the clip region.
+    ## @param w Width of the clip region.
+    ## @param h Height of the clip region.
     func setClip(x: int, y: int, w: int, h: int) -> nil {
         this.clipX = max(0, x)
         this.clipY = max(0, y)
@@ -98,6 +120,7 @@ class Canvas {
         this.clipH = min(this.img.height - this.clipY, h)
     }
 
+    ## Reset the clipping rectangle to the entire canvas dimensions.
     func resetClip() -> nil {
         this.clipX = 0
         this.clipY = 0
@@ -105,6 +128,11 @@ class Canvas {
         this.clipH = this.img.height
     }
 
+    ## Blend a single anti-aliased pixel at (x, y) scaled by fractional coverage cov in [0.0, 1.0].
+    ## @param x Horizontal pixel coordinate.
+    ## @param y Vertical pixel coordinate.
+    ## @param c Base Color to plot.
+    ## @param cov Coverage weight in [0.0, 1.0].
     func plotAA(x: int, y: int, c: Color, cov: float) -> nil {
         if cov <= 0.0 { return }
         if x < this.clipX || y < this.clipY || x >= this.clipX + this.clipW || y >= this.clipY + this.clipH { return }
@@ -113,6 +141,12 @@ class Canvas {
         this.img.blendAt(x, y, Color(c.r, c.g, c.b, a), BlendMode.Normal)
     }
 
+    ## Fill an axis-aligned rectangle (x, y, w, h) with color c respecting the active clip region.
+    ## @param x Left edge in pixels.
+    ## @param y Top edge in pixels.
+    ## @param w Rectangle width in pixels.
+    ## @param h Rectangle height in pixels.
+    ## @param c Fill Color.
     func fillRect(x: int, y: int, w: int, h: int, c: Color) -> nil {
         x0 = max(this.clipX, x)
         y0 = max(this.clipY, y)
@@ -125,6 +159,13 @@ class Canvas {
         }
     }
 
+    ## Stroke the outline of an axis-aligned rectangle (x, y, w, h) with anti-aliased edges.
+    ## @param x Left edge in pixels.
+    ## @param y Top edge in pixels.
+    ## @param w Rectangle width in pixels.
+    ## @param h Rectangle height in pixels.
+    ## @param c Stroke Color.
+    ## @param thickness Line thickness in pixels.
     func strokeRect(x: int, y: int, w: int, h: int, c: Color, thickness: float) -> nil {
         fx0 = float(x); fy0 = float(y)
         fx1 = float(x + w); fy1 = float(y + h)
@@ -134,6 +175,13 @@ class Canvas {
         this.drawLine(fx0, fy1, fx0, fy0, c, thickness)
     }
 
+    ## Fill an anti-aliased rounded rectangle using an exact signed distance field.
+    ## @param x Left edge coordinate.
+    ## @param y Top edge coordinate.
+    ## @param w Rectangle width.
+    ## @param h Rectangle height.
+    ## @param radius Corner radius clamped to half the shorter side.
+    ## @param c Fill Color.
     func fillRoundedRect(x: float, y: float, w: float, h: float, radius: float, c: Color) -> nil {
         r = min(radius, min(w * 0.5, h * 0.5))
         cx = x + w * 0.5
@@ -160,6 +208,11 @@ class Canvas {
         }
     }
 
+    ## Fill an anti-aliased circle centered at (cx, cy) with radius r.
+    ## @param cx Center x coordinate.
+    ## @param cy Center y coordinate.
+    ## @param r Circle radius in pixels.
+    ## @param c Fill Color.
     func fillCircle(cx: float, cy: float, r: float, c: Color) -> nil {
         x0 = max(this.clipX, int(floor(cx - r - 1.0)))
         y0 = max(this.clipY, int(floor(cy - r - 1.0)))
@@ -179,6 +232,12 @@ class Canvas {
         }
     }
 
+    ## Stroke an anti-aliased circle outline centered at (cx, cy) with radius r and stroke width thickness.
+    ## @param cx Center x coordinate.
+    ## @param cy Center y coordinate.
+    ## @param r Circle radius in pixels.
+    ## @param c Stroke Color.
+    ## @param thickness Stroke width in pixels.
     func strokeCircle(cx: float, cy: float, r: float, c: Color, thickness: float) -> nil {
         halfW = thickness * 0.5
         pad = r + halfW + 1.5
@@ -198,6 +257,12 @@ class Canvas {
         }
     }
 
+    ## Fill an anti-aliased ellipse centered at (cx, cy) with radii (rx, ry).
+    ## @param cx Center x coordinate.
+    ## @param cy Center y coordinate.
+    ## @param rx Horizontal semi-axis radius.
+    ## @param ry Vertical semi-axis radius.
+    ## @param c Fill Color.
     func fillEllipse(cx: float, cy: float, rx: float, ry: float, c: Color) -> nil {
         if rx <= 0.0 || ry <= 0.0 { return }
         x0 = max(this.clipX, int(floor(cx - rx - 1.0)))
@@ -217,6 +282,13 @@ class Canvas {
         }
     }
 
+    ## Draw an anti-aliased line segment from (x0, y0) to (x1, y1) using an SDF capsule.
+    ## @param x0 Start x coordinate.
+    ## @param y0 Start y coordinate.
+    ## @param x1 End x coordinate.
+    ## @param y1 End y coordinate.
+    ## @param c Stroke Color.
+    ## @param thickness Stroke width in pixels.
     func drawLine(x0: float, y0: float, x1: float, y1: float, c: Color, thickness: float) -> nil {
         halfW = max(0.5, thickness * 0.5)
         minX = max(this.clipX, int(floor(min(x0, x1) - halfW - 1.0)))
@@ -233,6 +305,15 @@ class Canvas {
         }
     }
 
+    ## Draw an anti-aliased quadratic Bezier curve from (x0, y0) through control point (cx, cy) to (x1, y1).
+    ## @param x0 Start x coordinate.
+    ## @param y0 Start y coordinate.
+    ## @param cx Control point x coordinate.
+    ## @param cy Control point y coordinate.
+    ## @param x1 End x coordinate.
+    ## @param y1 End y coordinate.
+    ## @param c Stroke Color.
+    ## @param thickness Stroke width in pixels.
     func drawQuadBezier(x0: float, y0: float, cx: float, cy: float, x1: float, y1: float, c: Color, thickness: float) -> nil {
         steps = 28
         px = x0
@@ -247,6 +328,17 @@ class Canvas {
         }
     }
 
+    ## Draw an anti-aliased cubic Bezier curve from (x0, y0) to (x1, y1) using two control points.
+    ## @param x0 Start x coordinate.
+    ## @param y0 Start y coordinate.
+    ## @param c1x First control point x coordinate.
+    ## @param c1y First control point y coordinate.
+    ## @param c2x Second control point x coordinate.
+    ## @param c2y Second control point y coordinate.
+    ## @param x1 End x coordinate.
+    ## @param y1 End y coordinate.
+    ## @param c Stroke Color.
+    ## @param thickness Stroke width in pixels.
     func drawCubicBezier(x0: float, y0: float, c1x: float, c1y: float, c2x: float, c2y: float, x1: float, y1: float, c: Color, thickness: float) -> nil {
         steps = 36
         px = x0
@@ -261,6 +353,10 @@ class Canvas {
         }
     }
 
+    ## Fill an arbitrary polygon defined by vertex coordinate lists xs and ys using 2x2 supersampled anti-aliasing.
+    ## @param xs List of vertex x coordinates (length >= 3).
+    ## @param ys List of vertex y coordinates matching len(xs).
+    ## @param c Fill Color.
     func fillPolygon(xs: List<float>, ys: List<float>, c: Color) -> nil {
         n = len(xs)
         if n < 3 || len(ys) != n { return }
@@ -306,6 +402,14 @@ class Canvas {
         }
     }
 
+    ## Fill a rectangle (x, y, w, h) with a horizontal or vertical linear gradient from c0 to c1.
+    ## @param x Left edge in pixels.
+    ## @param y Top edge in pixels.
+    ## @param w Rectangle width in pixels.
+    ## @param h Rectangle height in pixels.
+    ## @param c0 Start Color.
+    ## @param c1 End Color.
+    ## @param horizontal When true, interpolates left to right; when false, top to bottom.
     func fillLinearGradient(x: int, y: int, w: int, h: int, c0: Color, c1: Color, horizontal: bool) -> nil {
         x0 = max(this.clipX, x)
         y0 = max(this.clipY, y)
@@ -322,6 +426,12 @@ class Canvas {
         }
     }
 
+    ## Fill a circular radial gradient centered at (cx, cy) with radius r transitioning from cInner to cOuter.
+    ## @param cx Center x coordinate.
+    ## @param cy Center y coordinate.
+    ## @param r Outer radius in pixels.
+    ## @param cInner Center Color at distance 0.
+    ## @param cOuter Perimeter Color at distance r.
     func fillRadialGradient(cx: float, cy: float, r: float, cInner: Color, cOuter: Color) -> nil {
         if r <= 0.0 { return }
         x0 = max(this.clipX, int(floor(cx - r)))
@@ -340,12 +450,23 @@ class Canvas {
         }
     }
 
+    ## Measure the pixel width of a string rendered with the built-in 5x7 bitmap font at integer scale.
+    ## @param text Input ASCII string.
+    ## @param scale Integer pixel scale factor (minimum 1).
+    ## @return Rendered width in pixels.
     func measureTextWidth(text: str, scale: int) -> int {
         sc = max(1, scale)
         if len(text) == 0 { return 0 }
         return len(text) * 6 * sc - sc
     }
 
+    ## Render ASCII text at top-left coordinate (x, y) using the built-in 5x7 bitmap font.
+    ## @param text Input ASCII string.
+    ## @param x Left coordinate in pixels.
+    ## @param y Top coordinate in pixels.
+    ## @param scale Integer pixel scale factor (minimum 1).
+    ## @param c Text Color.
+    ## @example cv.drawText("UP.IMAGE", 24, 24, 3, rgb(255, 255, 255))
     func drawText(text: str, x: int, y: int, scale: int, c: Color) -> nil {
         sc = max(1, scale)
         curX = x

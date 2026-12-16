@@ -1,4 +1,4 @@
-# up.image: Unified entry point for 2D vector/raster graphics, filters, and PNG/BMP/PPM/TGA/QOI/SVG codecs
+# up.image: Unified entry point for 2D vector and raster graphics, filters, and PNG, BMP, PPM, TGA, QOI, and SVG codecs
 
 import color
 import image
@@ -7,6 +7,9 @@ import filter
 import codec_png
 import codec_formats
 
+## Return the semantic version string of the up.image package.
+## @return Package version string such as "0.1.0".
+## @example v = upImageVersion()
 func upImageVersion() -> str {
     return "0.1.0"
 }

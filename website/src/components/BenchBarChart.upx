@@ -1,0 +1,52 @@
+// Flat monochrome horizontal grouped bar chart with tabular numerals
+
+export func BenchBarChart({ title, subtitle, unit, rows, legend }) {
+    let maxVal = 0.001
+    for (let i = 0; i < rows.length; i = i + 1) {
+        const series = rows[i].bars || []
+        for (let j = 0; j < series.length; j = j + 1) {
+            if series[j].value > maxVal {
+                maxVal = series[j].value
+            }
+        }
+    }
+
+    return <div className="bench-chart-card">
+        <div className="bench-chart-head">
+            <div className="bench-chart-titles">
+                <h3 className="bench-chart-title">{title}</h3>
+                {subtitle && <p className="bench-chart-sub">{subtitle}</p>}
+            </div>
+            {legend && legend.length > 0 && <div className="bench-legend" aria-label="Chart legend">
+                {legend.map((item) => <span key={item.label} className="bench-legend-item">
+                    <span className={"bench-swatch bench-swatch-" + item.tone} aria-hidden="true" />
+                    <span>{item.label}</span>
+                </span>)}
+            </div>}
+        </div>
+
+        <div className="bench-rows">
+            {rows.map((row) => <div key={row.id || row.label} className="bench-row">
+                <div className="bench-row-meta">
+                    <span className="bench-row-label">{row.label}</span>
+                    {row.tag && <span className="bench-row-tag">{row.tag}</span>}
+                </div>
+                <div className="bench-bars">
+                    {row.bars.map((bar) => {
+                        const pct = Math.max(2, Math.min(100, (bar.value / maxVal) * 100))
+                        return <div key={bar.label} className="bench-bar-line">
+                            <span className="bench-bar-series">{bar.label}</span>
+                            <div className="bench-bar-track" role="presentation">
+                                <div
+                                    className={"bench-bar-fill bench-fill-" + (bar.tone || "primary")}
+                                    style={{ width: pct.toFixed(1) + "%" }}
+                                />
+                            </div>
+                            <span className="bench-bar-val tnum">{bar.display || (bar.value + " " + unit)}</span>
+                        </div>
+                    })}
+                </div>
+            </div>)}
+        </div>
+    </div>
+}

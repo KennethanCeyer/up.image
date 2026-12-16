@@ -1,0 +1,6198 @@
+// Auto-generated from src/**/*.up docstrings by scripts/gen-docs.mjs. Do not edit by hand.
+
+export const API_STATS = {
+  "moduleCount": 7,
+  "total": 116,
+  "documented": 116,
+  "coveragePct": 100
+};
+
+export const API_MODULES = [
+  {
+    "id": "mod",
+    "file": "src/mod.up",
+    "title": "Module Entry",
+    "description": "Top-level package entry point and version metadata.",
+    "symbols": [
+      {
+        "id": "mod.upImageVersion",
+        "module": "mod",
+        "name": "upImageVersion",
+        "owner": "",
+        "kind": "func",
+        "signature": "func upImageVersion() -> str",
+        "line": 13,
+        "file": "src/mod.up",
+        "documented": true,
+        "summary": "Return the semantic version string of the up.image package.",
+        "params": [],
+        "returns": "Package version string such as \"0.1.0\".",
+        "examples": [
+          "v = upImageVersion()"
+        ],
+        "members": []
+      }
+    ]
+  },
+  {
+    "id": "color",
+    "file": "src/color.up",
+    "title": "Color & Blending",
+    "description": "RGBA8 color values, HSL and HSV conversions, hex parsing, and Porter-Duff blend modes.",
+    "symbols": [
+      {
+        "id": "color.BlendMode",
+        "module": "color",
+        "name": "BlendMode",
+        "owner": "",
+        "kind": "enum",
+        "signature": "enum BlendMode",
+        "line": 6,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Compositing blend modes used by blendChannel, blendPixel, and Image.composite.",
+        "params": [],
+        "returns": "",
+        "examples": [],
+        "members": [
+          "Normal",
+          "Multiply",
+          "Screen",
+          "Overlay",
+          "Darken",
+          "Lighten",
+          "Difference",
+          "Add"
+        ]
+      },
+      {
+        "id": "color.clampByte",
+        "module": "color",
+        "name": "clampByte",
+        "owner": "",
+        "kind": "func",
+        "signature": "func clampByte(v: int) -> int",
+        "line": 20,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Clamp an integer channel value to the unsigned byte range [0, 255].",
+        "params": [
+          {
+            "name": "v",
+            "desc": "Input integer channel value."
+          }
+        ],
+        "returns": "Clamped integer between 0 and 255 inclusive.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "color.clamp01",
+        "module": "color",
+        "name": "clamp01",
+        "owner": "",
+        "kind": "func",
+        "signature": "func clamp01(v: float) -> float",
+        "line": 29,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Clamp a floating point value to the normalized unit interval [0.0, 1.0].",
+        "params": [
+          {
+            "name": "v",
+            "desc": "Input floating point value."
+          }
+        ],
+        "returns": "Clamped value between 0.0 and 1.0 inclusive.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "color.hexDigitVal",
+        "module": "color",
+        "name": "hexDigitVal",
+        "owner": "",
+        "kind": "func",
+        "signature": "func hexDigitVal(b: int) -> int",
+        "line": 38,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Convert an ASCII hex digit byte ('0'-'9', 'A'-'F', 'a'-'f') to its integer value 0..15.",
+        "params": [
+          {
+            "name": "b",
+            "desc": "ASCII byte code of the hex digit."
+          }
+        ],
+        "returns": "Integer value in [0, 15], or 0 for non-hex bytes.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "color.Color",
+        "module": "color",
+        "name": "Color",
+        "owner": "",
+        "kind": "class",
+        "signature": "class Color",
+        "line": 47,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Immutable RGBA8 color value with channel range [0, 255] and color space conversion helpers.",
+        "params": [],
+        "returns": "",
+        "examples": [
+          "c = Color(24, 144, 255, 255)"
+        ],
+        "members": [
+          "r: int",
+          "g: int",
+          "b: int",
+          "a: int"
+        ]
+      },
+      {
+        "id": "color.Color.init",
+        "module": "color",
+        "name": "Color.init",
+        "owner": "Color",
+        "kind": "method",
+        "signature": "Color.init(r: int, g: int, b: int, a: int)",
+        "line": 58,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Construct a Color by clamping each RGBA channel to [0, 255].",
+        "params": [
+          {
+            "name": "r",
+            "desc": "Red channel value."
+          },
+          {
+            "name": "g",
+            "desc": "Green channel value."
+          },
+          {
+            "name": "b",
+            "desc": "Blue channel value."
+          },
+          {
+            "name": "a",
+            "desc": "Alpha channel value where 255 is fully opaque."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "color.Color.withAlpha",
+        "module": "color",
+        "name": "Color.withAlpha",
+        "owner": "Color",
+        "kind": "method",
+        "signature": "Color.withAlpha(a: int) -> Color",
+        "line": 68,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Return a copy of this color with a replaced alpha channel.",
+        "params": [
+          {
+            "name": "a",
+            "desc": "New alpha channel value clamped to [0, 255]."
+          }
+        ],
+        "returns": "Color sharing RGB channels with the specified alpha.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "color.Color.luminance",
+        "module": "color",
+        "name": "Color.luminance",
+        "owner": "Color",
+        "kind": "method",
+        "signature": "Color.luminance() -> float",
+        "line": 74,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Compute perceptual Rec. 709 luminance in the range [0.0, 255.0].",
+        "params": [],
+        "returns": "Weighted luminance (0.2126*r + 0.7152*g + 0.0722*b).",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "color.Color.lerp",
+        "module": "color",
+        "name": "Color.lerp",
+        "owner": "Color",
+        "kind": "method",
+        "signature": "Color.lerp(other: Color, t: float) -> Color",
+        "line": 82,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Linearly interpolate between this color and another color across all 4 channels.",
+        "params": [
+          {
+            "name": "other",
+            "desc": "Target color at t = 1.0."
+          },
+          {
+            "name": "t",
+            "desc": "Interpolation factor clamped to [0.0, 1.0]."
+          }
+        ],
+        "returns": "Interpolated Color value.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "color.Color.toHex",
+        "module": "color",
+        "name": "Color.toHex",
+        "owner": "Color",
+        "kind": "method",
+        "signature": "Color.toHex() -> str",
+        "line": 95,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Format this color as a lowercase hexadecimal string (#rrggbb or #rrggbbaa when alpha < 255).",
+        "params": [],
+        "returns": "Hex color string starting with '#'.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "color.Color.toHsl",
+        "module": "color",
+        "name": "Color.toHsl",
+        "owner": "Color",
+        "kind": "method",
+        "signature": "Color.toHsl() -> List<float>",
+        "line": 112,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Convert this RGB color to HSL [hueDegrees, saturation, lightness].",
+        "params": [],
+        "returns": "3 element list [h, s, l] with h in [0, 360) and s, l in [0, 1].",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "color.Color.toHsv",
+        "module": "color",
+        "name": "Color.toHsv",
+        "owner": "Color",
+        "kind": "method",
+        "signature": "Color.toHsv() -> List<float>",
+        "line": 139,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Convert this RGB color to HSV [hueDegrees, saturation, value].",
+        "params": [],
+        "returns": "3 element list [h, s, v] with h in [0, 360) and s, v in [0, 1].",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "color.rgba",
+        "module": "color",
+        "name": "rgba",
+        "owner": "",
+        "kind": "func",
+        "signature": "func rgba(r: int, g: int, b: int, a: int) -> Color",
+        "line": 171,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Create an RGBA8 Color with explicit red, green, blue, and alpha channels.",
+        "params": [
+          {
+            "name": "r",
+            "desc": "Red channel value in [0, 255]."
+          },
+          {
+            "name": "g",
+            "desc": "Green channel value in [0, 255]."
+          },
+          {
+            "name": "b",
+            "desc": "Blue channel value in [0, 255]."
+          },
+          {
+            "name": "a",
+            "desc": "Alpha channel value in [0, 255]."
+          }
+        ],
+        "returns": "New Color instance.",
+        "examples": [
+          "tint = rgba(255, 128, 0, 180)"
+        ],
+        "members": []
+      },
+      {
+        "id": "color.rgb",
+        "module": "color",
+        "name": "rgb",
+        "owner": "",
+        "kind": "func",
+        "signature": "func rgb(r: int, g: int, b: int) -> Color",
+        "line": 181,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Create an opaque RGBA8 Color with alpha set to 255.",
+        "params": [
+          {
+            "name": "r",
+            "desc": "Red channel value in [0, 255]."
+          },
+          {
+            "name": "g",
+            "desc": "Green channel value in [0, 255]."
+          },
+          {
+            "name": "b",
+            "desc": "Blue channel value in [0, 255]."
+          }
+        ],
+        "returns": "Opaque Color instance.",
+        "examples": [
+          "ink = rgb(16, 18, 22)"
+        ],
+        "members": []
+      },
+      {
+        "id": "color.hexColor",
+        "module": "color",
+        "name": "hexColor",
+        "owner": "",
+        "kind": "func",
+        "signature": "func hexColor(s: str) -> Color",
+        "line": 189,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Parse a hexadecimal color string (#RRGGBB or #RRGGBBAA, with or without leading '#').",
+        "params": [
+          {
+            "name": "s",
+            "desc": "Hex string to parse."
+          }
+        ],
+        "returns": "Parsed Color value. Throws Error on invalid length.",
+        "examples": [
+          "accent = hexColor(\"#18181b\")"
+        ],
+        "members": []
+      },
+      {
+        "id": "color.hueToRgb",
+        "module": "color",
+        "name": "hueToRgb",
+        "owner": "",
+        "kind": "func",
+        "signature": "func hueToRgb(p: float, q: float, tIn: float) -> float",
+        "line": 213,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Convert a single HSL hue component into an RGB channel value in [0.0, 1.0].",
+        "params": [
+          {
+            "name": "p",
+            "desc": "Lower chroma bound."
+          },
+          {
+            "name": "q",
+            "desc": "Upper chroma bound."
+          },
+          {
+            "name": "tIn",
+            "desc": "Normalized hue offset."
+          }
+        ],
+        "returns": "Channel intensity in [0.0, 1.0].",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "color.fmodPos",
+        "module": "color",
+        "name": "fmodPos",
+        "owner": "",
+        "kind": "func",
+        "signature": "func fmodPos(x: float, m: float) -> float",
+        "line": 227,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Compute the non-negative floating point remainder of x modulo m.",
+        "params": [
+          {
+            "name": "x",
+            "desc": "Dividend value."
+          },
+          {
+            "name": "m",
+            "desc": "Positive modulus."
+          }
+        ],
+        "returns": "Remainder in [0.0, m).",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "color.fromHsl",
+        "module": "color",
+        "name": "fromHsl",
+        "owner": "",
+        "kind": "func",
+        "signature": "func fromHsl(hDeg: float, s: float, l: float, a: int) -> Color",
+        "line": 240,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Construct an RGBA8 Color from HSL components and an alpha byte.",
+        "params": [
+          {
+            "name": "hDeg",
+            "desc": "Hue angle in degrees (wrapped modulo 360)."
+          },
+          {
+            "name": "s",
+            "desc": "Saturation in [0.0, 1.0]."
+          },
+          {
+            "name": "l",
+            "desc": "Lightness in [0.0, 1.0]."
+          },
+          {
+            "name": "a",
+            "desc": "Alpha channel in [0, 255]."
+          }
+        ],
+        "returns": "Converted Color value.",
+        "examples": [
+          "c = fromHsl(210.0, 0.8, 0.5, 255)"
+        ],
+        "members": []
+      },
+      {
+        "id": "color.fromHsv",
+        "module": "color",
+        "name": "fromHsv",
+        "owner": "",
+        "kind": "func",
+        "signature": "func fromHsv(hDeg: float, s: float, v: float, a: int) -> Color",
+        "line": 262,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Construct an RGBA8 Color from HSV components and an alpha byte.",
+        "params": [
+          {
+            "name": "hDeg",
+            "desc": "Hue angle in degrees (wrapped modulo 360)."
+          },
+          {
+            "name": "s",
+            "desc": "Saturation in [0.0, 1.0]."
+          },
+          {
+            "name": "v",
+            "desc": "Value (brightness) in [0.0, 1.0]."
+          },
+          {
+            "name": "a",
+            "desc": "Alpha channel in [0, 255]."
+          }
+        ],
+        "returns": "Converted Color value.",
+        "examples": [
+          "c = fromHsv(120.0, 0.6, 0.9, 255)"
+        ],
+        "members": []
+      },
+      {
+        "id": "color.blendChannel",
+        "module": "color",
+        "name": "blendChannel",
+        "owner": "",
+        "kind": "func",
+        "signature": "func blendChannel(d: float, s: float, mode: int) -> float",
+        "line": 283,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Evaluate a single normalized color channel blend equation for a given BlendMode.",
+        "params": [
+          {
+            "name": "d",
+            "desc": "Destination channel value in [0.0, 1.0]."
+          },
+          {
+            "name": "s",
+            "desc": "Source channel value in [0.0, 1.0]."
+          },
+          {
+            "name": "mode",
+            "desc": "BlendMode enum value."
+          }
+        ],
+        "returns": "Blended channel value in [0.0, 1.0].",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "color.blendPixel",
+        "module": "color",
+        "name": "blendPixel",
+        "owner": "",
+        "kind": "func",
+        "signature": "func blendPixel(dst: Color, src: Color, mode: int) -> Color",
+        "line": 303,
+        "file": "src/color.up",
+        "documented": true,
+        "summary": "Composite a source color over a destination color using Porter-Duff source-over alpha and the chosen BlendMode.",
+        "params": [
+          {
+            "name": "dst",
+            "desc": "Destination (backdrop) Color."
+          },
+          {
+            "name": "src",
+            "desc": "Source (foreground) Color."
+          },
+          {
+            "name": "mode",
+            "desc": "BlendMode enum value."
+          }
+        ],
+        "returns": "Composited RGBA8 Color.",
+        "examples": [
+          "out = blendPixel(rgb(200, 200, 200), rgba(40, 80, 220, 128), BlendMode.Multiply)"
+        ],
+        "members": []
+      }
+    ]
+  },
+  {
+    "id": "image",
+    "file": "src/image.up",
+    "title": "Image Buffer",
+    "description": "Contiguous RGBA8 raster buffers, geometric transforms, resampling, tone curves, histograms, and compositing.",
+    "symbols": [
+      {
+        "id": "image.Image",
+        "module": "image",
+        "name": "Image",
+        "owner": "",
+        "kind": "class",
+        "signature": "class Image",
+        "line": 9,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Contiguous RGBA8 raster pixel buffer with geometric transforms, resampling, tone adjustments, and compositing.",
+        "params": [],
+        "returns": "",
+        "examples": [
+          "img = imgNew(640, 480, rgb(255, 255, 255))"
+        ],
+        "members": [
+          "width: int",
+          "height: int",
+          "pixels: Bytes"
+        ]
+      },
+      {
+        "id": "image.Image.init",
+        "module": "image",
+        "name": "Image.init",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.init(w: int, h: int, px: Bytes)",
+        "line": 18,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Wrap an existing RGBA8 byte buffer as an Image of the given dimensions.",
+        "params": [
+          {
+            "name": "w",
+            "desc": "Image width in pixels."
+          },
+          {
+            "name": "h",
+            "desc": "Image height in pixels."
+          },
+          {
+            "name": "px",
+            "desc": "Contiguous RGBA8 byte buffer of length w * h * 4."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.getPixel",
+        "module": "image",
+        "name": "Image.getPixel",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.getPixel(x: int, y: int) -> Color",
+        "line": 28,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Read the RGBA8 color at pixel coordinate (x, y), returning transparent black when out of bounds.",
+        "params": [
+          {
+            "name": "x",
+            "desc": "Horizontal pixel coordinate."
+          },
+          {
+            "name": "y",
+            "desc": "Vertical pixel coordinate."
+          }
+        ],
+        "returns": "Color at (x, y) or Color(0, 0, 0, 0) if outside image bounds.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.setPixel",
+        "module": "image",
+        "name": "Image.setPixel",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.setPixel(x: int, y: int, c: Color) -> nil",
+        "line": 45,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Write an RGBA8 color directly to pixel coordinate (x, y), ignoring out-of-bounds coordinates.",
+        "params": [
+          {
+            "name": "x",
+            "desc": "Horizontal pixel coordinate."
+          },
+          {
+            "name": "y",
+            "desc": "Vertical pixel coordinate."
+          },
+          {
+            "name": "c",
+            "desc": "Color to write."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.blendAt",
+        "module": "image",
+        "name": "Image.blendAt",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.blendAt(x: int, y: int, c: Color, mode: int) -> nil",
+        "line": 59,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Alpha-blend a color onto pixel coordinate (x, y) using the specified BlendMode.",
+        "params": [
+          {
+            "name": "x",
+            "desc": "Horizontal pixel coordinate."
+          },
+          {
+            "name": "y",
+            "desc": "Vertical pixel coordinate."
+          },
+          {
+            "name": "c",
+            "desc": "Foreground Color to composite."
+          },
+          {
+            "name": "mode",
+            "desc": "BlendMode enum value."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.fill",
+        "module": "image",
+        "name": "Image.fill",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.fill(c: Color) -> nil",
+        "line": 72,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Fill every pixel in the image buffer with a single solid color.",
+        "params": [
+          {
+            "name": "c",
+            "desc": "Fill Color."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.clone",
+        "module": "image",
+        "name": "Image.clone",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.clone() -> Image",
+        "line": 85,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Return a deep copy of this image and its underlying pixel buffer.",
+        "params": [],
+        "returns": "Independent cloned Image.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.crop",
+        "module": "image",
+        "name": "Image.crop",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.crop(x: int, y: int, w: int, h: int) -> Image",
+        "line": 97,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Extract a rectangular sub-region starting at (x, y) with dimensions (w, h).",
+        "params": [
+          {
+            "name": "x",
+            "desc": "Left offset in source pixels."
+          },
+          {
+            "name": "y",
+            "desc": "Top offset in source pixels."
+          },
+          {
+            "name": "w",
+            "desc": "Crop width in pixels."
+          },
+          {
+            "name": "h",
+            "desc": "Crop height in pixels."
+          }
+        ],
+        "returns": "Cropped Image of size w x h.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.flipH",
+        "module": "image",
+        "name": "Image.flipH",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.flipH() -> Image",
+        "line": 109,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Mirror the image horizontally across its vertical center axis.",
+        "params": [],
+        "returns": "Horizontally flipped Image.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.flipV",
+        "module": "image",
+        "name": "Image.flipV",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.flipV() -> Image",
+        "line": 121,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Mirror the image vertically across its horizontal center axis.",
+        "params": [],
+        "returns": "Vertically flipped Image.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.rotate90",
+        "module": "image",
+        "name": "Image.rotate90",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.rotate90() -> Image",
+        "line": 133,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Rotate the image 90 degrees clockwise, swapping width and height.",
+        "params": [],
+        "returns": "Rotated Image of size height x width.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.rotate180",
+        "module": "image",
+        "name": "Image.rotate180",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.rotate180() -> Image",
+        "line": 145,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Rotate the image 180 degrees.",
+        "params": [],
+        "returns": "Rotated Image with original dimensions.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.rotate270",
+        "module": "image",
+        "name": "Image.rotate270",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.rotate270() -> Image",
+        "line": 157,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Rotate the image 270 degrees clockwise (90 degrees counter-clockwise), swapping width and height.",
+        "params": [],
+        "returns": "Rotated Image of size height x width.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.resizeNearest",
+        "module": "image",
+        "name": "Image.resizeNearest",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.resizeNearest(nw: int, nh: int) -> Image",
+        "line": 171,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Resize the image to (nw, nh) using fast nearest-neighbor sampling.",
+        "params": [
+          {
+            "name": "nw",
+            "desc": "Target width in pixels."
+          },
+          {
+            "name": "nh",
+            "desc": "Target height in pixels."
+          }
+        ],
+        "returns": "Resampled Image of size nw x nh.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.sampleBilinear",
+        "module": "image",
+        "name": "Image.sampleBilinear",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.sampleBilinear(fx: float, fy: float) -> Color",
+        "line": 187,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Sample the image at continuous coordinates (fx, fy) using bilinear interpolation across the 4 nearest pixels.",
+        "params": [
+          {
+            "name": "fx",
+            "desc": "Floating point horizontal coordinate."
+          },
+          {
+            "name": "fy",
+            "desc": "Floating point vertical coordinate."
+          }
+        ],
+        "returns": "Interpolated Color value.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.resizeBilinear",
+        "module": "image",
+        "name": "Image.resizeBilinear",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.resizeBilinear(nw: int, nh: int) -> Image",
+        "line": 212,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Resize the image to (nw, nh) using center-aligned bilinear interpolation.",
+        "params": [
+          {
+            "name": "nw",
+            "desc": "Target width in pixels."
+          },
+          {
+            "name": "nh",
+            "desc": "Target height in pixels."
+          }
+        ],
+        "returns": "Smoothly resampled Image of size nw x nh.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.rotateAngle",
+        "module": "image",
+        "name": "Image.rotateAngle",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.rotateAngle(deg: float, bg: Color) -> Image",
+        "line": 230,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Rotate the image around its center by an arbitrary angle in degrees using bilinear sampling.",
+        "params": [
+          {
+            "name": "deg",
+            "desc": "Rotation angle in degrees (clockwise)."
+          },
+          {
+            "name": "bg",
+            "desc": "Background fill Color for pixels outside the rotated source bounds."
+          }
+        ],
+        "returns": "Rotated Image with original dimensions.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.toGrayscale",
+        "module": "image",
+        "name": "Image.toGrayscale",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.toGrayscale() -> Image",
+        "line": 253,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Convert the image to grayscale using Rec. 709 luminance while preserving the alpha channel.",
+        "params": [],
+        "returns": "Grayscale Image.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.invert",
+        "module": "image",
+        "name": "Image.invert",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.invert() -> Image",
+        "line": 267,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Invert RGB channels (255 - channel) while preserving alpha.",
+        "params": [],
+        "returns": "Color-inverted Image.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.adjustBrightness",
+        "module": "image",
+        "name": "Image.adjustBrightness",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.adjustBrightness(delta: int) -> Image",
+        "line": 281,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Shift RGB channel brightness by a signed integer offset, clamping to [0, 255].",
+        "params": [
+          {
+            "name": "delta",
+            "desc": "Signed brightness offset in [-255, 255]."
+          }
+        ],
+        "returns": "Brightness-adjusted Image.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.adjustContrast",
+        "module": "image",
+        "name": "Image.adjustContrast",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.adjustContrast(factor: float) -> Image",
+        "line": 295,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Scale RGB contrast around midpoint 128 by a multiplicative factor.",
+        "params": [
+          {
+            "name": "factor",
+            "desc": "Contrast multiplier (1.0 leaves contrast unchanged, > 1.0 increases contrast)."
+          }
+        ],
+        "returns": "Contrast-adjusted Image.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.adjustGamma",
+        "module": "image",
+        "name": "Image.adjustGamma",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.adjustGamma(gamma: float) -> Image",
+        "line": 312,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Apply gamma correction using a precomputed 256 entry lookup table.",
+        "params": [
+          {
+            "name": "gamma",
+            "desc": "Positive gamma exponent (values > 1.0 brighten midtones, < 1.0 darken midtones)."
+          }
+        ],
+        "returns": "Gamma-corrected Image.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.threshold",
+        "module": "image",
+        "name": "Image.threshold",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.threshold(level: int) -> Image",
+        "line": 331,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Binarize the image to black (0) or white (255) by comparing luminance against a threshold level.",
+        "params": [
+          {
+            "name": "level",
+            "desc": "Luminance cutoff in [0, 255]."
+          }
+        ],
+        "returns": "Binary thresholded Image preserving original alpha.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.histogramLuma",
+        "module": "image",
+        "name": "Image.histogramLuma",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.histogramLuma() -> List<int>",
+        "line": 346,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Compute a 256 bin luminance histogram across all pixels in the image.",
+        "params": [],
+        "returns": "List of 256 integer pixel counts indexed by luminance [0..255].",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.otsuThreshold",
+        "module": "image",
+        "name": "Image.otsuThreshold",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.otsuThreshold() -> int",
+        "line": 359,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Compute the optimal global binarization threshold using Otsu between-class variance maximization.",
+        "params": [],
+        "returns": "Optimal luminance threshold in [0, 255].",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.Image.composite",
+        "module": "image",
+        "name": "Image.composite",
+        "owner": "Image",
+        "kind": "method",
+        "signature": "Image.composite(overlay: Image, ox: int, oy: int, mode: int) -> nil",
+        "line": 388,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Composite an overlay Image onto this image at offset (ox, oy) using the specified BlendMode.",
+        "params": [
+          {
+            "name": "overlay",
+            "desc": "Source Image to draw on top."
+          },
+          {
+            "name": "ox",
+            "desc": "Horizontal destination offset in pixels."
+          },
+          {
+            "name": "oy",
+            "desc": "Vertical destination offset in pixels."
+          },
+          {
+            "name": "mode",
+            "desc": "BlendMode enum value."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.imgNew",
+        "module": "image",
+        "name": "imgNew",
+        "owner": "",
+        "kind": "func",
+        "signature": "func imgNew(w: int, h: int, bg: Color) -> Image",
+        "line": 407,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Allocate a new RGBA8 Image of size (w, h) initialized to background color bg.",
+        "params": [
+          {
+            "name": "w",
+            "desc": "Image width in pixels."
+          },
+          {
+            "name": "h",
+            "desc": "Image height in pixels."
+          },
+          {
+            "name": "bg",
+            "desc": "Initial fill Color."
+          }
+        ],
+        "returns": "Newly allocated Image.",
+        "examples": [
+          "img = imgNew(512, 512, rgb(0, 0, 0))"
+        ],
+        "members": []
+      }
+    ]
+  },
+  {
+    "id": "canvas",
+    "file": "src/canvas.up",
+    "title": "2D Vector Canvas",
+    "description": "Anti-aliased SDF primitives, quadratic and cubic Bezier curves, supersampled polygons, gradients, and 5x7 typography.",
+    "symbols": [
+      {
+        "id": "canvas.sdfSegmentDist",
+        "module": "canvas",
+        "name": "sdfSegmentDist",
+        "owner": "",
+        "kind": "func",
+        "signature": "func sdfSegmentDist(px: float, py: float, x0: float, y0: float, x1: float, y1: float) -> float",
+        "line": 15,
+        "file": "src/canvas.up",
+        "documented": true,
+        "summary": "Compute the Euclidean signed distance from point (px, py) to the finite line segment (x0, y0)-(x1, y1).",
+        "params": [
+          {
+            "name": "px",
+            "desc": "Query point x coordinate."
+          },
+          {
+            "name": "py",
+            "desc": "Query point y coordinate."
+          },
+          {
+            "name": "x0",
+            "desc": "Segment start x coordinate."
+          },
+          {
+            "name": "y0",
+            "desc": "Segment start y coordinate."
+          },
+          {
+            "name": "x1",
+            "desc": "Segment end x coordinate."
+          },
+          {
+            "name": "y1",
+            "desc": "Segment end y coordinate."
+          }
+        ],
+        "returns": "Non-negative Euclidean distance in pixels.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "canvas.glyphBits5x7",
+        "module": "canvas",
+        "name": "glyphBits5x7",
+        "owner": "",
+        "kind": "func",
+        "signature": "func glyphBits5x7(ch: int) -> List<int>",
+        "line": 39,
+        "file": "src/canvas.up",
+        "documented": true,
+        "summary": "Return the 7 row by 5 bit bitmap glyph mask for an ASCII character code (case-insensitive A-Z, 0-9, and basic punctuation).",
+        "params": [
+          {
+            "name": "ch",
+            "desc": "ASCII byte code."
+          }
+        ],
+        "returns": "7 element list of 5 bit row masks.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "canvas.Canvas",
+        "module": "canvas",
+        "name": "Canvas",
+        "owner": "",
+        "kind": "class",
+        "signature": "class Canvas",
+        "line": 92,
+        "file": "src/canvas.up",
+        "documented": true,
+        "summary": "2D anti-aliased vector and raster drawing surface backed by an RGBA8 Image with clipping support.",
+        "params": [],
+        "returns": "",
+        "examples": [
+          "cv = Canvas(800, 600, rgb(12, 14, 18))"
+        ],
+        "members": [
+          "img: Image",
+          "clipX: int",
+          "clipY: int",
+          "clipW: int",
+          "clipH: int"
+        ]
+      },
+      {
+        "id": "canvas.Canvas.init",
+        "module": "canvas",
+        "name": "Canvas.init",
+        "owner": "Canvas",
+        "kind": "method",
+        "signature": "Canvas.init(w: int, h: int, bg: Color)",
+        "line": 103,
+        "file": "src/canvas.up",
+        "documented": true,
+        "summary": "Create a new Canvas of size (w, h) cleared to background color bg with a full-surface clip rectangle.",
+        "params": [
+          {
+            "name": "w",
+            "desc": "Surface width in pixels."
+          },
+          {
+            "name": "h",
+            "desc": "Surface height in pixels."
+          },
+          {
+            "name": "bg",
+            "desc": "Initial background fill Color."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "canvas.Canvas.setClip",
+        "module": "canvas",
+        "name": "Canvas.setClip",
+        "owner": "Canvas",
+        "kind": "method",
+        "signature": "Canvas.setClip(x: int, y: int, w: int, h: int) -> nil",
+        "line": 116,
+        "file": "src/canvas.up",
+        "documented": true,
+        "summary": "Restrict subsequent drawing operations to the clamped clip rectangle (x, y, w, h).",
+        "params": [
+          {
+            "name": "x",
+            "desc": "Left edge of the clip region."
+          },
+          {
+            "name": "y",
+            "desc": "Top edge of the clip region."
+          },
+          {
+            "name": "w",
+            "desc": "Width of the clip region."
+          },
+          {
+            "name": "h",
+            "desc": "Height of the clip region."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "canvas.Canvas.resetClip",
+        "module": "canvas",
+        "name": "Canvas.resetClip",
+        "owner": "Canvas",
+        "kind": "method",
+        "signature": "Canvas.resetClip() -> nil",
+        "line": 124,
+        "file": "src/canvas.up",
+        "documented": true,
+        "summary": "Reset the clipping rectangle to the entire canvas dimensions.",
+        "params": [],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "canvas.Canvas.plotAA",
+        "module": "canvas",
+        "name": "Canvas.plotAA",
+        "owner": "Canvas",
+        "kind": "method",
+        "signature": "Canvas.plotAA(x: int, y: int, c: Color, cov: float) -> nil",
+        "line": 136,
+        "file": "src/canvas.up",
+        "documented": true,
+        "summary": "Blend a single anti-aliased pixel at (x, y) scaled by fractional coverage cov in [0.0, 1.0].",
+        "params": [
+          {
+            "name": "x",
+            "desc": "Horizontal pixel coordinate."
+          },
+          {
+            "name": "y",
+            "desc": "Vertical pixel coordinate."
+          },
+          {
+            "name": "c",
+            "desc": "Base Color to plot."
+          },
+          {
+            "name": "cov",
+            "desc": "Coverage weight in [0.0, 1.0]."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "canvas.Canvas.fillRect",
+        "module": "canvas",
+        "name": "Canvas.fillRect",
+        "owner": "Canvas",
+        "kind": "method",
+        "signature": "Canvas.fillRect(x: int, y: int, w: int, h: int, c: Color) -> nil",
+        "line": 150,
+        "file": "src/canvas.up",
+        "documented": true,
+        "summary": "Fill an axis-aligned rectangle (x, y, w, h) with color c respecting the active clip region.",
+        "params": [
+          {
+            "name": "x",
+            "desc": "Left edge in pixels."
+          },
+          {
+            "name": "y",
+            "desc": "Top edge in pixels."
+          },
+          {
+            "name": "w",
+            "desc": "Rectangle width in pixels."
+          },
+          {
+            "name": "h",
+            "desc": "Rectangle height in pixels."
+          },
+          {
+            "name": "c",
+            "desc": "Fill Color."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "canvas.Canvas.strokeRect",
+        "module": "canvas",
+        "name": "Canvas.strokeRect",
+        "owner": "Canvas",
+        "kind": "method",
+        "signature": "Canvas.strokeRect(x: int, y: int, w: int, h: int, c: Color, thickness: float) -> nil",
+        "line": 169,
+        "file": "src/canvas.up",
+        "documented": true,
+        "summary": "Stroke the outline of an axis-aligned rectangle (x, y, w, h) with anti-aliased edges.",
+        "params": [
+          {
+            "name": "x",
+            "desc": "Left edge in pixels."
+          },
+          {
+            "name": "y",
+            "desc": "Top edge in pixels."
+          },
+          {
+            "name": "w",
+            "desc": "Rectangle width in pixels."
+          },
+          {
+            "name": "h",
+            "desc": "Rectangle height in pixels."
+          },
+          {
+            "name": "c",
+            "desc": "Stroke Color."
+          },
+          {
+            "name": "thickness",
+            "desc": "Line thickness in pixels."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "canvas.Canvas.fillRoundedRect",
+        "module": "canvas",
+        "name": "Canvas.fillRoundedRect",
+        "owner": "Canvas",
+        "kind": "method",
+        "signature": "Canvas.fillRoundedRect(x: float, y: float, w: float, h: float, radius: float, c: Color) -> nil",
+        "line": 185,
+        "file": "src/canvas.up",
+        "documented": true,
+        "summary": "Fill an anti-aliased rounded rectangle using an exact signed distance field.",
+        "params": [
+          {
+            "name": "x",
+            "desc": "Left edge coordinate."
+          },
+          {
+            "name": "y",
+            "desc": "Top edge coordinate."
+          },
+          {
+            "name": "w",
+            "desc": "Rectangle width."
+          },
+          {
+            "name": "h",
+            "desc": "Rectangle height."
+          },
+          {
+            "name": "radius",
+            "desc": "Corner radius clamped to half the shorter side."
+          },
+          {
+            "name": "c",
+            "desc": "Fill Color."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "canvas.Canvas.fillCircle",
+        "module": "canvas",
+        "name": "Canvas.fillCircle",
+        "owner": "Canvas",
+        "kind": "method",
+        "signature": "Canvas.fillCircle(cx: float, cy: float, r: float, c: Color) -> nil",
+        "line": 216,
+        "file": "src/canvas.up",
+        "documented": true,
+        "summary": "Fill an anti-aliased circle centered at (cx, cy) with radius r.",
+        "params": [
+          {
+            "name": "cx",
+            "desc": "Center x coordinate."
+          },
+          {
+            "name": "cy",
+            "desc": "Center y coordinate."
+          },
+          {
+            "name": "r",
+            "desc": "Circle radius in pixels."
+          },
+          {
+            "name": "c",
+            "desc": "Fill Color."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "canvas.Canvas.strokeCircle",
+        "module": "canvas",
+        "name": "Canvas.strokeCircle",
+        "owner": "Canvas",
+        "kind": "method",
+        "signature": "Canvas.strokeCircle(cx: float, cy: float, r: float, c: Color, thickness: float) -> nil",
+        "line": 241,
+        "file": "src/canvas.up",
+        "documented": true,
+        "summary": "Stroke an anti-aliased circle outline centered at (cx, cy) with radius r and stroke width thickness.",
+        "params": [
+          {
+            "name": "cx",
+            "desc": "Center x coordinate."
+          },
+          {
+            "name": "cy",
+            "desc": "Center y coordinate."
+          },
+          {
+            "name": "r",
+            "desc": "Circle radius in pixels."
+          },
+          {
+            "name": "c",
+            "desc": "Stroke Color."
+          },
+          {
+            "name": "thickness",
+            "desc": "Stroke width in pixels."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "canvas.Canvas.fillEllipse",
+        "module": "canvas",
+        "name": "Canvas.fillEllipse",
+        "owner": "Canvas",
+        "kind": "method",
+        "signature": "Canvas.fillEllipse(cx: float, cy: float, rx: float, ry: float, c: Color) -> nil",
+        "line": 266,
+        "file": "src/canvas.up",
+        "documented": true,
+        "summary": "Fill an anti-aliased ellipse centered at (cx, cy) with radii (rx, ry).",
+        "params": [
+          {
+            "name": "cx",
+            "desc": "Center x coordinate."
+          },
+          {
+            "name": "cy",
+            "desc": "Center y coordinate."
+          },
+          {
+            "name": "rx",
+            "desc": "Horizontal semi-axis radius."
+          },
+          {
+            "name": "ry",
+            "desc": "Vertical semi-axis radius."
+          },
+          {
+            "name": "c",
+            "desc": "Fill Color."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "canvas.Canvas.drawLine",
+        "module": "canvas",
+        "name": "Canvas.drawLine",
+        "owner": "Canvas",
+        "kind": "method",
+        "signature": "Canvas.drawLine(x0: float, y0: float, x1: float, y1: float, c: Color, thickness: float) -> nil",
+        "line": 292,
+        "file": "src/canvas.up",
+        "documented": true,
+        "summary": "Draw an anti-aliased line segment from (x0, y0) to (x1, y1) using an SDF capsule.",
+        "params": [
+          {
+            "name": "x0",
+            "desc": "Start x coordinate."
+          },
+          {
+            "name": "y0",
+            "desc": "Start y coordinate."
+          },
+          {
+            "name": "x1",
+            "desc": "End x coordinate."
+          },
+          {
+            "name": "y1",
+            "desc": "End y coordinate."
+          },
+          {
+            "name": "c",
+            "desc": "Stroke Color."
+          },
+          {
+            "name": "thickness",
+            "desc": "Stroke width in pixels."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "canvas.Canvas.drawQuadBezier",
+        "module": "canvas",
+        "name": "Canvas.drawQuadBezier",
+        "owner": "Canvas",
+        "kind": "method",
+        "signature": "Canvas.drawQuadBezier(x0: float, y0: float, cx: float, cy: float, x1: float, y1: float, c: Color, thickness: float) -> nil",
+        "line": 317,
+        "file": "src/canvas.up",
+        "documented": true,
+        "summary": "Draw an anti-aliased quadratic Bezier curve from (x0, y0) through control point (cx, cy) to (x1, y1).",
+        "params": [
+          {
+            "name": "x0",
+            "desc": "Start x coordinate."
+          },
+          {
+            "name": "y0",
+            "desc": "Start y coordinate."
+          },
+          {
+            "name": "cx",
+            "desc": "Control point x coordinate."
+          },
+          {
+            "name": "cy",
+            "desc": "Control point y coordinate."
+          },
+          {
+            "name": "x1",
+            "desc": "End x coordinate."
+          },
+          {
+            "name": "y1",
+            "desc": "End y coordinate."
+          },
+          {
+            "name": "c",
+            "desc": "Stroke Color."
+          },
+          {
+            "name": "thickness",
+            "desc": "Stroke width in pixels."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "canvas.Canvas.drawCubicBezier",
+        "module": "canvas",
+        "name": "Canvas.drawCubicBezier",
+        "owner": "Canvas",
+        "kind": "method",
+        "signature": "Canvas.drawCubicBezier(x0: float, y0: float, c1x: float, c1y: float, c2x: float, c2y: float, x1: float, y1: float, c: Color, thickness: float) -> nil",
+        "line": 342,
+        "file": "src/canvas.up",
+        "documented": true,
+        "summary": "Draw an anti-aliased cubic Bezier curve from (x0, y0) to (x1, y1) using two control points.",
+        "params": [
+          {
+            "name": "x0",
+            "desc": "Start x coordinate."
+          },
+          {
+            "name": "y0",
+            "desc": "Start y coordinate."
+          },
+          {
+            "name": "c1x",
+            "desc": "First control point x coordinate."
+          },
+          {
+            "name": "c1y",
+            "desc": "First control point y coordinate."
+          },
+          {
+            "name": "c2x",
+            "desc": "Second control point x coordinate."
+          },
+          {
+            "name": "c2y",
+            "desc": "Second control point y coordinate."
+          },
+          {
+            "name": "x1",
+            "desc": "End x coordinate."
+          },
+          {
+            "name": "y1",
+            "desc": "End y coordinate."
+          },
+          {
+            "name": "c",
+            "desc": "Stroke Color."
+          },
+          {
+            "name": "thickness",
+            "desc": "Stroke width in pixels."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "canvas.Canvas.fillPolygon",
+        "module": "canvas",
+        "name": "Canvas.fillPolygon",
+        "owner": "Canvas",
+        "kind": "method",
+        "signature": "Canvas.fillPolygon(xs: List<float>, ys: List<float>, c: Color) -> nil",
+        "line": 360,
+        "file": "src/canvas.up",
+        "documented": true,
+        "summary": "Fill an arbitrary polygon defined by vertex coordinate lists xs and ys using 2x2 supersampled anti-aliasing.",
+        "params": [
+          {
+            "name": "xs",
+            "desc": "List of vertex x coordinates (length >= 3)."
+          },
+          {
+            "name": "ys",
+            "desc": "List of vertex y coordinates matching len(xs)."
+          },
+          {
+            "name": "c",
+            "desc": "Fill Color."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "canvas.Canvas.fillLinearGradient",
+        "module": "canvas",
+        "name": "Canvas.fillLinearGradient",
+        "owner": "Canvas",
+        "kind": "method",
+        "signature": "Canvas.fillLinearGradient(x: int, y: int, w: int, h: int, c0: Color, c1: Color, horizontal: bool) -> nil",
+        "line": 413,
+        "file": "src/canvas.up",
+        "documented": true,
+        "summary": "Fill a rectangle (x, y, w, h) with a horizontal or vertical linear gradient from c0 to c1.",
+        "params": [
+          {
+            "name": "x",
+            "desc": "Left edge in pixels."
+          },
+          {
+            "name": "y",
+            "desc": "Top edge in pixels."
+          },
+          {
+            "name": "w",
+            "desc": "Rectangle width in pixels."
+          },
+          {
+            "name": "h",
+            "desc": "Rectangle height in pixels."
+          },
+          {
+            "name": "c0",
+            "desc": "Start Color."
+          },
+          {
+            "name": "c1",
+            "desc": "End Color."
+          },
+          {
+            "name": "horizontal",
+            "desc": "When true, interpolates left to right; when false, top to bottom."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "canvas.Canvas.fillRadialGradient",
+        "module": "canvas",
+        "name": "Canvas.fillRadialGradient",
+        "owner": "Canvas",
+        "kind": "method",
+        "signature": "Canvas.fillRadialGradient(cx: float, cy: float, r: float, cInner: Color, cOuter: Color) -> nil",
+        "line": 435,
+        "file": "src/canvas.up",
+        "documented": true,
+        "summary": "Fill a circular radial gradient centered at (cx, cy) with radius r transitioning from cInner to cOuter.",
+        "params": [
+          {
+            "name": "cx",
+            "desc": "Center x coordinate."
+          },
+          {
+            "name": "cy",
+            "desc": "Center y coordinate."
+          },
+          {
+            "name": "r",
+            "desc": "Outer radius in pixels."
+          },
+          {
+            "name": "cInner",
+            "desc": "Center Color at distance 0."
+          },
+          {
+            "name": "cOuter",
+            "desc": "Perimeter Color at distance r."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "canvas.Canvas.measureTextWidth",
+        "module": "canvas",
+        "name": "Canvas.measureTextWidth",
+        "owner": "Canvas",
+        "kind": "method",
+        "signature": "Canvas.measureTextWidth(text: str, scale: int) -> int",
+        "line": 457,
+        "file": "src/canvas.up",
+        "documented": true,
+        "summary": "Measure the pixel width of a string rendered with the built-in 5x7 bitmap font at integer scale.",
+        "params": [
+          {
+            "name": "text",
+            "desc": "Input ASCII string."
+          },
+          {
+            "name": "scale",
+            "desc": "Integer pixel scale factor (minimum 1)."
+          }
+        ],
+        "returns": "Rendered width in pixels.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "canvas.Canvas.drawText",
+        "module": "canvas",
+        "name": "Canvas.drawText",
+        "owner": "Canvas",
+        "kind": "method",
+        "signature": "Canvas.drawText(text: str, x: int, y: int, scale: int, c: Color) -> nil",
+        "line": 470,
+        "file": "src/canvas.up",
+        "documented": true,
+        "summary": "Render ASCII text at top-left coordinate (x, y) using the built-in 5x7 bitmap font.",
+        "params": [
+          {
+            "name": "text",
+            "desc": "Input ASCII string."
+          },
+          {
+            "name": "x",
+            "desc": "Left coordinate in pixels."
+          },
+          {
+            "name": "y",
+            "desc": "Top coordinate in pixels."
+          },
+          {
+            "name": "scale",
+            "desc": "Integer pixel scale factor (minimum 1)."
+          },
+          {
+            "name": "c",
+            "desc": "Text Color."
+          }
+        ],
+        "returns": "",
+        "examples": [
+          "cv.drawText(\"UP.IMAGE\", 24, 24, 3, rgb(255, 255, 255))"
+        ],
+        "members": []
+      }
+    ]
+  },
+  {
+    "id": "filter",
+    "file": "src/filter.up",
+    "title": "Image Filters",
+    "description": "Separable Gaussian and box blurs, 3x3 convolution, Sobel and Laplacian edge detectors, bilateral filtering, morphology, dithering, and procedural textures.",
+    "symbols": [
+      {
+        "id": "filter.convolve3x3",
+        "module": "filter",
+        "name": "convolve3x3",
+        "owner": "",
+        "kind": "func",
+        "signature": "func convolve3x3(img: Image, kernel: List<float>, divisor: float, bias: float) -> Image",
+        "line": 13,
+        "file": "src/filter.up",
+        "documented": true,
+        "summary": "Apply a general 3x3 spatial convolution kernel to RGB channels with clamped edge padding, preserving alpha.",
+        "params": [
+          {
+            "name": "img",
+            "desc": "Source Image."
+          },
+          {
+            "name": "kernel",
+            "desc": "9 element row-major list of floating point kernel weights."
+          },
+          {
+            "name": "divisor",
+            "desc": "Normalization divisor applied to the weighted sum."
+          },
+          {
+            "name": "bias",
+            "desc": "Additive offset applied after division."
+          }
+        ],
+        "returns": "Filtered Image.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "filter.gaussianKernel1D",
+        "module": "filter",
+        "name": "gaussianKernel1D",
+        "owner": "",
+        "kind": "func",
+        "signature": "func gaussianKernel1D(sigma: float) -> List<float>",
+        "line": 47,
+        "file": "src/filter.up",
+        "documented": true,
+        "summary": "Build a normalized 1D Gaussian kernel with radius ceil(sigma * 2.5) and minimum sigma 0.3.",
+        "params": [
+          {
+            "name": "sigma",
+            "desc": "Standard deviation in pixels."
+          }
+        ],
+        "returns": "Normalized 1D weight list summing to 1.0.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "filter.gaussianBlur",
+        "module": "filter",
+        "name": "gaussianBlur",
+        "owner": "",
+        "kind": "func",
+        "signature": "func gaussianBlur(img: Image, sigma: float) -> Image",
+        "line": 69,
+        "file": "src/filter.up",
+        "documented": true,
+        "summary": "Apply a 2 pass separable Gaussian blur across all RGBA channels.",
+        "params": [
+          {
+            "name": "img",
+            "desc": "Source Image."
+          },
+          {
+            "name": "sigma",
+            "desc": "Standard deviation in pixels."
+          }
+        ],
+        "returns": "Blurred Image.",
+        "examples": [
+          "soft = gaussianBlur(img, 2.0)"
+        ],
+        "members": []
+      },
+      {
+        "id": "filter.boxBlur",
+        "module": "filter",
+        "name": "boxBlur",
+        "owner": "",
+        "kind": "func",
+        "signature": "func boxBlur(img: Image, radius: int) -> Image",
+        "line": 115,
+        "file": "src/filter.up",
+        "documented": true,
+        "summary": "Apply a 2 pass separable uniform box blur with half-window size radius.",
+        "params": [
+          {
+            "name": "img",
+            "desc": "Source Image."
+          },
+          {
+            "name": "radius",
+            "desc": "Kernel radius in pixels (minimum 1)."
+          }
+        ],
+        "returns": "Box-blurred Image.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "filter.sharpen",
+        "module": "filter",
+        "name": "sharpen",
+        "owner": "",
+        "kind": "func",
+        "signature": "func sharpen(img: Image, amount: float) -> Image",
+        "line": 149,
+        "file": "src/filter.up",
+        "documented": true,
+        "summary": "Sharpen an image using a 3x3 cross Laplacian boost kernel scaled by amount.",
+        "params": [
+          {
+            "name": "img",
+            "desc": "Source Image."
+          },
+          {
+            "name": "amount",
+            "desc": "Sharpening strength (typically 0.5 to 2.0)."
+          }
+        ],
+        "returns": "Sharpened Image.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "filter.unsharpMask",
+        "module": "filter",
+        "name": "unsharpMask",
+        "owner": "",
+        "kind": "func",
+        "signature": "func unsharpMask(img: Image, sigma: float, amount: float) -> Image",
+        "line": 159,
+        "file": "src/filter.up",
+        "documented": true,
+        "summary": "Enhance local contrast by subtracting a Gaussian-blurred copy scaled by amount (unsharp masking).",
+        "params": [
+          {
+            "name": "img",
+            "desc": "Source Image."
+          },
+          {
+            "name": "sigma",
+            "desc": "Gaussian blur standard deviation in pixels."
+          },
+          {
+            "name": "amount",
+            "desc": "Detail amplification factor."
+          }
+        ],
+        "returns": "Unsharp-masked Image.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "filter.emboss",
+        "module": "filter",
+        "name": "emboss",
+        "owner": "",
+        "kind": "func",
+        "signature": "func emboss(img: Image) -> Image",
+        "line": 180,
+        "file": "src/filter.up",
+        "documented": true,
+        "summary": "Apply a directional 3x3 emboss relief filter biased around mid-gray (128).",
+        "params": [
+          {
+            "name": "img",
+            "desc": "Source Image."
+          }
+        ],
+        "returns": "Embossed Image.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "filter.sobelEdges",
+        "module": "filter",
+        "name": "sobelEdges",
+        "owner": "",
+        "kind": "func",
+        "signature": "func sobelEdges(img: Image) -> Image",
+        "line": 188,
+        "file": "src/filter.up",
+        "documented": true,
+        "summary": "Detect edges by computing the 3x3 Sobel gradient magnitude on pixel luminance.",
+        "params": [
+          {
+            "name": "img",
+            "desc": "Source Image."
+          }
+        ],
+        "returns": "Opaque grayscale edge magnitude Image.",
+        "examples": [
+          "edges = sobelEdges(img)"
+        ],
+        "members": []
+      },
+      {
+        "id": "filter.laplacianEdges",
+        "module": "filter",
+        "name": "laplacianEdges",
+        "owner": "",
+        "kind": "func",
+        "signature": "func laplacianEdges(img: Image) -> Image",
+        "line": 214,
+        "file": "src/filter.up",
+        "documented": true,
+        "summary": "Detect edges using a 4 neighbor 3x3 Laplacian operator on the grayscale image.",
+        "params": [
+          {
+            "name": "img",
+            "desc": "Source Image."
+          }
+        ],
+        "returns": "Grayscale Laplacian edge response Image.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "filter.bilateralFilter",
+        "module": "filter",
+        "name": "bilateralFilter",
+        "owner": "",
+        "kind": "func",
+        "signature": "func bilateralFilter(img: Image, radius: int, sigmaSpace: float, sigmaColor: float) -> Image",
+        "line": 224,
+        "file": "src/filter.up",
+        "documented": true,
+        "summary": "Smooth flat regions while preserving sharp edges using a joint spatial and color range bilateral filter.",
+        "params": [
+          {
+            "name": "img",
+            "desc": "Source Image."
+          },
+          {
+            "name": "radius",
+            "desc": "Neighborhood half-width in pixels."
+          },
+          {
+            "name": "sigmaSpace",
+            "desc": "Spatial Gaussian standard deviation in pixels."
+          },
+          {
+            "name": "sigmaColor",
+            "desc": "Color-distance Gaussian standard deviation in channel units [0..255]."
+          }
+        ],
+        "returns": "Edge-preserving smoothed Image.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "filter.erode3x3",
+        "module": "filter",
+        "name": "erode3x3",
+        "owner": "",
+        "kind": "func",
+        "signature": "func erode3x3(img: Image) -> Image",
+        "line": 260,
+        "file": "src/filter.up",
+        "documented": true,
+        "summary": "Perform 3x3 morphological erosion (per-channel neighborhood minimum), shrinking bright structures.",
+        "params": [
+          {
+            "name": "img",
+            "desc": "Source Image."
+          }
+        ],
+        "returns": "Eroded Image preserving original alpha.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "filter.dilate3x3",
+        "module": "filter",
+        "name": "dilate3x3",
+        "owner": "",
+        "kind": "func",
+        "signature": "func dilate3x3(img: Image) -> Image",
+        "line": 283,
+        "file": "src/filter.up",
+        "documented": true,
+        "summary": "Perform 3x3 morphological dilation (per-channel neighborhood maximum), expanding bright structures.",
+        "params": [
+          {
+            "name": "img",
+            "desc": "Source Image."
+          }
+        ],
+        "returns": "Dilated Image preserving original alpha.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "filter.ditherFloydSteinberg",
+        "module": "filter",
+        "name": "ditherFloydSteinberg",
+        "owner": "",
+        "kind": "func",
+        "signature": "func ditherFloydSteinberg(img: Image, levels: int) -> Image",
+        "line": 307,
+        "file": "src/filter.up",
+        "documented": true,
+        "summary": "Quantize luminance into a specified number of tone levels using Floyd-Steinberg error diffusion dithering.",
+        "params": [
+          {
+            "name": "img",
+            "desc": "Source Image."
+          },
+          {
+            "name": "levels",
+            "desc": "Number of output grayscale levels (minimum 2)."
+          }
+        ],
+        "returns": "Dithered opaque grayscale Image.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "filter.genCheckerboard",
+        "module": "filter",
+        "name": "genCheckerboard",
+        "owner": "",
+        "kind": "func",
+        "signature": "func genCheckerboard(w: int, h: int, cell: int, c1: Color, c2: Color) -> Image",
+        "line": 342,
+        "file": "src/filter.up",
+        "documented": true,
+        "summary": "Generate a procedural checkerboard pattern image alternating between c1 and c2.",
+        "params": [
+          {
+            "name": "w",
+            "desc": "Output width in pixels."
+          },
+          {
+            "name": "h",
+            "desc": "Output height in pixels."
+          },
+          {
+            "name": "cell",
+            "desc": "Tile width and height in pixels (minimum 1)."
+          },
+          {
+            "name": "c1",
+            "desc": "Primary tile Color."
+          },
+          {
+            "name": "c2",
+            "desc": "Alternate tile Color."
+          }
+        ],
+        "returns": "Procedural checkerboard Image.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "filter.genMandelbrot",
+        "module": "filter",
+        "name": "genMandelbrot",
+        "owner": "",
+        "kind": "func",
+        "signature": "func genMandelbrot(w: int, h: int, maxIter: int) -> Image",
+        "line": 360,
+        "file": "src/filter.up",
+        "documented": true,
+        "summary": "Render a colorized Mandelbrot fractal image with escape-time iteration count maxIter.",
+        "params": [
+          {
+            "name": "w",
+            "desc": "Output width in pixels."
+          },
+          {
+            "name": "h",
+            "desc": "Output height in pixels."
+          },
+          {
+            "name": "maxIter",
+            "desc": "Maximum iterations per complex coordinate."
+          }
+        ],
+        "returns": "Procedural Mandelbrot fractal Image.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "filter.genPlasma",
+        "module": "filter",
+        "name": "genPlasma",
+        "owner": "",
+        "kind": "func",
+        "signature": "func genPlasma(w: int, h: int, freq: float) -> Image",
+        "line": 389,
+        "file": "src/filter.up",
+        "documented": true,
+        "summary": "Generate a procedural trigonometric plasma texture mapped to HSL color waves.",
+        "params": [
+          {
+            "name": "w",
+            "desc": "Output width in pixels."
+          },
+          {
+            "name": "h",
+            "desc": "Output height in pixels."
+          },
+          {
+            "name": "freq",
+            "desc": "Spatial wave frequency multiplier."
+          }
+        ],
+        "returns": "Procedural plasma texture Image.",
+        "examples": [],
+        "members": []
+      }
+    ]
+  },
+  {
+    "id": "codec_png",
+    "file": "src/codec_png.up",
+    "title": "PNG Codec",
+    "description": "RFC 2083 PNG encoder and decoder with Sub/Up/Average/Paeth scanline filters and zlib compression.",
+    "symbols": [
+      {
+        "id": "codec_png.paethPredictor",
+        "module": "codec_png",
+        "name": "paethPredictor",
+        "owner": "",
+        "kind": "func",
+        "signature": "func paethPredictor(a: int, b: int, c: int) -> int",
+        "line": 14,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Evaluate the RFC 2083 Paeth scanline filter predictor from left (a), above (b), and upper-left (c) bytes.",
+        "params": [
+          {
+            "name": "a",
+            "desc": "Left neighbor byte."
+          },
+          {
+            "name": "b",
+            "desc": "Above neighbor byte."
+          },
+          {
+            "name": "c",
+            "desc": "Upper-left neighbor byte."
+          }
+        ],
+        "returns": "Predicted byte value chosen from a, b, or c.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_png.pngAppendChunk",
+        "module": "codec_png",
+        "name": "pngAppendChunk",
+        "owner": "",
+        "kind": "func",
+        "signature": "func pngAppendChunk(chunks: List<Bytes>, tag: str, data: Bytes) -> nil",
+        "line": 28,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Append a length-prefixed PNG chunk with 4 byte ASCII tag, payload, and CRC-32 checksum to chunks.",
+        "params": [
+          {
+            "name": "chunks",
+            "desc": "Target list of encoded PNG byte chunks."
+          },
+          {
+            "name": "tag",
+            "desc": "4 character ASCII chunk type such as \"IHDR\", \"IDAT\", or \"IEND\"."
+          },
+          {
+            "name": "data",
+            "desc": "Raw chunk payload bytes."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_png.pngEncode",
+        "module": "codec_png",
+        "name": "pngEncode",
+        "owner": "",
+        "kind": "func",
+        "signature": "func pngEncode(img: Image) -> Bytes",
+        "line": 45,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Encode an RGBA8 Image into a standard RFC 2083 PNG byte stream using Sub scanline filtering and zlib level 6.",
+        "params": [
+          {
+            "name": "img",
+            "desc": "Source Image to encode."
+          }
+        ],
+        "returns": "Encoded PNG file bytes.",
+        "examples": [
+          "raw = pngEncode(img)"
+        ],
+        "members": []
+      },
+      {
+        "id": "codec_png.pngDecode",
+        "module": "codec_png",
+        "name": "pngDecode",
+        "owner": "",
+        "kind": "func",
+        "signature": "func pngDecode(data: Bytes) -> Image",
+        "line": 101,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Decode an RFC 2083 PNG byte stream (grayscale, RGB, palette, grayscale+alpha, or RGBA) into an RGBA8 Image.",
+        "params": [
+          {
+            "name": "data",
+            "desc": "Raw PNG file bytes."
+          }
+        ],
+        "returns": "Decoded RGBA8 Image. Throws Error on invalid signature, unsupported bit depth, or truncated data.",
+        "examples": [
+          "img = pngDecode(file.readBytes(\"photo.png\"))"
+        ],
+        "members": []
+      },
+      {
+        "id": "codec_png.savePng",
+        "module": "codec_png",
+        "name": "savePng",
+        "owner": "",
+        "kind": "func",
+        "signature": "func savePng(path: str, img: Image) -> int",
+        "line": 203,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Encode an Image as PNG and write the resulting bytes to disk at path.",
+        "params": [
+          {
+            "name": "path",
+            "desc": "Destination file path."
+          },
+          {
+            "name": "img",
+            "desc": "Source Image."
+          }
+        ],
+        "returns": "Number of bytes written.",
+        "examples": [
+          "_ = savePng(\"out.png\", img)"
+        ],
+        "members": []
+      },
+      {
+        "id": "codec_png.loadPng",
+        "module": "codec_png",
+        "name": "loadPng",
+        "owner": "",
+        "kind": "func",
+        "signature": "func loadPng(path: str) -> Image",
+        "line": 211,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Read a PNG file from disk at path and decode it into an RGBA8 Image.",
+        "params": [
+          {
+            "name": "path",
+            "desc": "Source PNG file path."
+          }
+        ],
+        "returns": "Decoded RGBA8 Image.",
+        "examples": [
+          "img = loadPng(\"input.png\")"
+        ],
+        "members": []
+      }
+    ]
+  },
+  {
+    "id": "codec_formats",
+    "file": "src/codec_formats.up",
+    "title": "BMP, PPM, TGA, QOI & SVG Codecs",
+    "description": "Lossless raster encoders and decoders for BMP, Netpbm PPM, TGA, and QOI alongside an SVG vector document builder.",
+    "symbols": [
+      {
+        "id": "codec_formats.bmpEncode",
+        "module": "codec_formats",
+        "name": "bmpEncode",
+        "owner": "",
+        "kind": "func",
+        "signature": "func bmpEncode(img: Image) -> Bytes",
+        "line": 14,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Encode an RGBA8 Image into an uncompressed 32 bit BGRA Windows BMP byte stream.",
+        "params": [
+          {
+            "name": "img",
+            "desc": "Source Image."
+          }
+        ],
+        "returns": "Encoded BMP file bytes.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_formats.bmpDecode",
+        "module": "codec_formats",
+        "name": "bmpDecode",
+        "owner": "",
+        "kind": "func",
+        "signature": "func bmpDecode(data: Bytes) -> Image",
+        "line": 46,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Decode an uncompressed 24 bit or 32 bit BMP byte stream into an RGBA8 Image.",
+        "params": [
+          {
+            "name": "data",
+            "desc": "Raw BMP file bytes."
+          }
+        ],
+        "returns": "Decoded RGBA8 Image. Throws Error on invalid header or unsupported bit depth.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_formats.ppmEncode",
+        "module": "codec_formats",
+        "name": "ppmEncode",
+        "owner": "",
+        "kind": "func",
+        "signature": "func ppmEncode(img: Image) -> Bytes",
+        "line": 76,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Encode an Image into a binary Netpbm P6 PPM RGB byte stream (dropping alpha).",
+        "params": [
+          {
+            "name": "img",
+            "desc": "Source Image."
+          }
+        ],
+        "returns": "Encoded PPM file bytes.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_formats.ppmDecode",
+        "module": "codec_formats",
+        "name": "ppmDecode",
+        "owner": "",
+        "kind": "func",
+        "signature": "func ppmDecode(data: Bytes) -> Image",
+        "line": 95,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Decode a binary Netpbm P6 PPM byte stream into an opaque RGBA8 Image.",
+        "params": [
+          {
+            "name": "data",
+            "desc": "Raw PPM file bytes."
+          }
+        ],
+        "returns": "Decoded RGBA8 Image. Throws Error on invalid or incomplete header.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_formats.tgaEncode",
+        "module": "codec_formats",
+        "name": "tgaEncode",
+        "owner": "",
+        "kind": "func",
+        "signature": "func tgaEncode(img: Image) -> Bytes",
+        "line": 135,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Encode an RGBA8 Image into an uncompressed 32 bit top-left BGRA Truevision TGA byte stream.",
+        "params": [
+          {
+            "name": "img",
+            "desc": "Source Image."
+          }
+        ],
+        "returns": "Encoded TGA file bytes.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_formats.tgaDecode",
+        "module": "codec_formats",
+        "name": "tgaDecode",
+        "owner": "",
+        "kind": "func",
+        "signature": "func tgaDecode(data: Bytes) -> Image",
+        "line": 157,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Decode an uncompressed true-color 24 bit or 32 bit TGA byte stream into an RGBA8 Image.",
+        "params": [
+          {
+            "name": "data",
+            "desc": "Raw TGA file bytes."
+          }
+        ],
+        "returns": "Decoded RGBA8 Image. Throws Error on unsupported TGA type.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_formats.qoiEncode",
+        "module": "codec_formats",
+        "name": "qoiEncode",
+        "owner": "",
+        "kind": "func",
+        "signature": "func qoiEncode(img: Image) -> Bytes",
+        "line": 186,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Encode an RGBA8 Image into a lossless QOI (Quite OK Image) byte stream.",
+        "params": [
+          {
+            "name": "img",
+            "desc": "Source Image."
+          }
+        ],
+        "returns": "Encoded QOI file bytes.",
+        "examples": [
+          "raw = qoiEncode(img)"
+        ],
+        "members": []
+      },
+      {
+        "id": "codec_formats.qoiDecode",
+        "module": "codec_formats",
+        "name": "qoiDecode",
+        "owner": "",
+        "kind": "func",
+        "signature": "func qoiDecode(data: Bytes) -> Image",
+        "line": 244,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Decode a QOI (Quite OK Image) byte stream into an RGBA8 Image.",
+        "params": [
+          {
+            "name": "data",
+            "desc": "Raw QOI file bytes."
+          }
+        ],
+        "returns": "Decoded RGBA8 Image. Throws Error on invalid QOI signature.",
+        "examples": [
+          "img = qoiDecode(file.readBytes(\"sprite.qoi\"))"
+        ],
+        "members": []
+      },
+      {
+        "id": "codec_formats.SvgDoc",
+        "module": "codec_formats",
+        "name": "SvgDoc",
+        "owner": "",
+        "kind": "class",
+        "signature": "class SvgDoc",
+        "line": 296,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Lightweight vector SVG document builder for emitting resolution-independent shapes and text.",
+        "params": [],
+        "returns": "",
+        "examples": [
+          "doc = SvgDoc(640, 360)"
+        ],
+        "members": [
+          "width: int",
+          "height: int",
+          "body: StrBuf"
+        ]
+      },
+      {
+        "id": "codec_formats.SvgDoc.init",
+        "module": "codec_formats",
+        "name": "SvgDoc.init",
+        "owner": "SvgDoc",
+        "kind": "method",
+        "signature": "SvgDoc.init(w: int, h: int)",
+        "line": 304,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Create an empty SVG document with the given viewBox width and height.",
+        "params": [
+          {
+            "name": "w",
+            "desc": "Viewport width in SVG user units."
+          },
+          {
+            "name": "h",
+            "desc": "Viewport height in SVG user units."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_formats.SvgDoc.addRect",
+        "module": "codec_formats",
+        "name": "SvgDoc.addRect",
+        "owner": "SvgDoc",
+        "kind": "method",
+        "signature": "SvgDoc.addRect(x: float, y: float, w: float, h: float, rx: float, fill: str) -> nil",
+        "line": 317,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Append a rectangle element with optional corner radius rx and CSS fill color.",
+        "params": [
+          {
+            "name": "x",
+            "desc": "Left coordinate."
+          },
+          {
+            "name": "y",
+            "desc": "Top coordinate."
+          },
+          {
+            "name": "w",
+            "desc": "Rectangle width."
+          },
+          {
+            "name": "h",
+            "desc": "Rectangle height."
+          },
+          {
+            "name": "rx",
+            "desc": "Corner radius."
+          },
+          {
+            "name": "fill",
+            "desc": "CSS fill string such as \"#111111\"."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_formats.SvgDoc.addCircle",
+        "module": "codec_formats",
+        "name": "SvgDoc.addCircle",
+        "owner": "SvgDoc",
+        "kind": "method",
+        "signature": "SvgDoc.addCircle(cx: float, cy: float, r: float, fill: str, stroke: str, sw: float) -> nil",
+        "line": 328,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Append a circle element with fill, stroke color, and stroke width.",
+        "params": [
+          {
+            "name": "cx",
+            "desc": "Center x coordinate."
+          },
+          {
+            "name": "cy",
+            "desc": "Center y coordinate."
+          },
+          {
+            "name": "r",
+            "desc": "Circle radius."
+          },
+          {
+            "name": "fill",
+            "desc": "CSS fill string."
+          },
+          {
+            "name": "stroke",
+            "desc": "CSS stroke string."
+          },
+          {
+            "name": "sw",
+            "desc": "Stroke width."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_formats.SvgDoc.addLine",
+        "module": "codec_formats",
+        "name": "SvgDoc.addLine",
+        "owner": "SvgDoc",
+        "kind": "method",
+        "signature": "SvgDoc.addLine(x1: float, y1: float, x2: float, y2: float, stroke: str, sw: float) -> nil",
+        "line": 339,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Append a round-capped line segment from (x1, y1) to (x2, y2).",
+        "params": [
+          {
+            "name": "x1",
+            "desc": "Start x coordinate."
+          },
+          {
+            "name": "y1",
+            "desc": "Start y coordinate."
+          },
+          {
+            "name": "x2",
+            "desc": "End x coordinate."
+          },
+          {
+            "name": "y2",
+            "desc": "End y coordinate."
+          },
+          {
+            "name": "stroke",
+            "desc": "CSS stroke string."
+          },
+          {
+            "name": "sw",
+            "desc": "Stroke width."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_formats.SvgDoc.addText",
+        "module": "codec_formats",
+        "name": "SvgDoc.addText",
+        "owner": "SvgDoc",
+        "kind": "method",
+        "signature": "SvgDoc.addText(text: str, x: float, y: float, size: int, fill: str) -> nil",
+        "line": 349,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Append a monospace text element at baseline coordinate (x, y).",
+        "params": [
+          {
+            "name": "text",
+            "desc": "Text content."
+          },
+          {
+            "name": "x",
+            "desc": "Horizontal anchor coordinate."
+          },
+          {
+            "name": "y",
+            "desc": "Baseline vertical coordinate."
+          },
+          {
+            "name": "size",
+            "desc": "Font size in SVG user units."
+          },
+          {
+            "name": "fill",
+            "desc": "CSS fill string."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_formats.SvgDoc.toSvg",
+        "module": "codec_formats",
+        "name": "SvgDoc.toSvg",
+        "owner": "SvgDoc",
+        "kind": "method",
+        "signature": "SvgDoc.toSvg() -> str",
+        "line": 355,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Serialize the accumulated vector primitives into a standalone SVG XML document string.",
+        "params": [],
+        "returns": "Complete SVG XML string.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_formats.SvgDoc.save",
+        "module": "codec_formats",
+        "name": "SvgDoc.save",
+        "owner": "SvgDoc",
+        "kind": "method",
+        "signature": "SvgDoc.save(path: str) -> int",
+        "line": 362,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Write the serialized SVG document to disk at path.",
+        "params": [
+          {
+            "name": "path",
+            "desc": "Destination .svg file path."
+          }
+        ],
+        "returns": "Number of bytes written.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_formats.saveBmp",
+        "module": "codec_formats",
+        "name": "saveBmp",
+        "owner": "",
+        "kind": "func",
+        "signature": "func saveBmp(path: str, img: Image) -> int",
+        "line": 371,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Encode an Image as 32 bit BMP and write it to disk at path.",
+        "params": [
+          {
+            "name": "path",
+            "desc": "Destination file path."
+          },
+          {
+            "name": "img",
+            "desc": "Source Image."
+          }
+        ],
+        "returns": "Number of bytes written.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_formats.loadBmp",
+        "module": "codec_formats",
+        "name": "loadBmp",
+        "owner": "",
+        "kind": "func",
+        "signature": "func loadBmp(path: str) -> Image",
+        "line": 376,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Read a BMP file from disk at path and decode it into an RGBA8 Image.",
+        "params": [
+          {
+            "name": "path",
+            "desc": "Source BMP file path."
+          }
+        ],
+        "returns": "Decoded RGBA8 Image.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_formats.savePpm",
+        "module": "codec_formats",
+        "name": "savePpm",
+        "owner": "",
+        "kind": "func",
+        "signature": "func savePpm(path: str, img: Image) -> int",
+        "line": 382,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Encode an Image as Netpbm P6 PPM and write it to disk at path.",
+        "params": [
+          {
+            "name": "path",
+            "desc": "Destination file path."
+          },
+          {
+            "name": "img",
+            "desc": "Source Image."
+          }
+        ],
+        "returns": "Number of bytes written.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_formats.loadPpm",
+        "module": "codec_formats",
+        "name": "loadPpm",
+        "owner": "",
+        "kind": "func",
+        "signature": "func loadPpm(path: str) -> Image",
+        "line": 387,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Read a P6 PPM file from disk at path and decode it into an opaque RGBA8 Image.",
+        "params": [
+          {
+            "name": "path",
+            "desc": "Source PPM file path."
+          }
+        ],
+        "returns": "Decoded RGBA8 Image.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_formats.saveTga",
+        "module": "codec_formats",
+        "name": "saveTga",
+        "owner": "",
+        "kind": "func",
+        "signature": "func saveTga(path: str, img: Image) -> int",
+        "line": 393,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Encode an Image as uncompressed 32 bit TGA and write it to disk at path.",
+        "params": [
+          {
+            "name": "path",
+            "desc": "Destination file path."
+          },
+          {
+            "name": "img",
+            "desc": "Source Image."
+          }
+        ],
+        "returns": "Number of bytes written.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_formats.loadTga",
+        "module": "codec_formats",
+        "name": "loadTga",
+        "owner": "",
+        "kind": "func",
+        "signature": "func loadTga(path: str) -> Image",
+        "line": 398,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Read an uncompressed TGA file from disk at path and decode it into an RGBA8 Image.",
+        "params": [
+          {
+            "name": "path",
+            "desc": "Source TGA file path."
+          }
+        ],
+        "returns": "Decoded RGBA8 Image.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_formats.saveQoi",
+        "module": "codec_formats",
+        "name": "saveQoi",
+        "owner": "",
+        "kind": "func",
+        "signature": "func saveQoi(path: str, img: Image) -> int",
+        "line": 404,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Encode an Image as lossless QOI and write it to disk at path.",
+        "params": [
+          {
+            "name": "path",
+            "desc": "Destination file path."
+          },
+          {
+            "name": "img",
+            "desc": "Source Image."
+          }
+        ],
+        "returns": "Number of bytes written.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_formats.loadQoi",
+        "module": "codec_formats",
+        "name": "loadQoi",
+        "owner": "",
+        "kind": "func",
+        "signature": "func loadQoi(path: str) -> Image",
+        "line": 409,
+        "file": "src/codec_formats.up",
+        "documented": true,
+        "summary": "Read a QOI file from disk at path and decode it into an RGBA8 Image.",
+        "params": [
+          {
+            "name": "path",
+            "desc": "Source QOI file path."
+          }
+        ],
+        "returns": "Decoded RGBA8 Image.",
+        "examples": [],
+        "members": []
+      }
+    ]
+  }
+];
+
+export const API_SYMBOLS = [
+  {
+    "id": "mod.upImageVersion",
+    "module": "mod",
+    "name": "upImageVersion",
+    "owner": "",
+    "kind": "func",
+    "signature": "func upImageVersion() -> str",
+    "line": 13,
+    "file": "src/mod.up",
+    "documented": true,
+    "summary": "Return the semantic version string of the up.image package.",
+    "params": [],
+    "returns": "Package version string such as \"0.1.0\".",
+    "examples": [
+      "v = upImageVersion()"
+    ],
+    "members": []
+  },
+  {
+    "id": "color.BlendMode",
+    "module": "color",
+    "name": "BlendMode",
+    "owner": "",
+    "kind": "enum",
+    "signature": "enum BlendMode",
+    "line": 6,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Compositing blend modes used by blendChannel, blendPixel, and Image.composite.",
+    "params": [],
+    "returns": "",
+    "examples": [],
+    "members": [
+      "Normal",
+      "Multiply",
+      "Screen",
+      "Overlay",
+      "Darken",
+      "Lighten",
+      "Difference",
+      "Add"
+    ]
+  },
+  {
+    "id": "color.clampByte",
+    "module": "color",
+    "name": "clampByte",
+    "owner": "",
+    "kind": "func",
+    "signature": "func clampByte(v: int) -> int",
+    "line": 20,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Clamp an integer channel value to the unsigned byte range [0, 255].",
+    "params": [
+      {
+        "name": "v",
+        "desc": "Input integer channel value."
+      }
+    ],
+    "returns": "Clamped integer between 0 and 255 inclusive.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "color.clamp01",
+    "module": "color",
+    "name": "clamp01",
+    "owner": "",
+    "kind": "func",
+    "signature": "func clamp01(v: float) -> float",
+    "line": 29,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Clamp a floating point value to the normalized unit interval [0.0, 1.0].",
+    "params": [
+      {
+        "name": "v",
+        "desc": "Input floating point value."
+      }
+    ],
+    "returns": "Clamped value between 0.0 and 1.0 inclusive.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "color.hexDigitVal",
+    "module": "color",
+    "name": "hexDigitVal",
+    "owner": "",
+    "kind": "func",
+    "signature": "func hexDigitVal(b: int) -> int",
+    "line": 38,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Convert an ASCII hex digit byte ('0'-'9', 'A'-'F', 'a'-'f') to its integer value 0..15.",
+    "params": [
+      {
+        "name": "b",
+        "desc": "ASCII byte code of the hex digit."
+      }
+    ],
+    "returns": "Integer value in [0, 15], or 0 for non-hex bytes.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "color.Color",
+    "module": "color",
+    "name": "Color",
+    "owner": "",
+    "kind": "class",
+    "signature": "class Color",
+    "line": 47,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Immutable RGBA8 color value with channel range [0, 255] and color space conversion helpers.",
+    "params": [],
+    "returns": "",
+    "examples": [
+      "c = Color(24, 144, 255, 255)"
+    ],
+    "members": [
+      "r: int",
+      "g: int",
+      "b: int",
+      "a: int"
+    ]
+  },
+  {
+    "id": "color.Color.init",
+    "module": "color",
+    "name": "Color.init",
+    "owner": "Color",
+    "kind": "method",
+    "signature": "Color.init(r: int, g: int, b: int, a: int)",
+    "line": 58,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Construct a Color by clamping each RGBA channel to [0, 255].",
+    "params": [
+      {
+        "name": "r",
+        "desc": "Red channel value."
+      },
+      {
+        "name": "g",
+        "desc": "Green channel value."
+      },
+      {
+        "name": "b",
+        "desc": "Blue channel value."
+      },
+      {
+        "name": "a",
+        "desc": "Alpha channel value where 255 is fully opaque."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "color.Color.withAlpha",
+    "module": "color",
+    "name": "Color.withAlpha",
+    "owner": "Color",
+    "kind": "method",
+    "signature": "Color.withAlpha(a: int) -> Color",
+    "line": 68,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Return a copy of this color with a replaced alpha channel.",
+    "params": [
+      {
+        "name": "a",
+        "desc": "New alpha channel value clamped to [0, 255]."
+      }
+    ],
+    "returns": "Color sharing RGB channels with the specified alpha.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "color.Color.luminance",
+    "module": "color",
+    "name": "Color.luminance",
+    "owner": "Color",
+    "kind": "method",
+    "signature": "Color.luminance() -> float",
+    "line": 74,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Compute perceptual Rec. 709 luminance in the range [0.0, 255.0].",
+    "params": [],
+    "returns": "Weighted luminance (0.2126*r + 0.7152*g + 0.0722*b).",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "color.Color.lerp",
+    "module": "color",
+    "name": "Color.lerp",
+    "owner": "Color",
+    "kind": "method",
+    "signature": "Color.lerp(other: Color, t: float) -> Color",
+    "line": 82,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Linearly interpolate between this color and another color across all 4 channels.",
+    "params": [
+      {
+        "name": "other",
+        "desc": "Target color at t = 1.0."
+      },
+      {
+        "name": "t",
+        "desc": "Interpolation factor clamped to [0.0, 1.0]."
+      }
+    ],
+    "returns": "Interpolated Color value.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "color.Color.toHex",
+    "module": "color",
+    "name": "Color.toHex",
+    "owner": "Color",
+    "kind": "method",
+    "signature": "Color.toHex() -> str",
+    "line": 95,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Format this color as a lowercase hexadecimal string (#rrggbb or #rrggbbaa when alpha < 255).",
+    "params": [],
+    "returns": "Hex color string starting with '#'.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "color.Color.toHsl",
+    "module": "color",
+    "name": "Color.toHsl",
+    "owner": "Color",
+    "kind": "method",
+    "signature": "Color.toHsl() -> List<float>",
+    "line": 112,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Convert this RGB color to HSL [hueDegrees, saturation, lightness].",
+    "params": [],
+    "returns": "3 element list [h, s, l] with h in [0, 360) and s, l in [0, 1].",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "color.Color.toHsv",
+    "module": "color",
+    "name": "Color.toHsv",
+    "owner": "Color",
+    "kind": "method",
+    "signature": "Color.toHsv() -> List<float>",
+    "line": 139,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Convert this RGB color to HSV [hueDegrees, saturation, value].",
+    "params": [],
+    "returns": "3 element list [h, s, v] with h in [0, 360) and s, v in [0, 1].",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "color.rgba",
+    "module": "color",
+    "name": "rgba",
+    "owner": "",
+    "kind": "func",
+    "signature": "func rgba(r: int, g: int, b: int, a: int) -> Color",
+    "line": 171,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Create an RGBA8 Color with explicit red, green, blue, and alpha channels.",
+    "params": [
+      {
+        "name": "r",
+        "desc": "Red channel value in [0, 255]."
+      },
+      {
+        "name": "g",
+        "desc": "Green channel value in [0, 255]."
+      },
+      {
+        "name": "b",
+        "desc": "Blue channel value in [0, 255]."
+      },
+      {
+        "name": "a",
+        "desc": "Alpha channel value in [0, 255]."
+      }
+    ],
+    "returns": "New Color instance.",
+    "examples": [
+      "tint = rgba(255, 128, 0, 180)"
+    ],
+    "members": []
+  },
+  {
+    "id": "color.rgb",
+    "module": "color",
+    "name": "rgb",
+    "owner": "",
+    "kind": "func",
+    "signature": "func rgb(r: int, g: int, b: int) -> Color",
+    "line": 181,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Create an opaque RGBA8 Color with alpha set to 255.",
+    "params": [
+      {
+        "name": "r",
+        "desc": "Red channel value in [0, 255]."
+      },
+      {
+        "name": "g",
+        "desc": "Green channel value in [0, 255]."
+      },
+      {
+        "name": "b",
+        "desc": "Blue channel value in [0, 255]."
+      }
+    ],
+    "returns": "Opaque Color instance.",
+    "examples": [
+      "ink = rgb(16, 18, 22)"
+    ],
+    "members": []
+  },
+  {
+    "id": "color.hexColor",
+    "module": "color",
+    "name": "hexColor",
+    "owner": "",
+    "kind": "func",
+    "signature": "func hexColor(s: str) -> Color",
+    "line": 189,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Parse a hexadecimal color string (#RRGGBB or #RRGGBBAA, with or without leading '#').",
+    "params": [
+      {
+        "name": "s",
+        "desc": "Hex string to parse."
+      }
+    ],
+    "returns": "Parsed Color value. Throws Error on invalid length.",
+    "examples": [
+      "accent = hexColor(\"#18181b\")"
+    ],
+    "members": []
+  },
+  {
+    "id": "color.hueToRgb",
+    "module": "color",
+    "name": "hueToRgb",
+    "owner": "",
+    "kind": "func",
+    "signature": "func hueToRgb(p: float, q: float, tIn: float) -> float",
+    "line": 213,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Convert a single HSL hue component into an RGB channel value in [0.0, 1.0].",
+    "params": [
+      {
+        "name": "p",
+        "desc": "Lower chroma bound."
+      },
+      {
+        "name": "q",
+        "desc": "Upper chroma bound."
+      },
+      {
+        "name": "tIn",
+        "desc": "Normalized hue offset."
+      }
+    ],
+    "returns": "Channel intensity in [0.0, 1.0].",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "color.fmodPos",
+    "module": "color",
+    "name": "fmodPos",
+    "owner": "",
+    "kind": "func",
+    "signature": "func fmodPos(x: float, m: float) -> float",
+    "line": 227,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Compute the non-negative floating point remainder of x modulo m.",
+    "params": [
+      {
+        "name": "x",
+        "desc": "Dividend value."
+      },
+      {
+        "name": "m",
+        "desc": "Positive modulus."
+      }
+    ],
+    "returns": "Remainder in [0.0, m).",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "color.fromHsl",
+    "module": "color",
+    "name": "fromHsl",
+    "owner": "",
+    "kind": "func",
+    "signature": "func fromHsl(hDeg: float, s: float, l: float, a: int) -> Color",
+    "line": 240,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Construct an RGBA8 Color from HSL components and an alpha byte.",
+    "params": [
+      {
+        "name": "hDeg",
+        "desc": "Hue angle in degrees (wrapped modulo 360)."
+      },
+      {
+        "name": "s",
+        "desc": "Saturation in [0.0, 1.0]."
+      },
+      {
+        "name": "l",
+        "desc": "Lightness in [0.0, 1.0]."
+      },
+      {
+        "name": "a",
+        "desc": "Alpha channel in [0, 255]."
+      }
+    ],
+    "returns": "Converted Color value.",
+    "examples": [
+      "c = fromHsl(210.0, 0.8, 0.5, 255)"
+    ],
+    "members": []
+  },
+  {
+    "id": "color.fromHsv",
+    "module": "color",
+    "name": "fromHsv",
+    "owner": "",
+    "kind": "func",
+    "signature": "func fromHsv(hDeg: float, s: float, v: float, a: int) -> Color",
+    "line": 262,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Construct an RGBA8 Color from HSV components and an alpha byte.",
+    "params": [
+      {
+        "name": "hDeg",
+        "desc": "Hue angle in degrees (wrapped modulo 360)."
+      },
+      {
+        "name": "s",
+        "desc": "Saturation in [0.0, 1.0]."
+      },
+      {
+        "name": "v",
+        "desc": "Value (brightness) in [0.0, 1.0]."
+      },
+      {
+        "name": "a",
+        "desc": "Alpha channel in [0, 255]."
+      }
+    ],
+    "returns": "Converted Color value.",
+    "examples": [
+      "c = fromHsv(120.0, 0.6, 0.9, 255)"
+    ],
+    "members": []
+  },
+  {
+    "id": "color.blendChannel",
+    "module": "color",
+    "name": "blendChannel",
+    "owner": "",
+    "kind": "func",
+    "signature": "func blendChannel(d: float, s: float, mode: int) -> float",
+    "line": 283,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Evaluate a single normalized color channel blend equation for a given BlendMode.",
+    "params": [
+      {
+        "name": "d",
+        "desc": "Destination channel value in [0.0, 1.0]."
+      },
+      {
+        "name": "s",
+        "desc": "Source channel value in [0.0, 1.0]."
+      },
+      {
+        "name": "mode",
+        "desc": "BlendMode enum value."
+      }
+    ],
+    "returns": "Blended channel value in [0.0, 1.0].",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "color.blendPixel",
+    "module": "color",
+    "name": "blendPixel",
+    "owner": "",
+    "kind": "func",
+    "signature": "func blendPixel(dst: Color, src: Color, mode: int) -> Color",
+    "line": 303,
+    "file": "src/color.up",
+    "documented": true,
+    "summary": "Composite a source color over a destination color using Porter-Duff source-over alpha and the chosen BlendMode.",
+    "params": [
+      {
+        "name": "dst",
+        "desc": "Destination (backdrop) Color."
+      },
+      {
+        "name": "src",
+        "desc": "Source (foreground) Color."
+      },
+      {
+        "name": "mode",
+        "desc": "BlendMode enum value."
+      }
+    ],
+    "returns": "Composited RGBA8 Color.",
+    "examples": [
+      "out = blendPixel(rgb(200, 200, 200), rgba(40, 80, 220, 128), BlendMode.Multiply)"
+    ],
+    "members": []
+  },
+  {
+    "id": "image.Image",
+    "module": "image",
+    "name": "Image",
+    "owner": "",
+    "kind": "class",
+    "signature": "class Image",
+    "line": 9,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Contiguous RGBA8 raster pixel buffer with geometric transforms, resampling, tone adjustments, and compositing.",
+    "params": [],
+    "returns": "",
+    "examples": [
+      "img = imgNew(640, 480, rgb(255, 255, 255))"
+    ],
+    "members": [
+      "width: int",
+      "height: int",
+      "pixels: Bytes"
+    ]
+  },
+  {
+    "id": "image.Image.init",
+    "module": "image",
+    "name": "Image.init",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.init(w: int, h: int, px: Bytes)",
+    "line": 18,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Wrap an existing RGBA8 byte buffer as an Image of the given dimensions.",
+    "params": [
+      {
+        "name": "w",
+        "desc": "Image width in pixels."
+      },
+      {
+        "name": "h",
+        "desc": "Image height in pixels."
+      },
+      {
+        "name": "px",
+        "desc": "Contiguous RGBA8 byte buffer of length w * h * 4."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.getPixel",
+    "module": "image",
+    "name": "Image.getPixel",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.getPixel(x: int, y: int) -> Color",
+    "line": 28,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Read the RGBA8 color at pixel coordinate (x, y), returning transparent black when out of bounds.",
+    "params": [
+      {
+        "name": "x",
+        "desc": "Horizontal pixel coordinate."
+      },
+      {
+        "name": "y",
+        "desc": "Vertical pixel coordinate."
+      }
+    ],
+    "returns": "Color at (x, y) or Color(0, 0, 0, 0) if outside image bounds.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.setPixel",
+    "module": "image",
+    "name": "Image.setPixel",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.setPixel(x: int, y: int, c: Color) -> nil",
+    "line": 45,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Write an RGBA8 color directly to pixel coordinate (x, y), ignoring out-of-bounds coordinates.",
+    "params": [
+      {
+        "name": "x",
+        "desc": "Horizontal pixel coordinate."
+      },
+      {
+        "name": "y",
+        "desc": "Vertical pixel coordinate."
+      },
+      {
+        "name": "c",
+        "desc": "Color to write."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.blendAt",
+    "module": "image",
+    "name": "Image.blendAt",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.blendAt(x: int, y: int, c: Color, mode: int) -> nil",
+    "line": 59,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Alpha-blend a color onto pixel coordinate (x, y) using the specified BlendMode.",
+    "params": [
+      {
+        "name": "x",
+        "desc": "Horizontal pixel coordinate."
+      },
+      {
+        "name": "y",
+        "desc": "Vertical pixel coordinate."
+      },
+      {
+        "name": "c",
+        "desc": "Foreground Color to composite."
+      },
+      {
+        "name": "mode",
+        "desc": "BlendMode enum value."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.fill",
+    "module": "image",
+    "name": "Image.fill",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.fill(c: Color) -> nil",
+    "line": 72,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Fill every pixel in the image buffer with a single solid color.",
+    "params": [
+      {
+        "name": "c",
+        "desc": "Fill Color."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.clone",
+    "module": "image",
+    "name": "Image.clone",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.clone() -> Image",
+    "line": 85,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Return a deep copy of this image and its underlying pixel buffer.",
+    "params": [],
+    "returns": "Independent cloned Image.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.crop",
+    "module": "image",
+    "name": "Image.crop",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.crop(x: int, y: int, w: int, h: int) -> Image",
+    "line": 97,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Extract a rectangular sub-region starting at (x, y) with dimensions (w, h).",
+    "params": [
+      {
+        "name": "x",
+        "desc": "Left offset in source pixels."
+      },
+      {
+        "name": "y",
+        "desc": "Top offset in source pixels."
+      },
+      {
+        "name": "w",
+        "desc": "Crop width in pixels."
+      },
+      {
+        "name": "h",
+        "desc": "Crop height in pixels."
+      }
+    ],
+    "returns": "Cropped Image of size w x h.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.flipH",
+    "module": "image",
+    "name": "Image.flipH",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.flipH() -> Image",
+    "line": 109,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Mirror the image horizontally across its vertical center axis.",
+    "params": [],
+    "returns": "Horizontally flipped Image.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.flipV",
+    "module": "image",
+    "name": "Image.flipV",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.flipV() -> Image",
+    "line": 121,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Mirror the image vertically across its horizontal center axis.",
+    "params": [],
+    "returns": "Vertically flipped Image.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.rotate90",
+    "module": "image",
+    "name": "Image.rotate90",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.rotate90() -> Image",
+    "line": 133,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Rotate the image 90 degrees clockwise, swapping width and height.",
+    "params": [],
+    "returns": "Rotated Image of size height x width.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.rotate180",
+    "module": "image",
+    "name": "Image.rotate180",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.rotate180() -> Image",
+    "line": 145,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Rotate the image 180 degrees.",
+    "params": [],
+    "returns": "Rotated Image with original dimensions.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.rotate270",
+    "module": "image",
+    "name": "Image.rotate270",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.rotate270() -> Image",
+    "line": 157,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Rotate the image 270 degrees clockwise (90 degrees counter-clockwise), swapping width and height.",
+    "params": [],
+    "returns": "Rotated Image of size height x width.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.resizeNearest",
+    "module": "image",
+    "name": "Image.resizeNearest",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.resizeNearest(nw: int, nh: int) -> Image",
+    "line": 171,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Resize the image to (nw, nh) using fast nearest-neighbor sampling.",
+    "params": [
+      {
+        "name": "nw",
+        "desc": "Target width in pixels."
+      },
+      {
+        "name": "nh",
+        "desc": "Target height in pixels."
+      }
+    ],
+    "returns": "Resampled Image of size nw x nh.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.sampleBilinear",
+    "module": "image",
+    "name": "Image.sampleBilinear",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.sampleBilinear(fx: float, fy: float) -> Color",
+    "line": 187,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Sample the image at continuous coordinates (fx, fy) using bilinear interpolation across the 4 nearest pixels.",
+    "params": [
+      {
+        "name": "fx",
+        "desc": "Floating point horizontal coordinate."
+      },
+      {
+        "name": "fy",
+        "desc": "Floating point vertical coordinate."
+      }
+    ],
+    "returns": "Interpolated Color value.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.resizeBilinear",
+    "module": "image",
+    "name": "Image.resizeBilinear",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.resizeBilinear(nw: int, nh: int) -> Image",
+    "line": 212,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Resize the image to (nw, nh) using center-aligned bilinear interpolation.",
+    "params": [
+      {
+        "name": "nw",
+        "desc": "Target width in pixels."
+      },
+      {
+        "name": "nh",
+        "desc": "Target height in pixels."
+      }
+    ],
+    "returns": "Smoothly resampled Image of size nw x nh.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.rotateAngle",
+    "module": "image",
+    "name": "Image.rotateAngle",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.rotateAngle(deg: float, bg: Color) -> Image",
+    "line": 230,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Rotate the image around its center by an arbitrary angle in degrees using bilinear sampling.",
+    "params": [
+      {
+        "name": "deg",
+        "desc": "Rotation angle in degrees (clockwise)."
+      },
+      {
+        "name": "bg",
+        "desc": "Background fill Color for pixels outside the rotated source bounds."
+      }
+    ],
+    "returns": "Rotated Image with original dimensions.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.toGrayscale",
+    "module": "image",
+    "name": "Image.toGrayscale",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.toGrayscale() -> Image",
+    "line": 253,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Convert the image to grayscale using Rec. 709 luminance while preserving the alpha channel.",
+    "params": [],
+    "returns": "Grayscale Image.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.invert",
+    "module": "image",
+    "name": "Image.invert",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.invert() -> Image",
+    "line": 267,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Invert RGB channels (255 - channel) while preserving alpha.",
+    "params": [],
+    "returns": "Color-inverted Image.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.adjustBrightness",
+    "module": "image",
+    "name": "Image.adjustBrightness",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.adjustBrightness(delta: int) -> Image",
+    "line": 281,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Shift RGB channel brightness by a signed integer offset, clamping to [0, 255].",
+    "params": [
+      {
+        "name": "delta",
+        "desc": "Signed brightness offset in [-255, 255]."
+      }
+    ],
+    "returns": "Brightness-adjusted Image.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.adjustContrast",
+    "module": "image",
+    "name": "Image.adjustContrast",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.adjustContrast(factor: float) -> Image",
+    "line": 295,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Scale RGB contrast around midpoint 128 by a multiplicative factor.",
+    "params": [
+      {
+        "name": "factor",
+        "desc": "Contrast multiplier (1.0 leaves contrast unchanged, > 1.0 increases contrast)."
+      }
+    ],
+    "returns": "Contrast-adjusted Image.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.adjustGamma",
+    "module": "image",
+    "name": "Image.adjustGamma",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.adjustGamma(gamma: float) -> Image",
+    "line": 312,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Apply gamma correction using a precomputed 256 entry lookup table.",
+    "params": [
+      {
+        "name": "gamma",
+        "desc": "Positive gamma exponent (values > 1.0 brighten midtones, < 1.0 darken midtones)."
+      }
+    ],
+    "returns": "Gamma-corrected Image.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.threshold",
+    "module": "image",
+    "name": "Image.threshold",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.threshold(level: int) -> Image",
+    "line": 331,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Binarize the image to black (0) or white (255) by comparing luminance against a threshold level.",
+    "params": [
+      {
+        "name": "level",
+        "desc": "Luminance cutoff in [0, 255]."
+      }
+    ],
+    "returns": "Binary thresholded Image preserving original alpha.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.histogramLuma",
+    "module": "image",
+    "name": "Image.histogramLuma",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.histogramLuma() -> List<int>",
+    "line": 346,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Compute a 256 bin luminance histogram across all pixels in the image.",
+    "params": [],
+    "returns": "List of 256 integer pixel counts indexed by luminance [0..255].",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.otsuThreshold",
+    "module": "image",
+    "name": "Image.otsuThreshold",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.otsuThreshold() -> int",
+    "line": 359,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Compute the optimal global binarization threshold using Otsu between-class variance maximization.",
+    "params": [],
+    "returns": "Optimal luminance threshold in [0, 255].",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.Image.composite",
+    "module": "image",
+    "name": "Image.composite",
+    "owner": "Image",
+    "kind": "method",
+    "signature": "Image.composite(overlay: Image, ox: int, oy: int, mode: int) -> nil",
+    "line": 388,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Composite an overlay Image onto this image at offset (ox, oy) using the specified BlendMode.",
+    "params": [
+      {
+        "name": "overlay",
+        "desc": "Source Image to draw on top."
+      },
+      {
+        "name": "ox",
+        "desc": "Horizontal destination offset in pixels."
+      },
+      {
+        "name": "oy",
+        "desc": "Vertical destination offset in pixels."
+      },
+      {
+        "name": "mode",
+        "desc": "BlendMode enum value."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.imgNew",
+    "module": "image",
+    "name": "imgNew",
+    "owner": "",
+    "kind": "func",
+    "signature": "func imgNew(w: int, h: int, bg: Color) -> Image",
+    "line": 407,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Allocate a new RGBA8 Image of size (w, h) initialized to background color bg.",
+    "params": [
+      {
+        "name": "w",
+        "desc": "Image width in pixels."
+      },
+      {
+        "name": "h",
+        "desc": "Image height in pixels."
+      },
+      {
+        "name": "bg",
+        "desc": "Initial fill Color."
+      }
+    ],
+    "returns": "Newly allocated Image.",
+    "examples": [
+      "img = imgNew(512, 512, rgb(0, 0, 0))"
+    ],
+    "members": []
+  },
+  {
+    "id": "canvas.sdfSegmentDist",
+    "module": "canvas",
+    "name": "sdfSegmentDist",
+    "owner": "",
+    "kind": "func",
+    "signature": "func sdfSegmentDist(px: float, py: float, x0: float, y0: float, x1: float, y1: float) -> float",
+    "line": 15,
+    "file": "src/canvas.up",
+    "documented": true,
+    "summary": "Compute the Euclidean signed distance from point (px, py) to the finite line segment (x0, y0)-(x1, y1).",
+    "params": [
+      {
+        "name": "px",
+        "desc": "Query point x coordinate."
+      },
+      {
+        "name": "py",
+        "desc": "Query point y coordinate."
+      },
+      {
+        "name": "x0",
+        "desc": "Segment start x coordinate."
+      },
+      {
+        "name": "y0",
+        "desc": "Segment start y coordinate."
+      },
+      {
+        "name": "x1",
+        "desc": "Segment end x coordinate."
+      },
+      {
+        "name": "y1",
+        "desc": "Segment end y coordinate."
+      }
+    ],
+    "returns": "Non-negative Euclidean distance in pixels.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "canvas.glyphBits5x7",
+    "module": "canvas",
+    "name": "glyphBits5x7",
+    "owner": "",
+    "kind": "func",
+    "signature": "func glyphBits5x7(ch: int) -> List<int>",
+    "line": 39,
+    "file": "src/canvas.up",
+    "documented": true,
+    "summary": "Return the 7 row by 5 bit bitmap glyph mask for an ASCII character code (case-insensitive A-Z, 0-9, and basic punctuation).",
+    "params": [
+      {
+        "name": "ch",
+        "desc": "ASCII byte code."
+      }
+    ],
+    "returns": "7 element list of 5 bit row masks.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "canvas.Canvas",
+    "module": "canvas",
+    "name": "Canvas",
+    "owner": "",
+    "kind": "class",
+    "signature": "class Canvas",
+    "line": 92,
+    "file": "src/canvas.up",
+    "documented": true,
+    "summary": "2D anti-aliased vector and raster drawing surface backed by an RGBA8 Image with clipping support.",
+    "params": [],
+    "returns": "",
+    "examples": [
+      "cv = Canvas(800, 600, rgb(12, 14, 18))"
+    ],
+    "members": [
+      "img: Image",
+      "clipX: int",
+      "clipY: int",
+      "clipW: int",
+      "clipH: int"
+    ]
+  },
+  {
+    "id": "canvas.Canvas.init",
+    "module": "canvas",
+    "name": "Canvas.init",
+    "owner": "Canvas",
+    "kind": "method",
+    "signature": "Canvas.init(w: int, h: int, bg: Color)",
+    "line": 103,
+    "file": "src/canvas.up",
+    "documented": true,
+    "summary": "Create a new Canvas of size (w, h) cleared to background color bg with a full-surface clip rectangle.",
+    "params": [
+      {
+        "name": "w",
+        "desc": "Surface width in pixels."
+      },
+      {
+        "name": "h",
+        "desc": "Surface height in pixels."
+      },
+      {
+        "name": "bg",
+        "desc": "Initial background fill Color."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "canvas.Canvas.setClip",
+    "module": "canvas",
+    "name": "Canvas.setClip",
+    "owner": "Canvas",
+    "kind": "method",
+    "signature": "Canvas.setClip(x: int, y: int, w: int, h: int) -> nil",
+    "line": 116,
+    "file": "src/canvas.up",
+    "documented": true,
+    "summary": "Restrict subsequent drawing operations to the clamped clip rectangle (x, y, w, h).",
+    "params": [
+      {
+        "name": "x",
+        "desc": "Left edge of the clip region."
+      },
+      {
+        "name": "y",
+        "desc": "Top edge of the clip region."
+      },
+      {
+        "name": "w",
+        "desc": "Width of the clip region."
+      },
+      {
+        "name": "h",
+        "desc": "Height of the clip region."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "canvas.Canvas.resetClip",
+    "module": "canvas",
+    "name": "Canvas.resetClip",
+    "owner": "Canvas",
+    "kind": "method",
+    "signature": "Canvas.resetClip() -> nil",
+    "line": 124,
+    "file": "src/canvas.up",
+    "documented": true,
+    "summary": "Reset the clipping rectangle to the entire canvas dimensions.",
+    "params": [],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "canvas.Canvas.plotAA",
+    "module": "canvas",
+    "name": "Canvas.plotAA",
+    "owner": "Canvas",
+    "kind": "method",
+    "signature": "Canvas.plotAA(x: int, y: int, c: Color, cov: float) -> nil",
+    "line": 136,
+    "file": "src/canvas.up",
+    "documented": true,
+    "summary": "Blend a single anti-aliased pixel at (x, y) scaled by fractional coverage cov in [0.0, 1.0].",
+    "params": [
+      {
+        "name": "x",
+        "desc": "Horizontal pixel coordinate."
+      },
+      {
+        "name": "y",
+        "desc": "Vertical pixel coordinate."
+      },
+      {
+        "name": "c",
+        "desc": "Base Color to plot."
+      },
+      {
+        "name": "cov",
+        "desc": "Coverage weight in [0.0, 1.0]."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "canvas.Canvas.fillRect",
+    "module": "canvas",
+    "name": "Canvas.fillRect",
+    "owner": "Canvas",
+    "kind": "method",
+    "signature": "Canvas.fillRect(x: int, y: int, w: int, h: int, c: Color) -> nil",
+    "line": 150,
+    "file": "src/canvas.up",
+    "documented": true,
+    "summary": "Fill an axis-aligned rectangle (x, y, w, h) with color c respecting the active clip region.",
+    "params": [
+      {
+        "name": "x",
+        "desc": "Left edge in pixels."
+      },
+      {
+        "name": "y",
+        "desc": "Top edge in pixels."
+      },
+      {
+        "name": "w",
+        "desc": "Rectangle width in pixels."
+      },
+      {
+        "name": "h",
+        "desc": "Rectangle height in pixels."
+      },
+      {
+        "name": "c",
+        "desc": "Fill Color."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "canvas.Canvas.strokeRect",
+    "module": "canvas",
+    "name": "Canvas.strokeRect",
+    "owner": "Canvas",
+    "kind": "method",
+    "signature": "Canvas.strokeRect(x: int, y: int, w: int, h: int, c: Color, thickness: float) -> nil",
+    "line": 169,
+    "file": "src/canvas.up",
+    "documented": true,
+    "summary": "Stroke the outline of an axis-aligned rectangle (x, y, w, h) with anti-aliased edges.",
+    "params": [
+      {
+        "name": "x",
+        "desc": "Left edge in pixels."
+      },
+      {
+        "name": "y",
+        "desc": "Top edge in pixels."
+      },
+      {
+        "name": "w",
+        "desc": "Rectangle width in pixels."
+      },
+      {
+        "name": "h",
+        "desc": "Rectangle height in pixels."
+      },
+      {
+        "name": "c",
+        "desc": "Stroke Color."
+      },
+      {
+        "name": "thickness",
+        "desc": "Line thickness in pixels."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "canvas.Canvas.fillRoundedRect",
+    "module": "canvas",
+    "name": "Canvas.fillRoundedRect",
+    "owner": "Canvas",
+    "kind": "method",
+    "signature": "Canvas.fillRoundedRect(x: float, y: float, w: float, h: float, radius: float, c: Color) -> nil",
+    "line": 185,
+    "file": "src/canvas.up",
+    "documented": true,
+    "summary": "Fill an anti-aliased rounded rectangle using an exact signed distance field.",
+    "params": [
+      {
+        "name": "x",
+        "desc": "Left edge coordinate."
+      },
+      {
+        "name": "y",
+        "desc": "Top edge coordinate."
+      },
+      {
+        "name": "w",
+        "desc": "Rectangle width."
+      },
+      {
+        "name": "h",
+        "desc": "Rectangle height."
+      },
+      {
+        "name": "radius",
+        "desc": "Corner radius clamped to half the shorter side."
+      },
+      {
+        "name": "c",
+        "desc": "Fill Color."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "canvas.Canvas.fillCircle",
+    "module": "canvas",
+    "name": "Canvas.fillCircle",
+    "owner": "Canvas",
+    "kind": "method",
+    "signature": "Canvas.fillCircle(cx: float, cy: float, r: float, c: Color) -> nil",
+    "line": 216,
+    "file": "src/canvas.up",
+    "documented": true,
+    "summary": "Fill an anti-aliased circle centered at (cx, cy) with radius r.",
+    "params": [
+      {
+        "name": "cx",
+        "desc": "Center x coordinate."
+      },
+      {
+        "name": "cy",
+        "desc": "Center y coordinate."
+      },
+      {
+        "name": "r",
+        "desc": "Circle radius in pixels."
+      },
+      {
+        "name": "c",
+        "desc": "Fill Color."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "canvas.Canvas.strokeCircle",
+    "module": "canvas",
+    "name": "Canvas.strokeCircle",
+    "owner": "Canvas",
+    "kind": "method",
+    "signature": "Canvas.strokeCircle(cx: float, cy: float, r: float, c: Color, thickness: float) -> nil",
+    "line": 241,
+    "file": "src/canvas.up",
+    "documented": true,
+    "summary": "Stroke an anti-aliased circle outline centered at (cx, cy) with radius r and stroke width thickness.",
+    "params": [
+      {
+        "name": "cx",
+        "desc": "Center x coordinate."
+      },
+      {
+        "name": "cy",
+        "desc": "Center y coordinate."
+      },
+      {
+        "name": "r",
+        "desc": "Circle radius in pixels."
+      },
+      {
+        "name": "c",
+        "desc": "Stroke Color."
+      },
+      {
+        "name": "thickness",
+        "desc": "Stroke width in pixels."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "canvas.Canvas.fillEllipse",
+    "module": "canvas",
+    "name": "Canvas.fillEllipse",
+    "owner": "Canvas",
+    "kind": "method",
+    "signature": "Canvas.fillEllipse(cx: float, cy: float, rx: float, ry: float, c: Color) -> nil",
+    "line": 266,
+    "file": "src/canvas.up",
+    "documented": true,
+    "summary": "Fill an anti-aliased ellipse centered at (cx, cy) with radii (rx, ry).",
+    "params": [
+      {
+        "name": "cx",
+        "desc": "Center x coordinate."
+      },
+      {
+        "name": "cy",
+        "desc": "Center y coordinate."
+      },
+      {
+        "name": "rx",
+        "desc": "Horizontal semi-axis radius."
+      },
+      {
+        "name": "ry",
+        "desc": "Vertical semi-axis radius."
+      },
+      {
+        "name": "c",
+        "desc": "Fill Color."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "canvas.Canvas.drawLine",
+    "module": "canvas",
+    "name": "Canvas.drawLine",
+    "owner": "Canvas",
+    "kind": "method",
+    "signature": "Canvas.drawLine(x0: float, y0: float, x1: float, y1: float, c: Color, thickness: float) -> nil",
+    "line": 292,
+    "file": "src/canvas.up",
+    "documented": true,
+    "summary": "Draw an anti-aliased line segment from (x0, y0) to (x1, y1) using an SDF capsule.",
+    "params": [
+      {
+        "name": "x0",
+        "desc": "Start x coordinate."
+      },
+      {
+        "name": "y0",
+        "desc": "Start y coordinate."
+      },
+      {
+        "name": "x1",
+        "desc": "End x coordinate."
+      },
+      {
+        "name": "y1",
+        "desc": "End y coordinate."
+      },
+      {
+        "name": "c",
+        "desc": "Stroke Color."
+      },
+      {
+        "name": "thickness",
+        "desc": "Stroke width in pixels."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "canvas.Canvas.drawQuadBezier",
+    "module": "canvas",
+    "name": "Canvas.drawQuadBezier",
+    "owner": "Canvas",
+    "kind": "method",
+    "signature": "Canvas.drawQuadBezier(x0: float, y0: float, cx: float, cy: float, x1: float, y1: float, c: Color, thickness: float) -> nil",
+    "line": 317,
+    "file": "src/canvas.up",
+    "documented": true,
+    "summary": "Draw an anti-aliased quadratic Bezier curve from (x0, y0) through control point (cx, cy) to (x1, y1).",
+    "params": [
+      {
+        "name": "x0",
+        "desc": "Start x coordinate."
+      },
+      {
+        "name": "y0",
+        "desc": "Start y coordinate."
+      },
+      {
+        "name": "cx",
+        "desc": "Control point x coordinate."
+      },
+      {
+        "name": "cy",
+        "desc": "Control point y coordinate."
+      },
+      {
+        "name": "x1",
+        "desc": "End x coordinate."
+      },
+      {
+        "name": "y1",
+        "desc": "End y coordinate."
+      },
+      {
+        "name": "c",
+        "desc": "Stroke Color."
+      },
+      {
+        "name": "thickness",
+        "desc": "Stroke width in pixels."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "canvas.Canvas.drawCubicBezier",
+    "module": "canvas",
+    "name": "Canvas.drawCubicBezier",
+    "owner": "Canvas",
+    "kind": "method",
+    "signature": "Canvas.drawCubicBezier(x0: float, y0: float, c1x: float, c1y: float, c2x: float, c2y: float, x1: float, y1: float, c: Color, thickness: float) -> nil",
+    "line": 342,
+    "file": "src/canvas.up",
+    "documented": true,
+    "summary": "Draw an anti-aliased cubic Bezier curve from (x0, y0) to (x1, y1) using two control points.",
+    "params": [
+      {
+        "name": "x0",
+        "desc": "Start x coordinate."
+      },
+      {
+        "name": "y0",
+        "desc": "Start y coordinate."
+      },
+      {
+        "name": "c1x",
+        "desc": "First control point x coordinate."
+      },
+      {
+        "name": "c1y",
+        "desc": "First control point y coordinate."
+      },
+      {
+        "name": "c2x",
+        "desc": "Second control point x coordinate."
+      },
+      {
+        "name": "c2y",
+        "desc": "Second control point y coordinate."
+      },
+      {
+        "name": "x1",
+        "desc": "End x coordinate."
+      },
+      {
+        "name": "y1",
+        "desc": "End y coordinate."
+      },
+      {
+        "name": "c",
+        "desc": "Stroke Color."
+      },
+      {
+        "name": "thickness",
+        "desc": "Stroke width in pixels."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "canvas.Canvas.fillPolygon",
+    "module": "canvas",
+    "name": "Canvas.fillPolygon",
+    "owner": "Canvas",
+    "kind": "method",
+    "signature": "Canvas.fillPolygon(xs: List<float>, ys: List<float>, c: Color) -> nil",
+    "line": 360,
+    "file": "src/canvas.up",
+    "documented": true,
+    "summary": "Fill an arbitrary polygon defined by vertex coordinate lists xs and ys using 2x2 supersampled anti-aliasing.",
+    "params": [
+      {
+        "name": "xs",
+        "desc": "List of vertex x coordinates (length >= 3)."
+      },
+      {
+        "name": "ys",
+        "desc": "List of vertex y coordinates matching len(xs)."
+      },
+      {
+        "name": "c",
+        "desc": "Fill Color."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "canvas.Canvas.fillLinearGradient",
+    "module": "canvas",
+    "name": "Canvas.fillLinearGradient",
+    "owner": "Canvas",
+    "kind": "method",
+    "signature": "Canvas.fillLinearGradient(x: int, y: int, w: int, h: int, c0: Color, c1: Color, horizontal: bool) -> nil",
+    "line": 413,
+    "file": "src/canvas.up",
+    "documented": true,
+    "summary": "Fill a rectangle (x, y, w, h) with a horizontal or vertical linear gradient from c0 to c1.",
+    "params": [
+      {
+        "name": "x",
+        "desc": "Left edge in pixels."
+      },
+      {
+        "name": "y",
+        "desc": "Top edge in pixels."
+      },
+      {
+        "name": "w",
+        "desc": "Rectangle width in pixels."
+      },
+      {
+        "name": "h",
+        "desc": "Rectangle height in pixels."
+      },
+      {
+        "name": "c0",
+        "desc": "Start Color."
+      },
+      {
+        "name": "c1",
+        "desc": "End Color."
+      },
+      {
+        "name": "horizontal",
+        "desc": "When true, interpolates left to right; when false, top to bottom."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "canvas.Canvas.fillRadialGradient",
+    "module": "canvas",
+    "name": "Canvas.fillRadialGradient",
+    "owner": "Canvas",
+    "kind": "method",
+    "signature": "Canvas.fillRadialGradient(cx: float, cy: float, r: float, cInner: Color, cOuter: Color) -> nil",
+    "line": 435,
+    "file": "src/canvas.up",
+    "documented": true,
+    "summary": "Fill a circular radial gradient centered at (cx, cy) with radius r transitioning from cInner to cOuter.",
+    "params": [
+      {
+        "name": "cx",
+        "desc": "Center x coordinate."
+      },
+      {
+        "name": "cy",
+        "desc": "Center y coordinate."
+      },
+      {
+        "name": "r",
+        "desc": "Outer radius in pixels."
+      },
+      {
+        "name": "cInner",
+        "desc": "Center Color at distance 0."
+      },
+      {
+        "name": "cOuter",
+        "desc": "Perimeter Color at distance r."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "canvas.Canvas.measureTextWidth",
+    "module": "canvas",
+    "name": "Canvas.measureTextWidth",
+    "owner": "Canvas",
+    "kind": "method",
+    "signature": "Canvas.measureTextWidth(text: str, scale: int) -> int",
+    "line": 457,
+    "file": "src/canvas.up",
+    "documented": true,
+    "summary": "Measure the pixel width of a string rendered with the built-in 5x7 bitmap font at integer scale.",
+    "params": [
+      {
+        "name": "text",
+        "desc": "Input ASCII string."
+      },
+      {
+        "name": "scale",
+        "desc": "Integer pixel scale factor (minimum 1)."
+      }
+    ],
+    "returns": "Rendered width in pixels.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "canvas.Canvas.drawText",
+    "module": "canvas",
+    "name": "Canvas.drawText",
+    "owner": "Canvas",
+    "kind": "method",
+    "signature": "Canvas.drawText(text: str, x: int, y: int, scale: int, c: Color) -> nil",
+    "line": 470,
+    "file": "src/canvas.up",
+    "documented": true,
+    "summary": "Render ASCII text at top-left coordinate (x, y) using the built-in 5x7 bitmap font.",
+    "params": [
+      {
+        "name": "text",
+        "desc": "Input ASCII string."
+      },
+      {
+        "name": "x",
+        "desc": "Left coordinate in pixels."
+      },
+      {
+        "name": "y",
+        "desc": "Top coordinate in pixels."
+      },
+      {
+        "name": "scale",
+        "desc": "Integer pixel scale factor (minimum 1)."
+      },
+      {
+        "name": "c",
+        "desc": "Text Color."
+      }
+    ],
+    "returns": "",
+    "examples": [
+      "cv.drawText(\"UP.IMAGE\", 24, 24, 3, rgb(255, 255, 255))"
+    ],
+    "members": []
+  },
+  {
+    "id": "filter.convolve3x3",
+    "module": "filter",
+    "name": "convolve3x3",
+    "owner": "",
+    "kind": "func",
+    "signature": "func convolve3x3(img: Image, kernel: List<float>, divisor: float, bias: float) -> Image",
+    "line": 13,
+    "file": "src/filter.up",
+    "documented": true,
+    "summary": "Apply a general 3x3 spatial convolution kernel to RGB channels with clamped edge padding, preserving alpha.",
+    "params": [
+      {
+        "name": "img",
+        "desc": "Source Image."
+      },
+      {
+        "name": "kernel",
+        "desc": "9 element row-major list of floating point kernel weights."
+      },
+      {
+        "name": "divisor",
+        "desc": "Normalization divisor applied to the weighted sum."
+      },
+      {
+        "name": "bias",
+        "desc": "Additive offset applied after division."
+      }
+    ],
+    "returns": "Filtered Image.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "filter.gaussianKernel1D",
+    "module": "filter",
+    "name": "gaussianKernel1D",
+    "owner": "",
+    "kind": "func",
+    "signature": "func gaussianKernel1D(sigma: float) -> List<float>",
+    "line": 47,
+    "file": "src/filter.up",
+    "documented": true,
+    "summary": "Build a normalized 1D Gaussian kernel with radius ceil(sigma * 2.5) and minimum sigma 0.3.",
+    "params": [
+      {
+        "name": "sigma",
+        "desc": "Standard deviation in pixels."
+      }
+    ],
+    "returns": "Normalized 1D weight list summing to 1.0.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "filter.gaussianBlur",
+    "module": "filter",
+    "name": "gaussianBlur",
+    "owner": "",
+    "kind": "func",
+    "signature": "func gaussianBlur(img: Image, sigma: float) -> Image",
+    "line": 69,
+    "file": "src/filter.up",
+    "documented": true,
+    "summary": "Apply a 2 pass separable Gaussian blur across all RGBA channels.",
+    "params": [
+      {
+        "name": "img",
+        "desc": "Source Image."
+      },
+      {
+        "name": "sigma",
+        "desc": "Standard deviation in pixels."
+      }
+    ],
+    "returns": "Blurred Image.",
+    "examples": [
+      "soft = gaussianBlur(img, 2.0)"
+    ],
+    "members": []
+  },
+  {
+    "id": "filter.boxBlur",
+    "module": "filter",
+    "name": "boxBlur",
+    "owner": "",
+    "kind": "func",
+    "signature": "func boxBlur(img: Image, radius: int) -> Image",
+    "line": 115,
+    "file": "src/filter.up",
+    "documented": true,
+    "summary": "Apply a 2 pass separable uniform box blur with half-window size radius.",
+    "params": [
+      {
+        "name": "img",
+        "desc": "Source Image."
+      },
+      {
+        "name": "radius",
+        "desc": "Kernel radius in pixels (minimum 1)."
+      }
+    ],
+    "returns": "Box-blurred Image.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "filter.sharpen",
+    "module": "filter",
+    "name": "sharpen",
+    "owner": "",
+    "kind": "func",
+    "signature": "func sharpen(img: Image, amount: float) -> Image",
+    "line": 149,
+    "file": "src/filter.up",
+    "documented": true,
+    "summary": "Sharpen an image using a 3x3 cross Laplacian boost kernel scaled by amount.",
+    "params": [
+      {
+        "name": "img",
+        "desc": "Source Image."
+      },
+      {
+        "name": "amount",
+        "desc": "Sharpening strength (typically 0.5 to 2.0)."
+      }
+    ],
+    "returns": "Sharpened Image.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "filter.unsharpMask",
+    "module": "filter",
+    "name": "unsharpMask",
+    "owner": "",
+    "kind": "func",
+    "signature": "func unsharpMask(img: Image, sigma: float, amount: float) -> Image",
+    "line": 159,
+    "file": "src/filter.up",
+    "documented": true,
+    "summary": "Enhance local contrast by subtracting a Gaussian-blurred copy scaled by amount (unsharp masking).",
+    "params": [
+      {
+        "name": "img",
+        "desc": "Source Image."
+      },
+      {
+        "name": "sigma",
+        "desc": "Gaussian blur standard deviation in pixels."
+      },
+      {
+        "name": "amount",
+        "desc": "Detail amplification factor."
+      }
+    ],
+    "returns": "Unsharp-masked Image.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "filter.emboss",
+    "module": "filter",
+    "name": "emboss",
+    "owner": "",
+    "kind": "func",
+    "signature": "func emboss(img: Image) -> Image",
+    "line": 180,
+    "file": "src/filter.up",
+    "documented": true,
+    "summary": "Apply a directional 3x3 emboss relief filter biased around mid-gray (128).",
+    "params": [
+      {
+        "name": "img",
+        "desc": "Source Image."
+      }
+    ],
+    "returns": "Embossed Image.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "filter.sobelEdges",
+    "module": "filter",
+    "name": "sobelEdges",
+    "owner": "",
+    "kind": "func",
+    "signature": "func sobelEdges(img: Image) -> Image",
+    "line": 188,
+    "file": "src/filter.up",
+    "documented": true,
+    "summary": "Detect edges by computing the 3x3 Sobel gradient magnitude on pixel luminance.",
+    "params": [
+      {
+        "name": "img",
+        "desc": "Source Image."
+      }
+    ],
+    "returns": "Opaque grayscale edge magnitude Image.",
+    "examples": [
+      "edges = sobelEdges(img)"
+    ],
+    "members": []
+  },
+  {
+    "id": "filter.laplacianEdges",
+    "module": "filter",
+    "name": "laplacianEdges",
+    "owner": "",
+    "kind": "func",
+    "signature": "func laplacianEdges(img: Image) -> Image",
+    "line": 214,
+    "file": "src/filter.up",
+    "documented": true,
+    "summary": "Detect edges using a 4 neighbor 3x3 Laplacian operator on the grayscale image.",
+    "params": [
+      {
+        "name": "img",
+        "desc": "Source Image."
+      }
+    ],
+    "returns": "Grayscale Laplacian edge response Image.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "filter.bilateralFilter",
+    "module": "filter",
+    "name": "bilateralFilter",
+    "owner": "",
+    "kind": "func",
+    "signature": "func bilateralFilter(img: Image, radius: int, sigmaSpace: float, sigmaColor: float) -> Image",
+    "line": 224,
+    "file": "src/filter.up",
+    "documented": true,
+    "summary": "Smooth flat regions while preserving sharp edges using a joint spatial and color range bilateral filter.",
+    "params": [
+      {
+        "name": "img",
+        "desc": "Source Image."
+      },
+      {
+        "name": "radius",
+        "desc": "Neighborhood half-width in pixels."
+      },
+      {
+        "name": "sigmaSpace",
+        "desc": "Spatial Gaussian standard deviation in pixels."
+      },
+      {
+        "name": "sigmaColor",
+        "desc": "Color-distance Gaussian standard deviation in channel units [0..255]."
+      }
+    ],
+    "returns": "Edge-preserving smoothed Image.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "filter.erode3x3",
+    "module": "filter",
+    "name": "erode3x3",
+    "owner": "",
+    "kind": "func",
+    "signature": "func erode3x3(img: Image) -> Image",
+    "line": 260,
+    "file": "src/filter.up",
+    "documented": true,
+    "summary": "Perform 3x3 morphological erosion (per-channel neighborhood minimum), shrinking bright structures.",
+    "params": [
+      {
+        "name": "img",
+        "desc": "Source Image."
+      }
+    ],
+    "returns": "Eroded Image preserving original alpha.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "filter.dilate3x3",
+    "module": "filter",
+    "name": "dilate3x3",
+    "owner": "",
+    "kind": "func",
+    "signature": "func dilate3x3(img: Image) -> Image",
+    "line": 283,
+    "file": "src/filter.up",
+    "documented": true,
+    "summary": "Perform 3x3 morphological dilation (per-channel neighborhood maximum), expanding bright structures.",
+    "params": [
+      {
+        "name": "img",
+        "desc": "Source Image."
+      }
+    ],
+    "returns": "Dilated Image preserving original alpha.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "filter.ditherFloydSteinberg",
+    "module": "filter",
+    "name": "ditherFloydSteinberg",
+    "owner": "",
+    "kind": "func",
+    "signature": "func ditherFloydSteinberg(img: Image, levels: int) -> Image",
+    "line": 307,
+    "file": "src/filter.up",
+    "documented": true,
+    "summary": "Quantize luminance into a specified number of tone levels using Floyd-Steinberg error diffusion dithering.",
+    "params": [
+      {
+        "name": "img",
+        "desc": "Source Image."
+      },
+      {
+        "name": "levels",
+        "desc": "Number of output grayscale levels (minimum 2)."
+      }
+    ],
+    "returns": "Dithered opaque grayscale Image.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "filter.genCheckerboard",
+    "module": "filter",
+    "name": "genCheckerboard",
+    "owner": "",
+    "kind": "func",
+    "signature": "func genCheckerboard(w: int, h: int, cell: int, c1: Color, c2: Color) -> Image",
+    "line": 342,
+    "file": "src/filter.up",
+    "documented": true,
+    "summary": "Generate a procedural checkerboard pattern image alternating between c1 and c2.",
+    "params": [
+      {
+        "name": "w",
+        "desc": "Output width in pixels."
+      },
+      {
+        "name": "h",
+        "desc": "Output height in pixels."
+      },
+      {
+        "name": "cell",
+        "desc": "Tile width and height in pixels (minimum 1)."
+      },
+      {
+        "name": "c1",
+        "desc": "Primary tile Color."
+      },
+      {
+        "name": "c2",
+        "desc": "Alternate tile Color."
+      }
+    ],
+    "returns": "Procedural checkerboard Image.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "filter.genMandelbrot",
+    "module": "filter",
+    "name": "genMandelbrot",
+    "owner": "",
+    "kind": "func",
+    "signature": "func genMandelbrot(w: int, h: int, maxIter: int) -> Image",
+    "line": 360,
+    "file": "src/filter.up",
+    "documented": true,
+    "summary": "Render a colorized Mandelbrot fractal image with escape-time iteration count maxIter.",
+    "params": [
+      {
+        "name": "w",
+        "desc": "Output width in pixels."
+      },
+      {
+        "name": "h",
+        "desc": "Output height in pixels."
+      },
+      {
+        "name": "maxIter",
+        "desc": "Maximum iterations per complex coordinate."
+      }
+    ],
+    "returns": "Procedural Mandelbrot fractal Image.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "filter.genPlasma",
+    "module": "filter",
+    "name": "genPlasma",
+    "owner": "",
+    "kind": "func",
+    "signature": "func genPlasma(w: int, h: int, freq: float) -> Image",
+    "line": 389,
+    "file": "src/filter.up",
+    "documented": true,
+    "summary": "Generate a procedural trigonometric plasma texture mapped to HSL color waves.",
+    "params": [
+      {
+        "name": "w",
+        "desc": "Output width in pixels."
+      },
+      {
+        "name": "h",
+        "desc": "Output height in pixels."
+      },
+      {
+        "name": "freq",
+        "desc": "Spatial wave frequency multiplier."
+      }
+    ],
+    "returns": "Procedural plasma texture Image.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_png.paethPredictor",
+    "module": "codec_png",
+    "name": "paethPredictor",
+    "owner": "",
+    "kind": "func",
+    "signature": "func paethPredictor(a: int, b: int, c: int) -> int",
+    "line": 14,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Evaluate the RFC 2083 Paeth scanline filter predictor from left (a), above (b), and upper-left (c) bytes.",
+    "params": [
+      {
+        "name": "a",
+        "desc": "Left neighbor byte."
+      },
+      {
+        "name": "b",
+        "desc": "Above neighbor byte."
+      },
+      {
+        "name": "c",
+        "desc": "Upper-left neighbor byte."
+      }
+    ],
+    "returns": "Predicted byte value chosen from a, b, or c.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_png.pngAppendChunk",
+    "module": "codec_png",
+    "name": "pngAppendChunk",
+    "owner": "",
+    "kind": "func",
+    "signature": "func pngAppendChunk(chunks: List<Bytes>, tag: str, data: Bytes) -> nil",
+    "line": 28,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Append a length-prefixed PNG chunk with 4 byte ASCII tag, payload, and CRC-32 checksum to chunks.",
+    "params": [
+      {
+        "name": "chunks",
+        "desc": "Target list of encoded PNG byte chunks."
+      },
+      {
+        "name": "tag",
+        "desc": "4 character ASCII chunk type such as \"IHDR\", \"IDAT\", or \"IEND\"."
+      },
+      {
+        "name": "data",
+        "desc": "Raw chunk payload bytes."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_png.pngEncode",
+    "module": "codec_png",
+    "name": "pngEncode",
+    "owner": "",
+    "kind": "func",
+    "signature": "func pngEncode(img: Image) -> Bytes",
+    "line": 45,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Encode an RGBA8 Image into a standard RFC 2083 PNG byte stream using Sub scanline filtering and zlib level 6.",
+    "params": [
+      {
+        "name": "img",
+        "desc": "Source Image to encode."
+      }
+    ],
+    "returns": "Encoded PNG file bytes.",
+    "examples": [
+      "raw = pngEncode(img)"
+    ],
+    "members": []
+  },
+  {
+    "id": "codec_png.pngDecode",
+    "module": "codec_png",
+    "name": "pngDecode",
+    "owner": "",
+    "kind": "func",
+    "signature": "func pngDecode(data: Bytes) -> Image",
+    "line": 101,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Decode an RFC 2083 PNG byte stream (grayscale, RGB, palette, grayscale+alpha, or RGBA) into an RGBA8 Image.",
+    "params": [
+      {
+        "name": "data",
+        "desc": "Raw PNG file bytes."
+      }
+    ],
+    "returns": "Decoded RGBA8 Image. Throws Error on invalid signature, unsupported bit depth, or truncated data.",
+    "examples": [
+      "img = pngDecode(file.readBytes(\"photo.png\"))"
+    ],
+    "members": []
+  },
+  {
+    "id": "codec_png.savePng",
+    "module": "codec_png",
+    "name": "savePng",
+    "owner": "",
+    "kind": "func",
+    "signature": "func savePng(path: str, img: Image) -> int",
+    "line": 203,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Encode an Image as PNG and write the resulting bytes to disk at path.",
+    "params": [
+      {
+        "name": "path",
+        "desc": "Destination file path."
+      },
+      {
+        "name": "img",
+        "desc": "Source Image."
+      }
+    ],
+    "returns": "Number of bytes written.",
+    "examples": [
+      "_ = savePng(\"out.png\", img)"
+    ],
+    "members": []
+  },
+  {
+    "id": "codec_png.loadPng",
+    "module": "codec_png",
+    "name": "loadPng",
+    "owner": "",
+    "kind": "func",
+    "signature": "func loadPng(path: str) -> Image",
+    "line": 211,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Read a PNG file from disk at path and decode it into an RGBA8 Image.",
+    "params": [
+      {
+        "name": "path",
+        "desc": "Source PNG file path."
+      }
+    ],
+    "returns": "Decoded RGBA8 Image.",
+    "examples": [
+      "img = loadPng(\"input.png\")"
+    ],
+    "members": []
+  },
+  {
+    "id": "codec_formats.bmpEncode",
+    "module": "codec_formats",
+    "name": "bmpEncode",
+    "owner": "",
+    "kind": "func",
+    "signature": "func bmpEncode(img: Image) -> Bytes",
+    "line": 14,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Encode an RGBA8 Image into an uncompressed 32 bit BGRA Windows BMP byte stream.",
+    "params": [
+      {
+        "name": "img",
+        "desc": "Source Image."
+      }
+    ],
+    "returns": "Encoded BMP file bytes.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_formats.bmpDecode",
+    "module": "codec_formats",
+    "name": "bmpDecode",
+    "owner": "",
+    "kind": "func",
+    "signature": "func bmpDecode(data: Bytes) -> Image",
+    "line": 46,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Decode an uncompressed 24 bit or 32 bit BMP byte stream into an RGBA8 Image.",
+    "params": [
+      {
+        "name": "data",
+        "desc": "Raw BMP file bytes."
+      }
+    ],
+    "returns": "Decoded RGBA8 Image. Throws Error on invalid header or unsupported bit depth.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_formats.ppmEncode",
+    "module": "codec_formats",
+    "name": "ppmEncode",
+    "owner": "",
+    "kind": "func",
+    "signature": "func ppmEncode(img: Image) -> Bytes",
+    "line": 76,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Encode an Image into a binary Netpbm P6 PPM RGB byte stream (dropping alpha).",
+    "params": [
+      {
+        "name": "img",
+        "desc": "Source Image."
+      }
+    ],
+    "returns": "Encoded PPM file bytes.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_formats.ppmDecode",
+    "module": "codec_formats",
+    "name": "ppmDecode",
+    "owner": "",
+    "kind": "func",
+    "signature": "func ppmDecode(data: Bytes) -> Image",
+    "line": 95,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Decode a binary Netpbm P6 PPM byte stream into an opaque RGBA8 Image.",
+    "params": [
+      {
+        "name": "data",
+        "desc": "Raw PPM file bytes."
+      }
+    ],
+    "returns": "Decoded RGBA8 Image. Throws Error on invalid or incomplete header.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_formats.tgaEncode",
+    "module": "codec_formats",
+    "name": "tgaEncode",
+    "owner": "",
+    "kind": "func",
+    "signature": "func tgaEncode(img: Image) -> Bytes",
+    "line": 135,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Encode an RGBA8 Image into an uncompressed 32 bit top-left BGRA Truevision TGA byte stream.",
+    "params": [
+      {
+        "name": "img",
+        "desc": "Source Image."
+      }
+    ],
+    "returns": "Encoded TGA file bytes.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_formats.tgaDecode",
+    "module": "codec_formats",
+    "name": "tgaDecode",
+    "owner": "",
+    "kind": "func",
+    "signature": "func tgaDecode(data: Bytes) -> Image",
+    "line": 157,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Decode an uncompressed true-color 24 bit or 32 bit TGA byte stream into an RGBA8 Image.",
+    "params": [
+      {
+        "name": "data",
+        "desc": "Raw TGA file bytes."
+      }
+    ],
+    "returns": "Decoded RGBA8 Image. Throws Error on unsupported TGA type.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_formats.qoiEncode",
+    "module": "codec_formats",
+    "name": "qoiEncode",
+    "owner": "",
+    "kind": "func",
+    "signature": "func qoiEncode(img: Image) -> Bytes",
+    "line": 186,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Encode an RGBA8 Image into a lossless QOI (Quite OK Image) byte stream.",
+    "params": [
+      {
+        "name": "img",
+        "desc": "Source Image."
+      }
+    ],
+    "returns": "Encoded QOI file bytes.",
+    "examples": [
+      "raw = qoiEncode(img)"
+    ],
+    "members": []
+  },
+  {
+    "id": "codec_formats.qoiDecode",
+    "module": "codec_formats",
+    "name": "qoiDecode",
+    "owner": "",
+    "kind": "func",
+    "signature": "func qoiDecode(data: Bytes) -> Image",
+    "line": 244,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Decode a QOI (Quite OK Image) byte stream into an RGBA8 Image.",
+    "params": [
+      {
+        "name": "data",
+        "desc": "Raw QOI file bytes."
+      }
+    ],
+    "returns": "Decoded RGBA8 Image. Throws Error on invalid QOI signature.",
+    "examples": [
+      "img = qoiDecode(file.readBytes(\"sprite.qoi\"))"
+    ],
+    "members": []
+  },
+  {
+    "id": "codec_formats.SvgDoc",
+    "module": "codec_formats",
+    "name": "SvgDoc",
+    "owner": "",
+    "kind": "class",
+    "signature": "class SvgDoc",
+    "line": 296,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Lightweight vector SVG document builder for emitting resolution-independent shapes and text.",
+    "params": [],
+    "returns": "",
+    "examples": [
+      "doc = SvgDoc(640, 360)"
+    ],
+    "members": [
+      "width: int",
+      "height: int",
+      "body: StrBuf"
+    ]
+  },
+  {
+    "id": "codec_formats.SvgDoc.init",
+    "module": "codec_formats",
+    "name": "SvgDoc.init",
+    "owner": "SvgDoc",
+    "kind": "method",
+    "signature": "SvgDoc.init(w: int, h: int)",
+    "line": 304,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Create an empty SVG document with the given viewBox width and height.",
+    "params": [
+      {
+        "name": "w",
+        "desc": "Viewport width in SVG user units."
+      },
+      {
+        "name": "h",
+        "desc": "Viewport height in SVG user units."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_formats.SvgDoc.addRect",
+    "module": "codec_formats",
+    "name": "SvgDoc.addRect",
+    "owner": "SvgDoc",
+    "kind": "method",
+    "signature": "SvgDoc.addRect(x: float, y: float, w: float, h: float, rx: float, fill: str) -> nil",
+    "line": 317,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Append a rectangle element with optional corner radius rx and CSS fill color.",
+    "params": [
+      {
+        "name": "x",
+        "desc": "Left coordinate."
+      },
+      {
+        "name": "y",
+        "desc": "Top coordinate."
+      },
+      {
+        "name": "w",
+        "desc": "Rectangle width."
+      },
+      {
+        "name": "h",
+        "desc": "Rectangle height."
+      },
+      {
+        "name": "rx",
+        "desc": "Corner radius."
+      },
+      {
+        "name": "fill",
+        "desc": "CSS fill string such as \"#111111\"."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_formats.SvgDoc.addCircle",
+    "module": "codec_formats",
+    "name": "SvgDoc.addCircle",
+    "owner": "SvgDoc",
+    "kind": "method",
+    "signature": "SvgDoc.addCircle(cx: float, cy: float, r: float, fill: str, stroke: str, sw: float) -> nil",
+    "line": 328,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Append a circle element with fill, stroke color, and stroke width.",
+    "params": [
+      {
+        "name": "cx",
+        "desc": "Center x coordinate."
+      },
+      {
+        "name": "cy",
+        "desc": "Center y coordinate."
+      },
+      {
+        "name": "r",
+        "desc": "Circle radius."
+      },
+      {
+        "name": "fill",
+        "desc": "CSS fill string."
+      },
+      {
+        "name": "stroke",
+        "desc": "CSS stroke string."
+      },
+      {
+        "name": "sw",
+        "desc": "Stroke width."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_formats.SvgDoc.addLine",
+    "module": "codec_formats",
+    "name": "SvgDoc.addLine",
+    "owner": "SvgDoc",
+    "kind": "method",
+    "signature": "SvgDoc.addLine(x1: float, y1: float, x2: float, y2: float, stroke: str, sw: float) -> nil",
+    "line": 339,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Append a round-capped line segment from (x1, y1) to (x2, y2).",
+    "params": [
+      {
+        "name": "x1",
+        "desc": "Start x coordinate."
+      },
+      {
+        "name": "y1",
+        "desc": "Start y coordinate."
+      },
+      {
+        "name": "x2",
+        "desc": "End x coordinate."
+      },
+      {
+        "name": "y2",
+        "desc": "End y coordinate."
+      },
+      {
+        "name": "stroke",
+        "desc": "CSS stroke string."
+      },
+      {
+        "name": "sw",
+        "desc": "Stroke width."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_formats.SvgDoc.addText",
+    "module": "codec_formats",
+    "name": "SvgDoc.addText",
+    "owner": "SvgDoc",
+    "kind": "method",
+    "signature": "SvgDoc.addText(text: str, x: float, y: float, size: int, fill: str) -> nil",
+    "line": 349,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Append a monospace text element at baseline coordinate (x, y).",
+    "params": [
+      {
+        "name": "text",
+        "desc": "Text content."
+      },
+      {
+        "name": "x",
+        "desc": "Horizontal anchor coordinate."
+      },
+      {
+        "name": "y",
+        "desc": "Baseline vertical coordinate."
+      },
+      {
+        "name": "size",
+        "desc": "Font size in SVG user units."
+      },
+      {
+        "name": "fill",
+        "desc": "CSS fill string."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_formats.SvgDoc.toSvg",
+    "module": "codec_formats",
+    "name": "SvgDoc.toSvg",
+    "owner": "SvgDoc",
+    "kind": "method",
+    "signature": "SvgDoc.toSvg() -> str",
+    "line": 355,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Serialize the accumulated vector primitives into a standalone SVG XML document string.",
+    "params": [],
+    "returns": "Complete SVG XML string.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_formats.SvgDoc.save",
+    "module": "codec_formats",
+    "name": "SvgDoc.save",
+    "owner": "SvgDoc",
+    "kind": "method",
+    "signature": "SvgDoc.save(path: str) -> int",
+    "line": 362,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Write the serialized SVG document to disk at path.",
+    "params": [
+      {
+        "name": "path",
+        "desc": "Destination .svg file path."
+      }
+    ],
+    "returns": "Number of bytes written.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_formats.saveBmp",
+    "module": "codec_formats",
+    "name": "saveBmp",
+    "owner": "",
+    "kind": "func",
+    "signature": "func saveBmp(path: str, img: Image) -> int",
+    "line": 371,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Encode an Image as 32 bit BMP and write it to disk at path.",
+    "params": [
+      {
+        "name": "path",
+        "desc": "Destination file path."
+      },
+      {
+        "name": "img",
+        "desc": "Source Image."
+      }
+    ],
+    "returns": "Number of bytes written.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_formats.loadBmp",
+    "module": "codec_formats",
+    "name": "loadBmp",
+    "owner": "",
+    "kind": "func",
+    "signature": "func loadBmp(path: str) -> Image",
+    "line": 376,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Read a BMP file from disk at path and decode it into an RGBA8 Image.",
+    "params": [
+      {
+        "name": "path",
+        "desc": "Source BMP file path."
+      }
+    ],
+    "returns": "Decoded RGBA8 Image.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_formats.savePpm",
+    "module": "codec_formats",
+    "name": "savePpm",
+    "owner": "",
+    "kind": "func",
+    "signature": "func savePpm(path: str, img: Image) -> int",
+    "line": 382,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Encode an Image as Netpbm P6 PPM and write it to disk at path.",
+    "params": [
+      {
+        "name": "path",
+        "desc": "Destination file path."
+      },
+      {
+        "name": "img",
+        "desc": "Source Image."
+      }
+    ],
+    "returns": "Number of bytes written.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_formats.loadPpm",
+    "module": "codec_formats",
+    "name": "loadPpm",
+    "owner": "",
+    "kind": "func",
+    "signature": "func loadPpm(path: str) -> Image",
+    "line": 387,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Read a P6 PPM file from disk at path and decode it into an opaque RGBA8 Image.",
+    "params": [
+      {
+        "name": "path",
+        "desc": "Source PPM file path."
+      }
+    ],
+    "returns": "Decoded RGBA8 Image.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_formats.saveTga",
+    "module": "codec_formats",
+    "name": "saveTga",
+    "owner": "",
+    "kind": "func",
+    "signature": "func saveTga(path: str, img: Image) -> int",
+    "line": 393,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Encode an Image as uncompressed 32 bit TGA and write it to disk at path.",
+    "params": [
+      {
+        "name": "path",
+        "desc": "Destination file path."
+      },
+      {
+        "name": "img",
+        "desc": "Source Image."
+      }
+    ],
+    "returns": "Number of bytes written.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_formats.loadTga",
+    "module": "codec_formats",
+    "name": "loadTga",
+    "owner": "",
+    "kind": "func",
+    "signature": "func loadTga(path: str) -> Image",
+    "line": 398,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Read an uncompressed TGA file from disk at path and decode it into an RGBA8 Image.",
+    "params": [
+      {
+        "name": "path",
+        "desc": "Source TGA file path."
+      }
+    ],
+    "returns": "Decoded RGBA8 Image.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_formats.saveQoi",
+    "module": "codec_formats",
+    "name": "saveQoi",
+    "owner": "",
+    "kind": "func",
+    "signature": "func saveQoi(path: str, img: Image) -> int",
+    "line": 404,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Encode an Image as lossless QOI and write it to disk at path.",
+    "params": [
+      {
+        "name": "path",
+        "desc": "Destination file path."
+      },
+      {
+        "name": "img",
+        "desc": "Source Image."
+      }
+    ],
+    "returns": "Number of bytes written.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_formats.loadQoi",
+    "module": "codec_formats",
+    "name": "loadQoi",
+    "owner": "",
+    "kind": "func",
+    "signature": "func loadQoi(path: str) -> Image",
+    "line": 409,
+    "file": "src/codec_formats.up",
+    "documented": true,
+    "summary": "Read a QOI file from disk at path and decode it into an RGBA8 Image.",
+    "params": [
+      {
+        "name": "path",
+        "desc": "Source QOI file path."
+      }
+    ],
+    "returns": "Decoded RGBA8 Image.",
+    "examples": [],
+    "members": []
+  }
+];

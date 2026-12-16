@@ -1,30 +1,168 @@
+# Reproducible benchmark suite for up.image (compile with: up build -O3)
+
 import time
 import os
 import mod
 
+func renderVectorScene(w: int, h: int) -> Image {
+    cv = Canvas(w, h, rgb(14, 16, 20))
+    cv.fillLinearGradient(0, 0, w, h, rgb(16, 18, 24), rgb(36, 40, 48), false)
+    for i in range(6) {
+        x = 24.0 + float(i) * 76.0
+        cv.fillRoundedRect(x, 36.0, 62.0, 120.0, 10.0, rgba(220, 224, 232, 32 + i * 24))
+    }
+    for i in range(8) {
+        cx = 64.0 + float(i) * 56.0
+        cy = 240.0 + float((i % 2) * 32)
+        cv.fillCircle(cx, cy, 24.0, rgba(245, 245, 245, 190))
+        cv.strokeCircle(cx, cy, 28.0, rgb(120, 124, 132), 2.0)
+    }
+    cv.drawCubicBezier(28.0, 380.0, 160.0, 290.0, 350.0, 460.0, 484.0, 350.0, rgb(255, 255, 255), 3.0)
+    cv.fillPolygon([80.0, 150.0, 210.0, 145.0, 95.0], [360.0, 330.0, 410.0, 468.0, 440.0], rgba(190, 196, 206, 180))
+    cv.drawText("UP.IMAGE 2D VECTOR BENCH", 28, 470, 2, rgb(255, 255, 255))
+    return cv.img
+}
+
 func main() {
-    im = genPlasma(512, 512, 4.0)
+    warm = 2
+    iters = 8
+    itersFast = 15
+
+    im512 = genPlasma(512, 512, 4.0)
+    im1024 = genPlasma(1024, 1024, 4.0)
+
+    # 1. Gaussian blur (sigma 2.0) on 512x512
+    for i in range(warm) { _ = gaussianBlur(im512, 2.0) }
     t0 = time.nowUs()
-    r = im.resizeBilinear(256, 256)
-    for i in range(4) { r = im.resizeBilinear(256, 256) }
+    g512 = im512
+    for i in range(iters) { g512 = gaussianBlur(im512, 2.0) }
     t1 = time.nowUs()
-    g = gaussianBlur(r, 2.0)
-    for i in range(4) { g = gaussianBlur(r, 2.0) }
-    t2 = time.nowUs()
-    e = sobelEdges(r)
-    for i in range(4) { e = sobelEdges(r) }
-    t3 = time.nowUs()
-    png = pngEncode(r)
-    for i in range(4) { png = pngEncode(r) }
-    t4 = time.nowUs()
-    dec = pngDecode(png)
-    for i in range(4) { dec = pngDecode(png) }
-    t5 = time.nowUs()
+    gauss512Ms = float(t1 - t0) / (float(iters) * 1000.0)
+
+    # 2. Sobel edge detection on 512x512
+    for i in range(warm) { _ = sobelEdges(im512) }
+    t0 = time.nowUs()
+    s512 = im512
+    for i in range(iters) { s512 = sobelEdges(im512) }
+    t1 = time.nowUs()
+    sobel512Ms = float(t1 - t0) / (float(iters) * 1000.0)
+
+    # 3. Bilinear resize (1024x1024 -> 512x512)
+    for i in range(warm) { _ = im1024.resizeBilinear(512, 512) }
+    t0 = time.nowUs()
+    rb = im512
+    for i in range(iters) { rb = im1024.resizeBilinear(512, 512) }
+    t1 = time.nowUs()
+    resizeBilinMs = float(t1 - t0) / (float(iters) * 1000.0)
+
+    # 4. Nearest resize (1024x1024 -> 512x512)
+    for i in range(warm) { _ = im1024.resizeNearest(512, 512) }
+    t0 = time.nowUs()
+    rn = im512
+    for i in range(itersFast) { rn = im1024.resizeNearest(512, 512) }
+    t1 = time.nowUs()
+    resizeNearMs = float(t1 - t0) / (float(itersFast) * 1000.0)
+
+    # 5. 2D vector rasterization scene (512x512)
+    for i in range(warm) { _ = renderVectorScene(512, 512) }
+    t0 = time.nowUs()
+    vec = im512
+    for i in range(iters) { vec = renderVectorScene(512, 512) }
+    t1 = time.nowUs()
+    vectorMs = float(t1 - t0) / (float(iters) * 1000.0)
+
+    # 6. PNG encode & decode (512x512)
+    for i in range(warm) { _ = pngEncode(im512) }
+    t0 = time.nowUs()
+    pngBytes = pngEncode(im512)
+    for i in range(iters - 1) { pngBytes = pngEncode(im512) }
+    t1 = time.nowUs()
+    pngEncMs = float(t1 - t0) / (float(iters) * 1000.0)
+
+    for i in range(warm) { _ = pngDecode(pngBytes) }
+    t0 = time.nowUs()
+    pngDec = pngDecode(pngBytes)
+    for i in range(iters - 1) { pngDec = pngDecode(pngBytes) }
+    t1 = time.nowUs()
+    pngDecMs = float(t1 - t0) / (float(iters) * 1000.0)
+
+    # 7. QOI encode & decode (512x512)
+    for i in range(warm) { _ = qoiEncode(im512) }
+    t0 = time.nowUs()
+    qoiBytes = qoiEncode(im512)
+    for i in range(itersFast - 1) { qoiBytes = qoiEncode(im512) }
+    t1 = time.nowUs()
+    qoiEncMs = float(t1 - t0) / (float(itersFast) * 1000.0)
+
+    for i in range(warm) { _ = qoiDecode(qoiBytes) }
+    t0 = time.nowUs()
+    qoiDec = qoiDecode(qoiBytes)
+    for i in range(itersFast - 1) { qoiDec = qoiDecode(qoiBytes) }
+    t1 = time.nowUs()
+    qoiDecMs = float(t1 - t0) / (float(itersFast) * 1000.0)
+
+    # 8. BMP encode & decode (512x512)
+    for i in range(warm) { _ = bmpEncode(im512) }
+    t0 = time.nowUs()
+    bmpBytes = bmpEncode(im512)
+    for i in range(itersFast - 1) { bmpBytes = bmpEncode(im512) }
+    t1 = time.nowUs()
+    bmpEncMs = float(t1 - t0) / (float(itersFast) * 1000.0)
+
+    for i in range(warm) { _ = bmpDecode(bmpBytes) }
+    t0 = time.nowUs()
+    bmpDec = bmpDecode(bmpBytes)
+    for i in range(itersFast - 1) { bmpDec = bmpDecode(bmpBytes) }
+    t1 = time.nowUs()
+    bmpDecMs = float(t1 - t0) / (float(itersFast) * 1000.0)
+
+    # 9. TGA encode & decode (512x512)
+    for i in range(warm) { _ = tgaEncode(im512) }
+    t0 = time.nowUs()
+    tgaBytes = tgaEncode(im512)
+    for i in range(itersFast - 1) { tgaBytes = tgaEncode(im512) }
+    t1 = time.nowUs()
+    tgaEncMs = float(t1 - t0) / (float(itersFast) * 1000.0)
+
+    for i in range(warm) { _ = tgaDecode(tgaBytes) }
+    t0 = time.nowUs()
+    tgaDec = tgaDecode(tgaBytes)
+    for i in range(itersFast - 1) { tgaDec = tgaDecode(tgaBytes) }
+    t1 = time.nowUs()
+    tgaDecMs = float(t1 - t0) / (float(itersFast) * 1000.0)
+
+    # Also measure vector scene codec sizes
+    vecPng = pngEncode(vec)
+    vecQoi = qoiEncode(vec)
+    vecBmp = bmpEncode(vec)
+    vecTga = tgaEncode(vec)
+
     rss = float(os.rssBytes()) / (1024.0 * 1024.0)
-    print("UP_IMG_RESIZE_MS", formatFloat(float(t1 - t0) / 5000.0, 2))
-    print("UP_IMG_GAUSS_MS", formatFloat(float(t2 - t1) / 5000.0, 2))
-    print("UP_IMG_SOBEL_MS", formatFloat(float(t3 - t2) / 5000.0, 2))
-    print("UP_IMG_PNG_ENC_MS", formatFloat(float(t4 - t3) / 5000.0, 2))
-    print("UP_IMG_PNG_DEC_MS", formatFloat(float(t5 - t4) / 5000.0, 2))
-    print("UP_IMG_RSS_MB", formatFloat(rss, 1), "W", dec.width)
+
+    print("WARMUP", warm)
+    print("ITERS", iters)
+    print("ITERS_FAST", itersFast)
+    print("GAUSS_512_MS", formatFloat(gauss512Ms, 3))
+    print("SOBEL_512_MS", formatFloat(sobel512Ms, 3))
+    print("RESIZE_BILIN_MS", formatFloat(resizeBilinMs, 3))
+    print("RESIZE_NEAR_MS", formatFloat(resizeNearMs, 3))
+    print("VECTOR_512_MS", formatFloat(vectorMs, 3))
+    print("PNG_ENC_MS", formatFloat(pngEncMs, 3))
+    print("PNG_DEC_MS", formatFloat(pngDecMs, 3))
+    print("QOI_ENC_MS", formatFloat(qoiEncMs, 3))
+    print("QOI_DEC_MS", formatFloat(qoiDecMs, 3))
+    print("BMP_ENC_MS", formatFloat(bmpEncMs, 3))
+    print("BMP_DEC_MS", formatFloat(bmpDecMs, 3))
+    print("TGA_ENC_MS", formatFloat(tgaEncMs, 3))
+    print("TGA_DEC_MS", formatFloat(tgaDecMs, 3))
+    print("PLASMA_PNG_BYTES", pngBytes.len())
+    print("PLASMA_QOI_BYTES", qoiBytes.len())
+    print("PLASMA_BMP_BYTES", bmpBytes.len())
+    print("PLASMA_TGA_BYTES", tgaBytes.len())
+    print("VECTOR_PNG_BYTES", vecPng.len())
+    print("VECTOR_QOI_BYTES", vecQoi.len())
+    print("VECTOR_BMP_BYTES", vecBmp.len())
+    print("VECTOR_TGA_BYTES", vecTga.len())
+    print("RSS_MB", formatFloat(rss, 2))
+    print("VERIFY_CHECKSUM", g512.width + s512.width + rb.width + rn.width + pngDec.width + qoiDec.width + bmpDec.width + tgaDec.width)
 }

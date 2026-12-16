@@ -1,0 +1,418 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(__dirname, "..");
+const srcDir = path.join(repoRoot, "src");
+const refMdPath = path.join(repoRoot, "docs", "REFERENCE.md");
+const refUpxPath = path.join(repoRoot, "website", "src", "data", "reference.upx");
+
+const MODULE_ORDER = [
+  "mod.up",
+  "color.up",
+  "image.up",
+  "canvas.up",
+  "filter.up",
+  "codec_png.up",
+  "codec_formats.up",
+];
+
+const MODULE_META = {
+  mod: {
+    title: "Module Entry",
+    description: "Top-level package entry point and version metadata.",
+  },
+  color: {
+    title: "Color & Blending",
+    description: "RGBA8 color values, HSL and HSV conversions, hex parsing, and Porter-Duff blend modes.",
+  },
+  image: {
+    title: "Image Buffer",
+    description: "Contiguous RGBA8 raster buffers, geometric transforms, resampling, tone curves, histograms, and compositing.",
+  },
+  canvas: {
+    title: "2D Vector Canvas",
+    description: "Anti-aliased SDF primitives, quadratic and cubic Bezier curves, supersampled polygons, gradients, and 5x7 typography.",
+  },
+  filter: {
+    title: "Image Filters",
+    description: "Separable Gaussian and box blurs, 3x3 convolution, Sobel and Laplacian edge detectors, bilateral filtering, morphology, dithering, and procedural textures.",
+  },
+  codec_png: {
+    title: "PNG Codec",
+    description: "RFC 2083 PNG encoder and decoder with Sub/Up/Average/Paeth scanline filters and zlib compression.",
+  },
+  codec_formats: {
+    title: "BMP, PPM, TGA, QOI & SVG Codecs",
+    description: "Lossless raster encoders and decoders for BMP, Netpbm PPM, TGA, and QOI alongside an SVG vector document builder.",
+  },
+};
+
+function collectUpFiles(dir) {
+  const found = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      found.push(...collectUpFiles(full));
+    } else if (entry.isFile() && entry.name.endsWith(".up")) {
+      found.push(path.relative(srcDir, full));
+    }
+  }
+  found.sort((a, b) => {
+    const ia = MODULE_ORDER.indexOf(a);
+    const ib = MODULE_ORDER.indexOf(b);
+    if (ia !== -1 && ib !== -1) return ia - ib;
+    if (ia !== -1) return -1;
+    if (ib !== -1) return 1;
+    return a.localeCompare(b);
+  });
+  return found;
+}
+
+function parseDocLines(rawLines) {
+  const summaryParts = [];
+  const params = [];
+  let returns = "";
+  const examples = [];
+
+  for (const line of rawLines) {
+    const trimmed = line.replace(/^##\s?/, "").trim();
+    if (!trimmed) continue;
+    if (trimmed.startsWith("@param ")) {
+      const rest = trimmed.slice(7).trim();
+      const sp = rest.indexOf(" ");
+      if (sp === -1) {
+        params.push({ name: rest, desc: "" });
+      } else {
+        params.push({ name: rest.slice(0, sp).trim(), desc: rest.slice(sp + 1).trim() });
+      }
+    } else if (trimmed.startsWith("@return ")) {
+      returns = trimmed.slice(8).trim();
+    } else if (trimmed.startsWith("@example ")) {
+      examples.push(trimmed.slice(9).trim());
+    } else {
+      summaryParts.push(trimmed);
+    }
+  }
+
+  return {
+    summary: summaryParts.join(" ").trim(),
+    params,
+    returns,
+    examples,
+  };
+}
+
+function parseModule(relPath) {
+  const absPath = path.join(srcDir, relPath);
+  const content = fs.readFileSync(absPath, "utf8");
+  const lines = content.split(/\r?\n/);
+  const modName = relPath.replace(/\.up$/, "").replace(/[\\/]/g, ".");
+  const meta = MODULE_META[modName] || { title: modName, description: "" };
+
+  const symbols = [];
+  let pendingDoc = [];
+  let currentType = null;
+  let braceDepth = 0;
+  let typeStartDepth = 0;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    if (trimmed.startsWith("##")) {
+      pendingDoc.push(trimmed);
+      continue;
+    }
+
+    if (trimmed === "" || trimmed.startsWith("#")) {
+      if (trimmed === "") {
+        pendingDoc = [];
+      }
+      continue;
+    }
+
+    // Track current class/enum scope before updating braces
+    const enumMatch = braceDepth === 0 && trimmed.match(/^enum\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{?/);
+    const classMatch = braceDepth === 0 && trimmed.match(/^(class|struct)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{?/);
+    const constMatch = braceDepth === 0 && trimmed.match(/^const\s+([A-Za-z_][A-Za-z0-9_]*)(.*)$/);
+    const topFuncMatch = braceDepth === 0 && trimmed.match(/^func\s+([A-Za-z_][A-Za-z0-9_]*)\s*(\([^)]*\)(?:\s*->\s*[^\s{]+)?)/);
+    const methodMatch = currentType && currentType.kind !== "enum" && braceDepth === typeStartDepth + 1 && trimmed.match(/^func\s+([A-Za-z_][A-Za-z0-9_]*)\s*(\([^)]*\)(?:\s*->\s*[^\s{]+)?)/);
+
+    if (enumMatch) {
+      const name = enumMatch[1];
+      const doc = parseDocLines(pendingDoc);
+      const sym = {
+        id: `${modName}.${name}`,
+        module: modName,
+        name,
+        owner: "",
+        kind: "enum",
+        signature: `enum ${name}`,
+        line: i + 1,
+        file: `src/${relPath}`,
+        documented: doc.summary.length > 0,
+        summary: doc.summary,
+        params: doc.params,
+        returns: doc.returns,
+        examples: doc.examples,
+        members: [],
+      };
+      symbols.push(sym);
+      currentType = sym;
+      typeStartDepth = braceDepth;
+      pendingDoc = [];
+    } else if (classMatch) {
+      const kind = classMatch[1];
+      const name = classMatch[2];
+      const doc = parseDocLines(pendingDoc);
+      const sym = {
+        id: `${modName}.${name}`,
+        module: modName,
+        name,
+        owner: "",
+        kind,
+        signature: `${kind} ${name}`,
+        line: i + 1,
+        file: `src/${relPath}`,
+        documented: doc.summary.length > 0,
+        summary: doc.summary,
+        params: doc.params,
+        returns: doc.returns,
+        examples: doc.examples,
+        members: [],
+      };
+      symbols.push(sym);
+      currentType = sym;
+      typeStartDepth = braceDepth;
+      pendingDoc = [];
+    } else if (constMatch) {
+      const name = constMatch[1];
+      const doc = parseDocLines(pendingDoc);
+      symbols.push({
+        id: `${modName}.${name}`,
+        module: modName,
+        name,
+        owner: "",
+        kind: "const",
+        signature: trimmed.replace(/\s*\{.*$/, ""),
+        line: i + 1,
+        file: `src/${relPath}`,
+        documented: doc.summary.length > 0,
+        summary: doc.summary,
+        params: doc.params,
+        returns: doc.returns,
+        examples: doc.examples,
+        members: [],
+      });
+      pendingDoc = [];
+    } else if (topFuncMatch) {
+      const name = topFuncMatch[1];
+      const sig = `func ${name}${topFuncMatch[2].trim()}`;
+      const doc = parseDocLines(pendingDoc);
+      symbols.push({
+        id: `${modName}.${name}`,
+        module: modName,
+        name,
+        owner: "",
+        kind: "func",
+        signature: sig,
+        line: i + 1,
+        file: `src/${relPath}`,
+        documented: doc.summary.length > 0,
+        summary: doc.summary,
+        params: doc.params,
+        returns: doc.returns,
+        examples: doc.examples,
+        members: [],
+      });
+      pendingDoc = [];
+    } else if (methodMatch) {
+      const name = methodMatch[1];
+      const sig = `${currentType.name}.${name}${methodMatch[2].trim()}`;
+      const doc = parseDocLines(pendingDoc);
+      symbols.push({
+        id: `${modName}.${currentType.name}.${name}`,
+        module: modName,
+        name: `${currentType.name}.${name}`,
+        owner: currentType.name,
+        kind: "method",
+        signature: sig,
+        line: i + 1,
+        file: `src/${relPath}`,
+        documented: doc.summary.length > 0,
+        summary: doc.summary,
+        params: doc.params,
+        returns: doc.returns,
+        examples: doc.examples,
+        members: [],
+      });
+      pendingDoc = [];
+    } else if (currentType && braceDepth === typeStartDepth + 1) {
+      if (currentType.kind === "enum" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(trimmed)) {
+        currentType.members.push(trimmed);
+      } else if (currentType.kind !== "enum" && /^[A-Za-z_][A-Za-z0-9_]*\s*:\s*[^=]+$/.test(trimmed)) {
+        currentType.members.push(trimmed);
+      }
+      pendingDoc = [];
+    } else {
+      pendingDoc = [];
+    }
+
+    // Update brace depth outside strings/comments
+    let inStr = false;
+    let esc = false;
+    for (let c = 0; c < line.length; c++) {
+      const ch = line[c];
+      if (esc) { esc = false; continue; }
+      if (ch === "\\" && inStr) { esc = true; continue; }
+      if (ch === '"') { inStr = !inStr; continue; }
+      if (!inStr && ch === "#") break;
+      if (!inStr && ch === "{") braceDepth += 1;
+      if (!inStr && ch === "}") {
+        braceDepth = Math.max(0, braceDepth - 1);
+        if (currentType && braceDepth <= typeStartDepth) {
+          currentType = null;
+        }
+      }
+    }
+  }
+
+  return {
+    id: modName,
+    file: `src/${relPath}`,
+    title: meta.title,
+    description: meta.description,
+    symbols,
+  };
+}
+
+function generateMarkdown(modules, stats) {
+  const out = [];
+  out.push("# up.image API Reference");
+  out.push("");
+  out.push(
+    `Generated directly from \`src/**/*.up\` docstrings (${stats.documented}/${stats.total} public symbols documented, ${stats.coveragePct}% coverage across ${stats.moduleCount} modules).`
+  );
+  out.push("");
+  out.push("## Modules");
+  out.push("");
+  for (const mod of modules) {
+    out.push(`- [${mod.title} (\`${mod.file}\`)](#${mod.id.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}): ${mod.symbols.length} symbols`);
+  }
+  out.push("");
+
+  for (const mod of modules) {
+    out.push(`## ${mod.title}`);
+    out.push("");
+    out.push(`Source: \`${mod.file}\``);
+    out.push("");
+    if (mod.description) {
+      out.push(mod.description);
+      out.push("");
+    }
+    for (const sym of mod.symbols) {
+      out.push(`### \`${sym.name}\``);
+      out.push("");
+      out.push("```up");
+      out.push(sym.signature);
+      out.push("```");
+      out.push("");
+      if (sym.summary) {
+        out.push(sym.summary);
+        out.push("");
+      }
+      if (sym.members.length > 0) {
+        const label = sym.kind === "enum" ? "Variants" : "Fields";
+        out.push(`**${label}**: ${sym.members.map((m) => `\`${m}\``).join(", ")}`);
+        out.push("");
+      }
+      if (sym.params.length > 0) {
+        out.push("**Parameters**");
+        out.push("");
+        for (const p of sym.params) {
+          out.push(`- \`${p.name}\`: ${p.desc}`);
+        }
+        out.push("");
+      }
+      if (sym.returns) {
+        out.push(`**Returns**: ${sym.returns}`);
+        out.push("");
+      }
+      if (sym.examples.length > 0) {
+        out.push("```up");
+        for (const ex of sym.examples) out.push(ex);
+        out.push("```");
+        out.push("");
+      }
+    }
+  }
+  return out.join("\n");
+}
+
+function generateUpx(modules, stats) {
+  const flatSymbols = modules.flatMap((m) => m.symbols);
+  return [
+    "// Auto-generated from src/**/*.up docstrings by scripts/gen-docs.mjs. Do not edit by hand.",
+    "",
+    `export const API_STATS = ${JSON.stringify(stats, null, 2)};`,
+    "",
+    `export const API_MODULES = ${JSON.stringify(modules, null, 2)};`,
+    "",
+    `export const API_SYMBOLS = ${JSON.stringify(flatSymbols, null, 2)};`,
+    "",
+  ].join("\n");
+}
+
+function main() {
+  const checkMode = process.argv.includes("--check");
+  const files = collectUpFiles(srcDir);
+  const modules = files.map(parseModule);
+  const allSymbols = modules.flatMap((m) => m.symbols);
+  const missing = allSymbols.filter((s) => !s.documented);
+  const stats = {
+    moduleCount: modules.length,
+    total: allSymbols.length,
+    documented: allSymbols.length - missing.length,
+    coveragePct: allSymbols.length === 0 ? 100 : Math.round(((allSymbols.length - missing.length) / allSymbols.length) * 100),
+  };
+
+  if (missing.length > 0) {
+    console.error(`[gen-docs] FAIL: ${missing.length} public symbol(s) missing ## docstrings:`);
+    for (const s of missing) {
+      console.error(`  - ${s.file}:${s.line} ${s.kind} ${s.name}`);
+    }
+    process.exit(1);
+  }
+
+  const mdContent = generateMarkdown(modules, stats);
+  const upxContent = generateUpx(modules, stats);
+
+  if (checkMode) {
+    const errors = [];
+    if (!fs.existsSync(refMdPath) || fs.readFileSync(refMdPath, "utf8") !== mdContent) {
+      errors.push("docs/REFERENCE.md is out of sync with src/**/*.up");
+    }
+    if (!fs.existsSync(refUpxPath) || fs.readFileSync(refUpxPath, "utf8") !== upxContent) {
+      errors.push("website/src/data/reference.upx is out of sync with src/**/*.up");
+    }
+    if (errors.length > 0) {
+      console.error("[gen-docs] FAIL:");
+      for (const e of errors) console.error("  - " + e);
+      console.error("Run `node scripts/gen-docs.mjs` to regenerate.");
+      process.exit(1);
+    }
+    console.log(`[gen-docs] PASS: ${stats.documented}/${stats.total} symbols documented (${stats.coveragePct}%), reference files in sync.`);
+    return;
+  }
+
+  fs.mkdirSync(path.dirname(refMdPath), { recursive: true });
+  fs.mkdirSync(path.dirname(refUpxPath), { recursive: true });
+  fs.writeFileSync(refMdPath, mdContent, "utf8");
+  fs.writeFileSync(refUpxPath, upxContent, "utf8");
+  console.log(`[gen-docs] Generated docs/REFERENCE.md and website/src/data/reference.upx (${stats.documented}/${stats.total} symbols, ${stats.coveragePct}% coverage).`);
+}
+
+main();

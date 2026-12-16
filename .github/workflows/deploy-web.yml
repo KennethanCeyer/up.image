@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
     paths:
+      - "src/**"
+      - "docs/**"
+      - "benchmarks/**"
+      - "scripts/**"
       - "website/**"
       - ".github/workflows/deploy-web.yml"
   workflow_dispatch:

@@ -1,4 +1,4 @@
-# up.image: BMP, PPM, TGA, QOI, Baseline JPEG encoders/decoders, and SVG vector export
+# up.image: BMP, PPM, TGA, QOI encoders and decoders, and SVG vector export
 
 import bytes
 import file
@@ -6,8 +6,11 @@ import math
 import Color, clampByte from color
 import Image, imgNew from image
 
-# ==================== BMP (32-bit BGRA) ====================
+# ==================== BMP (32 bit BGRA) ====================
 
+## Encode an RGBA8 Image into an uncompressed 32 bit BGRA Windows BMP byte stream.
+## @param img Source Image.
+## @return Encoded BMP file bytes.
 func bmpEncode(img: Image) -> Bytes {
     w = img.width; h = img.height
     imgSz = w * h * 4
@@ -37,6 +40,9 @@ func bmpEncode(img: Image) -> Bytes {
     return out
 }
 
+## Decode an uncompressed 24 bit or 32 bit BMP byte stream into an RGBA8 Image.
+## @param data Raw BMP file bytes.
+## @return Decoded RGBA8 Image. Throws Error on invalid header or unsupported bit depth.
 func bmpDecode(data: Bytes) -> Image {
     if data.len() < 54 || data.get(0) != 66 || data.get(1) != 77 {
         throw Error("bmpDecode: invalid BMP header")
@@ -64,6 +70,9 @@ func bmpDecode(data: Bytes) -> Image {
 
 # ==================== PPM (Netpbm P6) ====================
 
+## Encode an Image into a binary Netpbm P6 PPM RGB byte stream (dropping alpha).
+## @param img Source Image.
+## @return Encoded PPM file bytes.
 func ppmEncode(img: Image) -> Bytes {
     hdr = "P6\n" + str(img.width) + " " + str(img.height) + "\n255\n"
     hb = bytes.fromStr(hdr)
@@ -80,6 +89,9 @@ func ppmEncode(img: Image) -> Bytes {
     return out
 }
 
+## Decode a binary Netpbm P6 PPM byte stream into an opaque RGBA8 Image.
+## @param data Raw PPM file bytes.
+## @return Decoded RGBA8 Image. Throws Error on invalid or incomplete header.
 func ppmDecode(data: Bytes) -> Image {
     if data.len() < 11 || data.get(0) != 80 || data.get(1) != 54 {
         throw Error("ppmDecode: invalid P6 PPM header")
@@ -115,8 +127,11 @@ func ppmDecode(data: Bytes) -> Image {
     return out
 }
 
-# ==================== TGA (32-bit Uncompressed BGRA) ====================
+# ==================== TGA (32 bit Uncompressed BGRA) ====================
 
+## Encode an RGBA8 Image into an uncompressed 32 bit top-left BGRA Truevision TGA byte stream.
+## @param img Source Image.
+## @return Encoded TGA file bytes.
 func tgaEncode(img: Image) -> Bytes {
     w = img.width; h = img.height
     out = bytes.alloc(18 + w * h * 4)
@@ -124,7 +139,7 @@ func tgaEncode(img: Image) -> Bytes {
     _ = out.writeU16Le(12, w)
     _ = out.writeU16Le(14, h)
     _ = out.set(16, 32)
-    _ = out.set(17, 40) # top-left origin + 8-bit alpha
+    _ = out.set(17, 40) # top-left origin + 8 bit alpha
     pos = 18
     for y in range(h) {
         for x in range(w) {
@@ -136,6 +151,9 @@ func tgaEncode(img: Image) -> Bytes {
     return out
 }
 
+## Decode an uncompressed true-color 24 bit or 32 bit TGA byte stream into an RGBA8 Image.
+## @param data Raw TGA file bytes.
+## @return Decoded RGBA8 Image. Throws Error on unsupported TGA type.
 func tgaDecode(data: Bytes) -> Image {
     if data.len() < 18 || data.get(2) != 2 { throw Error("tgaDecode: unsupported TGA") }
     w = data.readU16Le(12)
@@ -161,11 +179,15 @@ func tgaDecode(data: Bytes) -> Image {
 
 # ==================== QOI (Quite OK Image Format) ====================
 
+## Encode an RGBA8 Image into a lossless QOI (Quite OK Image) byte stream.
+## @param img Source Image.
+## @return Encoded QOI file bytes.
+## @example raw = qoiEncode(img)
 func qoiEncode(img: Image) -> Bytes {
     w = img.width; h = img.height
     n = w * h
     buf = List<int>()
-    # 14-byte header: "qoif" + width(be32) + height(be32) + channels(4) + colorspace(0)
+    # 14 byte header: "qoif" + width(be32) + height(be32) + channels(4) + colorspace(0)
     buf.push(113); buf.push(111); buf.push(105); buf.push(102)
     buf.push((w >> 24) & 255); buf.push((w >> 16) & 255); buf.push((w >> 8) & 255); buf.push(w & 255)
     buf.push((h >> 24) & 255); buf.push((h >> 16) & 255); buf.push((h >> 8) & 255); buf.push(h & 255)
@@ -215,6 +237,10 @@ func qoiEncode(img: Image) -> Bytes {
     return out
 }
 
+## Decode a QOI (Quite OK Image) byte stream into an RGBA8 Image.
+## @param data Raw QOI file bytes.
+## @return Decoded RGBA8 Image. Throws Error on invalid QOI signature.
+## @example img = qoiDecode(file.readBytes("sprite.qoi"))
 func qoiDecode(data: Bytes) -> Image {
     if data.len() < 22 || data.get(0) != 113 || data.get(1) != 111 || data.get(2) != 105 || data.get(3) != 102 {
         throw Error("qoiDecode: invalid QOI header")
@@ -265,47 +291,119 @@ func qoiDecode(data: Bytes) -> Image {
 
 # ==================== SVG Vector Scene Export ====================
 
+## Lightweight vector SVG document builder for emitting resolution-independent shapes and text.
+## @example doc = SvgDoc(640, 360)
 class SvgDoc {
     width: int
     height: int
     body: StrBuf
 
+    ## Create an empty SVG document with the given viewBox width and height.
+    ## @param w Viewport width in SVG user units.
+    ## @param h Viewport height in SVG user units.
     func init(w: int, h: int) {
         this.width = w
         this.height = h
         this.body = StrBuf()
     }
 
+    ## Append a rectangle element with optional corner radius rx and CSS fill color.
+    ## @param x Left coordinate.
+    ## @param y Top coordinate.
+    ## @param w Rectangle width.
+    ## @param h Rectangle height.
+    ## @param rx Corner radius.
+    ## @param fill CSS fill string such as "#111111".
     func addRect(x: float, y: float, w: float, h: float, rx: float, fill: str) -> nil {
         this.body.append("<rect x=\"" + formatFloat(x, 2) + "\" y=\"" + formatFloat(y, 2) + "\" width=\"" + formatFloat(w, 2) + "\" height=\"" + formatFloat(h, 2) + "\" rx=\"" + formatFloat(rx, 2) + "\" fill=\"" + fill + "\" />\n")
     }
 
+    ## Append a circle element with fill, stroke color, and stroke width.
+    ## @param cx Center x coordinate.
+    ## @param cy Center y coordinate.
+    ## @param r Circle radius.
+    ## @param fill CSS fill string.
+    ## @param stroke CSS stroke string.
+    ## @param sw Stroke width.
     func addCircle(cx: float, cy: float, r: float, fill: str, stroke: str, sw: float) -> nil {
         this.body.append("<circle cx=\"" + formatFloat(cx, 2) + "\" cy=\"" + formatFloat(cy, 2) + "\" r=\"" + formatFloat(r, 2) + "\" fill=\"" + fill + "\" stroke=\"" + stroke + "\" stroke-width=\"" + formatFloat(sw, 2) + "\" />\n")
     }
 
+    ## Append a round-capped line segment from (x1, y1) to (x2, y2).
+    ## @param x1 Start x coordinate.
+    ## @param y1 Start y coordinate.
+    ## @param x2 End x coordinate.
+    ## @param y2 End y coordinate.
+    ## @param stroke CSS stroke string.
+    ## @param sw Stroke width.
     func addLine(x1: float, y1: float, x2: float, y2: float, stroke: str, sw: float) -> nil {
         this.body.append("<line x1=\"" + formatFloat(x1, 2) + "\" y1=\"" + formatFloat(y1, 2) + "\" x2=\"" + formatFloat(x2, 2) + "\" y2=\"" + formatFloat(y2, 2) + "\" stroke=\"" + stroke + "\" stroke-width=\"" + formatFloat(sw, 2) + "\" stroke-linecap=\"round\" />\n")
     }
 
+    ## Append a monospace text element at baseline coordinate (x, y).
+    ## @param text Text content.
+    ## @param x Horizontal anchor coordinate.
+    ## @param y Baseline vertical coordinate.
+    ## @param size Font size in SVG user units.
+    ## @param fill CSS fill string.
     func addText(text: str, x: float, y: float, size: int, fill: str) -> nil {
         this.body.append("<text x=\"" + formatFloat(x, 2) + "\" y=\"" + formatFloat(y, 2) + "\" font-family=\"monospace\" font-size=\"" + str(size) + "\" fill=\"" + fill + "\">" + text + "</text>\n")
     }
 
+    ## Serialize the accumulated vector primitives into a standalone SVG XML document string.
+    ## @return Complete SVG XML string.
     func toSvg() -> str {
         return "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " + str(this.width) + " " + str(this.height) + "\" width=\"" + str(this.width) + "\" height=\"" + str(this.height) + "\">\n" + this.body.str() + "</svg>\n"
     }
 
+    ## Write the serialized SVG document to disk at path.
+    ## @param path Destination .svg file path.
+    ## @return Number of bytes written.
     func save(path: str) -> int {
         return file.writeAll(path, this.toSvg())
     }
 }
 
+## Encode an Image as 32 bit BMP and write it to disk at path.
+## @param path Destination file path.
+## @param img Source Image.
+## @return Number of bytes written.
 func saveBmp(path: str, img: Image) -> int { return file.writeBytes(path, bmpEncode(img)) }
+
+## Read a BMP file from disk at path and decode it into an RGBA8 Image.
+## @param path Source BMP file path.
+## @return Decoded RGBA8 Image.
 func loadBmp(path: str) -> Image { return bmpDecode(file.readBytes(path)) }
+
+## Encode an Image as Netpbm P6 PPM and write it to disk at path.
+## @param path Destination file path.
+## @param img Source Image.
+## @return Number of bytes written.
 func savePpm(path: str, img: Image) -> int { return file.writeBytes(path, ppmEncode(img)) }
+
+## Read a P6 PPM file from disk at path and decode it into an opaque RGBA8 Image.
+## @param path Source PPM file path.
+## @return Decoded RGBA8 Image.
 func loadPpm(path: str) -> Image { return ppmDecode(file.readBytes(path)) }
+
+## Encode an Image as uncompressed 32 bit TGA and write it to disk at path.
+## @param path Destination file path.
+## @param img Source Image.
+## @return Number of bytes written.
 func saveTga(path: str, img: Image) -> int { return file.writeBytes(path, tgaEncode(img)) }
+
+## Read an uncompressed TGA file from disk at path and decode it into an RGBA8 Image.
+## @param path Source TGA file path.
+## @return Decoded RGBA8 Image.
 func loadTga(path: str) -> Image { return tgaDecode(file.readBytes(path)) }
+
+## Encode an Image as lossless QOI and write it to disk at path.
+## @param path Destination file path.
+## @param img Source Image.
+## @return Number of bytes written.
 func saveQoi(path: str, img: Image) -> int { return file.writeBytes(path, qoiEncode(img)) }
+
+## Read a QOI file from disk at path and decode it into an RGBA8 Image.
+## @param path Source QOI file path.
+## @return Decoded RGBA8 Image.
 func loadQoi(path: str) -> Image { return qoiDecode(file.readBytes(path)) }

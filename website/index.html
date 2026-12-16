@@ -5,19 +5,35 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <title>up.image | 2D Vector & Raster Graphics Rendering, Spatial Filters, Typography & Image Codecs for up</title>
-  <meta name="description" content="Official first-party upkg package for anti-aliased 2D rendering, color spaces, Porter-Duff blending, separable Gaussian blur, Sobel/Laplacian edge detection, bilateral denoising, dithering, and native PNG/BMP/PPM/TGA/QOI/SVG codecs powered by up's built-in compress module." />
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <title>up.image | 2D Vector and Raster Graphics for up</title>
+  <meta name="description" content="Pure 2D vector and raster graphics library for up with RGBA8 pixel buffers, color spaces, anti-aliased canvas rendering, spatial filters, and native PNG, QOI, BMP, TGA, PPM, and SVG codecs." />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="canonical" href="https://image.uplang.dev/" />
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:site_name" content="up.image" />
+  <meta property="og:title" content="up.image | 2D Vector and Raster Graphics for up" />
+  <meta property="og:description" content="Pure 2D vector and raster graphics library for up with RGBA8 pixel buffers, color spaces, anti-aliased canvas rendering, spatial filters, and native codecs." />
+  <meta property="og:url" content="https://image.uplang.dev/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="up.image | 2D Vector and Raster Graphics for up" />
+  <meta name="twitter:description" content="Pure 2D vector and raster graphics library for up with RGBA8 pixel buffers, color spaces, anti-aliased canvas rendering, spatial filters, and native codecs." />
+  <!--SEO_EXTRA-->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Roboto+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/remixicon@4.6.0/fonts/remixicon.css" rel="stylesheet" />
   <script>
     (function(){
       try {
         var saved = localStorage.getItem("image-theme");
         var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-        document.documentElement.setAttribute("data-theme", (saved === "light" || saved === "dark") ? saved : (dark ? "dark" : "light"));
+        var theme = (saved === "light" || saved === "dark") ? saved : (dark ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
       } catch (e) {}
     })();
   </script>

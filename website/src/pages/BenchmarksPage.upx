@@ -1,0 +1,265 @@
+import { useState } from 'react'
+import { CodeBlock, SegmentedControl, Tabs } from 'wrapup'
+import { BENCHMARK_RESULTS } from '../data/benchmarks.upx'
+import { BenchBarChart } from '../components/BenchBarChart.upx'
+
+export func BenchmarksPage() {
+    const [tab, setTab] = useState("ops")
+    const [opsMetric, setOpsMetric] = useState("throughput")
+    const [sizeScene, setSizeScene] = useState("vector")
+
+    const env = BENCHMARK_RESULTS.environment
+    const ops = BENCHMARK_RESULTS.operations
+    const codecs = BENCHMARK_RESULTS.codecs
+
+    const opsRows = ops.map((op) => {
+        if opsMetric === "throughput" {
+            const bars = [
+                { label: "up.image -O3", value: op.upMpPerSec, tone: "primary", display: op.upMpPerSec.toFixed(2) + " MP/s" }
+            ]
+            if op.pyMpPerSec != null {
+                bars.push({ label: "Python 3.12", value: op.pyMpPerSec, tone: "muted", display: op.pyMpPerSec.toFixed(2) + " MP/s" })
+            }
+            return {
+                id: op.id,
+                label: op.label,
+                tag: op.speedupVsPy != null ? (op.speedupVsPy.toFixed(1) + "x vs Python") : op.input,
+                bars: bars
+            }
+        }
+        const bars = [
+            { label: "up.image -O3", value: op.upMs, tone: "primary", display: op.upMs.toFixed(2) + " ms" }
+        ]
+        if op.cMs != null {
+            bars.push({ label: "C (-O3) Ref", value: op.cMs, tone: "secondary", display: op.cMs.toFixed(2) + " ms" })
+        }
+        return {
+            id: op.id,
+            label: op.label,
+            tag: op.input,
+            bars: bars
+        }
+    })
+
+    const codecSpeedRows = codecs.map((c) => ({
+        id: c.id,
+        label: c.format + " (512x512)",
+        tag: c.compression,
+        bars: [
+            { label: "Encode", value: c.encodeMpPerSec, tone: "primary", display: c.encodeMpPerSec.toFixed(2) + " MP/s (" + c.encodeMs.toFixed(1) + " ms)" },
+            { label: "Decode", value: c.decodeMpPerSec, tone: "secondary", display: c.decodeMpPerSec.toFixed(2) + " MP/s (" + c.decodeMs.toFixed(1) + " ms)" }
+        ]
+    }))
+
+    const codecSizeRows = codecs.map((c) => {
+        const bytes = sizeScene === "vector" ? c.vectorBytes : c.plasmaBytes
+        const kb = Number((bytes / 1024).toFixed(1))
+        const ratio = Number((c.rawBytes / bytes).toFixed(2))
+        return {
+            id: c.id,
+            label: c.format,
+            tag: ratio + "x smaller than raw",
+            bars: [
+                { label: sizeScene === "vector" ? "Vector 512x512" : "Plasma 512x512", value: kb, tone: c.id === "png" ? "primary" : (c.id === "qoi" ? "secondary" : "muted"), display: kb.toFixed(1) + " KB" }
+            ]
+        }
+    })
+
+    return <div className="page-shell">
+        <header className="page-header">
+            <p className="eyebrow">Reproducible Benchmarks</p>
+            <h1 className="page-title">Measured Performance and Codec Sizes</h1>
+            <p className="page-lead">
+                Every figure below is measured directly on this host using up build -O3, zig cc -O3, and Python 3.12 with {env.warmup} warmup runs and {env.iterations} to {env.iterationsFast} timed iterations.
+            </p>
+        </header>
+
+        <section className="content-section">
+            <div className="env-strip tnum">
+                <div className="env-cell">
+                    <span className="env-label">CPU</span>
+                    <span className="env-val">{env.cpu} ({env.cores} cores)</span>
+                </div>
+                <div className="env-cell">
+                    <span className="env-label">OS</span>
+                    <span className="env-val">{env.os}</span>
+                </div>
+                <div className="env-cell">
+                    <span className="env-label">up Toolchain</span>
+                    <span className="env-val">{env.upVersion} ({env.upFlags})</span>
+                </div>
+                <div className="env-cell">
+                    <span className="env-label">Baselines</span>
+                    <span className="env-val">{env.cCompiler} (-O3), {env.pythonVersion}</span>
+                </div>
+            </div>
+        </section>
+
+        <section className="content-section">
+            <Tabs
+                tabs={[
+                    { id: "ops", label: "Filters & Resampling" },
+                    { id: "codec-speed", label: "Codec Throughput" },
+                    { id: "codec-size", label: "Codec Output Sizes" }
+                ]}
+                activeId={tab}
+                onChange={setTab}
+                ariaLabel="Benchmark categories"
+            />
+
+            {tab === "ops" && <div className="bench-panel">
+                <div className="studio-toolbar">
+                    <span className="toolbar-label">Metric View</span>
+                    <SegmentedControl
+                        options={[
+                            { value: "throughput", label: "Throughput (MP/s)" },
+                            { value: "latency", label: "Latency (ms)" }
+                        ]}
+                        value={opsMetric}
+                        onChange={setOpsMetric}
+                        ariaLabel="Select metric view"
+                    />
+                </div>
+
+                <BenchBarChart
+                    title={opsMetric === "throughput" ? "Filter and Resampling Throughput (MP/s, higher is better)" : "Per-Frame Latency (ms, lower is faster)"}
+                    subtitle={opsMetric === "throughput" ? "up.image compiled with -O3 compared against pure Python 3.12" : "up.image compiled with -O3 alongside native C (-O3) reference baseline"}
+                    unit={opsMetric === "throughput" ? "MP/s" : "ms"}
+                    rows={opsRows}
+                    legend={opsMetric === "throughput" ? [
+                        { label: "up.image (-O3)", tone: "primary" },
+                        { label: "Python 3.12", tone: "muted" }
+                    ] : [
+                        { label: "up.image (-O3)", tone: "primary" },
+                        { label: "C (-O3) Reference", tone: "secondary" }
+                    ]}
+                />
+
+                <div className="table-scroll">
+                    <table className="data-table tnum">
+                        <thead>
+                            <tr>
+                                <th>Workload</th>
+                                <th>Input</th>
+                                <th>up.image (-O3)</th>
+                                <th>Throughput</th>
+                                <th>Python 3 Speedup</th>
+                                <th>C (-O3) Ref</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {ops.map((op) => <tr key={op.id}>
+                                <td><strong>{op.label}</strong></td>
+                                <td>{op.input}</td>
+                                <td>{op.upMs.toFixed(2)} ms</td>
+                                <td>{op.upMpPerSec.toFixed(2)} MP/s</td>
+                                <td>{op.speedupVsPy != null ? (op.speedupVsPy.toFixed(1) + "x") : "n/a"}</td>
+                                <td>{op.cMs != null ? (op.cMs.toFixed(2) + " ms") : "n/a"}</td>
+                            </tr>)}
+                        </tbody>
+                    </table>
+                </div>
+            </div>}
+
+            {tab === "codec-speed" && <div className="bench-panel">
+                <BenchBarChart
+                    title="Codec Encode and Decode Throughput (MP/s, 512x512 RGBA8)"
+                    subtitle="Higher is faster. Pure up implementations compiled with up build -O3."
+                    unit="MP/s"
+                    rows={codecSpeedRows}
+                    legend={[
+                        { label: "Encode (MP/s)", tone: "primary" },
+                        { label: "Decode (MP/s)", tone: "secondary" }
+                    ]}
+                />
+
+                <div className="table-scroll">
+                    <table className="data-table tnum">
+                        <thead>
+                            <tr>
+                                <th>Format</th>
+                                <th>Encode</th>
+                                <th>Decode</th>
+                                <th>Encode MP/s</th>
+                                <th>Decode MP/s</th>
+                                <th>C (-O3) Enc / Dec</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {codecs.map((c) => <tr key={c.id}>
+                                <td><strong>{c.format}</strong></td>
+                                <td>{c.encodeMs.toFixed(2)} ms</td>
+                                <td>{c.decodeMs.toFixed(2)} ms</td>
+                                <td>{c.encodeMpPerSec.toFixed(2)} MP/s</td>
+                                <td>{c.decodeMpPerSec.toFixed(2)} MP/s</td>
+                                <td>{c.cEncodeMs != null ? (c.cEncodeMs.toFixed(2) + " / " + c.cDecodeMs.toFixed(2) + " ms") : "n/a"}</td>
+                            </tr>)}
+                        </tbody>
+                    </table>
+                </div>
+            </div>}
+
+            {tab === "codec-size" && <div className="bench-panel">
+                <div className="studio-toolbar">
+                    <span className="toolbar-label">512x512 RGBA8 Test Input (1024.0 KB raw)</span>
+                    <SegmentedControl
+                        options={[
+                            { value: "vector", label: "Vector Scene" },
+                            { value: "plasma", label: "Plasma Texture" }
+                        ]}
+                        value={sizeScene}
+                        onChange={setSizeScene}
+                        ariaLabel="Select test image for size comparison"
+                    />
+                </div>
+
+                <BenchBarChart
+                    title="Encoded Output Size (KB, lower is smaller)"
+                    subtitle="Exact byte counts measured from benchmarks/bench_image.up."
+                    unit="KB"
+                    rows={codecSizeRows}
+                    legend={[
+                        { label: "PNG (zlib 6)", tone: "primary" },
+                        { label: "QOI", tone: "secondary" },
+                        { label: "BMP / TGA", tone: "muted" }
+                    ]}
+                />
+
+                <div className="table-scroll">
+                    <table className="data-table tnum">
+                        <thead>
+                            <tr>
+                                <th>Format</th>
+                                <th>Compression</th>
+                                <th>Vector 512x512</th>
+                                <th>Plasma 512x512</th>
+                                <th>Vector Ratio</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {codecs.map((c) => <tr key={c.id}>
+                                <td><strong>{c.format}</strong></td>
+                                <td>{c.compression}</td>
+                                <td>{(c.vectorBytes / 1024).toFixed(1)} KB ({c.vectorBytes} B)</td>
+                                <td>{(c.plasmaBytes / 1024).toFixed(1)} KB ({c.plasmaBytes} B)</td>
+                                <td>{(c.rawBytes / c.vectorBytes).toFixed(1)}x</td>
+                            </tr>)}
+                        </tbody>
+                    </table>
+                </div>
+            </div>}
+        </section>
+
+        <section className="content-section">
+            <h2 className="section-title">Reproduce Locally</h2>
+            <p className="studio-desc">
+                Run the benchmark script from the repository root to recompile the -O3 binaries, regenerate benchmarks/results.json, and sync website data. Peak measured RSS for the up.image benchmark process was {env.rssMb} MB.
+            </p>
+            <CodeBlock
+                title="Reproduce benchmark suite"
+                lang="bash"
+                code={"git clone https://github.com/KennethanCeyer/up.image.git\ncd up.image\nnode benchmarks/run_benchmarks.mjs"}
+            />
+        </section>
+    </div>
+}

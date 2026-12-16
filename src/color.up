@@ -1,7 +1,8 @@
-# up.image: Color spaces (RGBA, HSL, HSV, sRGB/linear), hex parsing, and Porter-Duff / Photoshop blend modes
+# up.image: Color spaces (RGBA, HSL, HSV), hex parsing, and Porter-Duff / compositing blend modes
 
 import math
 
+## Compositing blend modes used by blendChannel, blendPixel, and Image.composite.
 enum BlendMode {
     Normal
     Multiply
@@ -13,18 +14,27 @@ enum BlendMode {
     Add
 }
 
+## Clamp an integer channel value to the unsigned byte range [0, 255].
+## @param v Input integer channel value.
+## @return Clamped integer between 0 and 255 inclusive.
 func clampByte(v: int) -> int {
     if v < 0 { return 0 }
     if v > 255 { return 255 }
     return v
 }
 
+## Clamp a floating point value to the normalized unit interval [0.0, 1.0].
+## @param v Input floating point value.
+## @return Clamped value between 0.0 and 1.0 inclusive.
 func clamp01(v: float) -> float {
     if v < 0.0 { return 0.0 }
     if v > 1.0 { return 1.0 }
     return v
 }
 
+## Convert an ASCII hex digit byte ('0'-'9', 'A'-'F', 'a'-'f') to its integer value 0..15.
+## @param b ASCII byte code of the hex digit.
+## @return Integer value in [0, 15], or 0 for non-hex bytes.
 func hexDigitVal(b: int) -> int {
     if b >= 48 && b <= 57 { return b - 48 }
     if b >= 65 && b <= 70 { return b - 55 }
@@ -32,12 +42,19 @@ func hexDigitVal(b: int) -> int {
     return 0
 }
 
+## Immutable RGBA8 color value with channel range [0, 255] and color space conversion helpers.
+## @example c = Color(24, 144, 255, 255)
 class Color {
     r: int
     g: int
     b: int
     a: int
 
+    ## Construct a Color by clamping each RGBA channel to [0, 255].
+    ## @param r Red channel value.
+    ## @param g Green channel value.
+    ## @param b Blue channel value.
+    ## @param a Alpha channel value where 255 is fully opaque.
     func init(r: int, g: int, b: int, a: int) {
         this.r = clampByte(r)
         this.g = clampByte(g)
@@ -45,14 +62,23 @@ class Color {
         this.a = clampByte(a)
     }
 
+    ## Return a copy of this color with a replaced alpha channel.
+    ## @param a New alpha channel value clamped to [0, 255].
+    ## @return Color sharing RGB channels with the specified alpha.
     func withAlpha(a: int) -> Color {
         return Color(this.r, this.g, this.b, clampByte(a))
     }
 
+    ## Compute perceptual Rec. 709 luminance in the range [0.0, 255.0].
+    ## @return Weighted luminance (0.2126*r + 0.7152*g + 0.0722*b).
     func luminance() -> float {
         return 0.2126 * float(this.r) + 0.7152 * float(this.g) + 0.0722 * float(this.b)
     }
 
+    ## Linearly interpolate between this color and another color across all 4 channels.
+    ## @param other Target color at t = 1.0.
+    ## @param t Interpolation factor clamped to [0.0, 1.0].
+    ## @return Interpolated Color value.
     func lerp(other: Color, t: float) -> Color {
         u = clamp01(t)
         v = 1.0 - u
@@ -64,6 +90,8 @@ class Color {
         )
     }
 
+    ## Format this color as a lowercase hexadecimal string (#rrggbb or #rrggbbaa when alpha < 255).
+    ## @return Hex color string starting with '#'.
     func toHex() -> str {
         hex = "0123456789abcdef"
         sb = StrBuf()
@@ -79,6 +107,8 @@ class Color {
         return sb.str()
     }
 
+    ## Convert this RGB color to HSL [hueDegrees, saturation, lightness].
+    ## @return 3 element list [h, s, l] with h in [0, 360) and s, l in [0, 1].
     func toHsl() -> List<float> {
         rf = float(this.r) / 255.0
         gf = float(this.g) / 255.0
@@ -104,6 +134,8 @@ class Color {
         return [h, s, l]
     }
 
+    ## Convert this RGB color to HSV [hueDegrees, saturation, value].
+    ## @return 3 element list [h, s, v] with h in [0, 360) and s, v in [0, 1].
     func toHsv() -> List<float> {
         rf = float(this.r) / 255.0
         gf = float(this.g) / 255.0
@@ -129,14 +161,31 @@ class Color {
     }
 }
 
+## Create an RGBA8 Color with explicit red, green, blue, and alpha channels.
+## @param r Red channel value in [0, 255].
+## @param g Green channel value in [0, 255].
+## @param b Blue channel value in [0, 255].
+## @param a Alpha channel value in [0, 255].
+## @return New Color instance.
+## @example tint = rgba(255, 128, 0, 180)
 func rgba(r: int, g: int, b: int, a: int) -> Color {
     return Color(r, g, b, a)
 }
 
+## Create an opaque RGBA8 Color with alpha set to 255.
+## @param r Red channel value in [0, 255].
+## @param g Green channel value in [0, 255].
+## @param b Blue channel value in [0, 255].
+## @return Opaque Color instance.
+## @example ink = rgb(16, 18, 22)
 func rgb(r: int, g: int, b: int) -> Color {
     return Color(r, g, b, 255)
 }
 
+## Parse a hexadecimal color string (#RRGGBB or #RRGGBBAA, with or without leading '#').
+## @param s Hex string to parse.
+## @return Parsed Color value. Throws Error on invalid length.
+## @example accent = hexColor("#18181b")
 func hexColor(s: str) -> Color {
     t = s.trim()
     if t.startsWith("#") { t = t.slice(1, len(t)) }
@@ -156,6 +205,11 @@ func hexColor(s: str) -> Color {
     throw Error("hexColor expects #RRGGBB or #RRGGBBAA")
 }
 
+## Convert a single HSL hue component into an RGB channel value in [0.0, 1.0].
+## @param p Lower chroma bound.
+## @param q Upper chroma bound.
+## @param tIn Normalized hue offset.
+## @return Channel intensity in [0.0, 1.0].
 func hueToRgb(p: float, q: float, tIn: float) -> float {
     t = tIn
     if t < 0.0 { t += 1.0 }
@@ -166,12 +220,23 @@ func hueToRgb(p: float, q: float, tIn: float) -> float {
     return p
 }
 
+## Compute the non-negative floating point remainder of x modulo m.
+## @param x Dividend value.
+## @param m Positive modulus.
+## @return Remainder in [0.0, m).
 func fmodPos(x: float, m: float) -> float {
     r = x - floor(x / m) * m
     if r < 0.0 { r += m }
     return r
 }
 
+## Construct an RGBA8 Color from HSL components and an alpha byte.
+## @param hDeg Hue angle in degrees (wrapped modulo 360).
+## @param s Saturation in [0.0, 1.0].
+## @param l Lightness in [0.0, 1.0].
+## @param a Alpha channel in [0, 255].
+## @return Converted Color value.
+## @example c = fromHsl(210.0, 0.8, 0.5, 255)
 func fromHsl(hDeg: float, s: float, l: float, a: int) -> Color {
     hn = fmodPos(hDeg, 360.0) / 360.0
     if s <= 1e-9 {
@@ -187,6 +252,13 @@ func fromHsl(hDeg: float, s: float, l: float, a: int) -> Color {
     return Color(r, g, b, a)
 }
 
+## Construct an RGBA8 Color from HSV components and an alpha byte.
+## @param hDeg Hue angle in degrees (wrapped modulo 360).
+## @param s Saturation in [0.0, 1.0].
+## @param v Value (brightness) in [0.0, 1.0].
+## @param a Alpha channel in [0, 255].
+## @return Converted Color value.
+## @example c = fromHsv(120.0, 0.6, 0.9, 255)
 func fromHsv(hDeg: float, s: float, v: float, a: int) -> Color {
     h = fmodPos(hDeg, 360.0)
     c = v * s
@@ -203,6 +275,11 @@ func fromHsv(hDeg: float, s: float, v: float, a: int) -> Color {
     return Color(int(round((rf + m) * 255.0)), int(round((gf + m) * 255.0)), int(round((bf + m) * 255.0)), a)
 }
 
+## Evaluate a single normalized color channel blend equation for a given BlendMode.
+## @param d Destination channel value in [0.0, 1.0].
+## @param s Source channel value in [0.0, 1.0].
+## @param mode BlendMode enum value.
+## @return Blended channel value in [0.0, 1.0].
 func blendChannel(d: float, s: float, mode: int) -> float {
     if mode == BlendMode.Multiply { return d * s }
     if mode == BlendMode.Screen { return 1.0 - (1.0 - d) * (1.0 - s) }
@@ -217,6 +294,12 @@ func blendChannel(d: float, s: float, mode: int) -> float {
     return s
 }
 
+## Composite a source color over a destination color using Porter-Duff source-over alpha and the chosen BlendMode.
+## @param dst Destination (backdrop) Color.
+## @param src Source (foreground) Color.
+## @param mode BlendMode enum value.
+## @return Composited RGBA8 Color.
+## @example out = blendPixel(rgb(200, 200, 200), rgba(40, 80, 220, 128), BlendMode.Multiply)
 func blendPixel(dst: Color, src: Color, mode: int) -> Color {
     if src.a <= 0 { return dst }
     if src.a >= 255 && mode == BlendMode.Normal { return src }

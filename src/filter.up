@@ -1,9 +1,15 @@
-# up.image: Spatial filters, separable Gaussian blur, Sobel/Laplacian edges, bilateral/median, morphology, dithering, and procedural textures
+# up.image: Spatial filters, separable Gaussian blur, Sobel and Laplacian edges, bilateral filter, morphology, dithering, and procedural textures
 
 import math
 import Color, BlendMode, rgba, fromHsl, clampByte, clamp01 from color
 import Image, imgNew from image
 
+## Apply a general 3x3 spatial convolution kernel to RGB channels with clamped edge padding, preserving alpha.
+## @param img Source Image.
+## @param kernel 9 element row-major list of floating point kernel weights.
+## @param divisor Normalization divisor applied to the weighted sum.
+## @param bias Additive offset applied after division.
+## @return Filtered Image.
 func convolve3x3(img: Image, kernel: List<float>, divisor: float, bias: float) -> Image {
     w = img.width
     h = img.height
@@ -35,6 +41,9 @@ func convolve3x3(img: Image, kernel: List<float>, divisor: float, bias: float) -
     return out
 }
 
+## Build a normalized 1D Gaussian kernel with radius ceil(sigma * 2.5) and minimum sigma 0.3.
+## @param sigma Standard deviation in pixels.
+## @return Normalized 1D weight list summing to 1.0.
 func gaussianKernel1D(sigma: float) -> List<float> {
     s = max(0.3, sigma)
     rad = int(ceil(s * 2.5))
@@ -52,6 +61,11 @@ func gaussianKernel1D(sigma: float) -> List<float> {
     return k
 }
 
+## Apply a 2 pass separable Gaussian blur across all RGBA channels.
+## @param img Source Image.
+## @param sigma Standard deviation in pixels.
+## @return Blurred Image.
+## @example soft = gaussianBlur(img, 2.0)
 func gaussianBlur(img: Image, sigma: float) -> Image {
     k = gaussianKernel1D(sigma)
     rad = len(k) / 2
@@ -94,6 +108,10 @@ func gaussianBlur(img: Image, sigma: float) -> Image {
     return out
 }
 
+## Apply a 2 pass separable uniform box blur with half-window size radius.
+## @param img Source Image.
+## @param radius Kernel radius in pixels (minimum 1).
+## @return Box-blurred Image.
 func boxBlur(img: Image, radius: int) -> Image {
     rad = max(1, radius)
     w = img.width
@@ -124,11 +142,20 @@ func boxBlur(img: Image, radius: int) -> Image {
     return out
 }
 
+## Sharpen an image using a 3x3 cross Laplacian boost kernel scaled by amount.
+## @param img Source Image.
+## @param amount Sharpening strength (typically 0.5 to 2.0).
+## @return Sharpened Image.
 func sharpen(img: Image, amount: float) -> Image {
     a = amount
     return convolve3x3(img, [0.0, -a, 0.0, -a, 1.0 + 4.0 * a, -a, 0.0, -a, 0.0], 1.0, 0.0)
 }
 
+## Enhance local contrast by subtracting a Gaussian-blurred copy scaled by amount (unsharp masking).
+## @param img Source Image.
+## @param sigma Gaussian blur standard deviation in pixels.
+## @param amount Detail amplification factor.
+## @return Unsharp-masked Image.
 func unsharpMask(img: Image, sigma: float, amount: float) -> Image {
     blurred = gaussianBlur(img, sigma)
     w = img.width
@@ -147,10 +174,17 @@ func unsharpMask(img: Image, sigma: float, amount: float) -> Image {
     return out
 }
 
+## Apply a directional 3x3 emboss relief filter biased around mid-gray (128).
+## @param img Source Image.
+## @return Embossed Image.
 func emboss(img: Image) -> Image {
     return convolve3x3(img, [-2.0, -1.0, 0.0, -1.0, 1.0, 1.0, 0.0, 1.0, 2.0], 1.0, 128.0)
 }
 
+## Detect edges by computing the 3x3 Sobel gradient magnitude on pixel luminance.
+## @param img Source Image.
+## @return Opaque grayscale edge magnitude Image.
+## @example edges = sobelEdges(img)
 func sobelEdges(img: Image) -> Image {
     w = img.width
     h = img.height
@@ -174,10 +208,19 @@ func sobelEdges(img: Image) -> Image {
     return out
 }
 
+## Detect edges using a 4 neighbor 3x3 Laplacian operator on the grayscale image.
+## @param img Source Image.
+## @return Grayscale Laplacian edge response Image.
 func laplacianEdges(img: Image) -> Image {
     return convolve3x3(img.toGrayscale(), [0.0, -1.0, 0.0, -1.0, 4.0, -1.0, 0.0, -1.0, 0.0], 1.0, 0.0)
 }
 
+## Smooth flat regions while preserving sharp edges using a joint spatial and color range bilateral filter.
+## @param img Source Image.
+## @param radius Neighborhood half-width in pixels.
+## @param sigmaSpace Spatial Gaussian standard deviation in pixels.
+## @param sigmaColor Color-distance Gaussian standard deviation in channel units [0..255].
+## @return Edge-preserving smoothed Image.
 func bilateralFilter(img: Image, radius: int, sigmaSpace: float, sigmaColor: float) -> Image {
     w = img.width
     h = img.height
@@ -211,6 +254,9 @@ func bilateralFilter(img: Image, radius: int, sigmaSpace: float, sigmaColor: flo
     return out
 }
 
+## Perform 3x3 morphological erosion (per-channel neighborhood minimum), shrinking bright structures.
+## @param img Source Image.
+## @return Eroded Image preserving original alpha.
 func erode3x3(img: Image) -> Image {
     w = img.width; h = img.height
     out = imgNew(w, h, Color(0, 0, 0, 255))
@@ -231,6 +277,9 @@ func erode3x3(img: Image) -> Image {
     return out
 }
 
+## Perform 3x3 morphological dilation (per-channel neighborhood maximum), expanding bright structures.
+## @param img Source Image.
+## @return Dilated Image preserving original alpha.
 func dilate3x3(img: Image) -> Image {
     w = img.width; h = img.height
     out = imgNew(w, h, Color(0, 0, 0, 255))
@@ -251,6 +300,10 @@ func dilate3x3(img: Image) -> Image {
     return out
 }
 
+## Quantize luminance into a specified number of tone levels using Floyd-Steinberg error diffusion dithering.
+## @param img Source Image.
+## @param levels Number of output grayscale levels (minimum 2).
+## @return Dithered opaque grayscale Image.
 func ditherFloydSteinberg(img: Image, levels: int) -> Image {
     lv = max(2, levels)
     w = img.width; h = img.height
@@ -279,6 +332,13 @@ func ditherFloydSteinberg(img: Image, levels: int) -> Image {
     return out
 }
 
+## Generate a procedural checkerboard pattern image alternating between c1 and c2.
+## @param w Output width in pixels.
+## @param h Output height in pixels.
+## @param cell Tile width and height in pixels (minimum 1).
+## @param c1 Primary tile Color.
+## @param c2 Alternate tile Color.
+## @return Procedural checkerboard Image.
 func genCheckerboard(w: int, h: int, cell: int, c1: Color, c2: Color) -> Image {
     out = imgNew(w, h, c1)
     cs = max(1, cell)
@@ -292,6 +352,11 @@ func genCheckerboard(w: int, h: int, cell: int, c1: Color, c2: Color) -> Image {
     return out
 }
 
+## Render a colorized Mandelbrot fractal image with escape-time iteration count maxIter.
+## @param w Output width in pixels.
+## @param h Output height in pixels.
+## @param maxIter Maximum iterations per complex coordinate.
+## @return Procedural Mandelbrot fractal Image.
 func genMandelbrot(w: int, h: int, maxIter: int) -> Image {
     out = imgNew(w, h, Color(8, 10, 18, 255))
     for y in range(h) {
@@ -316,6 +381,11 @@ func genMandelbrot(w: int, h: int, maxIter: int) -> Image {
     return out
 }
 
+## Generate a procedural trigonometric plasma texture mapped to HSL color waves.
+## @param w Output width in pixels.
+## @param h Output height in pixels.
+## @param freq Spatial wave frequency multiplier.
+## @return Procedural plasma texture Image.
 func genPlasma(w: int, h: int, freq: float) -> Image {
     out = imgNew(w, h, Color(0, 0, 0, 255))
     for y in range(h) {

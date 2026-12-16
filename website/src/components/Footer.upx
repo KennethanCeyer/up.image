@@ -1,0 +1,35 @@
+import { SiteFooter } from 'wrapup'
+
+const ECOSYSTEM_SITES = [
+    { label: "up", href: "https://uplang.dev" },
+    { label: "upx", href: "https://upx.uplang.dev" },
+    { label: "uptrans", href: "https://uptrans.uplang.dev" },
+    { label: "upkg", href: "https://upkg.uplang.dev" },
+    { label: "uplift", href: "https://uplift.uplang.dev" },
+    { label: "upkit", href: "https://upkit.uplang.dev" },
+    { label: "upterm", href: "https://upterm.uplang.dev" },
+    { label: "upped", href: "https://upped.uplang.dev" },
+    { label: "upcom", href: "https://upcom.uplang.dev" },
+    { label: "termrec", href: "https://termrec.uplang.dev" },
+    { label: "coffee-bun", href: "https://coffee-bun.uplang.dev" },
+    { label: "wrapup", href: "https://wrapup.uplang.dev" },
+    { label: "up.image", href: "https://image.uplang.dev", current: true }
+]
+
+export func Footer({ navigate }) {
+    return <SiteFooter
+        brandName="up.image"
+        metaText="Apache-2.0. Pure 2D graphics and codecs for up."
+        links={[
+            { label: "Docs", href: "/docs" },
+            { label: "Playground", href: "/playground" },
+            { label: "Reference", href: "/reference" },
+            { label: "Benchmarks", href: "/benchmarks" },
+            { label: "Sponsor", href: "https://github.com/sponsors/KennethanCeyer", external: true },
+            { label: "GitHub", href: "https://github.com/KennethanCeyer/up.image", external: true }
+        ]}
+        ecosystemSites={ECOSYSTEM_SITES}
+        ecosystemLabel="Ecosystem"
+        navigate={navigate}
+    />
+}
