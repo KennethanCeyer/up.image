@@ -1,85 +1,152 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 686" width="840" height="686" role="img" aria-label="up.image GCP n2-standard-8 benchmarks">
-<style>text{font-family:'Roboto Mono',ui-monospace,SFMono-Regular,Menlo,monospace}</style>
-<rect width="840" height="686" fill="#ffffff"/>
-<rect x="16" y="16" width="808" height="654" rx="8" fill="#fafafa" stroke="#eaeaea"/>
-<text x="36" y="48" fill="#101216" font-size="15" font-weight="700">up.image Benchmarks (GCP n2-standard-8, Intel Ice Lake, 8 vCPU)</text>
-<text x="36" y="68" fill="#52525b" font-size="11">Isolated ephemeral VM with OS page-cache drop and verified checksums across all languages.</text>
-<line x1="36" y1="84" x2="804" y2="84" stroke="#eaeaea"/>
-<text x="36" y="108" fill="#101216" font-size="12.5" font-weight="700">Separable Gaussian Blur (1920x1080 RGBA8, sigma=2.0)</text>
-<text x="804" y="108" text-anchor="end" fill="#52525b" font-size="10.5">lower is better (ms)</text>
-<text x="36" y="136" fill="#101216" font-size="11.5" font-weight="700">up.image (-O3)</text>
-<rect x="240" y="125" width="465" height="13" rx="2" fill="#f4f4f5"/>
-<rect x="240" y="125" width="50" height="13" rx="2" fill="#101216"/>
-<text x="804" y="136" text-anchor="end" fill="#101216" font-size="11.5" font-weight="700">33.28 ms</text>
-<text x="36" y="160" fill="#52525b" font-size="11.5" font-weight="400">Pillow 13.0.0</text>
-<rect x="240" y="149" width="465" height="13" rx="2" fill="#f4f4f5"/>
-<rect x="240" y="149" width="87" height="13" rx="2" fill="#71717a"/>
-<text x="804" y="160" text-anchor="end" fill="#52525b" font-size="11.5" font-weight="400">57.63 ms</text>
-<text x="36" y="184" fill="#52525b" font-size="11.5" font-weight="400">C++20 (-O3 native)</text>
-<rect x="240" y="173" width="465" height="13" rx="2" fill="#f4f4f5"/>
-<rect x="240" y="173" width="175" height="13" rx="2" fill="#a1a1aa"/>
-<text x="804" y="184" text-anchor="end" fill="#52525b" font-size="11.5" font-weight="400">116.0 ms</text>
-<text x="36" y="208" fill="#52525b" font-size="11.5" font-weight="400">Rust (-O3 native)</text>
-<rect x="240" y="197" width="465" height="13" rx="2" fill="#f4f4f5"/>
-<rect x="240" y="197" width="291" height="13" rx="2" fill="#a1a1aa"/>
-<text x="804" y="208" text-anchor="end" fill="#52525b" font-size="11.5" font-weight="400">192.2 ms</text>
-<text x="36" y="232" fill="#52525b" font-size="11.5" font-weight="400">Go</text>
-<rect x="240" y="221" width="465" height="13" rx="2" fill="#f4f4f5"/>
-<rect x="240" y="221" width="388" height="13" rx="2" fill="#a1a1aa"/>
-<text x="804" y="232" text-anchor="end" fill="#52525b" font-size="11.5" font-weight="400">256.6 ms</text>
-<text x="36" y="256" fill="#52525b" font-size="11.5" font-weight="400">Java 21 JIT</text>
-<rect x="240" y="245" width="465" height="13" rx="2" fill="#f4f4f5"/>
-<rect x="240" y="245" width="465" height="13" rx="2" fill="#a1a1aa"/>
-<text x="804" y="256" text-anchor="end" fill="#52525b" font-size="11.5" font-weight="400">307.3 ms</text>
-<line x1="36" y1="282" x2="804" y2="282" stroke="#eaeaea"/>
-<text x="36" y="306" fill="#101216" font-size="12.5" font-weight="700">Bilinear Downscale (1024x1024 to 512x512 RGBA8)</text>
-<text x="804" y="306" text-anchor="end" fill="#52525b" font-size="10.5">lower is better (ms)</text>
-<text x="36" y="334" fill="#101216" font-size="11.5" font-weight="700">up.image (-O3)</text>
-<rect x="240" y="323" width="465" height="13" rx="2" fill="#f4f4f5"/>
-<rect x="240" y="323" width="64" height="13" rx="2" fill="#101216"/>
-<text x="804" y="334" text-anchor="end" fill="#101216" font-size="11.5" font-weight="700">2.230 ms</text>
-<text x="36" y="358" fill="#52525b" font-size="11.5" font-weight="400">C++20 (-O3 native)</text>
-<rect x="240" y="347" width="465" height="13" rx="2" fill="#f4f4f5"/>
-<rect x="240" y="347" width="211" height="13" rx="2" fill="#a1a1aa"/>
-<text x="804" y="358" text-anchor="end" fill="#52525b" font-size="11.5" font-weight="400">7.360 ms</text>
-<text x="36" y="382" fill="#52525b" font-size="11.5" font-weight="400">Rust (-O3 native)</text>
-<rect x="240" y="371" width="465" height="13" rx="2" fill="#f4f4f5"/>
-<rect x="240" y="371" width="225" height="13" rx="2" fill="#a1a1aa"/>
-<text x="804" y="382" text-anchor="end" fill="#52525b" font-size="11.5" font-weight="400">7.850 ms</text>
-<text x="36" y="406" fill="#52525b" font-size="11.5" font-weight="400">Go</text>
-<rect x="240" y="395" width="465" height="13" rx="2" fill="#f4f4f5"/>
-<rect x="240" y="395" width="298" height="13" rx="2" fill="#a1a1aa"/>
-<text x="804" y="406" text-anchor="end" fill="#52525b" font-size="11.5" font-weight="400">10.37 ms</text>
-<text x="36" y="430" fill="#52525b" font-size="11.5" font-weight="400">Pillow 13.0.0</text>
-<rect x="240" y="419" width="465" height="13" rx="2" fill="#f4f4f5"/>
-<rect x="240" y="419" width="361" height="13" rx="2" fill="#71717a"/>
-<text x="804" y="430" text-anchor="end" fill="#52525b" font-size="11.5" font-weight="400">12.59 ms</text>
-<text x="36" y="454" fill="#52525b" font-size="11.5" font-weight="400">Java 21 JIT</text>
-<rect x="240" y="443" width="465" height="13" rx="2" fill="#f4f4f5"/>
-<rect x="240" y="443" width="465" height="13" rx="2" fill="#a1a1aa"/>
-<text x="804" y="454" text-anchor="end" fill="#52525b" font-size="11.5" font-weight="400">16.20 ms</text>
-<line x1="36" y1="480" x2="804" y2="480" stroke="#eaeaea"/>
-<text x="36" y="504" fill="#101216" font-size="12.5" font-weight="700">Sobel Edge Detection (1024x1024 RGBA8)</text>
-<text x="804" y="504" text-anchor="end" fill="#52525b" font-size="10.5">lower is better (ms)</text>
-<text x="36" y="532" fill="#101216" font-size="11.5" font-weight="700">up.image (-O3)</text>
-<rect x="240" y="521" width="465" height="13" rx="2" fill="#f4f4f5"/>
-<rect x="240" y="521" width="236" height="13" rx="2" fill="#101216"/>
-<text x="804" y="532" text-anchor="end" fill="#101216" font-size="11.5" font-weight="700">8.610 ms</text>
-<text x="36" y="556" fill="#52525b" font-size="11.5" font-weight="400">C++20 (-O3 native)</text>
-<rect x="240" y="545" width="465" height="13" rx="2" fill="#f4f4f5"/>
-<rect x="240" y="545" width="317" height="13" rx="2" fill="#a1a1aa"/>
-<text x="804" y="556" text-anchor="end" fill="#52525b" font-size="11.5" font-weight="400">11.56 ms</text>
-<text x="36" y="580" fill="#52525b" font-size="11.5" font-weight="400">Rust (-O3 native)</text>
-<rect x="240" y="569" width="465" height="13" rx="2" fill="#f4f4f5"/>
-<rect x="240" y="569" width="317" height="13" rx="2" fill="#a1a1aa"/>
-<text x="804" y="580" text-anchor="end" fill="#52525b" font-size="11.5" font-weight="400">11.56 ms</text>
-<text x="36" y="604" fill="#52525b" font-size="11.5" font-weight="400">Java 21 JIT</text>
-<rect x="240" y="593" width="465" height="13" rx="2" fill="#f4f4f5"/>
-<rect x="240" y="593" width="435" height="13" rx="2" fill="#a1a1aa"/>
-<text x="804" y="604" text-anchor="end" fill="#52525b" font-size="11.5" font-weight="400">15.88 ms</text>
-<text x="36" y="628" fill="#52525b" font-size="11.5" font-weight="400">Go</text>
-<rect x="240" y="617" width="465" height="13" rx="2" fill="#f4f4f5"/>
-<rect x="240" y="617" width="465" height="13" rx="2" fill="#a1a1aa"/>
-<text x="804" y="628" text-anchor="end" fill="#52525b" font-size="11.5" font-weight="400">16.98 ms</text>
-<text x="36" y="658" fill="#52525b" font-size="10">Hardware: GCP n2-standard-8 (Intel Xeon 2.60GHz Ice Lake, 8 vCPU, 32 GB RAM, Ubuntu 24.04)  up 0.2.0 -O3</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="972" height="658" viewBox="0 0 972 658" role="img" aria-label="up.image Benchmarks (SWAR RGBA32 Filters and Pure-up Codecs)">
+  <style>
+    .title { font: 700 18px 'Gilroy', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #101216; }
+    .sub { font: 400 12px 'Gilroy', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #52525b; }
+    .panel { font: 700 13px 'Gilroy', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #101216; }
+    .lbl { font: 500 11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #52525b; }
+    .lbl-hi { font: 700 11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #101216; }
+    .val { font: 500 11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #52525b; font-variant-numeric: tabular-nums; }
+    .val-hi { font: 700 11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #101216; font-variant-numeric: tabular-nums; }
+  </style>
+  <rect width="972" height="658" rx="10" fill="#ffffff"/>
+  <text x="24" y="34" class="title">up.image Benchmarks (SWAR RGBA32 Filters and Pure-up Codecs)</text>
+  <text x="24" y="54" class="sub">Isolated GCP n2-standard-8 (Intel Ice Lake, 8 vCPU, 32 GiB RAM, Ubuntu 24.04, page cache dropped per run)</text>
+  <g transform="translate(24,78)">
+    <text x="0" y="14" class="panel">Gaussian Blur 1080p (lower is better)</text>
+    <line x1="212.5" y1="24" x2="212.5" y2="170" stroke="#eaeaea" stroke-width="1"/>
+    <line x1="263.0" y1="24" x2="263.0" y2="170" stroke="#eaeaea" stroke-width="1"/>
+    <line x1="313.5" y1="24" x2="313.5" y2="170" stroke="#eaeaea" stroke-width="1"/>
+    <line x1="364.0" y1="24" x2="364.0" y2="170" stroke="#eaeaea" stroke-width="1"/>
+    <line x1="162" y1="24" x2="162" y2="170" stroke="#101216" stroke-width="1.5"/>
+    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.image (-O3)</text>
+    <rect x="162" y="30" width="21.9" height="14" rx="3" ry="3" fill="#101216" stroke="#101216" stroke-width="1"/>
+    <text x="191.9" y="40.5" class="val-hi">33.28 ms</text>
+    <text x="152" y="64.5" text-anchor="end" class="lbl">Pillow 13.0.0</text>
+    <rect x="162" y="54" width="37.9" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
+    <text x="207.9" y="64.5" class="val">57.63 ms</text>
+    <text x="152" y="88.5" text-anchor="end" class="lbl">C++20 (-O3)</text>
+    <rect x="162" y="78" width="76.2" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
+    <text x="246.2" y="88.5" class="val">116.0 ms</text>
+    <text x="152" y="112.5" text-anchor="end" class="lbl">Rust (-O3)</text>
+    <rect x="162" y="102" width="126.3" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
+    <text x="296.3" y="112.5" class="val">192.2 ms</text>
+    <text x="152" y="136.5" text-anchor="end" class="lbl">Go</text>
+    <rect x="162" y="126" width="168.7" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
+    <text x="338.7" y="136.5" class="val">256.6 ms</text>
+    <text x="152" y="160.5" text-anchor="end" class="lbl">Java 21 JIT</text>
+    <rect x="162" y="150" width="202.0" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
+    <text x="372.0" y="160.5" class="val">307.3 ms</text>
+  </g>
+  <g transform="translate(498,78)">
+    <text x="0" y="14" class="panel">Bilinear Resize 1024 to 512 (lower is better)</text>
+    <line x1="212.5" y1="24" x2="212.5" y2="170" stroke="#eaeaea" stroke-width="1"/>
+    <line x1="263.0" y1="24" x2="263.0" y2="170" stroke="#eaeaea" stroke-width="1"/>
+    <line x1="313.5" y1="24" x2="313.5" y2="170" stroke="#eaeaea" stroke-width="1"/>
+    <line x1="364.0" y1="24" x2="364.0" y2="170" stroke="#eaeaea" stroke-width="1"/>
+    <line x1="162" y1="24" x2="162" y2="170" stroke="#101216" stroke-width="1.5"/>
+    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.image (-O3)</text>
+    <rect x="162" y="30" width="27.8" height="14" rx="3" ry="3" fill="#101216" stroke="#101216" stroke-width="1"/>
+    <text x="197.8" y="40.5" class="val-hi">2.230 ms</text>
+    <text x="152" y="64.5" text-anchor="end" class="lbl">C++20 (-O3)</text>
+    <rect x="162" y="54" width="91.8" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
+    <text x="261.8" y="64.5" class="val">7.360 ms</text>
+    <text x="152" y="88.5" text-anchor="end" class="lbl">Rust (-O3)</text>
+    <rect x="162" y="78" width="97.9" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
+    <text x="267.9" y="88.5" class="val">7.850 ms</text>
+    <text x="152" y="112.5" text-anchor="end" class="lbl">Go</text>
+    <rect x="162" y="102" width="129.3" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
+    <text x="299.3" y="112.5" class="val">10.37 ms</text>
+    <text x="152" y="136.5" text-anchor="end" class="lbl">Pillow 13.0.0</text>
+    <rect x="162" y="126" width="157.0" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
+    <text x="327.0" y="136.5" class="val">12.59 ms</text>
+    <text x="152" y="160.5" text-anchor="end" class="lbl">Java 21 JIT</text>
+    <rect x="162" y="150" width="202.0" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
+    <text x="372.0" y="160.5" class="val">16.20 ms</text>
+  </g>
+  <g transform="translate(24,268)">
+    <text x="0" y="14" class="panel">Sobel Edges 1024x1024 (lower is better)</text>
+    <line x1="212.5" y1="24" x2="212.5" y2="146" stroke="#eaeaea" stroke-width="1"/>
+    <line x1="263.0" y1="24" x2="263.0" y2="146" stroke="#eaeaea" stroke-width="1"/>
+    <line x1="313.5" y1="24" x2="313.5" y2="146" stroke="#eaeaea" stroke-width="1"/>
+    <line x1="364.0" y1="24" x2="364.0" y2="146" stroke="#eaeaea" stroke-width="1"/>
+    <line x1="162" y1="24" x2="162" y2="146" stroke="#101216" stroke-width="1.5"/>
+    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.image (-O3)</text>
+    <rect x="162" y="30" width="102.4" height="14" rx="3" ry="3" fill="#101216" stroke="#101216" stroke-width="1"/>
+    <text x="272.4" y="40.5" class="val-hi">8.610 ms</text>
+    <text x="152" y="64.5" text-anchor="end" class="lbl">C++20 (-O3)</text>
+    <rect x="162" y="54" width="137.5" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
+    <text x="307.5" y="64.5" class="val">11.56 ms</text>
+    <text x="152" y="88.5" text-anchor="end" class="lbl">Rust (-O3)</text>
+    <rect x="162" y="78" width="137.5" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
+    <text x="307.5" y="88.5" class="val">11.56 ms</text>
+    <text x="152" y="112.5" text-anchor="end" class="lbl">Java 21 JIT</text>
+    <rect x="162" y="102" width="188.9" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
+    <text x="358.9" y="112.5" class="val">15.88 ms</text>
+    <text x="152" y="136.5" text-anchor="end" class="lbl">Go</text>
+    <rect x="162" y="126" width="202.0" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
+    <text x="372.0" y="136.5" class="val">16.98 ms</text>
+  </g>
+  <g transform="translate(498,268)">
+    <text x="0" y="14" class="panel">PNG Encode 512x512 (lower is better)</text>
+    <line x1="212.5" y1="24" x2="212.5" y2="122" stroke="#eaeaea" stroke-width="1"/>
+    <line x1="263.0" y1="24" x2="263.0" y2="122" stroke="#eaeaea" stroke-width="1"/>
+    <line x1="313.5" y1="24" x2="313.5" y2="122" stroke="#eaeaea" stroke-width="1"/>
+    <line x1="364.0" y1="24" x2="364.0" y2="122" stroke="#eaeaea" stroke-width="1"/>
+    <line x1="162" y1="24" x2="162" y2="122" stroke="#101216" stroke-width="1.5"/>
+    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.image (-O3)</text>
+    <rect x="162" y="30" width="56.1" height="14" rx="3" ry="3" fill="#101216" stroke="#101216" stroke-width="1"/>
+    <text x="226.1" y="40.5" class="val-hi">13.73 ms</text>
+    <text x="152" y="64.5" text-anchor="end" class="lbl">Go (image/png)</text>
+    <rect x="162" y="54" width="84.7" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
+    <text x="254.7" y="64.5" class="val">20.72 ms</text>
+    <text x="152" y="88.5" text-anchor="end" class="lbl">Java 21 (ImageIO)</text>
+    <rect x="162" y="78" width="115.6" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
+    <text x="285.6" y="88.5" class="val">28.28 ms</text>
+    <text x="152" y="112.5" text-anchor="end" class="lbl">Pillow 13.0.0</text>
+    <rect x="162" y="102" width="202.0" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
+    <text x="372.0" y="112.5" class="val">49.40 ms</text>
+  </g>
+  <g transform="translate(24,458)">
+    <text x="0" y="14" class="panel">PNG Decode 512x512 (lower is better)</text>
+    <line x1="212.5" y1="24" x2="212.5" y2="122" stroke="#eaeaea" stroke-width="1"/>
+    <line x1="263.0" y1="24" x2="263.0" y2="122" stroke="#eaeaea" stroke-width="1"/>
+    <line x1="313.5" y1="24" x2="313.5" y2="122" stroke="#eaeaea" stroke-width="1"/>
+    <line x1="364.0" y1="24" x2="364.0" y2="122" stroke="#eaeaea" stroke-width="1"/>
+    <line x1="162" y1="24" x2="162" y2="122" stroke="#101216" stroke-width="1.5"/>
+    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.image (-O3)</text>
+    <rect x="162" y="30" width="202.0" height="14" rx="3" ry="3" fill="#101216" stroke="#101216" stroke-width="1"/>
+    <text x="372.0" y="40.5" class="val-hi">7.890 ms</text>
+    <text x="152" y="64.5" text-anchor="end" class="lbl">Go (image/png)</text>
+    <rect x="162" y="54" width="105.0" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
+    <text x="275.0" y="64.5" class="val">4.100 ms</text>
+    <text x="152" y="88.5" text-anchor="end" class="lbl">Pillow 13.0.0</text>
+    <rect x="162" y="78" width="158.7" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
+    <text x="328.7" y="88.5" class="val">6.200 ms</text>
+    <text x="152" y="112.5" text-anchor="end" class="lbl">Java 21 (ImageIO)</text>
+    <rect x="162" y="102" width="199.7" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
+    <text x="369.7" y="112.5" class="val">7.800 ms</text>
+  </g>
+  <g transform="translate(498,458)">
+    <text x="0" y="14" class="panel">Alpha Composite 1024x1024 (lower is better)</text>
+    <line x1="212.5" y1="24" x2="212.5" y2="146" stroke="#eaeaea" stroke-width="1"/>
+    <line x1="263.0" y1="24" x2="263.0" y2="146" stroke="#eaeaea" stroke-width="1"/>
+    <line x1="313.5" y1="24" x2="313.5" y2="146" stroke="#eaeaea" stroke-width="1"/>
+    <line x1="364.0" y1="24" x2="364.0" y2="146" stroke="#eaeaea" stroke-width="1"/>
+    <line x1="162" y1="24" x2="162" y2="146" stroke="#101216" stroke-width="1.5"/>
+    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.image (-O3)</text>
+    <rect x="162" y="30" width="117.3" height="14" rx="3" ry="3" fill="#101216" stroke="#101216" stroke-width="1"/>
+    <text x="287.3" y="40.5" class="val-hi">4.530 ms</text>
+    <text x="152" y="64.5" text-anchor="end" class="lbl">C++20 (-O3)</text>
+    <rect x="162" y="54" width="76.7" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
+    <text x="246.7" y="64.5" class="val">2.960 ms</text>
+    <text x="152" y="88.5" text-anchor="end" class="lbl">Rust (-O3)</text>
+    <rect x="162" y="78" width="76.7" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
+    <text x="246.7" y="88.5" class="val">2.960 ms</text>
+    <text x="152" y="112.5" text-anchor="end" class="lbl">Java 21 JIT</text>
+    <rect x="162" y="102" width="182.6" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
+    <text x="352.6" y="112.5" class="val">7.050 ms</text>
+    <text x="152" y="136.5" text-anchor="end" class="lbl">Go</text>
+    <rect x="162" y="126" width="202.0" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
+    <text x="372.0" y="136.5" class="val">7.800 ms</text>
+  </g>
 </svg>

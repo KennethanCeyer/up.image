@@ -1,7 +1,9 @@
 <p align="center">
-  <img src="./docs/assets/logo_dark.svg#gh-dark-mode-only" width="440" alt="up.image logo" />
-  <img src="./docs/assets/logo_light.svg#gh-light-mode-only" width="440" alt="up.image logo" />
+  <img src="./docs/assets/logo_dark.svg#gh-dark-mode-only" width="76" alt="up.image logo" />
+  <img src="./docs/assets/logo_light.svg#gh-light-mode-only" width="76" alt="up.image logo" />
 </p>
+
+<h1 align="center">up.image</h1>
 
 <p align="center">
   Native 2D vector and raster graphics, spatial filters, and 7 image codecs for <a href="https://uplang.dev">up</a> with zero external C library dependencies.
@@ -11,13 +13,15 @@
   <a href="https://github.com/KennethanCeyer/up.image/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/KennethanCeyer/up.image/ci.yml?branch=main&style=flat&label=CI&labelColor=222222" alt="CI" /></a>
   <a href="https://github.com/KennethanCeyer/up.image/releases"><img src="https://img.shields.io/github/v/release/KennethanCeyer/up.image?style=flat&label=release&labelColor=222222&color=555555" alt="Release" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/KennethanCeyer/up.image?style=flat&label=license&labelColor=222222&color=555555" alt="License" /></a>
-  <a href="https://image.uplang.dev"><img src="https://img.shields.io/badge/docs-live-555555?style=flat&labelColor=222222" alt="Live Docs" /></a>
+  <a href="https://image.uplang.dev"><img src="https://img.shields.io/badge/docs-image.uplang.dev-555555?style=flat&labelColor=222222" alt="Docs" /></a>
 </p>
 
-![up.image demo](./docs/assets/demo_dark.svg#gh-dark-mode-only)
-![up.image demo](./docs/assets/demo_light.svg#gh-light-mode-only)
+<p align="center">
+  <img src="./docs/assets/demo_dark.svg#gh-dark-mode-only" width="680" alt="up.image demo" />
+  <img src="./docs/assets/demo_light.svg#gh-light-mode-only" width="680" alt="up.image demo" />
+</p>
 
-`up.image` provides SWAR packed RGBA32 pixel buffers, an anti-aliased SDF 2D `Canvas`, resampling kernels, color spaces, 8 Porter-Duff blend modes, spatial filters, and pure `up` PNG, QOI, BMP, TGA, PPM, PGM, and SVG codecs. Browse live filter demos and docs at [image.uplang.dev](https://image.uplang.dev).
+`up.image` provides SWAR packed RGBA32 pixel buffers, an anti-aliased signed-distance-field 2D `Canvas`, Bilinear/Bicubic/Lanczos3 resampling kernels, color-space conversion, 8 Porter-Duff blend modes, spatial filters, and pure-`up` PNG, QOI, BMP, TGA, PPM, PGM, and SVG codecs. Browse live filter demos and API docs at [image.uplang.dev](https://image.uplang.dev).
 
 ## Installation
 
@@ -60,31 +64,39 @@ Run with optimization enabled:
 up run -O3 main.up
 ```
 
+## Architecture
+
+Every stage operates over a contiguous packed RGBA32 pixel buffer with deterministic bounds checks and zero `libpng`, `libjpeg`, or `zlib` C linkage:
+
+![up.image processing pipeline](./docs/assets/image_pipeline_dark.svg#gh-dark-mode-only)
+![up.image processing pipeline](./docs/assets/image_pipeline_light.svg#gh-light-mode-only)
+
 ## Examples Showcase
 
 Every image below is rendered natively by runnable code under [examples/](./examples/README.md).
 
 | Vector Canvas ([`01_vector_canvas`](./examples/01_vector_canvas/)) | Procedural Art ([`02_procedural_art`](./examples/02_procedural_art/)) |
 | :---: | :---: |
-| <img src="./examples/01_vector_canvas/output.png" width="400" alt="SDF vector canvas output" /> | <img src="./examples/02_procedural_art/output.png" width="400" alt="Mandelbrot and plasma output" /> |
+| <img src="./examples/01_vector_canvas/output.png" width="420" alt="SDF vector canvas output" /> | <img src="./examples/02_procedural_art/output.png" width="420" alt="Mandelbrot and plasma output" /> |
 
 | Spatial Filters ([`03_edge_and_filters`](./examples/03_edge_and_filters/)) | Color and Dithering ([`04_color_and_dither`](./examples/04_color_and_dither/)) |
 | :---: | :---: |
-| <img src="./examples/03_edge_and_filters/output.png" width="400" alt="Gaussian, Sobel, Canny, and unsharp mask" /> | <img src="./examples/04_color_and_dither/output.png" width="400" alt="Histogram equalize, hue shift, and dithering" /> |
+| <img src="./examples/03_edge_and_filters/output.png" width="420" alt="Gaussian, Sobel, Canny, and unsharp mask" /> | <img src="./examples/04_color_and_dither/output.png" width="420" alt="Histogram equalize, hue shift, and dithering" /> |
 
 Additional folders: [Compositing and Resize](./examples/05_compositing_and_resize/) and [Codecs and SVG Export](./examples/06_codecs_and_svg/). Explore the interactive gallery at [image.uplang.dev/examples](https://image.uplang.dev/examples).
 
 ## Benchmarks
 
-Measured on an isolated ephemeral GCP `n2-standard-8` VM (Intel Ice Lake Xeon 2.60GHz, 8 vCPU, 32 GB RAM, Ubuntu 24.04) with verified pixel checksums across all languages and Pillow 13.0.0 ([CI run](https://github.com/KennethanCeyer/up/actions/runs/49846533007)).
+> [!NOTE]
+> **Benchmarking environment:** Collected on an isolated ephemeral **GCP `n2-standard-8` (Intel Ice Lake Xeon @ 2.60 GHz, 8 vCPU, 32 GiB RAM, Ubuntu 24.04 LTS)** with OS page caches dropped before every suite and identical pixel checksums verified across C++20, Rust, Go, Java 21, and Pillow 13.0.0 ([CI run](https://github.com/KennethanCeyer/up/actions/runs/49846533007)).
+>
+> **Empirical validation posture:** Benchmarks compare pure-`up` single-thread LLVM `-O3` kernels against portable reference implementations and Pillow 13.0.0. Platform SIMD libraries (e.g., `libvips`/IPP) can outperform scalar kernels on specialized codecs; please report workload findings via [issues](https://github.com/KennethanCeyer/up.image/issues).
 
-<p align="center">
-  <img src="./docs/assets/bench_n2_dark.svg#gh-dark-mode-only" width="820" alt="up.image GCP n2-standard-8 benchmarks" />
-  <img src="./docs/assets/bench_n2_light.svg#gh-light-mode-only" width="820" alt="up.image GCP n2-standard-8 benchmarks" />
-</p>
+![up.image GCP n2-standard-8 benchmarks](./docs/assets/bench_n2_dark.svg#gh-dark-mode-only)
+![up.image GCP n2-standard-8 benchmarks](./docs/assets/bench_n2_light.svg#gh-light-mode-only)
 
 <details>
-<summary><strong>Full Measured Results on GCP n2-standard-8</strong> (median ms, lower is better)</summary>
+<summary>Full measured results table on GCP n2-standard-8 (median ms, lower is better)</summary>
 
 | Workload | `up.image` (`-O3`) | Pillow 13.0.0 | C++20 (`-O3 native`) | Rust (`-O3 native`) | Go | Java 21 JIT |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -99,13 +111,12 @@ Measured on an isolated ephemeral GCP `n2-standard-8` VM (Intel Ice Lake Xeon 2.
 
 ## Documentation
 
-| Resource | Link |
+| Guide | What it covers |
 | --- | --- |
-| Live Website | [image.uplang.dev](https://image.uplang.dev) |
-| Examples Gallery | [examples/](./examples/README.md) |
-| User Guide | [docs/GUIDE.md](./docs/GUIDE.md) |
-| API Reference (100% Coverage) | [docs/REFERENCE.md](./docs/REFERENCE.md) |
-| Interactive Benchmarks | [image.uplang.dev/benchmarks](https://image.uplang.dev/benchmarks) |
+| [User Guide](./docs/GUIDE.md) | Packed RGBA32 memory model, resampling filters, color spaces, SDF `Canvas`, convolution/edge detection, and all 7 codecs |
+| [API Reference](./docs/REFERENCE.md) | Complete signatures across all 7 `up.image` modules |
+| [Examples Gallery](./examples/README.md) | Six runnable programs producing PNG and SVG visual outputs |
+| [Interactive Website](https://image.uplang.dev) | Live filter playground, interactive benchmarks, and docs at [image.uplang.dev](https://image.uplang.dev) |
 
 ## License
 
