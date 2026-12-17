@@ -1,1 +1,0 @@
-canvas: 640 x 400 png_bytes: 51032

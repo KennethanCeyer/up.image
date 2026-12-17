@@ -1,1 +1,1 @@
-mandelbrot_bytes: 63152 plasma_bytes: 86578 strip_bytes: 121777
+procedural: 640 x 400 dark_bytes: 79242 light_bytes: 83131

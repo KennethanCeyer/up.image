@@ -1,41 +1,48 @@
-# Color Curves, Color Replacement, Opacity Fade, and Blend Mode Matrix
+# Tone Curves & Optical Blends: Spline Grading with Monochrome Exclusion, Screen, and Overlay
 # Run from repo root: up run -O3 examples/09_color_curves_and_blends/main.up
 
-import { BlendMode, Canvas, genPlasma, rgb, savePng } from up.image
+import { BlendMode, Canvas, Image, rgb, rgba, savePng } from up.image
 
-func main() {
-    base = genPlasma(140, 140, 3.2)
-    grad = Canvas(140, 140, rgb(0, 0, 0))
-    grad.fillLinearGradient(0, 0, 140, 140, rgb(255, 80, 120), rgb(56, 189, 248), true)
-    overlay = grad.img.fadeAlpha(1.0, 0.25, horizontal = false)
+func renderBlends(dark: bool) -> Image {
+    w = 640
+    h = 400
+    bg0 = dark ? rgb(9, 9, 11) : rgb(248, 248, 249)
+    bg1 = dark ? rgb(26, 26, 32) : rgb(224, 224, 232)
 
-    # Row 1: Original, S-Curve Tone Grading, Levels + Hue Replace, Color Replace
-    sCurve = [0.0, 0.0, 64.0, 42.0, 128.0, 134.0, 192.0, 222.0, 255.0, 255.0]
-    rCurve = [0.0, 0.0, 128.0, 148.0, 255.0, 255.0]
-    bCurve = [0.0, 0.0, 128.0, 112.0, 255.0, 255.0]
-    curved = base.adjustCurves(sCurve, rCurve, [], bCurve)
-    hueRep = base.replaceHueRange(180.0, 260.0, 140.0, 1.15, 0.0)
-    colRep = base.replaceColor(rgb(200, 120, 220), rgb(34, 197, 94), 90.0, 30.0, true)
-
-    # Row 2: Multiply, Overlay, Screen, Difference blend modes
-    bMul = base.compositeOver(overlay, 0, 0, BlendMode.Multiply, 0.9)
-    bOvl = base.compositeOver(overlay, 0, 0, BlendMode.Overlay, 0.9)
-    bScr = base.compositeOver(overlay, 0, 0, BlendMode.Screen, 0.9)
-    bDif = base.compositeOver(overlay, 0, 0, BlendMode.Exclusion, 0.9)
-
-    board = Canvas(640, 370, rgb(12, 14, 18))
-    xs = [16, 172, 328, 484]
-    row1 = [base, curved, hueRep, colRep]
-    lbl1 = ["ORIGINAL", "TONE CURVES", "HUE REPLACE", "COLOR REPLACE"]
-    row2 = [bMul, bOvl, bScr, bDif]
-    lbl2 = ["MULTIPLY", "OVERLAY", "SCREEN", "EXCLUSION"]
-    for i in range(4) {
-        board.img.composite(row1[i], xs[i], 28, BlendMode.Normal)
-        board.drawText(lbl1[i], xs[i], 10, 2, rgb(228, 228, 231))
-        board.img.composite(row2[i], xs[i], 210, BlendMode.Normal)
-        board.drawText(lbl2[i], xs[i], 192, 2, rgb(228, 228, 231))
+    baseCv = Canvas(w, h, bg0)
+    baseCv.fillLinearGradient(0, 0, w, h, bg0, bg1, true)
+    # Subtle architectural bands in background
+    bx = 0
+    while bx < w {
+        band = dark ? rgba(255, 255, 255, 10) : rgba(16, 18, 22, 10)
+        baseCv.fillRect(bx, 0, 16, h, band)
+        bx += 32
     }
 
-    written = savePng("examples/09_color_curves_and_blends/output.png", board.img)
-    print("color_blends:", board.img.width, "x", board.img.height, "png_bytes:", written)
+    # Three overlapping optical discs blended with Exclusion, Overlay, and Screen/Multiply
+    d1 = Canvas(w, h, rgba(0, 0, 0, 0))
+    d1.fillCircle(238.0, 196.0, 118.0, dark ? rgba(235, 235, 240, 215) : rgba(32, 34, 40, 215))
+
+    d2 = Canvas(w, h, rgba(0, 0, 0, 0))
+    d2.fillCircle(358.0, 168.0, 118.0, dark ? rgba(176, 178, 188, 200) : rgba(104, 106, 116, 195))
+
+    d3 = Canvas(w, h, rgba(0, 0, 0, 0))
+    d3.fillCircle(328.0, 256.0, 102.0, dark ? rgba(212, 214, 222, 190) : rgba(64, 66, 74, 185))
+
+    comp = baseCv.img.compositeOver(d1.img, 0, 0, BlendMode.Exclusion, 0.92)
+    comp = comp.compositeOver(d2.img, 0, 0, BlendMode.Overlay, 0.88)
+    comp = comp.compositeOver(d3.img, 0, 0, dark ? BlendMode.Screen : BlendMode.Multiply, 0.78)
+
+    # Monotone S-curve tone grading
+    sCurve = [0.0, 0.0, 64.0, 48.0, 128.0, 130.0, 192.0, 214.0, 255.0, 255.0]
+    graded = comp.adjustCurves(sCurve, [], [], [])
+    return graded
+}
+
+func main() {
+    darkImg = renderBlends(true)
+    lightImg = renderBlends(false)
+    bDark = savePng("examples/09_color_curves_and_blends/output.png", darkImg)
+    bLight = savePng("examples/09_color_curves_and_blends/output_light.png", lightImg)
+    print("tone_blends:", darkImg.width, "x", darkImg.height, "dark_bytes:", bDark, "light_bytes:", bLight)
 }

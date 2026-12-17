@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { CodeBlock, SegmentedControl } from 'wrapup'
 
 const SOURCES = [
-    { value: "/gallery/mandelbrot.png", label: "mandelbrot.png", file: "docs/assets/mandelbrot.png" },
-    { value: "/gallery/vector_poster.png", label: "vector_poster.png", file: "docs/assets/vector_poster.png" },
-    { value: "/gallery/vector_primitives.png", label: "vector_primitives.png", file: "docs/assets/gallery/vector_primitives.png" }
+    { value: "/gallery/mandelbrot.png", label: "Fractal", file: "docs/assets/mandelbrot.png" },
+    { value: "/gallery/vector_poster.png", label: "Vector", file: "docs/assets/vector_poster.png" },
+    { value: "/examples/08_warps_uv_camera3d/output.png", label: "Grid 3D", file: "examples/08_warps_uv_camera3d/output.png" }
 ]
 
 const MODES = [
@@ -178,13 +178,13 @@ export func LiveFilterCanvas({ compact }) {
             }
         } else {
             for (let y = 0; y < h; y = y + 1) {
-                const gx = y / h
+                const gy = y / h
                 for (let x = 0; x < w; x = x + 1) {
                     const o = (y * w + x) * 4
-                    const ov = 0.2 + 0.65 * (x / w)
-                    const br = blendCh(src[o] / 255, ov, blendMode)
-                    const bg = blendCh(src[o + 1] / 255, 0.35 + 0.4 * gx, blendMode)
-                    const bb = blendCh(src[o + 2] / 255, 0.75 - 0.4 * gx, blendMode)
+                    const tone = 0.18 + 0.64 * (0.6 * (x / w) + 0.4 * gy)
+                    const br = blendCh(src[o] / 255, tone, blendMode)
+                    const bg = blendCh(src[o + 1] / 255, tone, blendMode)
+                    const bb = blendCh(src[o + 2] / 255, tone + 0.02, blendMode)
                     processed[o] = clampByte(br * 255)
                     processed[o + 1] = clampByte(bg * 255)
                     processed[o + 2] = clampByte(bb * 255)
@@ -234,7 +234,7 @@ export func LiveFilterCanvas({ compact }) {
         generatedCode = generatedCode + "    out = img.threshold(" + threshVal + ")\n"
     } else {
         generatedCode = generatedCode + "    overlay = Canvas(img.width, img.height, rgb(0, 0, 0))\n" +
-            "    overlay.fillLinearGradient(0, 0, img.width, img.height, rgba(50, 90, 190, 200), rgba(220, 190, 90, 200), true)\n" +
+            "    overlay.fillLinearGradient(0, 0, img.width, img.height, rgba(46, 46, 52, 200), rgba(212, 212, 218, 200), true)\n" +
             "    out = img.clone()\n" +
             "    out.compositeWithOpacity(overlay.img, 0, 0, BlendMode." + blendMode + ", 0.85)\n"
     }

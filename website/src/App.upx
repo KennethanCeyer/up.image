@@ -199,7 +199,7 @@ export func App({ initialPath }) {
     if route === "/examples" {
         page = <ExamplesPage theme={theme} />
     } else if route === "/playground" {
-        page = <PlaygroundPage />
+        page = <PlaygroundPage theme={theme} />
     } else if route === "/reference" {
         page = <ReferencePage />
     } else if route === "/benchmarks" {

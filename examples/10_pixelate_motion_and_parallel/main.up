@@ -1,45 +1,69 @@
-# Pixelate, Motion Blur, Radial Blur, Parallel Multi-Core Engine & Asyncio Batch Pipeline
+# Parallel FX & Optical Blur: Continuous 3-Slice Split (Mosaic | Motion Blur | Radial Zoom)
 # Run from repo root: up run -O3 examples/10_pixelate_motion_and_parallel/main.up
 
-import { BlendMode, Canvas, asyncSaveImagesPpm, detectAccelerator, genMandelbrot, rgb, savePng } from up.image
+import { BlendMode, Canvas, Image, asyncSaveImagesPpm, detectAccelerator, rgb, rgba, savePng } from up.image
 import file
 import path
 
+func buildRadialScene(w: int, h: int, dark: bool) -> Image {
+    bg = dark ? rgb(9, 9, 11) : rgb(248, 248, 249)
+    ink = dark ? rgb(250, 250, 250) : rgb(16, 18, 22)
+    mid = dark ? rgb(132, 132, 144) : rgb(104, 104, 114)
+    soft = dark ? rgba(255, 255, 255, 40) : rgba(16, 18, 22, 34)
+
+    cv = Canvas(w, h, bg)
+    for r in [36.0, 72.0, 108.0, 144.0, 180.0, 216.0] {
+        cv.strokeCircle(320.0, 200.0, r, mid, 3.2)
+    }
+    gx = 40
+    while gx < w {
+        cv.drawLine(float(gx), 0.0, float(gx), float(h), soft, 1.4)
+        gx += 40
+    }
+    cv.fillCircle(320.0, 200.0, 26.0, ink)
+    cv.fillCircle(140.0, 140.0, 32.0, ink)
+    cv.fillCircle(500.0, 260.0, 32.0, ink)
+    cv.drawLine(64.0, 336.0, 576.0, 64.0, ink, 3.5)
+    return cv.img
+}
+
+func renderMotionSplit(dark: bool) -> Image {
+    w = 640
+    h = 400
+    bg = dark ? rgb(9, 9, 11) : rgb(248, 248, 249)
+    sep = dark ? rgb(63, 63, 70) : rgb(180, 180, 188)
+
+    src = buildRadialScene(w, h, dark)
+    pix = src.pixelateParallel(10, 4)
+    mBlur = src.motionBlur(19, 25.0)
+    rBlur = src.radialBlur(320.0, 200.0, 0.22, 16)
+
+    s1 = 213
+    s2 = 426
+    out = Canvas(w, h, bg)
+    out.img.composite(pix.crop(0, 0, s1, h), 0, 0, BlendMode.Normal)
+    out.img.composite(mBlur.crop(s1, 0, s2 - s1, h), s1, 0, BlendMode.Normal)
+    out.img.composite(rBlur.crop(s2, 0, w - s2, h), s2, 0, BlendMode.Normal)
+    out.drawLine(float(s1), 0.0, float(s1), float(h), sep, 1.0)
+    out.drawLine(float(s2), 0.0, float(s2), float(h), sep, 1.0)
+    return out.img
+}
+
 func main() {
     info = detectAccelerator()
-    src = genMandelbrot(280, 170, 48)
-
-    # 1. Parallel multi-core Gaussian blur (4 workers)
     t0 = clockMs()
-    gPar = src.gaussianBlurParallel(2.0, 4)
+    darkImg = renderMotionSplit(true)
     t1 = clockMs()
+    lightImg = renderMotionSplit(false)
 
-    # 2. Mosaic pixelation + selective region pixelation
-    pix = src.pixelateParallel(8, 4)
-
-    # 3. Directional motion blur & radial zoom blur
-    mBlur = src.motionBlur(15, 25.0)
-    rBlur = src.radialBlur(140.0, 85.0, 0.16, 14)
-
-    # 4. Asyncio concurrent batch write demo (temporary PPMs cleaned up)
     td = file.tempDir()
     p1 = path.join(td, "up_ex10_1.ppm")
     p2 = path.join(td, "up_ex10_2.ppm")
-    counts = asyncSaveImagesPpm([p1, p2], [gPar.resizeNearest(64, 40), pix.resizeNearest(64, 40)])
+    counts = asyncSaveImagesPpm([p1, p2], [darkImg.resizeNearest(64, 40), lightImg.resizeNearest(64, 40)])
     file.remove(p1)
     file.remove(p2)
 
-    board = Canvas(620, 410, rgb(12, 14, 18))
-    board.img.composite(gPar, 20, 28, BlendMode.Normal)
-    board.img.composite(pix, 320, 28, BlendMode.Normal)
-    board.img.composite(mBlur, 20, 224, BlendMode.Normal)
-    board.img.composite(rBlur, 320, 224, BlendMode.Normal)
-
-    board.drawText("PARALLEL GAUSS 4T", 20, 10, 2, rgb(228, 228, 231))
-    board.drawText("PIXELATE MOSAIC", 320, 10, 2, rgb(228, 228, 231))
-    board.drawText("MOTION BLUR 25 DEG", 20, 206, 2, rgb(228, 228, 231))
-    board.drawText("RADIAL ZOOM BLUR", 320, 206, 2, rgb(228, 228, 231))
-
-    written = savePng("examples/10_pixelate_motion_and_parallel/output.png", board.img)
-    print("parallel_effects:", board.img.width, "x", board.img.height, "swar_bits:", info.swarWidthBits, "gauss_4t_ms:", t1 - t0, "async_bytes:", counts[0], "png_bytes:", written)
+    bDark = savePng("examples/10_pixelate_motion_and_parallel/output.png", darkImg)
+    bLight = savePng("examples/10_pixelate_motion_and_parallel/output_light.png", lightImg)
+    print("parallel_fx:", darkImg.width, "x", darkImg.height, "swar_bits:", info.swarWidthBits, "render_ms:", t1 - t0, "async_bytes:", counts[0], "dark_bytes:", bDark, "light_bytes:", bLight)
 }

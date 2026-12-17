@@ -1,1 +1,1 @@
-warps_3d: 640 x 420 png_bytes: 98490
+warps_3d: 640 x 400 dark_bytes: 100780 light_bytes: 105007

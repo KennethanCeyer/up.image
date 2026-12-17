@@ -1,1 +1,1 @@
-canvas: 640 x 400 png_bytes: 51032
+canvas: 640 x 400 dark_bytes: 66755 light_bytes: 65242

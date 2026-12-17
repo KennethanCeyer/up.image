@@ -1,1 +1,1 @@
-compositing_grid: 640 x 400 png_bytes: 116300
+compositing: 640 x 400 dark_bytes: 68024 light_bytes: 76209

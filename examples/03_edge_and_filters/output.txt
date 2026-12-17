@@ -1,1 +1,1 @@
-filter_grid: 640 x 400 png_bytes: 117039
+filters: 640 x 400 dark_bytes: 69048 light_bytes: 67830

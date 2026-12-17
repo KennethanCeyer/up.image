@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { mountTermrecPlayer } from '@kennethanceyer/termrec-player'
-import { AsciiHeroCanvas, CopyButton, ImageLightbox, ShowcaseMarquee, TermrecPlayer } from 'wrapup'
+import { AsciiHeroCanvas, CopyButton, ImageLightbox, TermrecPlayer } from 'wrapup'
 import { BenchmarkChart } from '../components/BenchmarkChart.upx'
 import { LiveFilterCanvas } from '../components/LiveFilterCanvas.upx'
 import { SponsorSection } from '../components/SponsorSection.upx'
@@ -9,31 +9,42 @@ import { DEMO_CAST } from '../data/demoCast.upx'
 import { SHOWCASE_EXAMPLES } from '../data/examples.upx'
 import { API_STATS } from '../data/reference.upx'
 
+const FEATURED_IDS = [
+    "01_vector_canvas",
+    "03_edge_and_filters",
+    "04_color_and_dither",
+    "07_typography_and_glyphs",
+    "08_warps_uv_camera3d",
+    "10_pixelate_motion_and_parallel"
+]
+
 const CAPABILITIES = [
     {
         icon: "ri-grid-line",
-        title: "Images, Resizing, and Warps",
-        desc: "Create, crop, pad, rotate, resize with Nearest, Bilinear, Bicubic, or Lanczos3, and apply free-form quad, UV, and 3D camera warps."
+        title: "Geometry & Warps",
+        desc: "Resize with Lanczos3, crop, fit, rotate, UV remap, and Camera3D projection."
     },
     {
         icon: "ri-pen-nib-line",
-        title: "2D Vector Canvas and Typography",
-        desc: "Draw anti-aliased shapes, stars, polygons, cubic Bezier curves, gradients, and styled text with strokes, underlines, and masks."
+        title: "Vector & Glyphs",
+        desc: "Anti-aliased SDF primitives, cubic Bezier curves, gradients, and glyph outlines."
     },
     {
         icon: "ri-contrast-drop-2-line",
-        title: "Lazy Fused Pipelines & Reactive Streams",
-        desc: "Chain color-space, exposure, contrast, gamma, and tiled filters in 1 pass with .lazy(), parallelize via upflow, and stream live previews with watchFloat."
+        title: "Lazy & Parallel",
+        desc: "Single-pass .lazy() fusion, upflow multi-core strips, and reactive watch streams."
     },
     {
         icon: "ri-file-code-line",
-        title: "11 Native Codecs & EXIF",
-        desc: "Auto-detect, encode, and decode PNG, JPEG (with EXIF APP1), WebP (VP8L), animated GIF89a, ICO, QOI, BMP, TGA, PPM, PGM, and SVG with 0 C dependencies."
+        title: "11 Native Codecs",
+        desc: "PNG, JPEG, WebP, animated GIF, ICO, QOI, BMP, TGA, PPM, PGM, and SVG in pure up."
     }
 ]
 
 export func HomePage({ navigate, theme }) {
     const [zoomItem, setZoomItem] = useState(null)
+
+    const featured = SHOWCASE_EXAMPLES.filter((ex) => FEATURED_IDS.indexOf(ex.id) >= 0)
 
     const go = (path) => (e) => {
         if navigate {
@@ -50,7 +61,7 @@ export func HomePage({ navigate, theme }) {
                     <span className="eco-kicker">up.image v0.1.0 | Pure up + LLVM 18</span>
                     <h1 className="eco-h1">Image processing, 2D graphics, and codecs for up.</h1>
                     <p className="eco-lead">
-                        Draw vector shapes, style text, fuse multi-stage filters in 1 lazy pass, parallelize batches across CPU cores with upflow, wire reactive watch streams, and read or write 11 image formats in pure up with 0 C dependencies.
+                        Vector canvas, spatial filters, single-pass lazy pipelines, multi-core upflow kernels, and 11 native codecs with zero C dependencies.
                     </p>
                     <div className="eco-install-bar">
                         <span className="eco-install-cmd">up pkg add up.image</span>
@@ -59,11 +70,11 @@ export func HomePage({ navigate, theme }) {
                     <div className="eco-hero-actions">
                         <a href="/examples" onClick={go("/examples")} className="eco-btn-primary">
                             <i className="ri-gallery-line" aria-hidden="true" />
-                            <span>Explore Gallery</span>
+                            <span>Gallery</span>
                         </a>
                         <a href="/docs" onClick={go("/docs")} className="eco-btn-secondary">
                             <i className="ri-book-open-line" aria-hidden="true" />
-                            <span>Read Docs</span>
+                            <span>Docs</span>
                         </a>
                         <a href="/playground" onClick={go("/playground")} className="eco-btn-secondary">
                             <i className="ri-sliders-line" aria-hidden="true" />
@@ -73,11 +84,11 @@ export func HomePage({ navigate, theme }) {
                     <div className="eco-hero-stats">
                         <div className="eco-stat">
                             <span className="eco-stat-val">4.60x</span>
-                            <span className="eco-stat-lbl">Bilinear Resize vs Pillow</span>
+                            <span className="eco-stat-lbl">Resize vs Pillow</span>
                         </div>
                         <div className="eco-stat">
                             <span className="eco-stat-val">{String(API_STATS.total)}</span>
-                            <span className="eco-stat-lbl">Documented APIs (100%)</span>
+                            <span className="eco-stat-lbl">Public APIs</span>
                         </div>
                         <div className="eco-stat">
                             <span className="eco-stat-val">0 B</span>
@@ -97,25 +108,45 @@ export func HomePage({ navigate, theme }) {
             </div>
         </section>
 
-        <ShowcaseMarquee
-            id="showcase"
-            projects={SHOWCASE_EXAMPLES}
-            theme={theme}
-            eyebrow="Rendered Showcase"
-            title={String(SHOWCASE_EXAMPLES.length) + " visual pipelines rendered natively by up.image."}
-            lead="Every image below is generated directly from examples/ using Canvas, spatial filters, and the built-in PNG and SVG encoders."
-            hint="Drag or pause to inspect each rendered output"
-        />
-
-        <section className="eco-section">
+        <section id="showcase" className="eco-section">
             <div className="eco-container">
                 <div className="eco-section-head">
-                    <div>
-                        <p className="eco-eyebrow">Interactive Filter Studio</p>
-                        <h2 className="eco-h2">Preview blur, edge detection, and tone transforms live.</h2>
-                    </div>
+                    <h2 className="eco-h2">Gallery</h2>
                     <a href="/examples" onClick={go("/examples")} className="eco-btn-secondary">
                         <span>{"All " + String(SHOWCASE_EXAMPLES.length) + " Examples"}</span>
+                        <i className="ri-arrow-right-line" aria-hidden="true" />
+                    </a>
+                </div>
+
+                <div className="clean-gallery-grid">
+                    {featured.map((ex) => {
+                        const imgSrc = theme === "dark" ? ex.thumbDark : ex.thumbLight
+                        return <figure key={ex.id} className="clean-gallery-item">
+                            <button
+                                type="button"
+                                className="clean-gallery-media"
+                                onClick={() => setZoomItem({ src: imgSrc, alt: ex.name, caption: ex.name })}
+                                aria-label={"Inspect " + ex.name}
+                            >
+                                <img src={imgSrc} alt={ex.name} loading="lazy" decoding="async" width="640" height="400" />
+                            </button>
+                            <figcaption className="clean-gallery-bar">
+                                <a href={ex.href} onClick={go("/examples")} className="clean-gallery-name">
+                                    {ex.name}
+                                </a>
+                            </figcaption>
+                        </figure>
+                    })}
+                </div>
+            </div>
+        </section>
+
+        <section className="eco-section eco-section-muted">
+            <div className="eco-container">
+                <div className="eco-section-head">
+                    <h2 className="eco-h2">Filter Studio</h2>
+                    <a href="/playground" onClick={go("/playground")} className="eco-btn-secondary">
+                        <span>Playground</span>
                         <i className="ri-arrow-right-line" aria-hidden="true" />
                     </a>
                 </div>
@@ -123,16 +154,10 @@ export func HomePage({ navigate, theme }) {
             </div>
         </section>
 
-        <section className="eco-section eco-section-muted">
+        <section className="eco-section">
             <div className="eco-container">
                 <div className="eco-section-head">
-                    <div>
-                        <p className="eco-eyebrow">Image Library Benchmarks</p>
-                        <h2 className="eco-h2">{"Measured on " + BENCH_ENV.machineType + "."}</h2>
-                        <p className="eco-sub">
-                            In-process median timings comparing up.image (-O3) against Pillow, ImageMagick, Rust image, and Go imaging on identical pixel workloads.
-                        </p>
-                    </div>
+                    <h2 className="eco-h2">{"Benchmarks (" + BENCH_ENV.machineType + ")"}</h2>
                     <a href="/benchmarks" onClick={go("/benchmarks")} className="eco-btn-secondary">
                         <span>Full Benchmarks</span>
                         <i className="ri-bar-chart-horizontal-line" aria-hidden="true" />
@@ -142,7 +167,7 @@ export func HomePage({ navigate, theme }) {
             </div>
         </section>
 
-        <section className="eco-section">
+        <section className="eco-section eco-section-muted">
             <div className="eco-container">
                 <div className="eco-cap-grid">
                     {CAPABILITIES.map((cap) => <div key={cap.title} className="eco-cap-item">
@@ -157,11 +182,7 @@ export func HomePage({ navigate, theme }) {
         <SponsorSection pkgName="up.image" repoUrl="https://github.com/KennethanCeyer/up.image" />
 
         <ImageLightbox
-            open={zoomItem != null}
-            src={zoomItem ? zoomItem.src : ""}
-            alt={zoomItem ? zoomItem.alt : ""}
-            title={zoomItem ? zoomItem.title : ""}
-            caption={zoomItem ? zoomItem.caption : ""}
+            item={zoomItem}
             onClose={() => setZoomItem(null)}
         />
     </div>

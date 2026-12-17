@@ -1,1 +1,0 @@
-mandelbrot_bytes: 63152 plasma_bytes: 86578 strip_bytes: 121777

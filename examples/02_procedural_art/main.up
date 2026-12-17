@@ -1,17 +1,39 @@
-# Procedural Art: Mandelbrot Set and Harmonic Plasma Synthesis
+# Procedural Art: Monochrome Silver-Gelatin Mandelbrot & Harmonic Wave Study
 # Run from repo root: up run -O3 examples/02_procedural_art/main.up
 
-import { createFilmstrip, genMandelbrot, genPlasma, rgb, savePng } from up.image
+import { Canvas, Image, genMandelbrot, genPlasma, rgb, savePng } from up.image
+
+func gradeMono(src: Image, dark: bool) -> Image {
+    g = src.toGrayscale().equalizeHistogram()
+    if dark {
+        sCurve = [0.0, 9.0, 72.0, 28.0, 148.0, 132.0, 212.0, 218.0, 255.0, 248.0]
+        return g.adjustCurves(sCurve, [], [], [])
+    }
+    inv = g.invert()
+    lCurve = [0.0, 22.0, 64.0, 96.0, 128.0, 186.0, 196.0, 232.0, 255.0, 248.0]
+    return inv.adjustCurves(lCurve, [], [], [])
+}
+
+func renderProcedural(dark: bool) -> Image {
+    w = 640
+    h = 400
+    bg = dark ? rgb(9, 9, 11) : rgb(248, 248, 249)
+    divider = dark ? rgb(39, 39, 42) : rgb(212, 212, 216)
+
+    mb = gradeMono(genMandelbrot(380, 400, 96), dark)
+    pl = gradeMono(genPlasma(259, 400, 3.6), dark)
+
+    cv = Canvas(w, h, bg)
+    cv.img.composite(mb, 0, 0, 0)
+    cv.img.composite(pl, 381, 0, 0)
+    cv.drawLine(380.0, 0.0, 380.0, float(h), divider, 1.0)
+    return cv.img
+}
 
 func main() {
-    mb = genMandelbrot(640, 400, 96)
-    pl = genPlasma(640, 400, 3.2)
-
-    b1 = savePng("examples/02_procedural_art/mandelbrot.png", mb)
-    b2 = savePng("examples/02_procedural_art/plasma.png", pl)
-
-    # Side-by-side preview strip for gallery cards
-    strip = createFilmstrip([mb.resizeBilinear(312, 360), pl.resizeBilinear(312, 360)], 8, rgb(10, 11, 14))
-    b3 = savePng("examples/02_procedural_art/output.png", strip)
-    print("mandelbrot_bytes:", b1, "plasma_bytes:", b2, "strip_bytes:", b3)
+    darkImg = renderProcedural(true)
+    lightImg = renderProcedural(false)
+    bDark = savePng("examples/02_procedural_art/output.png", darkImg)
+    bLight = savePng("examples/02_procedural_art/output_light.png", lightImg)
+    print("procedural:", darkImg.width, "x", darkImg.height, "dark_bytes:", bDark, "light_bytes:", bLight)
 }

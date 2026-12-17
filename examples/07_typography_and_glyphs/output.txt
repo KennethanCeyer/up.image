@@ -1,1 +1,1 @@
-typography: 640 x 400 glyph_pts: 16 png_bytes: 21623
+typography: 640 x 400 glyph_pts: 17 dark_bytes: 15128 light_bytes: 15196

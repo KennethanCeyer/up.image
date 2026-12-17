@@ -1,27 +1,62 @@
-# Edge and Spatial Filters: Gaussian, Sobel, Canny, and Unsharp Mask
+# Spatial Filters: Continuous 4-Slice Split (Source | Gaussian | Sobel | Canny)
 # Run from repo root: up run -O3 examples/03_edge_and_filters/main.up
 
-import { Canvas, cannyEdges, createFilmstrip, gaussianBlur, genMandelbrot, rgb, savePng, sobelEdges, unsharpMask } from up.image
+import { Canvas, Image, cannyEdges, gaussianBlur, rgb, rgba, savePng, sobelEdges } from up.image
+
+func buildStudioSubject(w: int, h: int, dark: bool) -> Image {
+    bg0 = dark ? rgb(10, 10, 12) : rgb(246, 246, 248)
+    bg1 = dark ? rgb(28, 28, 34) : rgb(224, 224, 230)
+    ink = dark ? rgb(244, 244, 245) : rgb(18, 20, 24)
+    mid = dark ? rgb(142, 142, 152) : rgb(96, 96, 106)
+    soft = dark ? rgba(255, 255, 255, 42) : rgba(16, 18, 22, 34)
+
+    cv = Canvas(w, h, bg0)
+    cv.fillLinearGradient(0, 0, w, h, bg0, bg1, true)
+
+    # Architectural repeating rings and sculptural spheres
+    for r in [48.0, 88.0, 128.0, 168.0, 208.0] {
+        cv.strokeCircle(320.0, 200.0, r, soft, 2.0)
+    }
+    cv.fillRadialGradient(236.0, 178.0, 108.0, ink, bg1)
+    cv.strokeCircle(236.0, 178.0, 108.0, mid, 1.5)
+    cv.fillRadialGradient(418.0, 222.0, 82.0, mid, bg0)
+    cv.strokeCircle(418.0, 222.0, 82.0, ink, 1.6)
+    cv.strokeRoundedRect(84.0, 64.0, 472.0, 272.0, 24.0, mid, 1.8)
+    cv.drawCubicBezier(60.0, 310.0, 220.0, 120.0, 420.0, 290.0, 580.0, 96.0, ink, 3.0)
+    return cv.img
+}
+
+func renderFilterSplit(dark: bool) -> Image {
+    w = 640
+    h = 400
+    src = buildStudioSubject(w, h, dark)
+    gauss = gaussianBlur(src, 3.2)
+    sobelRaw = sobelEdges(src).adjustContrast(1.5)
+    cannyRaw = cannyEdges(src, 22.0, 64.0)
+
+    sobel = dark ? sobelRaw : sobelRaw.invert()
+    canny = dark ? cannyRaw : cannyRaw.invert()
+
+    sliceW = w / 4
+    bg = dark ? rgb(10, 10, 12) : rgb(246, 246, 248)
+    sep = dark ? rgb(63, 63, 70) : rgb(180, 180, 188)
+
+    cv = Canvas(w, h, bg)
+    cv.img.composite(src.crop(0, 0, sliceW, h), 0, 0, 0)
+    cv.img.composite(gauss.crop(sliceW, 0, sliceW, h), sliceW, 0, 0)
+    cv.img.composite(sobel.crop(sliceW * 2, 0, sliceW, h), sliceW * 2, 0, 0)
+    cv.img.composite(canny.crop(sliceW * 3, 0, w - sliceW * 3, h), sliceW * 3, 0, 0)
+
+    cv.drawLine(float(sliceW), 0.0, float(sliceW), float(h), sep, 1.0)
+    cv.drawLine(float(sliceW * 2), 0.0, float(sliceW * 2), float(h), sep, 1.0)
+    cv.drawLine(float(sliceW * 3), 0.0, float(sliceW * 3), float(h), sep, 1.0)
+    return cv.img
+}
 
 func main() {
-    src = genMandelbrot(308, 188, 64)
-    gauss = gaussianBlur(src, 2.2)
-    sobel = sobelEdges(src)
-    canny = cannyEdges(src, 28.0, 88.0)
-    sharp = unsharpMask(src, 1.5, 1.6)
-
-    topRow = createFilmstrip([gauss, sobel], 8, rgb(10, 11, 14))
-    botRow = createFilmstrip([canny, sharp], 8, rgb(10, 11, 14))
-
-    # Compose 2x2 grid into 640x400 canvas
-    cv = Canvas(640, 400, rgb(10, 11, 14))
-    cv.img.composite(topRow, 8, 8, 0)
-    cv.img.composite(botRow, 8, 204, 0)
-
-    _ = savePng("examples/03_edge_and_filters/gaussian.png", gauss)
-    _ = savePng("examples/03_edge_and_filters/sobel.png", sobel)
-    _ = savePng("examples/03_edge_and_filters/canny.png", canny)
-    _ = savePng("examples/03_edge_and_filters/unsharp.png", sharp)
-    outBytes = savePng("examples/03_edge_and_filters/output.png", cv.img)
-    print("filter_grid:", cv.img.width, "x", cv.img.height, "png_bytes:", outBytes)
+    darkImg = renderFilterSplit(true)
+    lightImg = renderFilterSplit(false)
+    bDark = savePng("examples/03_edge_and_filters/output.png", darkImg)
+    bLight = savePng("examples/03_edge_and_filters/output_light.png", lightImg)
+    print("filters:", darkImg.width, "x", darkImg.height, "dark_bytes:", bDark, "light_bytes:", bLight)
 }

@@ -1,54 +1,65 @@
-# Rich Typography: Strokes, Underline, Strikethrough, Gradient Text, Text Masking, and Glyph Outlines
+# Typography & Glyphs: Minimal Swiss Type Specimen (Masked Stroke + Vector Outline Nodes)
 # Run from repo root: up run -O3 examples/07_typography_and_glyphs/main.up
 
-import { BlendMode, Canvas, TextAlign, genPlasma, glyphBitmap, glyphOutlinePoints, layoutTextLines, rgb, rgba, savePng, textStyle } from up.image
+import { Canvas, Image, glyphOutlinePoints, rgb, rgba, savePng, textStyle } from up.image
 
-func main() {
+func buildStripeTexture(w: int, h: int, dark: bool) -> Image {
+    bg = dark ? rgb(36, 36, 42) : rgb(206, 206, 214)
+    fg = dark ? rgb(244, 244, 245) : rgb(20, 22, 26)
+    cv = Canvas(w, h, bg)
+    x = -h
+    while x < w + h {
+        cv.drawLine(float(x), 0.0, float(x + h), float(h), fg, 4.0)
+        x += 12
+    }
+    return cv.img
+}
+
+func renderSpecimen(dark: bool) -> Image {
     w = 640
     h = 400
-    cv = Canvas(w, h, rgb(12, 14, 18))
-    cv.fillLinearGradient(0, 0, w, h, rgb(14, 17, 24), rgb(28, 32, 44), false)
+    bg0 = dark ? rgb(9, 9, 11) : rgb(248, 248, 249)
+    bg1 = dark ? rgb(16, 16, 20) : rgb(238, 238, 242)
+    guide = dark ? rgba(255, 255, 255, 28) : rgba(16, 18, 22, 24)
+    ghost = dark ? rgba(255, 255, 255, 28) : rgba(16, 18, 22, 24)
+    ink = dark ? rgb(250, 250, 250) : rgb(16, 18, 22)
+    mid = dark ? rgb(148, 148, 158) : rgb(96, 96, 108)
 
-    # 1. Gradient headline with anti-aliased stroke outline, drop shadow, and underline
-    heroStyle = textStyle(5, rgb(255, 255, 255))
-        .withGradient(rgb(56, 189, 248), rgb(244, 114, 182), horizontal = true)
-        .withStroke(2.0, rgb(15, 23, 42))
-        .withShadow(3, 3, rgba(0, 0, 0, 180))
-        .withUnderline(true, 3, 5)
-    _ = cv.drawStyledText("UP.IMAGE TYPO", 32, 28, heroStyle)
+    cv = Canvas(w, h, bg0)
+    cv.fillLinearGradient(0, 0, w, h, bg0, bg1, false)
 
-    # 2. Strikethrough badge + normal subtitle with pair kerning
-    strikeStyle = textStyle(3, rgb(161, 161, 170))
-        .withStrikethrough(true, 2)
-    _ = cv.drawStyledText("LEGACY API", 32, 96, strikeStyle)
-    okStyle = textStyle(3, rgb(74, 222, 128)).withStroke(1.2, rgb(12, 14, 18))
-    _ = cv.drawStyledText("AVATAR KERNING", 252, 96, okStyle)
+    # Typographic metric guidelines (cap-height, x-height, baseline, vertical split)
+    cv.drawLine(0.0, 96.0, float(w), 96.0, guide, 1.0)
+    cv.drawLine(0.0, 200.0, float(w), 200.0, guide, 1.0)
+    cv.drawLine(0.0, 304.0, float(w), 304.0, guide, 1.0)
+    cv.drawLine(320.0, 48.0, 320.0, 352.0, guide, 1.0)
 
-    # 3. Texture-masked stencil text (plasma inside text glyphs + white stroke)
-    plasma = genPlasma(640, 120, 4.5)
-    maskStyle = textStyle(6, rgb(255, 255, 255)).withStroke(2.2, rgb(248, 250, 252))
-    _ = cv.drawMaskedText("MASKED TEXT", 32, 152, plasma, maskStyle)
+    # Left: Diagonal monochrome stripe-masked glyph "A" with crisp stroke outline
+    tex = buildStripeTexture(w, h, dark)
+    maskSt = textStyle(28, ink).withStroke(2.4, ink)
+    _ = cv.drawMaskedText("A", 92, 102, tex, maskSt)
 
-    # 4. Glyph bitmap inspection & extracted vector contour points
-    gBmp = glyphBitmap(65, scale = 8, color = rgb(56, 189, 248), strokeWidth = 2.5, strokeColor = rgb(255, 255, 255))
-    cv.img.composite(gBmp, 36, 250, BlendMode.Normal)
-
-    pts = glyphOutlinePoints(79, scale = 9.0)
-    for pt in pts {
-        cv.fillCircle(140.0 + pt[0], 258.0 + pt[1], 3.2, rgb(250, 204, 21))
+    # Right: Subtle silhouette + extracted vector outline contour nodes for "G"
+    ghostSt = textStyle(28, ghost).withStroke(1.2, mid)
+    _ = cv.drawStyledText("G", 386, 102, ghostSt)
+    pts = glyphOutlinePoints(71, scale = 28.0)
+    ox = 386.0
+    oy = 102.0
+    for i in range(len(pts)) {
+        px = ox + pts[i][0]
+        py = oy + pts[i][1]
+        cv.strokeCircle(px, py, 8.0, mid, 1.3)
+        cv.fillCircle(px, py, 3.4, ink)
     }
 
-    # 5. Word-wrapped right-aligned callout block
-    wrapStyle = textStyle(2, rgb(228, 228, 231))
-    wrapStyle.align = TextAlign.Left
-    lines = layoutTextLines("STROKES UNDERLINE STRIKETHROUGH GRADIENTS MASKING AND GLYPH OUTLINES", wrapStyle, 360)
-    joined = ""
-    for i in range(len(lines)) {
-        if i > 0 { joined += "\n" }
-        joined += lines[i]
-    }
-    _ = cv.drawStyledText(joined, 236, 260, wrapStyle)
+    return cv.img
+}
 
-    written = savePng("examples/07_typography_and_glyphs/output.png", cv.img)
-    print("typography:", cv.img.width, "x", cv.img.height, "glyph_pts:", len(pts), "png_bytes:", written)
+func main() {
+    darkImg = renderSpecimen(true)
+    lightImg = renderSpecimen(false)
+    pts = glyphOutlinePoints(71, scale = 28.0)
+    bDark = savePng("examples/07_typography_and_glyphs/output.png", darkImg)
+    bLight = savePng("examples/07_typography_and_glyphs/output_light.png", lightImg)
+    print("typography:", darkImg.width, "x", darkImg.height, "glyph_pts:", len(pts), "dark_bytes:", bDark, "light_bytes:", bLight)
 }

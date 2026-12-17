@@ -46,17 +46,13 @@ up = "0.3.0"
 Render vector shapes and styled typography with a trailing-block `Canvas`, run a zero-intermediate-allocation `.lazy()` fused grading chain, and save WebP, JPEG, or PNG with a single fluent `.save()` call:
 
 ```up
-import { imgNew, rgb, textStyle } from up.image
+import { imgNew, rgb, rgba } from up.image
 func main() {
-    card = imgNew(320, 180, rgb(12, 14, 18)).draw {
-        it.fillLinearGradient(0, 0, 320, 180, rgb(16, 18, 24), rgb(44, 48, 58), false)
-        it.fillStar(72.0, 88.0, 36.0, 15.0, 5, -1.57, rgb(250, 204, 21))
-        it.drawCubicBezier(126.0, 128.0, 174.0, 28.0, 238.0, 148.0, 300.0, 56.0, rgb(56, 189, 248), 2.5)
-        st = textStyle(3, rgb(255, 255, 255))
-            .withGradient(rgb(56, 189, 248), rgb(244, 114, 182), true)
-            .withStroke(1.5, rgb(10, 12, 18))
-            .withUnderline(true, 2, 3)
-        _ = it.drawStyledText("UP.IMAGE", 126, 132, st)
+    card = imgNew(320, 180, rgb(9, 9, 11)).draw {
+        it.fillLinearGradient(0, 0, 320, 180, rgb(9, 9, 11), rgb(24, 24, 28), false)
+        it.strokeCircle(96.0, 90.0, 44.0, rgb(113, 113, 122), 1.5)
+        it.fillCircle(96.0, 90.0, 18.0, rgb(250, 250, 250))
+        it.drawCubicBezier(24.0, 148.0, 116.0, 46.0, 214.0, 162.0, 296.0, 44.0, rgba(250, 250, 250, 220), 2.2)
     }
 
     # Single-pass lazy fusion: 0 intermediate full-frame Image allocations
@@ -109,23 +105,21 @@ Every operation reads and writes a contiguous packed RGBA32 pixel buffer with de
 ![up.image processing pipeline](./docs/assets/image_pipeline_dark.svg#gh-dark-mode-only)
 ![up.image processing pipeline](./docs/assets/image_pipeline_light.svg#gh-light-mode-only)
 
-## Examples Showcase
+## Examples
 
-All 10 categorized examples under [examples/](./examples/README.md) compile and render real PNG/SVG outputs with `up run -O3`:
-
-| Vector Canvas ([`01_vector_canvas`](./examples/01_vector_canvas/)) | Typography & Glyphs ([`07_typography_and_glyphs`](./examples/07_typography_and_glyphs/)) |
+| [Vector Canvas](./examples/01_vector_canvas/) | [Spatial Filters](./examples/03_edge_and_filters/) |
 | :---: | :---: |
-| <img src="./examples/01_vector_canvas/output.png" width="420" alt="SDF vector canvas output" /> | <img src="./examples/07_typography_and_glyphs/output.png" width="420" alt="Typography strokes, gradient, masking, and glyph outlines" /> |
+| <img src="./examples/01_vector_canvas/output.png#gh-dark-mode-only" width="420" alt="Vector Canvas" /><img src="./examples/01_vector_canvas/output_light.png#gh-light-mode-only" width="420" alt="Vector Canvas" /> | <img src="./examples/03_edge_and_filters/output.png#gh-dark-mode-only" width="420" alt="Spatial Filters" /><img src="./examples/03_edge_and_filters/output_light.png#gh-light-mode-only" width="420" alt="Spatial Filters" /> |
 
-| Warps, UV & 3D Camera ([`08_warps_uv_camera3d`](./examples/08_warps_uv_camera3d/)) | Color Curves & Blends ([`09_color_curves_and_blends`](./examples/09_color_curves_and_blends/)) |
+| [Dither & Tone](./examples/04_color_and_dither/) | [Glyph Specimen](./examples/07_typography_and_glyphs/) |
 | :---: | :---: |
-| <img src="./examples/08_warps_uv_camera3d/output.png" width="420" alt="Free-form warp, UV remap, and Camera3D projection" /> | <img src="./examples/09_color_curves_and_blends/output.png" width="420" alt="Spline tone curves, hue/color replacement, and blend modes" /> |
+| <img src="./examples/04_color_and_dither/output.png#gh-dark-mode-only" width="420" alt="Dither & Tone" /><img src="./examples/04_color_and_dither/output_light.png#gh-light-mode-only" width="420" alt="Dither & Tone" /> | <img src="./examples/07_typography_and_glyphs/output.png#gh-dark-mode-only" width="420" alt="Glyph Specimen" /><img src="./examples/07_typography_and_glyphs/output_light.png#gh-light-mode-only" width="420" alt="Glyph Specimen" /> |
 
-| Spatial Filters ([`03_edge_and_filters`](./examples/03_edge_and_filters/)) | Pixelate, Motion & Parallel ([`10_pixelate_motion_and_parallel`](./examples/10_pixelate_motion_and_parallel/)) |
+| [Camera3D & UV](./examples/08_warps_uv_camera3d/) | [Motion & Mosaic](./examples/10_pixelate_motion_and_parallel/) |
 | :---: | :---: |
-| <img src="./examples/03_edge_and_filters/output.png" width="420" alt="Gaussian, Sobel, Canny, and unsharp mask" /> | <img src="./examples/10_pixelate_motion_and_parallel/output.png" width="420" alt="Parallel Gaussian blur, mosaic pixelate, motion and radial blur" /> |
+| <img src="./examples/08_warps_uv_camera3d/output.png#gh-dark-mode-only" width="420" alt="Camera3D & UV" /><img src="./examples/08_warps_uv_camera3d/output_light.png#gh-light-mode-only" width="420" alt="Camera3D & UV" /> | <img src="./examples/10_pixelate_motion_and_parallel/output.png#gh-dark-mode-only" width="420" alt="Motion & Mosaic" /><img src="./examples/10_pixelate_motion_and_parallel/output_light.png#gh-light-mode-only" width="420" alt="Motion & Mosaic" /> |
 
-More examples: [Procedural Art](./examples/02_procedural_art/), [Color & Dithering](./examples/04_color_and_dither/), [Compositing & Resize](./examples/05_compositing_and_resize/), and [Codecs & SVG Export](./examples/06_codecs_and_svg/). Explore all 10 interactive examples at [image.uplang.dev/examples](https://image.uplang.dev/examples).
+Browse all 10 runnable examples at [image.uplang.dev/examples](https://image.uplang.dev/examples) or under [examples/](./examples/README.md).
 
 ## Benchmarks (vs. Industry Image Libraries)
 

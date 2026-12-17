@@ -1,1 +1,1 @@
-color_grid: 640 x 400 png_bytes: 127971
+dither: 640 x 400 dark_bytes: 53109 light_bytes: 53193

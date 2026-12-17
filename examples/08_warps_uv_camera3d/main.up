@@ -1,54 +1,75 @@
-# Geometric Warps, Free-Form Quad Transform, UV Remapping, and 3D Camera Projection
+# Geometry & 3D: Monochrome Architectural Grid under Camera3D Projection and UV Wave Remap
 # Run from repo root: up run -O3 examples/08_warps_uv_camera3d/main.up
 
 import math
-import { BlendMode, Canvas, FitMode, ResampleFilter, WrapMode, camera3d, clampByte, imgNew, rgb, savePng } from up.image
+import { BlendMode, Canvas, Image, WrapMode, camera3d, clampByte, imgNew, rgb, rgba, savePng } from up.image
 
-func main() {
-    # Build crisp source card texture (240x160)
-    card = Canvas(240, 160, rgb(18, 24, 38))
-    card.fillLinearGradient(0, 0, 240, 160, rgb(30, 64, 175), rgb(147, 51, 234), true)
-    card.strokeRoundedRect(8.0, 8.0, 224.0, 144.0, 12.0, rgb(255, 255, 255), 3.0)
-    card.fillStar(64.0, 80.0, 34.0, 14.0, 5, -1.57, rgb(250, 204, 21))
-    card.drawSpline([108.0, 140.0, 176.0, 216.0], [108.0, 48.0, 112.0, 54.0], rgb(56, 189, 248), 3.0)
-    card.drawText("UP.IMAGE", 104, 122, 2, rgb(255, 255, 255))
+func buildGridPlate(dark: bool) -> Image {
+    w = 240
+    h = 240
+    bg = dark ? rgb(14, 14, 17) : rgb(242, 242, 245)
+    grid = dark ? rgb(46, 46, 54) : rgb(196, 196, 206)
+    ink = dark ? rgb(244, 244, 245) : rgb(16, 18, 22)
+    mid = dark ? rgb(142, 142, 152) : rgb(92, 92, 102)
 
-    # 1. Expanded arbitrary rotation (no corner clipping)
-    rot = card.img.rotateExpand(18.0, rgb(12, 14, 18)).fit(280, 170, mode = FitMode.Contain, bg = rgb(12, 14, 18), filter = ResampleFilter.Bilinear)
+    cv = Canvas(w, h, bg)
+    gx = 24
+    while gx < w {
+        cv.drawLine(float(gx), 0.0, float(gx), float(h), grid, 1.2)
+        gx += 24
+    }
+    gy = 24
+    while gy < h {
+        cv.drawLine(0.0, float(gy), float(w), float(gy), grid, 1.2)
+        gy += 24
+    }
+    cv.strokeRoundedRect(10.0, 10.0, 220.0, 220.0, 14.0, ink, 2.2)
+    cv.strokeCircle(120.0, 120.0, 78.0, mid, 2.0)
+    cv.strokeCircle(120.0, 120.0, 48.0, ink, 2.4)
+    cv.fillCircle(120.0, 120.0, 16.0, ink)
+    cv.drawLine(42.0, 120.0, 198.0, 120.0, mid, 1.4)
+    cv.drawLine(120.0, 42.0, 120.0, 198.0, mid, 1.4)
+    return cv.img
+}
 
-    # 2. Free-form 4-corner perspective warp
-    quad = card.img.freeTransform([28.0, 12.0, 216.0, 24.0, 234.0, 152.0, 6.0, 138.0], outW = 240, outH = 160, bg = rgb(12, 14, 18))
+func renderWarps(dark: bool) -> Image {
+    w = 640
+    h = 400
+    bg = dark ? rgb(9, 9, 11) : rgb(248, 248, 249)
+    sep = dark ? rgb(39, 39, 42) : rgb(212, 212, 216)
 
-    # 3. 3D Pinhole Camera Projection (yaw=28, pitch=-16, roll=5)
-    cam = camera3d(48.0, 28.0, -16.0, 5.0, 2.15)
-    proj3d = card.img.projectCamera(cam, outW = 280, outH = 170, bg = rgb(12, 14, 18))
+    plate = buildGridPlate(dark)
 
-    # 4. UV Texture Remapping (wave UV distortion pass)
-    uvW = 240; uvH = 160
+    # Left half: 3D pinhole camera projection
+    cam = camera3d(46.0, 30.0, -18.0, 4.0, 2.05)
+    proj3d = plate.projectCamera(cam, outW = 319, outH = h, bg = bg)
+
+    # Right half: Smooth sinusoidal UV displacement warp
+    uvW = 319
+    uvH = h
     uvMap = imgNew(uvW, uvH, rgb(0, 0, 0))
     for y in range(uvH) {
         vBase = float(y) / float(uvH - 1)
         for x in range(uvW) {
             uBase = float(x) / float(uvW - 1)
-            uWave = uBase + 0.04 * math.sin(vBase * 12.566)
-            vWave = vBase + 0.03 * math.cos(uBase * 12.566)
+            uWave = uBase + 0.045 * math.sin(vBase * 12.566)
+            vWave = vBase + 0.035 * math.cos(uBase * 12.566)
             uvMap.setPixel(x, y, rgb(clampByte(int(round(uWave * 255.0))), clampByte(int(round(vWave * 255.0))), 0))
         }
     }
-    uvOut = card.img.remapUv(uvMap, wrap = WrapMode.Mirror)
+    uvOut = plate.remapUv(uvMap, wrap = WrapMode.Mirror)
 
-    # Assemble 2x2 showcase grid
-    board = Canvas(640, 420, rgb(12, 14, 18))
-    board.img.composite(rot, 20, 28, BlendMode.Normal)
-    board.img.composite(quad, 360, 32, BlendMode.Normal)
-    board.img.composite(proj3d, 20, 224, BlendMode.Normal)
-    board.img.composite(uvOut, 360, 228, BlendMode.Normal)
+    board = Canvas(w, h, bg)
+    board.img.composite(proj3d, 0, 0, BlendMode.Normal)
+    board.img.composite(uvOut, 321, 0, BlendMode.Normal)
+    board.drawLine(320.0, 0.0, 320.0, float(h), sep, 1.0)
+    return board.img
+}
 
-    board.drawText("ROTATE EXPAND", 24, 10, 2, rgb(228, 228, 231))
-    board.drawText("FREE TRANSFORM", 360, 10, 2, rgb(228, 228, 231))
-    board.drawText("CAMERA 3D PROJECTION", 24, 206, 2, rgb(228, 228, 231))
-    board.drawText("UV WAVE REMAP", 360, 206, 2, rgb(228, 228, 231))
-
-    written = savePng("examples/08_warps_uv_camera3d/output.png", board.img)
-    print("warps_3d:", board.img.width, "x", board.img.height, "png_bytes:", written)
+func main() {
+    darkImg = renderWarps(true)
+    lightImg = renderWarps(false)
+    bDark = savePng("examples/08_warps_uv_camera3d/output.png", darkImg)
+    bLight = savePng("examples/08_warps_uv_camera3d/output_light.png", lightImg)
+    print("warps_3d:", darkImg.width, "x", darkImg.height, "dark_bytes:", bDark, "light_bytes:", bLight)
 }
