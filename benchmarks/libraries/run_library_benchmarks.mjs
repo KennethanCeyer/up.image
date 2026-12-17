@@ -95,7 +95,7 @@ function renderMonochromeSvg(suites, theme, envLabel) {
   </style>`);
   parts.push(`<rect x="0" y="0" width="${width}" height="${height}" rx="12" fill="${bg}" stroke="${border}" />`);
   parts.push(`<text x="${padX}" y="30" class="title">up.image vs. Industry Image Libraries (Lower is Better, ms)</text>`);
-  parts.push(`<text x="${padX}" y="48" class="sub">${esc(envLabel)} — Pillow, ImageMagick (MagickWand), Rust image 0.25, Go imaging</text>`);
+  parts.push(`<text x="${padX}" y="48" class="sub">${esc(envLabel)}: Pillow, ImageMagick (MagickWand), Rust image 0.25, Go imaging</text>`);
 
   suites.forEach((s, idx) => {
     const col = idx % cols;
@@ -264,15 +264,16 @@ try {
       ? `https://github.com/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`
       : "https://github.com/KennethanCeyer/up/actions/workflows/bench-n2-gcp.yml");
 
+  const machineLabel = machineType.startsWith("GCP ") ? machineType : `GCP ${machineType}`;
   const payload = {
     environment: {
-      machineType,
+      machineType: machineLabel,
       cpuPlatform,
       cpu: cpuModel,
       vcpus,
       memoryGb: memGb,
       os: `${os.type()} ${os.release()} (${os.arch()})`,
-      methodology: "Isolated ephemeral GCP n2-standard-8 VM (OS page caches dropped before every suite), head-to-head in-process image library APIs (zero CLI spawn overhead), warmup + median of timed iterations.",
+      methodology: "Isolated ephemeral GCP n2-standard-8 VM (OS page caches dropped before every suite), head-to-head in-process image library APIs (no CLI spawn overhead), warmup + median of timed iterations.",
       runUrl,
       compilers: {
         up: "up 0.2.0 (-O3, embedded libLLVM 18 + SWAR + parallel upflows)",
@@ -289,14 +290,16 @@ try {
       },
     },
     package: "up.image",
-    headline: `up.image vs. Pillow, ImageMagick, Rust image, and Go imaging on GCP ${machineType}`,
+    headline: `up.image vs. Pillow, ImageMagick, Rust image, and Go imaging on ${machineLabel}`,
     sourceUrl: "https://github.com/KennethanCeyer/up.image/tree/main/benchmarks/libraries",
     suites,
   };
 
   if (!process.argv.includes("--dry-run")) {
     fs.writeFileSync(path.join(rootDir, "benchmarks/results.json"), JSON.stringify(payload, null, 2) + "\n", "utf8");
-    const envLabel = `GCP ${machineType} (${cpuPlatform}, ${vcpus} vCPU, ${memGb} GB RAM)`;
+    const envLabel = machineLabel.includes("(")
+      ? `${machineLabel}, ${memGb} GB RAM`
+      : `${machineLabel} (${cpuPlatform}, ${vcpus} vCPU, ${memGb} GB RAM)`;
     fs.writeFileSync(path.join(rootDir, "docs/assets/bench_n2_dark.svg"), renderMonochromeSvg(suites, "dark", envLabel), "utf8");
     fs.writeFileSync(path.join(rootDir, "docs/assets/bench_n2_light.svg"), renderMonochromeSvg(suites, "light", envLabel), "utf8");
 

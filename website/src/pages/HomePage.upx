@@ -72,8 +72,8 @@ export func HomePage({ navigate, theme }) {
                     </div>
                     <div className="eco-hero-stats">
                         <div className="eco-stat">
-                            <span className="eco-stat-val">3.06x</span>
-                            <span className="eco-stat-lbl">Gaussian Blur vs Pillow</span>
+                            <span className="eco-stat-val">4.69x</span>
+                            <span className="eco-stat-lbl">Bilinear Resize vs Pillow</span>
                         </div>
                         <div className="eco-stat">
                             <span className="eco-stat-val">{String(API_STATS.total)}</span>

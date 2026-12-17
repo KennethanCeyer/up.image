@@ -113,22 +113,22 @@ More examples: [Procedural Art](./examples/02_procedural_art/), [Color & Ditheri
 ## Benchmarks (vs. Industry Image Libraries)
 
 > [!NOTE]
-> **Benchmarking environment:** Collected via automated CI on **GitHub `ubuntu-latest` (AMD EPYC 9V45, 4 vCPU, 16 GiB RAM, Linux x64)** ([CI Run `49931301596`](https://github.com/KennethanCeyer/up.image/actions/runs/49931301596)) using **in-process library APIs** (no CLI spawn overhead, warmup + median of timed iterations) comparing **`up.image` (`-O3`)** directly against **Pillow 13.0.0**, **ImageMagick 7.1.2-18 (MagickWand C API)**, **Rust `image` 0.25 (`--release LTO`)**, and **Go `disintegration/imaging` 1.6.2**. Reproduce locally with `node benchmarks/libraries/run_library_benchmarks.mjs --write`.
+> **Benchmarking environment:** Collected on an isolated ephemeral **GCP `n2-standard-8` VM (Intel Ice Lake, 8 vCPU, 31 GB RAM, Ubuntu 24.04.5 LTS, Linux 7.0.0-1021-gcp x64)** with OS page caches dropped before every suite ([GCP Benchmark Run `49933012491`](https://github.com/KennethanCeyer/up/actions/runs/49933012491)). Every run calls **in-process library APIs** (no CLI spawn overhead, warmup + median of timed iterations) comparing **`up.image` (`-O3`)** directly against **Pillow 13.0.0**, **ImageMagick 6.9.12-98 (MagickWand C API)**, **Rust `image` 0.25 (`--release LTO`)**, and **Go `disintegration/imaging` 1.6.2**. Reproduce locally with `node benchmarks/libraries/run_library_benchmarks.mjs` or on GCP via `gh workflow run bench-n2-gcp.yml -R KennethanCeyer/up -f suite=repo -f target_repo=up.image -f bench_profile=image-libs -f bench_script=benchmarks/libraries/run_library_benchmarks.mjs`.
 
 ![up.image library benchmarks](./docs/assets/bench_n2_dark.svg#gh-dark-mode-only)
 ![up.image library benchmarks](./docs/assets/bench_n2_light.svg#gh-light-mode-only)
 
 <details open>
-<summary>Full head-to-head image library benchmark table (median ms, lower is better)</summary>
+<summary>Full head-to-head image library benchmark table on GCP n2-standard-8 (median ms, lower is better)</summary>
 
-| Workload | `up.image` (`-O3`) | Pillow 13.0.0 | ImageMagick 7.1.2-18 | Rust `image` 0.25 | Go `imaging` 1.6.2 |
+| Workload | `up.image` (`-O3`) | Pillow 13.0.0 | ImageMagick 6.9.12-98 | Rust `image` 0.25 | Go `imaging` 1.6.2 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Separable Gaussian Blur (1080p, sigma=2.0) | **16.00 ms** | 48.97 ms *(3.06x)* | 364.32 ms *(22.77x)* | 28.68 ms *(1.79x)* | 37.72 ms *(2.36x)* |
-| Bilinear Resize (1024x1024 to 512x512) | **1.40 ms** | 5.97 ms *(4.26x)* | 19.33 ms *(13.81x)* | 4.67 ms *(3.34x)* | 3.91 ms *(2.79x)* |
-| Porter-Duff Alpha Composite (1024x1024) | **3.00 ms** | 3.83 ms *(1.28x)* | 9.11 ms *(3.04x)* | 7.94 ms *(2.65x)* | 3.64 ms *(1.21x)* |
-| Rec. 709 Grayscale (1080p RGBA8) | **1.40 ms** | 0.85 ms *(L8)* | 5.73 ms *(4.09x)* | 3.15 ms *(2.25x)* | 1.66 ms *(1.19x)* |
-| PNG Encode (512x512 RGBA8, lossless) | **5.80 ms** | 6.83 ms *(1.18x)* | 11.76 ms *(2.03x)* | 0.93 ms *(fast)* | 7.73 ms *(1.33x)* |
-| PNG Decode (512x512 RGBA8, lossless) | **3.40 ms** | 2.42 ms | 2.44 ms | 2.28 ms | 2.11 ms |
+| Separable Gaussian Blur (1080p, sigma=2.0) | **31.00 ms** | 54.53 ms *(1.76x)* | 135.71 ms *(4.38x)* | 55.81 ms *(1.80x)* | 46.85 ms *(1.51x)* |
+| Bilinear Resize (1024x1024 to 512x512) | **2.20 ms** | 10.32 ms *(4.69x)* | 4.29 ms *(1.95x)* | 15.04 ms *(6.84x)* | 4.93 ms *(2.24x)* |
+| Porter-Duff Alpha Composite (1024x1024) | **4.50 ms** | 5.95 ms *(1.32x)* | 4.78 ms *(1.06x)* | 16.75 ms *(3.72x)* | 4.24 ms *(0.94x)* |
+| Rec. 709 Grayscale (1080p RGBA8) | **3.70 ms** | 1.44 ms *(L8)* | 11.67 ms *(3.15x)* | 4.92 ms *(1.33x)* | 2.51 ms *(0.68x)* |
+| PNG Encode (512x512 RGBA8, lossless) | **8.40 ms** | 12.23 ms *(1.46x)* | 20.29 ms *(2.42x)* | 1.88 ms *(fast)* | 13.85 ms *(1.65x)* |
+| PNG Decode (512x512 RGBA8, lossless) | **7.00 ms** | 3.39 ms | 3.52 ms | 2.88 ms | 3.62 ms |
 
 </details>
 
