@@ -1,152 +1,146 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="972" height="658" viewBox="0 0 972 658" role="img" aria-label="up.image Benchmarks (SWAR RGBA32 Filters and Pure-up Codecs)">
-  <style>
-    .title { font: 700 18px 'Gilroy', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #101216; }
-    .sub { font: 400 12px 'Gilroy', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #52525b; }
-    .panel { font: 700 13px 'Gilroy', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #101216; }
-    .lbl { font: 500 11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #52525b; }
-    .lbl-hi { font: 700 11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #101216; }
-    .val { font: 500 11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #52525b; font-variant-numeric: tabular-nums; }
-    .val-hi { font: 700 11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #101216; font-variant-numeric: tabular-nums; }
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="750" viewBox="0 0 920 750">
+<style>
+    .title { font: 700 18px ui-sans-serif, system-ui, -apple-system, sans-serif; fill: #18181b; }
+    .sub { font: 400 12px ui-sans-serif, system-ui, -apple-system, sans-serif; fill: #52525b; }
+    .ctitle { font: 600 13px ui-sans-serif, system-ui, -apple-system, sans-serif; fill: #18181b; }
+    .lbl { font: 500 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #52525b; }
+    .lblHi { font: 700 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #18181b; }
+    .val { font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #52525b; }
+    .valHi { font: 700 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #18181b; }
   </style>
-  <rect width="972" height="658" rx="10" fill="#ffffff"/>
-  <text x="24" y="34" class="title">up.image Benchmarks (SWAR RGBA32 Filters and Pure-up Codecs)</text>
-  <text x="24" y="54" class="sub">Isolated GCP n2-standard-8 (Intel Ice Lake, 8 vCPU, 32 GiB RAM, Ubuntu 24.04, page cache dropped per run)</text>
-  <g transform="translate(24,78)">
-    <text x="0" y="14" class="panel">Gaussian Blur 1080p (lower is better)</text>
-    <line x1="212.5" y1="24" x2="212.5" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="263.0" y1="24" x2="263.0" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="313.5" y1="24" x2="313.5" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="364.0" y1="24" x2="364.0" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="162" y1="24" x2="162" y2="170" stroke="#101216" stroke-width="1.5"/>
-    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.image (-O3)</text>
-    <rect x="162" y="30" width="21.9" height="14" rx="3" ry="3" fill="#101216" stroke="#101216" stroke-width="1"/>
-    <text x="191.9" y="40.5" class="val-hi">33.28 ms</text>
-    <text x="152" y="64.5" text-anchor="end" class="lbl">Pillow 13.0.0</text>
-    <rect x="162" y="54" width="37.9" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="207.9" y="64.5" class="val">57.63 ms</text>
-    <text x="152" y="88.5" text-anchor="end" class="lbl">C++20 (-O3)</text>
-    <rect x="162" y="78" width="76.2" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
-    <text x="246.2" y="88.5" class="val">116.0 ms</text>
-    <text x="152" y="112.5" text-anchor="end" class="lbl">Rust (-O3)</text>
-    <rect x="162" y="102" width="126.3" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="296.3" y="112.5" class="val">192.2 ms</text>
-    <text x="152" y="136.5" text-anchor="end" class="lbl">Go</text>
-    <rect x="162" y="126" width="168.7" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
-    <text x="338.7" y="136.5" class="val">256.6 ms</text>
-    <text x="152" y="160.5" text-anchor="end" class="lbl">Java 21 JIT</text>
-    <rect x="162" y="150" width="202.0" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="372.0" y="160.5" class="val">307.3 ms</text>
-  </g>
-  <g transform="translate(498,78)">
-    <text x="0" y="14" class="panel">Bilinear Resize 1024 to 512 (lower is better)</text>
-    <line x1="212.5" y1="24" x2="212.5" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="263.0" y1="24" x2="263.0" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="313.5" y1="24" x2="313.5" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="364.0" y1="24" x2="364.0" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="162" y1="24" x2="162" y2="170" stroke="#101216" stroke-width="1.5"/>
-    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.image (-O3)</text>
-    <rect x="162" y="30" width="27.8" height="14" rx="3" ry="3" fill="#101216" stroke="#101216" stroke-width="1"/>
-    <text x="197.8" y="40.5" class="val-hi">2.230 ms</text>
-    <text x="152" y="64.5" text-anchor="end" class="lbl">C++20 (-O3)</text>
-    <rect x="162" y="54" width="91.8" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="261.8" y="64.5" class="val">7.360 ms</text>
-    <text x="152" y="88.5" text-anchor="end" class="lbl">Rust (-O3)</text>
-    <rect x="162" y="78" width="97.9" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
-    <text x="267.9" y="88.5" class="val">7.850 ms</text>
-    <text x="152" y="112.5" text-anchor="end" class="lbl">Go</text>
-    <rect x="162" y="102" width="129.3" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="299.3" y="112.5" class="val">10.37 ms</text>
-    <text x="152" y="136.5" text-anchor="end" class="lbl">Pillow 13.0.0</text>
-    <rect x="162" y="126" width="157.0" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
-    <text x="327.0" y="136.5" class="val">12.59 ms</text>
-    <text x="152" y="160.5" text-anchor="end" class="lbl">Java 21 JIT</text>
-    <rect x="162" y="150" width="202.0" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="372.0" y="160.5" class="val">16.20 ms</text>
-  </g>
-  <g transform="translate(24,268)">
-    <text x="0" y="14" class="panel">Sobel Edges 1024x1024 (lower is better)</text>
-    <line x1="212.5" y1="24" x2="212.5" y2="146" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="263.0" y1="24" x2="263.0" y2="146" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="313.5" y1="24" x2="313.5" y2="146" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="364.0" y1="24" x2="364.0" y2="146" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="162" y1="24" x2="162" y2="146" stroke="#101216" stroke-width="1.5"/>
-    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.image (-O3)</text>
-    <rect x="162" y="30" width="102.4" height="14" rx="3" ry="3" fill="#101216" stroke="#101216" stroke-width="1"/>
-    <text x="272.4" y="40.5" class="val-hi">8.610 ms</text>
-    <text x="152" y="64.5" text-anchor="end" class="lbl">C++20 (-O3)</text>
-    <rect x="162" y="54" width="137.5" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="307.5" y="64.5" class="val">11.56 ms</text>
-    <text x="152" y="88.5" text-anchor="end" class="lbl">Rust (-O3)</text>
-    <rect x="162" y="78" width="137.5" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
-    <text x="307.5" y="88.5" class="val">11.56 ms</text>
-    <text x="152" y="112.5" text-anchor="end" class="lbl">Java 21 JIT</text>
-    <rect x="162" y="102" width="188.9" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="358.9" y="112.5" class="val">15.88 ms</text>
-    <text x="152" y="136.5" text-anchor="end" class="lbl">Go</text>
-    <rect x="162" y="126" width="202.0" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
-    <text x="372.0" y="136.5" class="val">16.98 ms</text>
-  </g>
-  <g transform="translate(498,268)">
-    <text x="0" y="14" class="panel">PNG Encode 512x512 (lower is better)</text>
-    <line x1="212.5" y1="24" x2="212.5" y2="122" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="263.0" y1="24" x2="263.0" y2="122" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="313.5" y1="24" x2="313.5" y2="122" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="364.0" y1="24" x2="364.0" y2="122" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="162" y1="24" x2="162" y2="122" stroke="#101216" stroke-width="1.5"/>
-    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.image (-O3)</text>
-    <rect x="162" y="30" width="56.1" height="14" rx="3" ry="3" fill="#101216" stroke="#101216" stroke-width="1"/>
-    <text x="226.1" y="40.5" class="val-hi">13.73 ms</text>
-    <text x="152" y="64.5" text-anchor="end" class="lbl">Go (image/png)</text>
-    <rect x="162" y="54" width="84.7" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="254.7" y="64.5" class="val">20.72 ms</text>
-    <text x="152" y="88.5" text-anchor="end" class="lbl">Java 21 (ImageIO)</text>
-    <rect x="162" y="78" width="115.6" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
-    <text x="285.6" y="88.5" class="val">28.28 ms</text>
-    <text x="152" y="112.5" text-anchor="end" class="lbl">Pillow 13.0.0</text>
-    <rect x="162" y="102" width="202.0" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="372.0" y="112.5" class="val">49.40 ms</text>
-  </g>
-  <g transform="translate(24,458)">
-    <text x="0" y="14" class="panel">PNG Decode 512x512 (lower is better)</text>
-    <line x1="212.5" y1="24" x2="212.5" y2="122" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="263.0" y1="24" x2="263.0" y2="122" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="313.5" y1="24" x2="313.5" y2="122" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="364.0" y1="24" x2="364.0" y2="122" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="162" y1="24" x2="162" y2="122" stroke="#101216" stroke-width="1.5"/>
-    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.image (-O3)</text>
-    <rect x="162" y="30" width="202.0" height="14" rx="3" ry="3" fill="#101216" stroke="#101216" stroke-width="1"/>
-    <text x="372.0" y="40.5" class="val-hi">7.890 ms</text>
-    <text x="152" y="64.5" text-anchor="end" class="lbl">Go (image/png)</text>
-    <rect x="162" y="54" width="105.0" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="275.0" y="64.5" class="val">4.100 ms</text>
-    <text x="152" y="88.5" text-anchor="end" class="lbl">Pillow 13.0.0</text>
-    <rect x="162" y="78" width="158.7" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
-    <text x="328.7" y="88.5" class="val">6.200 ms</text>
-    <text x="152" y="112.5" text-anchor="end" class="lbl">Java 21 (ImageIO)</text>
-    <rect x="162" y="102" width="199.7" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="369.7" y="112.5" class="val">7.800 ms</text>
-  </g>
-  <g transform="translate(498,458)">
-    <text x="0" y="14" class="panel">Alpha Composite 1024x1024 (lower is better)</text>
-    <line x1="212.5" y1="24" x2="212.5" y2="146" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="263.0" y1="24" x2="263.0" y2="146" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="313.5" y1="24" x2="313.5" y2="146" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="364.0" y1="24" x2="364.0" y2="146" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="162" y1="24" x2="162" y2="146" stroke="#101216" stroke-width="1.5"/>
-    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.image (-O3)</text>
-    <rect x="162" y="30" width="117.3" height="14" rx="3" ry="3" fill="#101216" stroke="#101216" stroke-width="1"/>
-    <text x="287.3" y="40.5" class="val-hi">4.530 ms</text>
-    <text x="152" y="64.5" text-anchor="end" class="lbl">C++20 (-O3)</text>
-    <rect x="162" y="54" width="76.7" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="246.7" y="64.5" class="val">2.960 ms</text>
-    <text x="152" y="88.5" text-anchor="end" class="lbl">Rust (-O3)</text>
-    <rect x="162" y="78" width="76.7" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
-    <text x="246.7" y="88.5" class="val">2.960 ms</text>
-    <text x="152" y="112.5" text-anchor="end" class="lbl">Java 21 JIT</text>
-    <rect x="162" y="102" width="182.6" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="352.6" y="112.5" class="val">7.050 ms</text>
-    <text x="152" y="136.5" text-anchor="end" class="lbl">Go</text>
-    <rect x="162" y="126" width="202.0" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
-    <text x="372.0" y="136.5" class="val">7.800 ms</text>
-  </g>
+<rect x="0" y="0" width="920" height="750" rx="12" fill="#ffffff" stroke="#e4e4e7" />
+<text x="20" y="30" class="title">up.image vs. Industry Image Libraries (Lower is Better, ms)</text>
+<text x="20" y="48" class="sub">GCP n2-standard-8 (Intel Ice Lake, 8 vCPU, 31 GB RAM): Pillow 13.0.0, ImageMagick 6.9.12-98, Rust image 0.25, Go imaging 1.6.2</text>
+<rect x="20" y="64" width="432" height="210" rx="8" fill="#f8f9fa" stroke="#e4e4e7" />
+<text x="34" y="88" class="ctitle">Separable Gaussian Blur (1920x1080 RGBA8, sigma=2.0)</text>
+<text x="178" y="124" text-anchor="end" class="lblHi">up.image (-O3)</text>
+<rect x="184" y="114" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="184" y="114" width="41" height="14" rx="3" fill="#18181b" />
+<text x="372" y="124" class="valHi">31.00 ms</text>
+<text x="178" y="152" text-anchor="end" class="lbl">Go imaging 1.6.2</text>
+<rect x="184" y="142" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="184" y="142" width="62" height="14" rx="3" fill="#a1a1aa" />
+<text x="372" y="152" class="val">46.85 ms</text>
+<text x="178" y="180" text-anchor="end" class="lbl">Pillow 13.0.0</text>
+<rect x="184" y="170" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="184" y="170" width="72" height="14" rx="3" fill="#a1a1aa" />
+<text x="372" y="180" class="val">54.53 ms</text>
+<text x="178" y="208" text-anchor="end" class="lbl">Rust image 0.25</text>
+<rect x="184" y="198" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="184" y="198" width="74" height="14" rx="3" fill="#a1a1aa" />
+<text x="372" y="208" class="val">55.81 ms</text>
+<text x="178" y="236" text-anchor="end" class="lbl">ImageMagick 6.9.12-98</text>
+<rect x="184" y="226" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="184" y="226" width="180" height="14" rx="3" fill="#a1a1aa" />
+<text x="372" y="236" class="val">135.71 ms</text>
+<rect x="468" y="64" width="432" height="210" rx="8" fill="#f8f9fa" stroke="#e4e4e7" />
+<text x="482" y="88" class="ctitle">Bilinear Downscale (1024x1024 to 512x512 RGBA8)</text>
+<text x="626" y="124" text-anchor="end" class="lblHi">up.image (-O3)</text>
+<rect x="632" y="114" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="632" y="114" width="26" height="14" rx="3" fill="#18181b" />
+<text x="820" y="124" class="valHi">2.20 ms</text>
+<text x="626" y="152" text-anchor="end" class="lbl">ImageMagick 6.9.12-98</text>
+<rect x="632" y="142" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="632" y="142" width="51" height="14" rx="3" fill="#a1a1aa" />
+<text x="820" y="152" class="val">4.29 ms</text>
+<text x="626" y="180" text-anchor="end" class="lbl">Go imaging 1.6.2</text>
+<rect x="632" y="170" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="632" y="170" width="59" height="14" rx="3" fill="#a1a1aa" />
+<text x="820" y="180" class="val">4.93 ms</text>
+<text x="626" y="208" text-anchor="end" class="lbl">Pillow 13.0.0</text>
+<rect x="632" y="198" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="632" y="198" width="124" height="14" rx="3" fill="#a1a1aa" />
+<text x="820" y="208" class="val">10.32 ms</text>
+<text x="626" y="236" text-anchor="end" class="lbl">Rust image 0.25</text>
+<rect x="632" y="226" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="632" y="226" width="180" height="14" rx="3" fill="#a1a1aa" />
+<text x="820" y="236" class="val">15.04 ms</text>
+<rect x="20" y="290" width="432" height="210" rx="8" fill="#f8f9fa" stroke="#e4e4e7" />
+<text x="34" y="314" class="ctitle">Porter-Duff Alpha Composite (1024x1024 RGBA8)</text>
+<text x="178" y="350" text-anchor="end" class="lbl">Go imaging 1.6.2</text>
+<rect x="184" y="340" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="184" y="340" width="46" height="14" rx="3" fill="#a1a1aa" />
+<text x="372" y="350" class="val">4.24 ms</text>
+<text x="178" y="378" text-anchor="end" class="lblHi">up.image (-O3)</text>
+<rect x="184" y="368" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="184" y="368" width="48" height="14" rx="3" fill="#18181b" />
+<text x="372" y="378" class="valHi">4.50 ms</text>
+<text x="178" y="406" text-anchor="end" class="lbl">ImageMagick 6.9.12-98</text>
+<rect x="184" y="396" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="184" y="396" width="51" height="14" rx="3" fill="#a1a1aa" />
+<text x="372" y="406" class="val">4.78 ms</text>
+<text x="178" y="434" text-anchor="end" class="lbl">Pillow 13.0.0</text>
+<rect x="184" y="424" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="184" y="424" width="64" height="14" rx="3" fill="#a1a1aa" />
+<text x="372" y="434" class="val">5.95 ms</text>
+<text x="178" y="462" text-anchor="end" class="lbl">Rust image 0.25</text>
+<rect x="184" y="452" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="184" y="452" width="180" height="14" rx="3" fill="#a1a1aa" />
+<text x="372" y="462" class="val">16.75 ms</text>
+<rect x="468" y="290" width="432" height="210" rx="8" fill="#f8f9fa" stroke="#e4e4e7" />
+<text x="482" y="314" class="ctitle">Rec. 709 Grayscale Conversion (1920x1080 RGBA8)</text>
+<text x="626" y="350" text-anchor="end" class="lbl">Pillow 13.0.0</text>
+<rect x="632" y="340" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="632" y="340" width="22" height="14" rx="3" fill="#a1a1aa" />
+<text x="820" y="350" class="val">1.44 ms</text>
+<text x="626" y="378" text-anchor="end" class="lbl">Go imaging 1.6.2</text>
+<rect x="632" y="368" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="632" y="368" width="39" height="14" rx="3" fill="#a1a1aa" />
+<text x="820" y="378" class="val">2.51 ms</text>
+<text x="626" y="406" text-anchor="end" class="lblHi">up.image (-O3)</text>
+<rect x="632" y="396" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="632" y="396" width="57" height="14" rx="3" fill="#18181b" />
+<text x="820" y="406" class="valHi">3.70 ms</text>
+<text x="626" y="434" text-anchor="end" class="lbl">Rust image 0.25</text>
+<rect x="632" y="424" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="632" y="424" width="76" height="14" rx="3" fill="#a1a1aa" />
+<text x="820" y="434" class="val">4.92 ms</text>
+<text x="626" y="462" text-anchor="end" class="lbl">ImageMagick 6.9.12-98</text>
+<rect x="632" y="452" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="632" y="452" width="180" height="14" rx="3" fill="#a1a1aa" />
+<text x="820" y="462" class="val">11.67 ms</text>
+<rect x="20" y="516" width="432" height="210" rx="8" fill="#f8f9fa" stroke="#e4e4e7" />
+<text x="34" y="540" class="ctitle">Lossless PNG Encode (512x512 RGBA8, RFC 2083)</text>
+<text x="178" y="576" text-anchor="end" class="lbl">Rust image 0.25</text>
+<rect x="184" y="566" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="184" y="566" width="17" height="14" rx="3" fill="#a1a1aa" />
+<text x="372" y="576" class="val">1.88 ms</text>
+<text x="178" y="604" text-anchor="end" class="lblHi">up.image (-O3)</text>
+<rect x="184" y="594" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="184" y="594" width="75" height="14" rx="3" fill="#18181b" />
+<text x="372" y="604" class="valHi">8.40 ms</text>
+<text x="178" y="632" text-anchor="end" class="lbl">Pillow 13.0.0</text>
+<rect x="184" y="622" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="184" y="622" width="108" height="14" rx="3" fill="#a1a1aa" />
+<text x="372" y="632" class="val">12.23 ms</text>
+<text x="178" y="660" text-anchor="end" class="lbl">Go imaging 1.6.2</text>
+<rect x="184" y="650" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="184" y="650" width="123" height="14" rx="3" fill="#a1a1aa" />
+<text x="372" y="660" class="val">13.85 ms</text>
+<text x="178" y="688" text-anchor="end" class="lbl">ImageMagick 6.9.12-98</text>
+<rect x="184" y="678" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="184" y="678" width="180" height="14" rx="3" fill="#a1a1aa" />
+<text x="372" y="688" class="val">20.29 ms</text>
+<rect x="468" y="516" width="432" height="210" rx="8" fill="#f8f9fa" stroke="#e4e4e7" />
+<text x="482" y="540" class="ctitle">Lossless PNG Decode (512x512 RGBA8)</text>
+<text x="626" y="576" text-anchor="end" class="lbl">Rust image 0.25</text>
+<rect x="632" y="566" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="632" y="566" width="74" height="14" rx="3" fill="#a1a1aa" />
+<text x="820" y="576" class="val">2.88 ms</text>
+<text x="626" y="604" text-anchor="end" class="lbl">Pillow 13.0.0</text>
+<rect x="632" y="594" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="632" y="594" width="87" height="14" rx="3" fill="#a1a1aa" />
+<text x="820" y="604" class="val">3.39 ms</text>
+<text x="626" y="632" text-anchor="end" class="lbl">ImageMagick 6.9.12-98</text>
+<rect x="632" y="622" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="632" y="622" width="91" height="14" rx="3" fill="#a1a1aa" />
+<text x="820" y="632" class="val">3.52 ms</text>
+<text x="626" y="660" text-anchor="end" class="lbl">Go imaging 1.6.2</text>
+<rect x="632" y="650" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="632" y="650" width="93" height="14" rx="3" fill="#a1a1aa" />
+<text x="820" y="660" class="val">3.62 ms</text>
+<text x="626" y="688" text-anchor="end" class="lblHi">up.image (-O3)</text>
+<rect x="632" y="678" width="180" height="14" rx="3" fill="#e4e4e7" />
+<rect x="632" y="678" width="180" height="14" rx="3" fill="#18181b" />
+<text x="820" y="688" class="valHi">7.00 ms</text>
 </svg>

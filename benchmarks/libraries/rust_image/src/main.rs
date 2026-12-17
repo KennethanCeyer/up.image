@@ -80,7 +80,9 @@ fn main() {
         7,
         3,
     );
-    println!("BENCH|alpha_1024|{:.3}|{}", t, comp_buf.get_pixel(200, 200)[0]);
+    let mut comp_verify = img1024.clone();
+    imageops::overlay(&mut comp_verify, &ov1024, 0, 0);
+    println!("BENCH|alpha_1024|{:.3}|{}", t, comp_verify.get_pixel(200, 200)[0]);
 
     let (t, r) = bench(|| imageops::grayscale(&img1080), 2, 7, 3);
     println!("BENCH|grayscale_1080p|{:.3}|{}", t, r.get_pixel(500, 500)[0]);
@@ -104,7 +106,7 @@ fn main() {
             let dec = PngDecoder::new(Cursor::new(&png_bytes)).unwrap();
             let mut buf = vec![0u8; dec.total_bytes() as usize];
             dec.read_image(&mut buf).unwrap();
-            buf[0]
+            buf[(100 * 512 + 100) * 4]
         },
         2,
         7,

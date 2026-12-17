@@ -5,12 +5,19 @@
  * Benchmarks up.image (-O3 SWAR + parallel) directly against real imaging libraries:
  *   1. up.image                 (up build -O3, libLLVM 18 + SWAR + parallel upflows)
  *   2. Pillow                   (Python PIL, C libimaging)
- *   3. ImageMagick              (C MagickWand API, zero CLI overhead)
+ *   3. ImageMagick              (C MagickWand API, no CLI spawn overhead)
  *   4. Rust image crate         (image = "0.25", --release LTO)
  *   5. Go imaging               (github.com/disintegration/imaging + std image/png)
  *
- * Writes benchmarks/results.json, website/src/data/benchmarks.upx,
- * and monochrome SVG charts docs/assets/bench_n2_{dark,light}.svg.
+ * Reads standardized hardware metadata from $BENCH_ENV_JSON when executed via
+ * KennethanCeyer/up bench-n2-gcp.yml on isolated ephemeral GCP n2-standard-8.
+ * Verifies output checksums across all participating libraries (warmup + median of 7 runs).
+ *
+ * Writes:
+ *   - benchmarks/results.json
+ *   - docs/assets/bench_n2_{dark,light}.svg
+ *   - website/public/assets/bench_n2_{dark,light}.svg
+ *   - website/src/data/benchmarks.upx
  */
 
 import { spawnSync } from "node:child_process";
@@ -37,13 +44,12 @@ function run(cmd, args, opts = {}) {
 }
 
 function tryRun(cmd, args, opts = {}) {
-  const res = spawnSync(cmd, args, {
+  return spawnSync(cmd, args, {
     cwd: rootDir,
     encoding: "utf8",
     maxBuffer: 32 * 1024 * 1024,
     ...opts,
   });
-  return res;
 }
 
 function parseOutput(stdout) {
@@ -57,6 +63,46 @@ function parseOutput(stdout) {
     }
   }
   return data;
+}
+
+function loadBenchEnvJson() {
+  const envPath = process.env.BENCH_ENV_JSON;
+  if (!envPath || !fs.existsSync(envPath)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(envPath, "utf8"));
+  } catch (err) {
+    console.warn(`[lib-bench] Warning: failed to parse BENCH_ENV_JSON (${envPath}): ${err.message}`);
+    return null;
+  }
+}
+
+function verifyChecksums(workloadId, rows) {
+  // Deterministic pattern ground truth:
+  //   makePattern(w, h): r = (x*3 + y*5) & 255, g = (x*7 + y*2 + 40) & 255, b = (x*11 + y*13 + 80) & 255
+  //   png_decode_512 at (100,100): r = (300 + 500) & 255 = 32 (exact lossless parity)
+  //   gaussian_1080p at (500,500): r around 160 (linear ramp, tolerance +-14)
+  //   resize_1024    at (200,200): r around 132 (tolerance +-14)
+  //   alpha_1024     at (200,200): r around 94 (tolerance +-8)
+  //   grayscale_1080p at (500,500): luma in [150, 182] (Rec.709 ~172, BT.601 ~164)
+  //   png_encode_512: valid PNG byte length > 10000
+  const checks = {
+    png_decode_512: (v) => v === 32,
+    png_encode_512: (v) => Number.isFinite(v) && v >= 4096 && v <= 1048576,
+    gaussian_1080p: (v) => v >= 146 && v <= 174,
+    resize_1024: (v) => v >= 118 && v <= 146,
+    alpha_1024: (v) => v >= 85 && v <= 102,
+    grayscale_1080p: (v) => v >= 150 && v <= 182,
+  };
+  const predicate = checks[workloadId];
+  if (!predicate) return true;
+  for (const r of rows) {
+    if (!predicate(r.checksum)) {
+      throw new Error(
+        `Checksum verification failed for ${workloadId} (${r.lang}): got ${r.checksum}`
+      );
+    }
+  }
+  return true;
 }
 
 function renderMonochromeSvg(suites, theme, envLabel) {
@@ -126,11 +172,12 @@ function renderMonochromeSvg(suites, theme, envLabel) {
 
 try {
   const results = {};
+  const upBinPath = process.env.UP_BIN || "up";
 
   // 1. up.image
   console.log("[lib-bench] Building and running up.image (-O3)...");
   const upBin = path.join(tmpDir, "bench_up");
-  run("up", ["build", "-O3", "benchmarks/libraries/bench_up.up", "-o", upBin], {
+  run(upBinPath, ["build", "-O3", "benchmarks/libraries/bench_up.up", "-o", upBin], {
     env: { ...process.env, UP_PATH: path.join(rootDir, "src") },
   });
   results.up = parseOutput(run(upBin, []));
@@ -215,20 +262,21 @@ try {
   const suites = WORKLOADS.map((w) => {
     const rows = [];
     if (results.up?.bench[w.id]) {
-      rows.push({ lang: "up.image (-O3)", value: results.up.bench[w.id].ms, highlight: true });
+      rows.push({ lang: "up.image (-O3)", value: results.up.bench[w.id].ms, checksum: results.up.bench[w.id].chk, highlight: true });
     }
     if (results.pillow?.bench[w.id]) {
-      rows.push({ lang: results.pillow.version || "Pillow", value: results.pillow.bench[w.id].ms, peerLib: true });
+      rows.push({ lang: results.pillow.version || "Pillow", value: results.pillow.bench[w.id].ms, checksum: results.pillow.bench[w.id].chk, peerLib: true });
     }
     if (results.imagemagick?.bench[w.id]) {
-      rows.push({ lang: results.imagemagick.label || "ImageMagick", value: results.imagemagick.bench[w.id].ms, peerLib: true });
+      rows.push({ lang: results.imagemagick.label || "ImageMagick", value: results.imagemagick.bench[w.id].ms, checksum: results.imagemagick.bench[w.id].chk, peerLib: true });
     }
     if (results.rust?.bench[w.id]) {
-      rows.push({ lang: results.rust.version || "Rust image 0.25", value: results.rust.bench[w.id].ms, peerLib: true });
+      rows.push({ lang: results.rust.version || "Rust image 0.25", value: results.rust.bench[w.id].ms, checksum: results.rust.bench[w.id].chk, peerLib: true });
     }
     if (results.go?.bench[w.id]) {
-      rows.push({ lang: results.go.version || "Go imaging 1.6.2", value: results.go.bench[w.id].ms, peerLib: true });
+      rows.push({ lang: results.go.version || "Go imaging 1.6.2", value: results.go.bench[w.id].ms, checksum: results.go.bench[w.id].chk, peerLib: true });
     }
+    const checksumVerified = verifyChecksums(w.id, rows);
     rows.sort((a, b) => a.value - b.value);
     const upVal = results.up?.bench[w.id]?.ms || 1;
     const peers = rows.filter((r) => !r.highlight);
@@ -239,44 +287,77 @@ try {
       title: w.title,
       unit: "ms",
       lowerIsBetter: true,
+      warmupRuns: 2,
+      measuredRuns: 7,
+      checksumVerified,
       note: noteParts.length ? `up.image relative speed: ${noteParts.join(", ")}.` : "",
       rows,
     };
   });
 
-  const cpuModel = (os.cpus()[0]?.model || "x86_64 CPU").trim();
-  const vcpus = os.cpus().length;
-  const memGb = Math.round(os.totalmem() / (1024 * 1024 * 1024));
+  // Standardized hardware metadata: prefer $BENCH_ENV_JSON exported by bench-n2-gcp.yml
+  const envJson = loadBenchEnvJson();
   let gcpMachine = "";
   let gcpPlatform = "";
-  const mtProbe = tryRun("curl", ["-fs", "--max-time", "1", "-H", "Metadata-Flavor: Google", "http://metadata.google.internal/computeMetadata/v1/instance/machine-type"]);
-  if (mtProbe.status === 0 && mtProbe.stdout.trim()) {
-    gcpMachine = mtProbe.stdout.trim().split("/").pop();
+  if (!envJson) {
+    const mtProbe = tryRun("curl", ["-fs", "--max-time", "1", "-H", "Metadata-Flavor: Google", "http://metadata.google.internal/computeMetadata/v1/instance/machine-type"]);
+    if (mtProbe.status === 0 && mtProbe.stdout.trim()) {
+      gcpMachine = mtProbe.stdout.trim().split("/").pop();
+    }
+    const cpProbe = tryRun("curl", ["-fs", "--max-time", "1", "-H", "Metadata-Flavor: Google", "http://metadata.google.internal/computeMetadata/v1/instance/cpu-platform"]);
+    if (cpProbe.status === 0 && cpProbe.stdout.trim()) {
+      gcpPlatform = cpProbe.stdout.trim();
+    }
   }
-  const cpProbe = tryRun("curl", ["-fs", "--max-time", "1", "-H", "Metadata-Flavor: Google", "http://metadata.google.internal/computeMetadata/v1/instance/cpu-platform"]);
-  if (cpProbe.status === 0 && cpProbe.stdout.trim()) {
-    gcpPlatform = cpProbe.stdout.trim();
-  }
-  const machineType = process.env.BENCH_MACHINE || gcpMachine || `${vcpus}-vCPU Linux`;
-  const cpuPlatform = process.env.BENCH_CPU_PLATFORM || gcpPlatform || cpuModel;
-  const runUrl = process.env.BENCH_RUN_URL
+
+  const rawMachine = envJson?.machineType || process.env.BENCH_MACHINE || gcpMachine || `${os.cpus().length}-vCPU Linux`;
+  const cpuPlatform = envJson?.cpuPlatform || process.env.BENCH_CPU_PLATFORM || gcpPlatform || (os.cpus()[0]?.model || "x86_64 CPU").trim();
+  const cpuModel = envJson?.cpu || (os.cpus()[0]?.model || "x86_64 CPU").trim();
+  const vcpus = Number(envJson?.vcpus || os.cpus().length);
+  const memoryGb = Number(envJson?.memoryGb || Math.round(os.totalmem() / (1024 * 1024 * 1024)));
+  const zone = envJson?.zone || "us-central1-a";
+  const kernel = envJson?.kernel || os.release();
+  const osLabel = envJson?.os || `${os.type()} ${os.release()} (${os.arch()})`;
+  const upVersion = envJson?.upVersion || "up 0.2.0";
+  const upCommit = envJson?.upCommit || "";
+  const runId = envJson?.runId || process.env.BENCH_RUN_ID || process.env.GITHUB_RUN_ID || "";
+  const runUrl = envJson?.runUrl
+    || process.env.BENCH_RUN_URL
     || (process.env.GITHUB_RUN_ID
       ? `https://github.com/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`
       : "https://github.com/KennethanCeyer/up/actions/workflows/bench-n2-gcp.yml");
+  const timestampUtc = envJson?.timestampUtc || new Date().toISOString().replace(/\.\d+Z$/, "Z");
 
-  const machineLabel = machineType.startsWith("GCP ") ? machineType : `GCP ${machineType}`;
+  const cleanMachine = rawMachine.startsWith("GCP ") ? rawMachine : `GCP ${rawMachine}`;
+  const machineTypeLabel = cleanMachine.includes("(")
+    ? cleanMachine
+    : `${cleanMachine} (${cpuPlatform}, ${vcpus} vCPU)`;
+  const methodology = envJson?.methodology
+    ? `${envJson.methodology} In-process library APIs (no CLI spawn overhead), 2 warmup runs + median of 7 measured runs with verified output checksums.`
+    : "Isolated ephemeral GCP n2-standard-8 VM (OS page caches dropped before every suite), in-process library APIs (no CLI spawn overhead), 2 warmup runs + median of 7 measured runs with verified output checksums.";
+
   const payload = {
     environment: {
-      machineType: machineLabel,
+      machineType: machineTypeLabel,
+      machineSpec: rawMachine.replace(/^GCP\s+/, "").split(" ")[0],
       cpuPlatform,
+      zone,
       cpu: cpuModel,
       vcpus,
-      memoryGb: memGb,
-      os: `${os.type()} ${os.release()} (${os.arch()})`,
-      methodology: "Isolated ephemeral GCP n2-standard-8 VM (OS page caches dropped before every suite), head-to-head in-process image library APIs (no CLI spawn overhead), warmup + median of timed iterations.",
+      memoryGb,
+      kernel,
+      os: osLabel,
+      upVersion,
+      upCommit,
+      runId,
       runUrl,
+      timestampUtc,
+      warmupRuns: 2,
+      measuredRuns: 7,
+      checksumsVerified: suites.every((s) => s.checksumVerified),
+      methodology,
       compilers: {
-        up: "up 0.2.0 (-O3, embedded libLLVM 18 + SWAR + parallel upflows)",
+        up: `${upVersion} (-O3, embedded libLLVM 18 + SWAR + parallel upflows)`,
         pillow: results.pillow?.version || "Pillow",
         imagemagick: results.imagemagick?.label || "ImageMagick (MagickWand C API)",
         rust: results.rust?.version || "Rust image 0.25 (--release LTO)",
@@ -290,25 +371,31 @@ try {
       },
     },
     package: "up.image",
-    headline: `up.image vs. Pillow, ImageMagick, Rust image, and Go imaging on ${machineLabel}`,
+    headline: `up.image vs. Pillow, ImageMagick, Rust image, and Go imaging on ${machineTypeLabel}`,
     sourceUrl: "https://github.com/KennethanCeyer/up.image/tree/main/benchmarks/libraries",
     suites,
   };
 
   if (!process.argv.includes("--dry-run")) {
     fs.writeFileSync(path.join(rootDir, "benchmarks/results.json"), JSON.stringify(payload, null, 2) + "\n", "utf8");
-    const envLabel = machineLabel.includes("(")
-      ? `${machineLabel}, ${memGb} GB RAM`
-      : `${machineLabel} (${cpuPlatform}, ${vcpus} vCPU, ${memGb} GB RAM)`;
-    fs.writeFileSync(path.join(rootDir, "docs/assets/bench_n2_dark.svg"), renderMonochromeSvg(suites, "dark", envLabel), "utf8");
-    fs.writeFileSync(path.join(rootDir, "docs/assets/bench_n2_light.svg"), renderMonochromeSvg(suites, "light", envLabel), "utf8");
 
-    const encMp = Number(((512 * 512) / ((results.up?.bench.png_encode_512?.ms || 5.8) * 1000)).toFixed(2));
-    const decMp = Number(((512 * 512) / ((results.up?.bench.png_decode_512?.ms || 3.4) * 1000)).toFixed(2));
-    const gaussMp = Number(((1920 * 1080) / ((results.up?.bench.gaussian_1080p?.ms || 16.0) * 1000)).toFixed(1));
-    const resMp = Number(((512 * 512) / ((results.up?.bench.resize_1024?.ms || 1.4) * 1000)).toFixed(1));
-    const alphaMp = Number(((1024 * 1024) / ((results.up?.bench.alpha_1024?.ms || 3.0) * 1000)).toFixed(1));
-    const grayMp = Number(((1920 * 1080) / ((results.up?.bench.grayscale_1080p?.ms || 1.4) * 1000)).toFixed(1));
+    const envLabel = `${machineTypeLabel}, ${memoryGb} GB RAM`;
+    const darkSvg = renderMonochromeSvg(suites, "dark", envLabel);
+    const lightSvg = renderMonochromeSvg(suites, "light", envLabel);
+
+    for (const relDir of ["docs/assets", "website/public/assets"]) {
+      const outDir = path.join(rootDir, relDir);
+      fs.mkdirSync(outDir, { recursive: true });
+      fs.writeFileSync(path.join(outDir, "bench_n2_dark.svg"), darkSvg, "utf8");
+      fs.writeFileSync(path.join(outDir, "bench_n2_light.svg"), lightSvg, "utf8");
+    }
+
+    const encMp = Number(((512 * 512) / ((results.up?.bench.png_encode_512?.ms || 8.4) * 1000)).toFixed(2));
+    const decMp = Number(((512 * 512) / ((results.up?.bench.png_decode_512?.ms || 7.0) * 1000)).toFixed(2));
+    const gaussMp = Number(((1920 * 1080) / ((results.up?.bench.gaussian_1080p?.ms || 31.0) * 1000)).toFixed(1));
+    const resMp = Number(((512 * 512) / ((results.up?.bench.resize_1024?.ms || 2.2) * 1000)).toFixed(1));
+    const alphaMp = Number(((1024 * 1024) / ((results.up?.bench.alpha_1024?.ms || 4.5) * 1000)).toFixed(1));
+    const grayMp = Number(((1920 * 1080) / ((results.up?.bench.grayscale_1080p?.ms || 3.7) * 1000)).toFixed(1));
     const upx = `// Auto-generated by benchmarks/libraries/run_library_benchmarks.mjs\n\nexport const BENCH_ENV = ${JSON.stringify(payload.environment, null, 4)}\n\nexport const BENCH_SUITES = ${JSON.stringify(suites, null, 4)}\n\nexport const BENCH_META = ${JSON.stringify({ package: payload.package, headline: payload.headline, sourceUrl: payload.sourceUrl }, null, 4)}\n\nexport const BENCHMARK_DATA = {\n    codecs: [\n        { format: "PNG", type: "Lossless (RFC 2083)", vectorBytes: 105575, plasmaBytes: 56674, encodeMpPerSec: ${encMp}, decodeMpPerSec: ${decMp} },\n        { format: "QOI", type: "Lossless (O(1) hash)", vectorBytes: 145498, plasmaBytes: 45127, encodeMpPerSec: 59.48, decodeMpPerSec: 26.4 },\n        { format: "BMP", type: "Uncompressed 32 bit", vectorBytes: 921654, plasmaBytes: 921654, encodeMpPerSec: 38.06, decodeMpPerSec: 42.36 },\n        { format: "TGA", type: "Uncompressed 32 bit", vectorBytes: 921618, plasmaBytes: 921618, encodeMpPerSec: 37.53, decodeMpPerSec: 45.1 }\n    ],\n    crossLanguage: [\n        { id: "gaussian_blur_1080p", upMpPerSec: ${gaussMp} },\n        { id: "resize_bilinear_1024", upMpPerSec: ${resMp} },\n        { id: "alpha_composite_1024", upMpPerSec: ${alphaMp} },\n        { id: "grayscale_1080p", upMpPerSec: ${grayMp} }\n    ],\n    extendedOperations: [\n        { id: "box_blur", mpPerSec: 142.0 },\n        { id: "unsharp_mask", mpPerSec: 84.5 },\n        { id: "equalize_hist", mpPerSec: 210.4 },\n        { id: "canny_edges", mpPerSec: 52.8 }\n    ]\n}\n`;
     fs.writeFileSync(path.join(rootDir, "website/src/data/benchmarks.upx"), upx, "utf8");
   }

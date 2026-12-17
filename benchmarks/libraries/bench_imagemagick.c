@@ -85,9 +85,10 @@ int main(void) {
     size_t pngLen = 0;
     unsigned char *pngBlob = MagickGetImageBlob(w512, &pngLen);
 
-    const int warmup = 1;
-    const int iters = 5;
-    double times[5];
+    const int warmup = 2;
+    const int iters = 7;
+    double times[7];
+    uint8_t chk = 0;
 
     /* 1. Separable Gaussian Blur 1080p (sigma=2.0) — MagickBlurImage is ImageMagick's fast 2-pass separable Gaussian */
     for (int i = 0; i < warmup + iters; i++) {
@@ -96,9 +97,12 @@ int main(void) {
         MagickBlurImage(c, 0.0, 2.0);
         double t1 = now_ms();
         if (i >= warmup) times[i - warmup] = t1 - t0;
+        if (i == warmup + iters - 1) {
+            MagickExportImagePixels(c, 500, 500, 1, 1, "R", CharPixel, &chk);
+        }
         DestroyMagickWand(c);
     }
-    printf("BENCH|gaussian_1080p|%.3f|1\n", median(times, iters));
+    printf("BENCH|gaussian_1080p|%.3f|%u\n", median(times, iters), (unsigned)chk);
 
     /* 2. Bilinear Resize 1024x1024 -> 512x512 */
     for (int i = 0; i < warmup + iters; i++) {
@@ -111,9 +115,12 @@ int main(void) {
 #endif
         double t1 = now_ms();
         if (i >= warmup) times[i - warmup] = t1 - t0;
+        if (i == warmup + iters - 1) {
+            MagickExportImagePixels(c, 200, 200, 1, 1, "R", CharPixel, &chk);
+        }
         DestroyMagickWand(c);
     }
-    printf("BENCH|resize_1024|%.3f|1\n", median(times, iters));
+    printf("BENCH|resize_1024|%.3f|%u\n", median(times, iters), (unsigned)chk);
 
     /* 3. Alpha Composite 1024x1024 */
     for (int i = 0; i < warmup + iters; i++) {
@@ -126,9 +133,12 @@ int main(void) {
 #endif
         double t1 = now_ms();
         if (i >= warmup) times[i - warmup] = t1 - t0;
+        if (i == warmup + iters - 1) {
+            MagickExportImagePixels(c, 200, 200, 1, 1, "R", CharPixel, &chk);
+        }
         DestroyMagickWand(c);
     }
-    printf("BENCH|alpha_1024|%.3f|1\n", median(times, iters));
+    printf("BENCH|alpha_1024|%.3f|%u\n", median(times, iters), (unsigned)chk);
 
     /* 4. Grayscale 1080p */
     for (int i = 0; i < warmup + iters; i++) {
@@ -137,20 +147,25 @@ int main(void) {
         MagickTransformImageColorspace(c, GRAYColorspace);
         double t1 = now_ms();
         if (i >= warmup) times[i - warmup] = t1 - t0;
+        if (i == warmup + iters - 1) {
+            MagickExportImagePixels(c, 500, 500, 1, 1, "R", CharPixel, &chk);
+        }
         DestroyMagickWand(c);
     }
-    printf("BENCH|grayscale_1080p|%.3f|1\n", median(times, iters));
+    printf("BENCH|grayscale_1080p|%.3f|%u\n", median(times, iters), (unsigned)chk);
 
     /* 5. PNG Encode 512x512 */
+    size_t lastPngSz = pngLen;
     for (int i = 0; i < warmup + iters; i++) {
         double t0 = now_ms();
         size_t sz = 0;
         unsigned char *b = MagickGetImageBlob(w512, &sz);
         double t1 = now_ms();
         if (i >= warmup) times[i - warmup] = t1 - t0;
+        lastPngSz = sz;
         MagickRelinquishMemory(b);
     }
-    printf("BENCH|png_encode_512|%.3f|%zu\n", median(times, iters), pngLen);
+    printf("BENCH|png_encode_512|%.3f|%zu\n", median(times, iters), lastPngSz);
 
     /* 6. PNG Decode 512x512 */
     for (int i = 0; i < warmup + iters; i++) {
@@ -159,9 +174,12 @@ int main(void) {
         MagickReadImageBlob(d, pngBlob, pngLen);
         double t1 = now_ms();
         if (i >= warmup) times[i - warmup] = t1 - t0;
+        if (i == warmup + iters - 1) {
+            MagickExportImagePixels(d, 100, 100, 1, 1, "R", CharPixel, &chk);
+        }
         DestroyMagickWand(d);
     }
-    printf("BENCH|png_decode_512|%.3f|1\n", median(times, iters));
+    printf("BENCH|png_decode_512|%.3f|%u\n", median(times, iters), (unsigned)chk);
 
     MagickRelinquishMemory(pngBlob);
     DestroyMagickWand(w1080);

@@ -105,7 +105,9 @@ func main() {
         t1 = clockMs()
         tComp.push(float(t1 - t0) / 10.0)
     }
-    print("BENCH|alpha_1024|" + str(medianMs(tComp)) + "|" + str(compBuf.getPixel(200, 200).r))
+    compVerify = img1024.clone()
+    compVerify.composite(ov1024, 0, 0, BlendMode.Normal)
+    print("BENCH|alpha_1024|" + str(medianMs(tComp)) + "|" + str(compVerify.getPixel(200, 200).r))
 
     # 4. Grayscale 1080p (Rec. 709)
     for _ in range(warmup) { _ = img1080.toGrayscale() }

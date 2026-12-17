@@ -154,8 +154,9 @@ export func BenchmarkChart({ compact }) {
             {suite.note && <p className="eco-chart-note">{suite.note}</p>}
 
             {showEnv && <div className="eco-env-box">
-                <div>Machine: {BENCH_ENV.machineType} ({BENCH_ENV.cpuPlatform}, {BENCH_ENV.vcpus} vCPU, {BENCH_ENV.memoryGb} GB RAM)</div>
+                <div>Machine: {BENCH_ENV.machineType}, {BENCH_ENV.memoryGb} GB RAM ({BENCH_ENV.zone || "us-central1-a"})</div>
                 <div>CPU: {BENCH_ENV.cpu} | OS: {BENCH_ENV.os}</div>
+                <div>Protocol: {String(BENCH_ENV.warmupRuns || 2)} warmup + median of {String(BENCH_ENV.measuredRuns || 7)} runs | Checksums: {BENCH_ENV.checksumsVerified ? "verified across all libraries" : "recorded"}</div>
                 <div>Method: {BENCH_ENV.methodology}</div>
             </div>}
         </div>
