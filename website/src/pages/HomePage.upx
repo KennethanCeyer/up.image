@@ -22,13 +22,13 @@ const CAPABILITIES = [
     },
     {
         icon: "ri-contrast-drop-2-line",
-        title: "Filters, Curves, and Blends",
-        desc: "Run Gaussian, motion, radial, pixelate, bilateral, and 4 stage Canny filters, spline tone curves, and 23 blend modes."
+        title: "Lazy Fused Pipelines & Reactive Streams",
+        desc: "Chain color-space, exposure, contrast, gamma, and tiled filters in 1 pass with .lazy(), parallelize via upflow, and stream live previews with watchFloat."
     },
     {
         icon: "ri-file-code-line",
-        title: "7 Native Codecs",
-        desc: "Encode and decode PNG, QOI, BMP, TGA, PPM, and PGM, plus export SVG documents in pure up with no external C libraries."
+        title: "11 Native Codecs & EXIF",
+        desc: "Auto-detect, encode, and decode PNG, JPEG (with EXIF APP1), WebP (VP8L), animated GIF89a, ICO, QOI, BMP, TGA, PPM, PGM, and SVG with 0 C dependencies."
     }
 ]
 
@@ -50,7 +50,7 @@ export func HomePage({ navigate, theme }) {
                     <span className="eco-kicker">up.image v0.1.0 | Pure up + LLVM 18</span>
                     <h1 className="eco-h1">Image processing, 2D graphics, and codecs for up.</h1>
                     <p className="eco-lead">
-                        Draw vector shapes, style text, warp and filter photos, and encode 7 image formats in pure up, with no libpng or ImageMagick dependencies. Built on packed pixel buffers and multi-core row-strip execution.
+                        Draw vector shapes, style text, fuse multi-stage filters in 1 lazy pass, parallelize batches across CPU cores with upflow, wire reactive watch streams, and read or write 11 image formats in pure up with 0 C dependencies.
                     </p>
                     <div className="eco-install-bar">
                         <span className="eco-install-cmd">up pkg add up.image</span>

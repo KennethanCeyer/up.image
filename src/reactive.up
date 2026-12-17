@@ -1,0 +1,516 @@
+# up.image: Reactive watched parameters, composable ImageStream pipelines, and live ReactiveFilterGraph preview engine
+
+import Color from color
+import Image from image
+import ImageFrames, imageFrames from codec_gif
+import ImagePipeline from pipeline
+
+## Composable reactive stream of float64 parameter updates supporting filter, map, subscribe, and collect.
+class ParamStream {
+    listeners: List<(float) -> nil>
+    children: List<ParamStream>
+
+    ## Initialize an empty ParamStream.
+    func init() {
+        this.listeners = List<(float) -> nil>()
+        this.children = List<ParamStream>()
+    }
+
+    ## Emit a float64 update to all downstream listeners synchronously.
+    ## @param v New float64 value.
+    func emit(v: float) -> nil {
+        for i in range(len(this.listeners)) {
+            cb = this.listeners[i]
+            cb(v)
+        }
+    }
+
+    ## Subscribe a callback invoked whenever a value arrives on this stream.
+    ## @param cb Callback (float) -> nil.
+    ## @return This ParamStream for chaining.
+    func subscribe(cb: (float) -> nil) -> ParamStream {
+        this.listeners.push(cb)
+        return this
+    }
+
+    ## Derive a downstream ParamStream passing only values matching pred.
+    ## @param pred Predicate (float) -> bool.
+    ## @return Filtered ParamStream.
+    func filter(pred: (float) -> bool) -> ParamStream {
+        next = ParamStream()
+        this.children.push(next)
+        this.listeners.push((v: float) => {
+            if pred(v) { next.emit(v) }
+        })
+        return next
+    }
+
+    ## Derive a downstream ParamStream transforming each incoming value via f.
+    ## @param f Mapping closure (float) -> float.
+    ## @return Transformed ParamStream.
+    func map(f: (float) -> float) -> ParamStream {
+        next = ParamStream()
+        this.children.push(next)
+        this.listeners.push((v: float) => { next.emit(f(v)) })
+        return next
+    }
+
+    ## Attach a sink list capturing every emitted value.
+    ## @return List<float> populated as updates arrive.
+    func collect() -> List<float> {
+        out = List<float>()
+        this.listeners.push((v: float) => { out.push(v) })
+        return out
+    }
+}
+
+## Reactive watched float64 signal triggering subscribers and downstream .stream() chains on update.
+class WatchFloat {
+    val: float
+    changeSubs: List<(float, float) -> nil>
+    outStream: ParamStream
+
+    ## Initialize a WatchFloat with an initial value.
+    ## @param initVal Starting float64 value.
+    func init(initVal: float) {
+        this.val = initVal
+        this.changeSubs = List<(float, float) -> nil>()
+        this.outStream = ParamStream()
+    }
+
+    ## Read the current float64 value.
+    ## @return Current value.
+    func get() -> float => this.val
+
+    ## Update the watched value and broadcast (oldVal, nextVal) and .stream() notifications.
+    ## @param nextVal New float64 value.
+    func set(nextVal: float) -> nil {
+        oldVal = this.val
+        this.val = nextVal
+        for i in range(len(this.changeSubs)) {
+            cb = this.changeSubs[i]
+            cb(oldVal, nextVal)
+        }
+        this.outStream.emit(nextVal)
+    }
+
+    ## Subscribe to (oldVal, newVal) transitions.
+    ## @param cb Transition callback (float, float) -> nil.
+    ## @return This WatchFloat for chaining.
+    func subscribe(cb: (float, float) -> nil) -> WatchFloat {
+        this.changeSubs.push(cb)
+        return this
+    }
+
+    ## Access the composable ParamStream driven by updates to this watched parameter.
+    ## @return Downstream ParamStream.
+    func stream() -> ParamStream => this.outStream
+}
+
+## Construct a reactive watched float64 parameter.
+## @param initVal Initial value (default 0.0).
+## @return Initialized WatchFloat signal.
+## @example import up.image
+## @example func main() {
+## @example     exposure = watchFloat(0.0)
+## @example     seen = exposure.stream().filter { it > 0.0 }.collect()
+## @example     exposure.set(0.5)
+## @example     print(len(seen))
+## @example }
+func watchFloat(initVal: float = 0.0) -> WatchFloat {
+    return WatchFloat(initVal)
+}
+
+## Reactive watched integer signal with transition callbacks.
+class WatchInt {
+    val: int
+    subs: List<(int, int) -> nil>
+
+    ## Initialize a WatchInt with initVal.
+    ## @param initVal Starting integer value.
+    func init(initVal: int) {
+        this.val = initVal
+        this.subs = List<(int, int) -> nil>()
+    }
+
+    ## Read the current integer value.
+    ## @return Current value.
+    func get() -> int => this.val
+
+    ## Update the watched integer and notify subscribers.
+    ## @param nextVal New integer value.
+    func set(nextVal: int) -> nil {
+        old = this.val
+        this.val = nextVal
+        for i in range(len(this.subs)) {
+            cb = this.subs[i]
+            cb(old, nextVal)
+        }
+    }
+
+    ## Subscribe to (oldVal, newVal) integer transitions.
+    ## @param cb Callback (int, int) -> nil.
+    ## @return This WatchInt.
+    func subscribe(cb: (int, int) -> nil) -> WatchInt {
+        this.subs.push(cb)
+        return this
+    }
+}
+
+## Construct a reactive watched integer signal.
+## @param initVal Initial integer value (default 0).
+## @return Initialized WatchInt signal.
+func watchInt(initVal: int = 0) -> WatchInt => WatchInt(initVal)
+
+## Reactive watched Color signal with transition callbacks.
+class WatchColor {
+    val: Color
+    subs: List<(Color, Color) -> nil>
+
+    ## Initialize a WatchColor signal.
+    ## @param initVal Initial Color.
+    func init(initVal: Color) {
+        this.val = initVal
+        this.subs = List<(Color, Color) -> nil>()
+    }
+
+    ## Read the current Color.
+    ## @return Current Color.
+    func get() -> Color => this.val
+
+    ## Update the watched Color and notify all subscribers.
+    ## @param nextVal New Color.
+    func set(nextVal: Color) -> nil {
+        old = this.val
+        this.val = nextVal
+        for i in range(len(this.subs)) {
+            cb = this.subs[i]
+            cb(old, nextVal)
+        }
+    }
+
+    ## Subscribe to (oldColor, newColor) transitions.
+    ## @param cb Callback (Color, Color) -> nil.
+    ## @return This WatchColor.
+    func subscribe(cb: (Color, Color) -> nil) -> WatchColor {
+        this.subs.push(cb)
+        return this
+    }
+}
+
+## Construct a reactive watched Color signal.
+## @param initVal Initial Color.
+## @return Initialized WatchColor signal.
+func watchColor(initVal: Color) -> WatchColor => WatchColor(initVal)
+
+## Composable reactive stream emitting rendered Image frames with map, filter, subscribe, collect, and animation export.
+class ImageStream {
+    listeners: List<(Image) -> nil>
+    children: List<ImageStream>
+
+    ## Initialize an empty ImageStream.
+    func init() {
+        this.listeners = List<(Image) -> nil>()
+        this.children = List<ImageStream>()
+    }
+
+    ## Emit an Image frame to all attached subscribers synchronously.
+    ## @param frame Rendered RGBA8 Image frame.
+    func emit(frame: Image) -> nil {
+        for i in range(len(this.listeners)) {
+            cb = this.listeners[i]
+            cb(frame)
+        }
+    }
+
+    ## Subscribe a callback invoked whenever a new Image frame is emitted.
+    ## @param cb Frame subscriber (Image) -> nil.
+    ## @return This ImageStream for chaining.
+    func subscribe(cb: (Image) -> nil) -> ImageStream {
+        this.listeners.push(cb)
+        return this
+    }
+
+    ## Derive a downstream ImageStream transforming each emitted frame via fn.
+    ## @param fn Frame transform closure (Image) -> Image.
+    ## @return Transformed ImageStream.
+    func map(fn: (Image) -> Image) -> ImageStream {
+        next = ImageStream()
+        this.children.push(next)
+        this.listeners.push((im: Image) => { next.emit(fn(im)) })
+        return next
+    }
+
+    ## Derive a downstream ImageStream passing only frames satisfying pred.
+    ## @param pred Frame filter predicate (Image) -> bool.
+    ## @return Filtered ImageStream.
+    func filter(pred: (Image) -> bool) -> ImageStream {
+        next = ImageStream()
+        this.children.push(next)
+        this.listeners.push((im: Image) => {
+            if pred(im) { next.emit(im) }
+        })
+        return next
+    }
+
+    ## Attach a sink list capturing every emitted Image frame.
+    ## @return List<Image> populated as frames arrive.
+    func collect() -> List<Image> {
+        out = List<Image>()
+        this.listeners.push((im: Image) => { out.push(im.clone()) })
+        return out
+    }
+
+    ## Record every emitted frame into an animated ImageFrames container with the given frame delay.
+    ## @param delayCs Frame delay in centiseconds (default 10).
+    ## @return ImageFrames container accumulating every emitted frame.
+    func recordFrames(delayCs: int = 10) -> ImageFrames {
+        anim = imageFrames(0)
+        this.listeners.push((im: Image) => { _ = anim.addFrame(im.clone(), delayCs) })
+        return anim
+    }
+}
+
+## Reactive watched Image holder emitting snapshots into an ImageStream on every update.
+class WatchImage {
+    current: Image
+    outStream: ImageStream
+
+    ## Initialize a WatchImage with an owned clone of initImg.
+    ## @param initImg Starting Image.
+    func init(initImg: Image) {
+        this.current = initImg.clone()
+        this.outStream = ImageStream()
+    }
+
+    ## Read a snapshot clone of the latest Image.
+    ## @return Current Image.
+    func get() -> Image => this.current.clone()
+
+    ## Replace the current Image snapshot and broadcast it downstream.
+    ## @param nextImg New Image snapshot.
+    func set(nextImg: Image) -> nil {
+        this.current = nextImg.clone()
+        this.outStream.emit(this.current)
+    }
+
+    ## Access the composable ImageStream driven by updates to this WatchImage.
+    ## @return Downstream ImageStream.
+    func stream() -> ImageStream => this.outStream
+}
+
+## Construct a reactive WatchImage container initialized with initImg.
+## @param initImg Initial Image snapshot.
+## @return Initialized WatchImage.
+func watchImage(initImg: Image) -> WatchImage => WatchImage(initImg)
+
+## Acyclic reactive live-preview filter graph combining watched scalar parameters with a fused .lazy() evaluator and reactive .stream() output.
+## @example import up.image
+## @example func main() {
+## @example     exposure = watchFloat(0.0)
+## @example     graph = imgNew(24, 24, rgb(120, 140, 160)).reactive().bindExposure(exposure)
+## @example     frames = graph.stream().collect()
+## @example     exposure.set(0.4)
+## @example     graph.setContrast(1.15)
+## @example     print(len(frames), graph.recomputeCount())
+## @example }
+class ReactiveFilterGraph {
+    sourceImg: Image
+    exposureVal: float
+    contrastVal: float
+    gammaVal: float
+    saturationVal: float
+    blurSigmaVal: float
+    vignetteVal: float
+    sepiaVal: float
+    opacityVal: float
+    workers: int
+    paused: bool
+    dirty: bool
+    recomputes: int
+    latestFrame: Image
+    extraStages: List<(Image) -> Image>
+    outStream: ImageStream
+
+    ## Initialize a ReactiveFilterGraph bound to an owned clone of src.
+    ## @param src Initial source RGBA8 Image.
+    ## @param workers Parallel upflow worker count for fused preview recomputation (default 1).
+    func init(src: Image, workers: int = 1) {
+        this.sourceImg = src.clone()
+        this.exposureVal = 0.0
+        this.contrastVal = 1.0
+        this.gammaVal = 1.0
+        this.saturationVal = 1.0
+        this.blurSigmaVal = 0.0
+        this.vignetteVal = 0.0
+        this.sepiaVal = 0.0
+        this.opacityVal = 1.0
+        this.workers = workers
+        this.paused = false
+        this.dirty = false
+        this.recomputes = 0
+        this.latestFrame = src.clone()
+        this.extraStages = List<(Image) -> Image>()
+        this.outStream = ImageStream()
+    }
+
+    ## Trigger reactive invalidation (defers until endUpdate() while paused).
+    func markDirty() -> nil {
+        if this.paused {
+            this.dirty = true
+            return
+        }
+        _ = this.recompute()
+    }
+
+    ## Update the source image and trigger live recomputation.
+    ## @param nextImg New source Image.
+    func setSource(nextImg: Image) -> nil {
+        this.sourceImg = nextImg.clone()
+        this.markDirty()
+    }
+
+    ## Update exposure in EV stops and trigger live recomputation.
+    ## @param v Exposure in stops.
+    func setExposure(v: float) -> nil { this.exposureVal = v; this.markDirty() }
+
+    ## Update contrast multiplier and trigger live recomputation.
+    ## @param v Contrast factor (1.0 = identity).
+    func setContrast(v: float) -> nil { this.contrastVal = v; this.markDirty() }
+
+    ## Update gamma exponent and trigger live recomputation.
+    ## @param v Gamma value (> 0.0).
+    func setGamma(v: float) -> nil { this.gammaVal = v; this.markDirty() }
+
+    ## Update saturation multiplier and trigger live recomputation.
+    ## @param v Saturation factor (1.0 = identity).
+    func setSaturation(v: float) -> nil { this.saturationVal = v; this.markDirty() }
+
+    ## Update Gaussian blur sigma and trigger live recomputation.
+    ## @param v Blur sigma in pixels (0.0 disables blur).
+    func setBlurSigma(v: float) -> nil { this.blurSigmaVal = v; this.markDirty() }
+
+    ## Update radial vignette strength and trigger live recomputation.
+    ## @param v Vignette strength in [0.0, 1.0].
+    func setVignette(v: float) -> nil { this.vignetteVal = v; this.markDirty() }
+
+    ## Update sepia blend strength and trigger live recomputation.
+    ## @param v Sepia amount in [0.0, 1.0].
+    func setSepia(v: float) -> nil { this.sepiaVal = v; this.markDirty() }
+
+    ## Update opacity scale and trigger live recomputation.
+    ## @param v Opacity in [0.0, 1.0].
+    func setOpacity(v: float) -> nil { this.opacityVal = v; this.markDirty() }
+
+    ## Bind an external WatchFloat signal to drive exposure reactively (acyclic, zero leaks).
+    ## @param sig External WatchFloat signal.
+    ## @return This ReactiveFilterGraph for fluent binding.
+    func bindExposure(sig: WatchFloat) -> ReactiveFilterGraph {
+        this.exposureVal = sig.get()
+        _ = sig.stream().subscribe((v: float) => { this.setExposure(v) })
+        return this
+    }
+
+    ## Bind an external WatchFloat signal to drive contrast reactively.
+    ## @param sig External WatchFloat signal.
+    ## @return This ReactiveFilterGraph for fluent binding.
+    func bindContrast(sig: WatchFloat) -> ReactiveFilterGraph {
+        this.contrastVal = sig.get()
+        _ = sig.stream().subscribe((v: float) => { this.setContrast(v) })
+        return this
+    }
+
+    ## Bind an external WatchFloat signal to drive Gaussian blur sigma reactively.
+    ## @param sig External WatchFloat signal.
+    ## @return This ReactiveFilterGraph for fluent binding.
+    func bindBlurSigma(sig: WatchFloat) -> ReactiveFilterGraph {
+        this.blurSigmaVal = sig.get()
+        _ = sig.stream().subscribe((v: float) => { this.setBlurSigma(v) })
+        return this
+    }
+
+    ## Bind an external WatchImage signal to drive the source frame reactively.
+    ## @param sig External WatchImage signal.
+    ## @return This ReactiveFilterGraph for fluent binding.
+    func bindSource(sig: WatchImage) -> ReactiveFilterGraph {
+        this.sourceImg = sig.get()
+        _ = sig.stream().subscribe((im: Image) => { this.setSource(im) })
+        return this
+    }
+
+    ## Pause automatic recomputation so multiple parameters can be updated atomically before endUpdate().
+    ## @return This ReactiveFilterGraph.
+    func beginUpdate() -> ReactiveFilterGraph {
+        this.paused = true
+        return this
+    }
+
+    ## Resume automatic recomputation and trigger a single fused evaluation if any parameter changed while paused.
+    ## @return Latest rendered Image.
+    func endUpdate() -> Image {
+        this.paused = false
+        if this.dirty {
+            this.dirty = false
+            return this.recompute()
+        }
+        return this.latestFrame.clone()
+    }
+
+    ## Attach an additional custom Image transform stage executed after the fused lazy pipeline.
+    ## @param fn Custom stage closure (Image) -> Image.
+    ## @return This ReactiveFilterGraph.
+    func addStage(fn: (Image) -> Image) -> ReactiveFilterGraph {
+        this.extraStages.push(fn)
+        return this
+    }
+
+    ## Recompute the preview frame in a single fused lazy pass and emit it to .stream().
+    ## @return Newly rendered RGBA8 Image.
+    func recompute() -> Image {
+        pipe = this.sourceImg.lazy().parallel(this.workers)
+        if abs(this.exposureVal) > 1e-6 { _ = pipe.adjustExposure(this.exposureVal) }
+        if abs(this.contrastVal - 1.0) > 1e-6 { _ = pipe.adjustContrast(this.contrastVal) }
+        if abs(this.gammaVal - 1.0) > 1e-6 { _ = pipe.adjustGamma(this.gammaVal) }
+        if abs(this.saturationVal - 1.0) > 1e-6 { _ = pipe.adjustSaturation(this.saturationVal) }
+        if this.sepiaVal > 1e-6 { _ = pipe.sepia(this.sepiaVal) }
+        if this.vignetteVal > 1e-6 { _ = pipe.vignette(this.vignetteVal, 0.72) }
+        if this.opacityVal < 0.999999 { _ = pipe.setOpacity(this.opacityVal) }
+        if this.blurSigmaVal > 0.05 { _ = pipe.gaussianBlur(this.blurSigmaVal) }
+
+        res = pipe.eval()
+        for i in range(len(this.extraStages)) {
+            fn = this.extraStages[i]
+            res = fn(res)
+        }
+        this.recomputes += 1
+        this.latestFrame = res.clone()
+        this.outStream.emit(this.latestFrame)
+        return res
+    }
+
+    ## Access the composable ImageStream emitting every recomputed preview frame.
+    ## @return Downstream ImageStream.
+    func stream() -> ImageStream => this.outStream
+
+    ## Return a clone of the most recently rendered preview Image.
+    ## @return Latest RGBA8 Image.
+    func latest() -> Image => this.latestFrame.clone()
+
+    ## Return the total number of reactive preview recomputations triggered so far.
+    ## @return Recomputation counter.
+    func recomputeCount() -> int => this.recomputes
+}
+
+## Wrap this Image in a live ReactiveFilterGraph driven by watched parameters and .stream() notifications.
+## @param workers Parallel upflow worker count (default 1).
+## @return Initialized ReactiveFilterGraph.
+## @example import up.image
+## @example func main() {
+## @example     exposure = watchFloat(0.0)
+## @example     g = imgNew(16, 16, rgb(100, 150, 200)).reactive().bindExposure(exposure)
+## @example     exposure.set(0.3)
+## @example     print(g.recomputeCount())
+## @example }
+func Image.reactive(workers: int = 1) -> ReactiveFilterGraph {
+    return ReactiveFilterGraph(this, workers)
+}

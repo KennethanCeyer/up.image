@@ -123,6 +123,7 @@ jobs:
         run: |
           set -euo pipefail
           OPT=0 UP_BIN="$HOME/.local/bin/up" UP_RUNTIME_DIR="$HOME/.local/share/up/runtime" UP_LEAK_STRICT=1 bash ../up/tests/check_leaks.sh tests/image_test.up
+          OPT=0 UP_BIN="$HOME/.local/bin/up" UP_RUNTIME_DIR="$HOME/.local/share/up/runtime" UP_LEAK_STRICT=1 bash ../up/tests/check_leaks.sh tests/overhaul_test.up
 
       - name: Run full test suite with coverage gate (>= 95%) (macOS)
         if: runner.os == 'macOS'
@@ -310,6 +311,9 @@ jobs:
           test -f dist/index.html
           test -f dist/docs/getting-started/index.html
           test -f dist/docs/install/index.html
+          test -f dist/docs/lazy-pipelines/index.html
+          test -f dist/docs/reactive-streams/index.html
+          test -f dist/docs/image-parity/index.html
           test -f dist/playground/index.html
           test -f dist/reference/index.html
           test -f dist/benchmarks/index.html

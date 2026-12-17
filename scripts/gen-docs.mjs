@@ -17,9 +17,17 @@ const MODULE_ORDER = [
   "canvas.up",
   "text.up",
   "filter.up",
+  "pipeline.up",
   "parallel.up",
+  "parallel_kernels.up",
+  "batch.up",
+  "reactive.up",
   "codec_png.up",
   "codec_formats.up",
+  "codec_jpeg.up",
+  "codec_gif.up",
+  "codec_webp_ico.up",
+  "codec_io.up",
 ];
 
 const MODULE_META = {
@@ -51,9 +59,25 @@ const MODULE_META = {
     title: "Image Filters",
     description: "Blur, pixelate, sharpen, detect edges (Sobel, Scharr, Prewitt, Laplacian, Canny), denoise, apply morphology, equalize local contrast with CLAHE, dither, label connected components, and generate procedural test images.",
   },
+  pipeline: {
+    title: "Lazy Fused Pipelines",
+    description: "Chain crop, flip, rotate, scale, affine, color-space, exposure, tone, and tiled convolution operations into a single fused pass with 0 intermediate full-frame Image allocations.",
+  },
   parallel: {
     title: "Parallel Engine & Asyncio Pipelines",
     description: "Speed up blurs, resizing, compositing, and batch image saves across multiple CPU cores and async I/O pipelines, with OpenCL and Vulkan accelerator detection.",
+  },
+  parallel_kernels: {
+    title: "Parallel Heavy Kernels",
+    description: "Multi-core upflow strip-parallel implementations for bicubic and Lanczos3 resizing, bilateral filtering, arbitrary 2D convolution, Canny edge detection, affine transforms, and perspective warps.",
+  },
+  batch: {
+    title: "Parallel Batch Processor & FlowPool",
+    description: "Coordinate upflow + pipe worker pools and process directories or lists of images with fluent .parallel(), .map(), .filter(), .stream(), .collect(), and .saveTo() pipelines.",
+  },
+  reactive: {
+    title: "Reactive Watch & Stream Filter Graphs",
+    description: "Build live-updating image filter graphs driven by watched parameters (WatchFloat, WatchInt, WatchColor, WatchImage) and composable ImageStream pipelines.",
   },
   codec_png: {
     title: "PNG Codec",
@@ -62,6 +86,22 @@ const MODULE_META = {
   codec_formats: {
     title: "BMP, PPM, PGM, TGA, QOI & SVG Codecs",
     description: "Encode and decode lossless BMP, Netpbm PPM and PGM, TGA, and QOI images, compose filmstrips, and build SVG vector documents.",
+  },
+  codec_jpeg: {
+    title: "JPEG Codec & EXIF",
+    description: "Pure up Baseline DCT JPEG encoder and decoder supporting YCbCr 4:4:4/4:2:2/4:2:0, quality-scaled quantization, and EXIF APP1 orientation tag reading and writing.",
+  },
+  codec_gif: {
+    title: "GIF89a & Animated ImageFrames Codec",
+    description: "Pure up single-frame and animated multi-frame GIF89a LZW encoder and decoder with 256 color quantization, transparency, frame delays, and filmstrip export.",
+  },
+  codec_webp_ico: {
+    title: "WebP (VP8L) & Windows ICO Codecs",
+    description: "Pure up RFC 9649 RIFF WebP VP8L lossless encoder and decoder plus multi-resolution Windows ICO container encoder and decoder.",
+  },
+  codec_io: {
+    title: "Unified Auto-Detecting Image I/O",
+    description: "Magic-byte format detection, EXIF metadata extraction, openImage/decodeImage/saveImage, and fluent Bytes and Image receiver extensions for all 11 formats.",
   },
 };
 

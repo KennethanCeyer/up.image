@@ -1,6 +1,6 @@
 # up.image API Reference
 
-Complete API reference for `up.image` across 10 modules (396 public symbols).
+Complete API reference for `up.image` across 18 modules (654 public symbols).
 
 ## Modules
 
@@ -11,9 +11,17 @@ Complete API reference for `up.image` across 10 modules (396 public symbols).
 - [2D Vector Canvas (`src/canvas.up`)](#canvas): 66 symbols
 - [Typography & Glyph Processing (`src/text.up`)](#text): 25 symbols
 - [Image Filters (`src/filter.up`)](#filter): 71 symbols
+- [Lazy Fused Pipelines (`src/pipeline.up`)](#pipeline): 51 symbols
 - [Parallel Engine & Asyncio Pipelines (`src/parallel.up`)](#parallel): 39 symbols
+- [Parallel Heavy Kernels (`src/parallel_kernels.up`)](#parallel-kernels): 23 symbols
+- [Parallel Batch Processor & FlowPool (`src/batch.up`)](#batch): 27 symbols
+- [Reactive Watch & Stream Filter Graphs (`src/reactive.up`)](#reactive): 64 symbols
 - [PNG Codec (`src/codec_png.up`)](#codec-png): 6 symbols
 - [BMP, PPM, PGM, TGA, QOI & SVG Codecs (`src/codec_formats.up`)](#codec-formats): 29 symbols
+- [JPEG Codec & EXIF (`src/codec_jpeg.up`)](#codec-jpeg): 22 symbols
+- [GIF89a & Animated ImageFrames Codec (`src/codec_gif.up`)](#codec-gif): 24 symbols
+- [WebP (VP8L) & Windows ICO Codecs (`src/codec_webp_ico.up`)](#codec-webp-ico): 19 symbols
+- [Unified Auto-Detecting Image I/O (`src/codec_io.up`)](#codec-io): 28 symbols
 
 ## Module Entry
 
@@ -5906,6 +5914,741 @@ Solarize this Image by inverting channel values at or above thresholdVal.
 
 **Returns**: Solarized Image.
 
+## Lazy Fused Pipelines
+
+Source: `src/pipeline.up`
+
+Chain crop, flip, rotate, scale, affine, color-space, exposure, tone, and tiled convolution operations into a single fused pass with 0 intermediate full-frame Image allocations.
+
+### `PipelineOp`
+
+```up
+enum PipelineOp
+```
+
+Operation opcodes for fused ImagePipeline stages.
+
+**Variants**: `Crop`, `FlipH`, `FlipV`, `Rotate90`, `Rotate180`, `Rotate270`, `Scale`, `Affine`, `ToLinearRgb`, `ToSrgb`, `Exposure`, `Brightness`, `Contrast`, `Gamma`, `Saturation`, `HueShift`, `Grayscale`, `Invert`, `Sepia`, `Opacity`, `Threshold`, `Posterize`, `Solarize`, `ColorMatrix`, `Vignette`, `MapPixel`, `BoxBlur`, `GaussianBlur`, `Sharpen`, `Convolve2d`
+
+### `PipelineStage`
+
+```up
+class PipelineStage
+```
+
+Single recorded stage inside a lazy fused ImagePipeline.
+
+**Fields**: `op: int`, `i1: int`, `i2: int`, `i3: int`, `i4: int`, `f1: float`, `f2: float`, `f3: float`, `mat: List<float>`, `hasFn: bool`, `pixelFn: (Color) -> Color`
+
+### `PipelineStage.init`
+
+```up
+PipelineStage.init(op: int, i1: int, i2: int, i3: int, i4: int, f1: float, f2: float, f3: float, mat: List<float>, hasFn: bool, pixelFn: (Color) -> Color)
+```
+
+Initialize a PipelineStage with opcode, integer/float parameters, optional matrix, and optional pixel closure.
+
+**Parameters**
+
+- `op`: PipelineOp enum value.
+- `i1`: First integer parameter.
+- `i2`: Second integer parameter.
+- `i3`: Third integer parameter.
+- `i4`: Fourth integer parameter.
+- `f1`: First float parameter.
+- `f2`: Second float parameter.
+- `f3`: Third float parameter.
+- `mat`: Optional float list (affine matrix, color matrix, or convolution kernel).
+- `hasFn`: True when pixelFn should be invoked.
+- `pixelFn`: Per-pixel Color transform closure.
+
+### `pipeIdentityColor`
+
+```up
+func pipeIdentityColor(c: Color) -> Color
+```
+
+Identity Color closure placeholder used by non-closure PipelineStage entries.
+
+**Parameters**
+
+- `c`: Input Color.
+
+**Returns**: Unchanged Color.
+
+### `isGeoStage`
+
+```up
+func isGeoStage(op: int) -> bool
+```
+
+Return true if a PipelineOp is a geometric coordinate transform stage.
+
+**Parameters**
+
+- `op`: PipelineOp enum value.
+
+**Returns**: True for Crop, Flip, Rotate, Scale, or Affine.
+
+### `isSpatialStage`
+
+```up
+func isSpatialStage(op: int) -> bool
+```
+
+Return true if a PipelineOp is a spatial neighborhood convolution stage.
+
+**Parameters**
+
+- `op`: PipelineOp enum value.
+
+**Returns**: True for BoxBlur, GaussianBlur, Sharpen, or Convolve2d.
+
+### `pipelineSampleGeo`
+
+```up
+func pipelineSampleGeo(source: Image, geoStages: List<PipelineStage>, geoWs: List<int>, geoHs: List<int>, ox: int, oy: int) -> int
+```
+
+Map an output coordinate (ox, oy) backward through all fused geometric stages and sample the source Image pixel.
+
+**Parameters**
+
+- `source`: Source Image.
+- `geoStages`: Recorded geometric PipelineStage list.
+- `geoWs`: Input widths before each geometric stage.
+- `geoHs`: Input heights before each geometric stage.
+- `ox`: Output x coordinate.
+- `oy`: Output y coordinate.
+
+**Returns**: Packed RGBA32 pixel sampled from source.
+
+### `applyFusedPixelStages`
+
+```up
+func applyFusedPixelStages(px: int, x: int, y: int, w: int, h: int, stages: List<PipelineStage>, startIdx: int, endIdx: int) -> int
+```
+
+Apply a sequence of fused pixelwise stages in-place to a single packed RGBA32 pixel.
+
+**Parameters**
+
+- `px`: Packed RGBA32 pixel integer.
+- `x`: Output pixel x coordinate (used by Vignette).
+- `y`: Output pixel y coordinate (used by Vignette).
+- `w`: Output image width.
+- `h`: Output image height.
+- `stages`: PipelineStage list to evaluate.
+- `startIdx`: Inclusive start stage index.
+- `endIdx`: Exclusive end stage index.
+
+**Returns**: Transformed packed RGBA32 pixel integer.
+
+### `isLutFusibleStage`
+
+```up
+func isLutFusibleStage(op: int) -> bool
+```
+
+Return true if a PipelineOp is a channel-independent 1D transfer function eligible for 256 entry LUT fusion.
+
+**Parameters**
+
+- `op`: PipelineOp enum value.
+
+**Returns**: True when op can be pre-composed into a 256 entry lookup table.
+
+### `buildFusedLut1d`
+
+```up
+func buildFusedLut1d(stages: List<PipelineStage>, startIdx: int, endIdx: int) -> List<int>
+```
+
+Pre-compose a contiguous span of channel-independent 1D stages into a single 256 entry byte LUT with full float64 precision between stages.
+
+**Parameters**
+
+- `stages`: PipelineStage list.
+- `startIdx`: Inclusive start stage index.
+- `endIdx`: Exclusive end stage index.
+
+**Returns**: 256 entry byte lookup table.
+
+### `fusedLutStripWorker`
+
+```up
+func fusedLutStripWorker(srcPtr: Ptr, dstPtr: Ptr, lutPtr: Ptr, sw: int, sh: int, ow: int, oh: int, cropX: int, cropY: int, flipH: int, flipV: int, hasVignette: int, vigStr: float, vigRad: float, opScale: float, y0: int, y1: int) -> int
+```
+
+Parallel strip worker executing a pre-fused 256 entry LUT + optional vignette + optional opacity + crop/flip in one pass.
+
+**Parameters**
+
+- `srcPtr`: Pointer to source packed RGBA32 pixels.
+- `dstPtr`: Pointer to destination packed RGBA32 pixels.
+- `lutPtr`: Pointer to 256 entry i32 fused RGB LUT.
+- `sw`: Source width.
+- `sh`: Source height.
+- `ow`: Output width.
+- `oh`: Output height.
+- `cropX`: Crop x offset.
+- `cropY`: Crop y offset.
+- `flipH`: Non-zero when horizontally flipped.
+- `flipV`: Non-zero when vertically flipped.
+- `hasVignette`: Non-zero when radial vignette is fused.
+- `vigStr`: Vignette strength.
+- `vigRad`: Vignette inner radius.
+- `opScale`: Opacity scale factor in [0.0, 1.0].
+- `y0`: Inclusive start row.
+- `y1`: Exclusive end row.
+
+**Returns**: Number of rows processed.
+
+### `fusedPixelStripWorker`
+
+```up
+func fusedPixelStripWorker(srcPtr: Ptr, dstPtr: Ptr, sw: int, sh: int, ow: int, oh: int, cropX: int, cropY: int, flipH: int, flipV: int, opsPtr: Ptr, p1Ptr: Ptr, p2Ptr: Ptr, nOps: int, y0: int, y1: int) -> int
+```
+
+Parallel strip worker executing fused bytecode pixel stages over rows [y0, y1) directly in CMem.
+
+**Parameters**
+
+- `srcPtr`: Pointer to packed source uint32 pixel buffer.
+- `dstPtr`: Pointer to packed destination uint32 pixel buffer.
+- `sw`: Source image width.
+- `sh`: Source image height.
+- `ow`: Output image width.
+- `oh`: Output image height.
+- `cropX`: Horizontal crop offset into source.
+- `cropY`: Vertical crop offset into source.
+- `flipH`: Non-zero if horizontally flipped.
+- `flipV`: Non-zero if vertically flipped.
+- `opsPtr`: Pointer to encoded stage opcodes (i32 array).
+- `p1Ptr`: Pointer to encoded stage float param 1 (f64 array).
+- `p2Ptr`: Pointer to encoded stage float param 2 (f64 array).
+- `nOps`: Number of fused pixelwise stages.
+- `y0`: Inclusive start row.
+- `y1`: Exclusive end row.
+
+**Returns**: Number of rows processed.
+
+### `ImagePipeline`
+
+```up
+class ImagePipeline
+```
+
+Lazy fused image transformation pipeline executing chained geometric, pixelwise, and tiled convolution stages in a single pass with zero intermediate full-frame Image allocations.
+
+**Fields**: `source: Image`, `stages: List<PipelineStage>`, `tileHeight: int`, `workers: int`
+
+```up
+import up.image
+func main() {
+    out = imgNew(32, 32, rgb(100, 140, 180)).lazy().crop(4, 4, 24, 24).adjustExposure(0.25).adjustContrast(1.1).eval()
+    print(out.width, out.height)
+}
+```
+
+### `ImagePipeline.init`
+
+```up
+ImagePipeline.init(source: Image)
+```
+
+Initialize a lazy ImagePipeline backed by source with default 64 row tiles and single-threaded execution.
+
+**Parameters**
+
+- `source`: Input RGBA8 Image.
+
+### `ImagePipeline.crop`
+
+```up
+ImagePipeline.crop(x: int, y: int, w: int, h: int) -> ImagePipeline
+```
+
+Record a crop stage without allocating an intermediate Image.
+
+**Parameters**
+
+- `x`: Left crop coordinate.
+- `y`: Top crop coordinate.
+- `w`: Crop width.
+- `h`: Crop height.
+
+**Returns**: This ImagePipeline for fluent chaining.
+
+### `ImagePipeline.flipH`
+
+```up
+ImagePipeline.flipH() -> ImagePipeline
+```
+
+Record a horizontal mirror flip stage.
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.flipV`
+
+```up
+ImagePipeline.flipV() -> ImagePipeline
+```
+
+Record a vertical mirror flip stage.
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.rotate90`
+
+```up
+ImagePipeline.rotate90() -> ImagePipeline
+```
+
+Record a 90 degree clockwise rotation stage.
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.rotate180`
+
+```up
+ImagePipeline.rotate180() -> ImagePipeline
+```
+
+Record a 180 degree rotation stage.
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.rotate270`
+
+```up
+ImagePipeline.rotate270() -> ImagePipeline
+```
+
+Record a 270 degree clockwise rotation stage.
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.scale`
+
+```up
+ImagePipeline.scale(sx: float, sy: float) -> ImagePipeline
+```
+
+Record a bilinear scaling stage with factors sx and sy.
+
+**Parameters**
+
+- `sx`: Horizontal scale factor.
+- `sy`: Vertical scale factor.
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.affineTransform`
+
+```up
+ImagePipeline.affineTransform(m: List<float>, outW: int = 0, outH: int = 0) -> ImagePipeline
+```
+
+Record a 2x3 inverse affine transform stage.
+
+**Parameters**
+
+- `m`: 6 element affine matrix [a, b, tx, c, d, ty].
+- `outW`: Output width (0 preserves current width).
+- `outH`: Output height (0 preserves current height).
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.toLinearRgb`
+
+```up
+ImagePipeline.toLinearRgb() -> ImagePipeline
+```
+
+Convert pixel channels from sRGB to linear light inside the fused pixel loop.
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.toSrgb`
+
+```up
+ImagePipeline.toSrgb() -> ImagePipeline
+```
+
+Convert pixel channels from linear light back to sRGB inside the fused pixel loop.
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.adjustExposure`
+
+```up
+ImagePipeline.adjustExposure(ev: float = 0.0) -> ImagePipeline
+```
+
+Record an exposure adjustment stage in EV stops (multiplies RGB by 2^ev).
+
+**Parameters**
+
+- `ev`: Exposure compensation in stops.
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.adjustBrightness`
+
+```up
+ImagePipeline.adjustBrightness(delta: int) -> ImagePipeline
+```
+
+Record an additive brightness stage.
+
+**Parameters**
+
+- `delta`: Signed byte delta in [-255, 255].
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.adjustContrast`
+
+```up
+ImagePipeline.adjustContrast(factor: float = 1.0) -> ImagePipeline
+```
+
+Record a contrast adjustment stage around midpoint 128.
+
+**Parameters**
+
+- `factor`: Contrast multiplier (1.0 = identity).
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.adjustGamma`
+
+```up
+ImagePipeline.adjustGamma(gamma: float = 1.0) -> ImagePipeline
+```
+
+Record a gamma correction stage (pow(c, 1/gamma)).
+
+**Parameters**
+
+- `gamma`: Positive gamma exponent.
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.adjustSaturation`
+
+```up
+ImagePipeline.adjustSaturation(factor: float = 1.0) -> ImagePipeline
+```
+
+Record a saturation multiplier stage.
+
+**Parameters**
+
+- `factor`: Saturation scale (0.0 = grayscale, 1.0 = unchanged).
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.hueShift`
+
+```up
+ImagePipeline.hueShift(degrees: float = 0.0) -> ImagePipeline
+```
+
+Record a hue rotation stage in degrees.
+
+**Parameters**
+
+- `degrees`: Hue shift angle in degrees.
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.toGrayscale`
+
+```up
+ImagePipeline.toGrayscale() -> ImagePipeline
+```
+
+Record a Rec. 709 grayscale conversion stage.
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.invert`
+
+```up
+ImagePipeline.invert() -> ImagePipeline
+```
+
+Record an RGB channel inversion stage.
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.sepia`
+
+```up
+ImagePipeline.sepia(amount: float = 1.0) -> ImagePipeline
+```
+
+Record a sepia tone grading stage.
+
+**Parameters**
+
+- `amount`: Sepia blend strength in [0.0, 1.0] (default 1.0).
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.setOpacity`
+
+```up
+ImagePipeline.setOpacity(opacity: float = 1.0) -> ImagePipeline
+```
+
+Record an opacity scaling stage.
+
+**Parameters**
+
+- `opacity`: Alpha multiplier in [0.0, 1.0].
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.threshold`
+
+```up
+ImagePipeline.threshold(level: int = 128) -> ImagePipeline
+```
+
+Record a binary luminance threshold stage.
+
+**Parameters**
+
+- `level`: Cutoff threshold in [0, 255].
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.posterize`
+
+```up
+ImagePipeline.posterize(levels: int = 4) -> ImagePipeline
+```
+
+Record a posterize quantization stage.
+
+**Parameters**
+
+- `levels`: Quantization levels per channel (>= 2).
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.solarize`
+
+```up
+ImagePipeline.solarize(thresholdVal: int = 128) -> ImagePipeline
+```
+
+Record a solarize partial inversion stage.
+
+**Parameters**
+
+- `thresholdVal`: Cutoff byte above which channels invert.
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.applyColorMatrix`
+
+```up
+ImagePipeline.applyColorMatrix(m: List<float>) -> ImagePipeline
+```
+
+Record a 4x5 RGBA color matrix stage.
+
+**Parameters**
+
+- `m`: 20 element float matrix in row-major order.
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.vignette`
+
+```up
+ImagePipeline.vignette(strength: float = 0.5, radius: float = 0.75) -> ImagePipeline
+```
+
+Record a radial vignette darkening stage.
+
+**Parameters**
+
+- `strength`: Edge darkening amount in [0.0, 1.0].
+- `radius`: Inner bright radius in normalized coordinates (default 0.75).
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.mapPixel`
+
+```up
+ImagePipeline.mapPixel(fn: (Color) -> Color)
+```
+
+Record a custom per-pixel Color closure fused into the single evaluation pass.
+
+**Parameters**
+
+- `fn`: Color transform closure (Color) -> Color.
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.boxBlur`
+
+```up
+ImagePipeline.boxBlur(radius: int = 1) -> ImagePipeline
+```
+
+Record a tiled box blur spatial stage executed with halo strips (no full-frame intermediate buffer).
+
+**Parameters**
+
+- `radius`: Blur radius in pixels (default 1).
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.gaussianBlur`
+
+```up
+ImagePipeline.gaussianBlur(sigma: float = 1.2) -> ImagePipeline
+```
+
+Record a tiled Gaussian blur spatial stage executed with halo strips.
+
+**Parameters**
+
+- `sigma`: Gaussian standard deviation in pixels (default 1.2).
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.sharpen`
+
+```up
+ImagePipeline.sharpen(amount: float = 0.8) -> ImagePipeline
+```
+
+Record a tiled 3x3 sharpening spatial stage executed with halo strips.
+
+**Parameters**
+
+- `amount`: Sharpening intensity (default 0.8).
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.convolve2d`
+
+```up
+ImagePipeline.convolve2d(kernel: List<float>, kw: int, kh: int, divisor: float = 1.0, bias: float = 0.0) -> ImagePipeline
+```
+
+Record an arbitrary 2D convolution spatial stage executed in tiled strips.
+
+**Parameters**
+
+- `kernel`: Row-major kernel weights of length kw * kh.
+- `kw`: Kernel width (odd).
+- `kh`: Kernel height (odd).
+- `divisor`: Normalization divisor (default 1.0).
+- `bias`: Additive bias (default 0.0).
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.tileSize`
+
+```up
+ImagePipeline.tileSize(rows: int = 64) -> ImagePipeline
+```
+
+Configure the strip tile height in rows used during tiled spatial evaluation.
+
+**Parameters**
+
+- `rows`: Tile height in rows (clamped to >= 8).
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.parallel`
+
+```up
+ImagePipeline.parallel(workers: int = 4) -> ImagePipeline
+```
+
+Configure multi-core upflow strip parallelism for fused pipeline execution.
+
+**Parameters**
+
+- `workers`: Number of parallel upflow workers (1, 2, or 4).
+
+**Returns**: This ImagePipeline.
+
+### `ImagePipeline.stageCount`
+
+```up
+ImagePipeline.stageCount() -> int
+```
+
+Return the number of recorded pipeline stages.
+
+**Returns**: Stage count.
+
+### `ImagePipeline.allocationsSaved`
+
+```up
+ImagePipeline.allocationsSaved() -> int
+```
+
+Return the number of full-frame intermediate Image allocations eliminated by fusing this pipeline.
+
+**Returns**: Saved intermediate buffer count (max(0, stageCount - 1)).
+
+### `ImagePipeline.eval`
+
+```up
+ImagePipeline.eval() -> Image
+```
+
+Execute all recorded stages in a single fused tiled pass (optionally parallelized via upflow) and materialize the output Image.
+
+**Returns**: Final materialized RGBA8 Image.
+
+### `ImagePipeline.save`
+
+```up
+ImagePipeline.save(path: str, quality: int = 85) -> int
+```
+
+Materialize this lazy fused pipeline and save directly to disk at path.
+
+**Parameters**
+
+- `path`: Destination file path (auto-selects codec from extension).
+- `quality`: Quality factor for JPEG/WebP (default 85).
+
+**Returns**: Number of bytes written.
+
+### `Image.lazy`
+
+```up
+func Image.lazy() -> ImagePipeline
+```
+
+Begin a lazy, zero-intermediate-allocation fused ImagePipeline from this Image.
+
+**Returns**: Initialized ImagePipeline ready for fluent chaining and .eval().
+
+```up
+import up.image
+func main() {
+    res = imgNew(24, 24, rgb(80, 120, 160)).lazy().toLinearRgb().adjustExposure(0.3).adjustContrast(1.1).toSrgb().eval()
+    print(res.width, res.height)
+}
+```
+
 ## Parallel Engine & Asyncio Pipelines
 
 Source: `src/parallel.up`
@@ -6672,6 +7415,1637 @@ Fluent parallel pixelate method on Image.
 
 **Returns**: Pixelated Image.
 
+## Parallel Heavy Kernels
+
+Source: `src/parallel_kernels.up`
+
+Multi-core upflow strip-parallel implementations for bicubic and Lanczos3 resizing, bilateral filtering, arbitrary 2D convolution, Canny edge detection, affine transforms, and perspective warps.
+
+### `bicubicHorizStrip`
+
+```up
+func bicubicHorizStrip(sp: Ptr, tp: Ptr, xIdxP: Ptr, xWgtP: Ptr, sw: int, nw: int, y0: int, y1: int) -> int
+```
+
+Horizontal separable strip worker for precomputed 4 tap bicubic resampling.
+
+**Parameters**
+
+- `sp`: Source pixels pointer (sw x sh).
+- `tp`: Temp pixels pointer (nw x sh).
+- `xIdxP`: Precomputed 4*nw i32 clamped source x indices.
+- `xWgtP`: Precomputed 4*nw f64 normalized weights.
+- `sw`: Source width.
+- `nw`: Target width.
+- `y0`: Inclusive start row.
+- `y1`: Exclusive end row.
+
+**Returns**: Number of rows processed.
+
+### `bicubicVertStrip`
+
+```up
+func bicubicVertStrip(tp: Ptr, dp: Ptr, yIdxP: Ptr, yWgtP: Ptr, nw: int, y0: int, y1: int) -> int
+```
+
+Vertical separable strip worker for precomputed 4 tap bicubic resampling.
+
+**Parameters**
+
+- `tp`: Temp pixels pointer (nw x sh).
+- `dp`: Destination pixels pointer (nw x nh).
+- `yIdxP`: Precomputed 4*nh i32 clamped source y indices.
+- `yWgtP`: Precomputed 4*nh f64 normalized weights.
+- `nw`: Target width.
+- `y0`: Inclusive start output row.
+- `y1`: Exclusive end output row.
+
+**Returns**: Number of rows processed.
+
+### `resizeBicubicParallel`
+
+```up
+func resizeBicubicParallel(img: Image, nw: int, nh: int, workers: int = 4) -> Image
+```
+
+Resize an Image using separable 2 pass Catmull-Rom bicubic interpolation distributed across parallel upflow workers.
+
+**Parameters**
+
+- `img`: Source Image.
+- `nw`: Target width.
+- `nh`: Target height.
+- `workers`: Number of parallel upflow workers (default 4).
+
+**Returns**: Resized RGBA8 Image.
+
+### `lanczosHorizStrip`
+
+```up
+func lanczosHorizStrip(sp: Ptr, tp: Ptr, startP: Ptr, cntP: Ptr, wgtP: Ptr, maxTaps: int, sw: int, nw: int, y0: int, y1: int) -> int
+```
+
+Horizontal separable strip worker for precomputed Lanczos3 resampling.
+
+**Parameters**
+
+- `sp`: Source pixels pointer (sw x sh).
+- `tp`: Temp pixels pointer (nw x sh).
+- `startP`: Per-x start source index i32 array.
+- `cntP`: Per-x tap count i32 array.
+- `wgtP`: Per-x normalized f64 weights (stride maxTaps).
+- `maxTaps`: Maximum tap stride per output coordinate.
+- `sw`: Source width.
+- `nw`: Target width.
+- `y0`: Inclusive start row.
+- `y1`: Exclusive end row.
+
+**Returns**: Number of rows processed.
+
+### `lanczosVertStrip`
+
+```up
+func lanczosVertStrip(tp: Ptr, dp: Ptr, startP: Ptr, cntP: Ptr, wgtP: Ptr, maxTaps: int, sh: int, nw: int, y0: int, y1: int) -> int
+```
+
+Vertical separable strip worker for precomputed Lanczos3 resampling.
+
+**Parameters**
+
+- `tp`: Temp pixels pointer (nw x sh).
+- `dp`: Destination pixels pointer (nw x nh).
+- `startP`: Per-y start source index i32 array.
+- `cntP`: Per-y tap count i32 array.
+- `wgtP`: Per-y normalized f64 weights (stride maxTaps).
+- `maxTaps`: Maximum tap stride per output coordinate.
+- `sh`: Source height.
+- `nw`: Target width.
+- `y0`: Inclusive start output row.
+- `y1`: Exclusive end output row.
+
+**Returns**: Number of rows processed.
+
+### `resizeLanczosParallel`
+
+```up
+func resizeLanczosParallel(img: Image, nw: int, nh: int, workers: int = 4) -> Image
+```
+
+Resize an Image using separable 2 pass 3 lobe Lanczos resampling distributed across parallel upflow workers.
+
+**Parameters**
+
+- `img`: Source Image.
+- `nw`: Target width.
+- `nh`: Target height.
+- `workers`: Number of parallel upflow workers (default 4).
+
+**Returns**: Resized RGBA8 Image.
+
+### `bilateralStrip`
+
+```up
+func bilateralStrip(sp: Ptr, dp: Ptr, w: int, h: int, radius: int, inv2ss: float, inv2sc: float, y0: int, y1: int) -> int
+```
+
+Parallel row-strip worker for edge-preserving bilateral filtering.
+
+**Parameters**
+
+- `sp`: Pointer to source pixels.
+- `dp`: Pointer to destination pixels.
+- `w`: Image width.
+- `h`: Image height.
+- `radius`: Filter radius in pixels.
+- `inv2ss`: Precomputed -0.5 / (sigmaSpace^2).
+- `inv2sc`: Precomputed -0.5 / (sigmaColor^2).
+- `y0`: Inclusive start row.
+- `y1`: Exclusive end row.
+
+**Returns**: Number of rows processed.
+
+### `bilateralFilterParallel`
+
+```up
+func bilateralFilterParallel(img: Image, radius: int = 2, sigmaSpace: float = 3.0, sigmaColor: float = 30.0, workers: int = 4) -> Image
+```
+
+Apply an edge-preserving bilateral filter distributed across parallel upflow workers.
+
+**Parameters**
+
+- `img`: Source Image.
+- `radius`: Spatial neighborhood radius (default 2).
+- `sigmaSpace`: Spatial Gaussian sigma (default 3.0).
+- `sigmaColor`: Color-range Gaussian sigma (default 30.0).
+- `workers`: Number of parallel upflow workers (default 4).
+
+**Returns**: Denoised RGBA8 Image.
+
+### `convolve2dStrip`
+
+```up
+func convolve2dStrip(sp: Ptr, dp: Ptr, kp: Ptr, w: int, h: int, kw: int, kh: int, invDiv: float, bias: float, border: int, y0: int, y1: int) -> int
+```
+
+Parallel row-strip worker for arbitrary kw x kh 2D convolution.
+
+**Parameters**
+
+- `sp`: Pointer to source pixels.
+- `dp`: Pointer to destination pixels.
+- `kp`: Pointer to f64 kernel array of length kw * kh.
+- `w`: Image width.
+- `h`: Image height.
+- `kw`: Kernel width.
+- `kh`: Kernel height.
+- `invDiv`: Reciprocal of divisor.
+- `bias`: Additive channel bias.
+- `border`: BorderMode variant.
+- `y0`: Inclusive start row.
+- `y1`: Exclusive end row.
+
+**Returns**: Number of rows processed.
+
+### `convolve2dParallel`
+
+```up
+func convolve2dParallel(img: Image, kernel: List<float>, kw: int, kh: int, divisor: float = 1.0, bias: float = 0.0, border: int = BorderMode.Clamp, workers: int = 4) -> Image
+```
+
+Apply an arbitrary 2D convolution kernel distributed across parallel upflow workers.
+
+**Parameters**
+
+- `img`: Source Image.
+- `kernel`: Row-major float kernel of length kw * kh.
+- `kw`: Kernel width.
+- `kh`: Kernel height.
+- `divisor`: Normalization divisor (default 1.0).
+- `bias`: Additive bias (default 0.0).
+- `border`: BorderMode variant (default BorderMode.Clamp).
+- `workers`: Number of parallel upflow workers (default 4).
+
+**Returns**: Convolved RGBA8 Image.
+
+### `cannyGradStrip`
+
+```up
+func cannyGradStrip(lp: Ptr, magP: Ptr, dirP: Ptr, w: int, h: int, y0: int, y1: int) -> int
+```
+
+Parallel strip worker computing Sobel gradient magnitude and quantized direction for Canny edge detection.
+
+**Parameters**
+
+- `lp`: Pointer to grayscale luminance f64 buffer.
+- `magP`: Pointer to gradient magnitude f64 buffer.
+- `dirP`: Pointer to quantized edge direction i32 buffer (0, 45, 90, 135).
+- `w`: Image width.
+- `h`: Image height.
+- `y0`: Inclusive start row.
+- `y1`: Exclusive end row.
+
+**Returns**: Number of rows processed.
+
+### `cannyEdgesParallel`
+
+```up
+func cannyEdgesParallel(img: Image, low: float = 30.0, high: float = 90.0, workers: int = 4) -> Image
+```
+
+Run Canny edge detection (parallel Gaussian smoothing + parallel Sobel gradients + NMS + hysteresis) across upflow workers.
+
+**Parameters**
+
+- `img`: Source Image.
+- `low`: Low hysteresis threshold (default 30.0).
+- `high`: High hysteresis threshold (default 90.0).
+- `workers`: Number of parallel upflow workers (default 4).
+
+**Returns**: Binary RGBA8 edge map Image.
+
+### `affineStrip`
+
+```up
+func affineStrip(sp: Ptr, dp: Ptr, sw: int, sh: int, ow: int, oh: int, a00: float, a01: float, a02: float, a10: float, a11: float, a12: float, bgPacked: int, border: int, y0: int, y1: int) -> int
+```
+
+Parallel row-strip worker for inverse affine transformation with bilinear interpolation.
+
+**Parameters**
+
+- `sp`: Pointer to source pixels.
+- `dp`: Pointer to destination pixels.
+- `sw`: Source width.
+- `sh`: Source height.
+- `ow`: Output width.
+- `oh`: Output height.
+- `a00`: Inverse affine matrix [0,0].
+- `a01`: Inverse affine matrix [0,1].
+- `a02`: Inverse affine matrix [0,2].
+- `a10`: Inverse affine matrix [1,0].
+- `a11`: Inverse affine matrix [1,1].
+- `a12`: Inverse affine matrix [1,2].
+- `bgPacked`: Packed background pixel for out-of-bounds.
+- `border`: BorderMode variant.
+- `y0`: Inclusive start row.
+- `y1`: Exclusive end row.
+
+**Returns**: Number of rows processed.
+
+### `affineTransformParallel`
+
+```up
+func affineTransformParallel(img: Image, m: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)
+```
+
+Apply a 2x3 inverse affine transform distributed across parallel upflow workers.
+
+**Parameters**
+
+- `img`: Source Image.
+- `m`: 6 element affine matrix [a00, a01, a02, a10, a11, a12].
+- `outW`: Output width (0 preserves input width).
+- `outH`: Output height (0 preserves input height).
+- `bg`: Background Color for BorderMode.Constant.
+- `border`: BorderMode variant (default BorderMode.Constant).
+- `workers`: Number of parallel upflow workers (default 4).
+
+**Returns**: Warped RGBA8 Image.
+
+### `perspectiveStrip`
+
+```up
+func perspectiveStrip(sp: Ptr, dp: Ptr, hp: Ptr, sw: int, sh: int, ow: int, oh: int, bgPacked: int, y0: int, y1: int) -> int
+```
+
+Parallel row-strip worker for 3x3 homography perspective warp.
+
+**Parameters**
+
+- `sp`: Pointer to source pixels.
+- `dp`: Pointer to destination pixels.
+- `hp`: Pointer to 9 entry f64 inverse homography matrix.
+- `sw`: Source width.
+- `sh`: Source height.
+- `ow`: Output width.
+- `oh`: Output height.
+- `bgPacked`: Packed background pixel.
+- `y0`: Inclusive start row.
+- `y1`: Exclusive end row.
+
+**Returns**: Number of rows processed.
+
+### `perspectiveWarpParallel`
+
+```up
+func perspectiveWarpParallel(img: Image, hMat: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)
+```
+
+Apply a 3x3 homography perspective warp distributed across parallel upflow workers.
+
+**Parameters**
+
+- `img`: Source Image.
+- `hMat`: 9 element row-major inverse homography matrix.
+- `outW`: Output width (0 preserves input width).
+- `outH`: Output height (0 preserves input height).
+- `bg`: Background Color outside source bounds.
+- `workers`: Number of parallel upflow workers (default 4).
+
+**Returns**: Perspective-warped RGBA8 Image.
+
+### `Image.resizeBicubicParallel`
+
+```up
+func Image.resizeBicubicParallel(nw: int, nh: int, workers: int = 4) -> Image
+```
+
+Multi-core upflow Catmull-Rom bicubic resize receiver.
+
+**Parameters**
+
+- `nw`: Target width.
+- `nh`: Target height.
+- `workers`: Worker count (default 4).
+
+**Returns**: Resized RGBA8 Image.
+
+### `Image.resizeLanczosParallel`
+
+```up
+func Image.resizeLanczosParallel(nw: int, nh: int, workers: int = 4) -> Image
+```
+
+Multi-core upflow Lanczos3 resize receiver.
+
+**Parameters**
+
+- `nw`: Target width.
+- `nh`: Target height.
+- `workers`: Worker count (default 4).
+
+**Returns**: Resized RGBA8 Image.
+
+### `Image.bilateralFilterParallel`
+
+```up
+func Image.bilateralFilterParallel(radius: int = 2, sigmaSpace: float = 3.0, sigmaColor: float = 30.0, workers: int = 4) -> Image
+```
+
+Multi-core upflow bilateral filter receiver.
+
+**Parameters**
+
+- `radius`: Filter radius (default 2).
+- `sigmaSpace`: Spatial sigma (default 3.0).
+- `sigmaColor`: Color sigma (default 30.0).
+- `workers`: Worker count (default 4).
+
+**Returns**: Filtered RGBA8 Image.
+
+### `Image.convolve2dParallel`
+
+```up
+func Image.convolve2dParallel(kernel: List<float>, kw: int, kh: int, divisor: float = 1.0, bias: float = 0.0, border: int = BorderMode.Clamp, workers: int = 4) -> Image
+```
+
+Multi-core upflow arbitrary 2D convolution receiver.
+
+**Parameters**
+
+- `kernel`: Row-major float kernel.
+- `kw`: Kernel width.
+- `kh`: Kernel height.
+- `divisor`: Normalization divisor (default 1.0).
+- `bias`: Additive bias (default 0.0).
+- `border`: BorderMode variant (default BorderMode.Clamp).
+- `workers`: Worker count (default 4).
+
+**Returns**: Convolved RGBA8 Image.
+
+### `Image.cannyParallel`
+
+```up
+func Image.cannyParallel(low: float = 30.0, high: float = 90.0, workers: int = 4) -> Image
+```
+
+Multi-core upflow Canny edge detection receiver.
+
+**Parameters**
+
+- `low`: Low hysteresis threshold (default 30.0).
+- `high`: High hysteresis threshold (default 90.0).
+- `workers`: Worker count (default 4).
+
+**Returns**: Binary edge map Image.
+
+### `Image.affineTransformParallel`
+
+```up
+func Image.affineTransformParallel(m: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)
+```
+
+Multi-core upflow 2x3 affine transform receiver.
+
+**Parameters**
+
+- `m`: 6 element affine matrix.
+- `outW`: Output width (0 keeps source width).
+- `outH`: Output height (0 keeps source height).
+- `bg`: Background fill Color.
+- `border`: BorderMode variant.
+- `workers`: Worker count (default 4).
+
+**Returns**: Transformed RGBA8 Image.
+
+### `Image.perspectiveWarpParallel`
+
+```up
+func Image.perspectiveWarpParallel(hMat: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)
+```
+
+Multi-core upflow 3x3 homography perspective warp receiver.
+
+**Parameters**
+
+- `hMat`: 9 element inverse homography matrix.
+- `outW`: Output width (0 keeps source width).
+- `outH`: Output height (0 keeps source height).
+- `bg`: Background fill Color.
+- `workers`: Worker count (default 4).
+
+**Returns**: Warped RGBA8 Image.
+
+## Parallel Batch Processor & FlowPool
+
+Source: `src/batch.up`
+
+Coordinate upflow + pipe worker pools and process directories or lists of images with fluent .parallel(), .map(), .filter(), .stream(), .collect(), and .saveTo() pipelines.
+
+### `BatchProgressEvent`
+
+```up
+class BatchProgressEvent
+```
+
+Single progress event emitted by ImageBatch as each image completes processing or saving.
+
+**Fields**: `index: int`, `total: int`, `name: str`, `outputPath: str`, `width: int`, `height: int`, `elapsedMs: int`
+
+### `BatchProgressEvent.init`
+
+```up
+BatchProgressEvent.init(index: int, total: int, name: str, outputPath: str, width: int, height: int, elapsedMs: int)
+```
+
+Initialize a BatchProgressEvent.
+
+**Parameters**
+
+- `index`: Zero-based item index.
+- `total`: Total batch item count.
+- `name`: Logical image name or filename stem.
+- `outputPath`: Saved output file path (empty for in-memory collect()).
+- `width`: Resulting image width.
+- `height`: Resulting image height.
+- `elapsedMs`: Processing duration in milliseconds.
+
+### `BatchProgressStream`
+
+```up
+class BatchProgressStream
+```
+
+Reactive stream of BatchProgressEvent notifications emitted by ImageBatch pipelines.
+
+**Fields**: `listeners: List<(BatchProgressEvent) -> nil>`, `children: List<BatchProgressStream>`
+
+### `BatchProgressStream.init`
+
+```up
+BatchProgressStream.init()
+```
+
+Initialize an empty BatchProgressStream.
+
+### `BatchProgressStream.emit`
+
+```up
+BatchProgressStream.emit(ev: BatchProgressEvent) -> nil
+```
+
+Emit a BatchProgressEvent to all registered subscribers synchronously.
+
+**Parameters**
+
+- `ev`: Progress event to broadcast.
+
+### `BatchProgressStream.subscribe`
+
+```up
+BatchProgressStream.subscribe(cb: (BatchProgressEvent) -> nil)
+```
+
+Subscribe a callback invoked for every completed batch image.
+
+**Parameters**
+
+- `cb`: Subscriber callback (BatchProgressEvent) -> nil.
+
+**Returns**: This BatchProgressStream for chaining.
+
+### `BatchProgressStream.filter`
+
+```up
+BatchProgressStream.filter(pred: (BatchProgressEvent) -> bool)
+```
+
+Derive a filtered BatchProgressStream passing only events matching pred.
+
+**Parameters**
+
+- `pred`: Filter predicate (BatchProgressEvent) -> bool.
+
+**Returns**: Downstream filtered BatchProgressStream.
+
+### `BatchProgressStream.collect`
+
+```up
+BatchProgressStream.collect() -> List<BatchProgressEvent>
+```
+
+Attach a sink list that captures every emitted BatchProgressEvent.
+
+**Returns**: List<BatchProgressEvent> populated as events arrive.
+
+### `flowPoolPipeWorker`
+
+```up
+func flowPoolPipeWorker(inPipe: int, outPipe: int, scale: int) -> int
+```
+
+Worker function executed inside an upflow task that pulls job indices from an input pipe and pushes results to an output pipe.
+
+**Parameters**
+
+- `inPipe`: Handle to bounded input pipe carrying task IDs (-1 = stop sentinel).
+- `outPipe`: Handle to bounded output pipe receiving completed task IDs.
+- `scale`: Multiplier applied to each task payload.
+
+**Returns**: Count of tasks completed by this worker.
+
+### `ImageFlowPool`
+
+```up
+class ImageFlowPool
+```
+
+Bounded upflow + pipe worker pool coordinating parallel tile and batch dispatch.
+
+**Fields**: `workers: int`
+
+### `ImageFlowPool.init`
+
+```up
+ImageFlowPool.init(workers: int = 4)
+```
+
+Create an ImageFlowPool with the requested concurrency level (clamped to [1, 8]).
+
+**Parameters**
+
+- `workers`: Number of concurrent upflow workers (default 4).
+
+### `ImageFlowPool.dispatchCount`
+
+```up
+ImageFlowPool.dispatchCount(count: int, scale: int = 1) -> int
+```
+
+Dispatch integer tile/job IDs through a bounded pipe across parallel upflow workers and collect completion counts.
+
+**Parameters**
+
+- `count`: Number of jobs to schedule.
+- `scale`: Verification multiplier applied by workers (default 1).
+
+**Returns**: Total number of jobs acknowledged across the pipe.
+
+### `batchFileWorker`
+
+```up
+func batchFileWorker(srcPath: str, dstPath: str, maxW: int, maxH: int, quality: int, donePipe: int) -> int
+```
+
+Parallel upflow worker that writes an encoded image file from disk path -> disk path with resize/filter or direct copy and signals completion on a pipe.
+
+**Parameters**
+
+- `srcPath`: Source image file path.
+- `dstPath`: Destination file path.
+- `maxW`: Optional max thumbnail width (<= 0 skips resize).
+- `maxH`: Optional max thumbnail height (<= 0 skips resize).
+- `quality`: Output quality in [1, 100].
+- `donePipe`: Pipe handle receiving the written byte count.
+
+**Returns**: Number of bytes written to dstPath.
+
+### `batchFileStem`
+
+```up
+func batchFileStem(name: str) -> str
+```
+
+Strip file extension from a filename or path to derive an output stem.
+
+**Parameters**
+
+- `name`: Filename such as "photo.png".
+
+**Returns**: Stem without final extension (e.g. "photo").
+
+### `ImageBatch`
+
+```up
+class ImageBatch
+```
+
+Parallel upflow + pipe batch image processor supporting directory ingestion, fluent .map/.filter transforms, live .stream() progress, and .saveTo() export.
+
+**Fields**: `paths: List<str>`, `images: List<Image>`, `names: List<str>`, `fromDisk: bool`, `workers: int`, `transforms: List<(Image) -> Image>`, `predicates: List<(Image) -> bool>`, `progressStream: BatchProgressStream`
+
+```up
+import up.image
+func main() {
+    imgs = [imgNew(32, 24, rgb(56, 189, 248)), imgNew(32, 24, rgb(244, 63, 94))]
+    res = batchFromImages(imgs).parallel(2).map { it.invert() }.collect()
+    print(len(res))
+}
+```
+
+### `ImageBatch.init`
+
+```up
+ImageBatch.init(paths: List<str>, images: List<Image>, names: List<str>, fromDisk: bool)
+```
+
+Initialize an ImageBatch from file paths or in-memory Images.
+
+**Parameters**
+
+- `paths`: Source file paths when fromDisk is true.
+- `images`: In-memory Images when fromDisk is false.
+- `names`: Logical item names for output naming and progress events.
+- `fromDisk`: True when items are loaded lazily from paths.
+
+### `ImageBatch.parallel`
+
+```up
+ImageBatch.parallel(workers: int = 4) -> ImageBatch
+```
+
+Configure the number of parallel upflow workers used by this batch.
+
+**Parameters**
+
+- `workers`: Concurrency level (1..8, default 4).
+
+**Returns**: This ImageBatch for chaining.
+
+### `ImageBatch.map`
+
+```up
+ImageBatch.map(fn: (Image) -> Image)
+```
+
+Append an image transform stage applied to every image in the batch.
+
+**Parameters**
+
+- `fn`: Transform closure (Image) -> Image.
+
+**Returns**: This ImageBatch for chaining.
+
+### `ImageBatch.filter`
+
+```up
+ImageBatch.filter(pred: (Image) -> bool)
+```
+
+Append a filter predicate keeping only images for which pred returns true.
+
+**Parameters**
+
+- `pred`: Filter closure (Image) -> bool.
+
+**Returns**: This ImageBatch for chaining.
+
+### `ImageBatch.stream`
+
+```up
+ImageBatch.stream() -> BatchProgressStream
+```
+
+Access the reactive BatchProgressStream that emits a BatchProgressEvent after every processed image.
+
+**Returns**: BatchProgressStream for .subscribe { ... } or .filter { ... }.
+
+### `ImageBatch.onProgress`
+
+```up
+ImageBatch.onProgress(cb: (BatchProgressEvent) -> nil)
+```
+
+Convenience helper to subscribe a progress callback directly on this batch.
+
+**Parameters**
+
+- `cb`: Progress callback (BatchProgressEvent) -> nil.
+
+**Returns**: This ImageBatch for chaining.
+
+### `ImageBatch.count`
+
+```up
+ImageBatch.count() -> int
+```
+
+Return the number of source items currently queued in this batch.
+
+**Returns**: Input item count.
+
+### `ImageBatch.collect`
+
+```up
+ImageBatch.collect() -> List<Image>
+```
+
+Execute all transforms and filters on every batch item, emitting live BatchProgressEvent notifications, and return the resulting Images.
+
+**Returns**: Processed List<Image>.
+
+### `ImageBatch.saveTo`
+
+```up
+ImageBatch.saveTo(outDir: str, format: str = "png", quality: int = 85) -> List<str>
+```
+
+Process all images in this batch and save them into outDir using the requested format extension and quality.
+
+**Parameters**
+
+- `outDir`: Destination directory path (created recursively if missing).
+- `format`: Output extension without dot such as "png", "webp", "jpg", "qoi" (default "png").
+- `quality`: Quality factor in [1, 100] for JPEG/WebP (default 85).
+
+**Returns**: List of written destination file paths.
+
+### `batchFromDir`
+
+```up
+func batchFromDir(dir: str) -> ImageBatch
+```
+
+Scan a directory for supported image files and return an ImageBatch ready for parallel processing.
+
+**Parameters**
+
+- `dir`: Source directory path.
+
+**Returns**: Initialized ImageBatch over all supported images found in dir.
+
+```up
+import up.image
+func main() {
+    b = batchFromPaths([])
+    print(b.count())
+}
+```
+
+### `batchFromPaths`
+
+```up
+func batchFromPaths(paths: List<str>) -> ImageBatch
+```
+
+Construct an ImageBatch from an explicit list of image file paths.
+
+**Parameters**
+
+- `paths`: List of source image paths.
+
+**Returns**: Initialized disk-backed ImageBatch.
+
+### `batchFromImages`
+
+```up
+func batchFromImages(imgs: List<Image>, names: List<str> = []) -> ImageBatch
+```
+
+Construct an ImageBatch from an in-memory List<Image> with optional logical names.
+
+**Parameters**
+
+- `imgs`: List of RGBA8 Images.
+- `names`: Optional output stem names (defaults to "frame_0", "frame_1", ...).
+
+**Returns**: Initialized memory-backed ImageBatch.
+
+## Reactive Watch & Stream Filter Graphs
+
+Source: `src/reactive.up`
+
+Build live-updating image filter graphs driven by watched parameters (WatchFloat, WatchInt, WatchColor, WatchImage) and composable ImageStream pipelines.
+
+### `ParamStream`
+
+```up
+class ParamStream
+```
+
+Composable reactive stream of float64 parameter updates supporting filter, map, subscribe, and collect.
+
+**Fields**: `listeners: List<(float) -> nil>`, `children: List<ParamStream>`
+
+### `ParamStream.init`
+
+```up
+ParamStream.init()
+```
+
+Initialize an empty ParamStream.
+
+### `ParamStream.emit`
+
+```up
+ParamStream.emit(v: float) -> nil
+```
+
+Emit a float64 update to all downstream listeners synchronously.
+
+**Parameters**
+
+- `v`: New float64 value.
+
+### `ParamStream.subscribe`
+
+```up
+ParamStream.subscribe(cb: (float) -> nil)
+```
+
+Subscribe a callback invoked whenever a value arrives on this stream.
+
+**Parameters**
+
+- `cb`: Callback (float) -> nil.
+
+**Returns**: This ParamStream for chaining.
+
+### `ParamStream.filter`
+
+```up
+ParamStream.filter(pred: (float) -> bool)
+```
+
+Derive a downstream ParamStream passing only values matching pred.
+
+**Parameters**
+
+- `pred`: Predicate (float) -> bool.
+
+**Returns**: Filtered ParamStream.
+
+### `ParamStream.map`
+
+```up
+ParamStream.map(f: (float) -> float)
+```
+
+Derive a downstream ParamStream transforming each incoming value via f.
+
+**Parameters**
+
+- `f`: Mapping closure (float) -> float.
+
+**Returns**: Transformed ParamStream.
+
+### `ParamStream.collect`
+
+```up
+ParamStream.collect() -> List<float>
+```
+
+Attach a sink list capturing every emitted value.
+
+**Returns**: List<float> populated as updates arrive.
+
+### `WatchFloat`
+
+```up
+class WatchFloat
+```
+
+Reactive watched float64 signal triggering subscribers and downstream .stream() chains on update.
+
+**Fields**: `val: float`, `changeSubs: List<(float, float) -> nil>`, `outStream: ParamStream`
+
+### `WatchFloat.init`
+
+```up
+WatchFloat.init(initVal: float)
+```
+
+Initialize a WatchFloat with an initial value.
+
+**Parameters**
+
+- `initVal`: Starting float64 value.
+
+### `WatchFloat.get`
+
+```up
+WatchFloat.get() -> float
+```
+
+Read the current float64 value.
+
+**Returns**: Current value.
+
+### `WatchFloat.set`
+
+```up
+WatchFloat.set(nextVal: float) -> nil
+```
+
+Update the watched value and broadcast (oldVal, nextVal) and .stream() notifications.
+
+**Parameters**
+
+- `nextVal`: New float64 value.
+
+### `WatchFloat.subscribe`
+
+```up
+WatchFloat.subscribe(cb: (float, float) -> nil)
+```
+
+Subscribe to (oldVal, newVal) transitions.
+
+**Parameters**
+
+- `cb`: Transition callback (float, float) -> nil.
+
+**Returns**: This WatchFloat for chaining.
+
+### `WatchFloat.stream`
+
+```up
+WatchFloat.stream() -> ParamStream
+```
+
+Access the composable ParamStream driven by updates to this watched parameter.
+
+**Returns**: Downstream ParamStream.
+
+### `watchFloat`
+
+```up
+func watchFloat(initVal: float = 0.0) -> WatchFloat
+```
+
+Construct a reactive watched float64 parameter.
+
+**Parameters**
+
+- `initVal`: Initial value (default 0.0).
+
+**Returns**: Initialized WatchFloat signal.
+
+```up
+import up.image
+func main() {
+    exposure = watchFloat(0.0)
+    seen = exposure.stream().filter { it > 0.0 }.collect()
+    exposure.set(0.5)
+    print(len(seen))
+}
+```
+
+### `WatchInt`
+
+```up
+class WatchInt
+```
+
+Reactive watched integer signal with transition callbacks.
+
+**Fields**: `val: int`, `subs: List<(int, int) -> nil>`
+
+### `WatchInt.init`
+
+```up
+WatchInt.init(initVal: int)
+```
+
+Initialize a WatchInt with initVal.
+
+**Parameters**
+
+- `initVal`: Starting integer value.
+
+### `WatchInt.get`
+
+```up
+WatchInt.get() -> int
+```
+
+Read the current integer value.
+
+**Returns**: Current value.
+
+### `WatchInt.set`
+
+```up
+WatchInt.set(nextVal: int) -> nil
+```
+
+Update the watched integer and notify subscribers.
+
+**Parameters**
+
+- `nextVal`: New integer value.
+
+### `WatchInt.subscribe`
+
+```up
+WatchInt.subscribe(cb: (int, int) -> nil)
+```
+
+Subscribe to (oldVal, newVal) integer transitions.
+
+**Parameters**
+
+- `cb`: Callback (int, int) -> nil.
+
+**Returns**: This WatchInt.
+
+### `watchInt`
+
+```up
+func watchInt(initVal: int = 0) -> WatchInt
+```
+
+Construct a reactive watched integer signal.
+
+**Parameters**
+
+- `initVal`: Initial integer value (default 0).
+
+**Returns**: Initialized WatchInt signal.
+
+### `WatchColor`
+
+```up
+class WatchColor
+```
+
+Reactive watched Color signal with transition callbacks.
+
+**Fields**: `val: Color`, `subs: List<(Color, Color) -> nil>`
+
+### `WatchColor.init`
+
+```up
+WatchColor.init(initVal: Color)
+```
+
+Initialize a WatchColor signal.
+
+**Parameters**
+
+- `initVal`: Initial Color.
+
+### `WatchColor.get`
+
+```up
+WatchColor.get() -> Color
+```
+
+Read the current Color.
+
+**Returns**: Current Color.
+
+### `WatchColor.set`
+
+```up
+WatchColor.set(nextVal: Color) -> nil
+```
+
+Update the watched Color and notify all subscribers.
+
+**Parameters**
+
+- `nextVal`: New Color.
+
+### `WatchColor.subscribe`
+
+```up
+WatchColor.subscribe(cb: (Color, Color) -> nil)
+```
+
+Subscribe to (oldColor, newColor) transitions.
+
+**Parameters**
+
+- `cb`: Callback (Color, Color) -> nil.
+
+**Returns**: This WatchColor.
+
+### `watchColor`
+
+```up
+func watchColor(initVal: Color) -> WatchColor
+```
+
+Construct a reactive watched Color signal.
+
+**Parameters**
+
+- `initVal`: Initial Color.
+
+**Returns**: Initialized WatchColor signal.
+
+### `ImageStream`
+
+```up
+class ImageStream
+```
+
+Composable reactive stream emitting rendered Image frames with map, filter, subscribe, collect, and animation export.
+
+**Fields**: `listeners: List<(Image) -> nil>`, `children: List<ImageStream>`
+
+### `ImageStream.init`
+
+```up
+ImageStream.init()
+```
+
+Initialize an empty ImageStream.
+
+### `ImageStream.emit`
+
+```up
+ImageStream.emit(frame: Image) -> nil
+```
+
+Emit an Image frame to all attached subscribers synchronously.
+
+**Parameters**
+
+- `frame`: Rendered RGBA8 Image frame.
+
+### `ImageStream.subscribe`
+
+```up
+ImageStream.subscribe(cb: (Image) -> nil)
+```
+
+Subscribe a callback invoked whenever a new Image frame is emitted.
+
+**Parameters**
+
+- `cb`: Frame subscriber (Image) -> nil.
+
+**Returns**: This ImageStream for chaining.
+
+### `ImageStream.map`
+
+```up
+ImageStream.map(fn: (Image) -> Image)
+```
+
+Derive a downstream ImageStream transforming each emitted frame via fn.
+
+**Parameters**
+
+- `fn`: Frame transform closure (Image) -> Image.
+
+**Returns**: Transformed ImageStream.
+
+### `ImageStream.filter`
+
+```up
+ImageStream.filter(pred: (Image) -> bool)
+```
+
+Derive a downstream ImageStream passing only frames satisfying pred.
+
+**Parameters**
+
+- `pred`: Frame filter predicate (Image) -> bool.
+
+**Returns**: Filtered ImageStream.
+
+### `ImageStream.collect`
+
+```up
+ImageStream.collect() -> List<Image>
+```
+
+Attach a sink list capturing every emitted Image frame.
+
+**Returns**: List<Image> populated as frames arrive.
+
+### `ImageStream.recordFrames`
+
+```up
+ImageStream.recordFrames(delayCs: int = 10) -> ImageFrames
+```
+
+Record every emitted frame into an animated ImageFrames container with the given frame delay.
+
+**Parameters**
+
+- `delayCs`: Frame delay in centiseconds (default 10).
+
+**Returns**: ImageFrames container accumulating every emitted frame.
+
+### `WatchImage`
+
+```up
+class WatchImage
+```
+
+Reactive watched Image holder emitting snapshots into an ImageStream on every update.
+
+**Fields**: `current: Image`, `outStream: ImageStream`
+
+### `WatchImage.init`
+
+```up
+WatchImage.init(initImg: Image)
+```
+
+Initialize a WatchImage with an owned clone of initImg.
+
+**Parameters**
+
+- `initImg`: Starting Image.
+
+### `WatchImage.get`
+
+```up
+WatchImage.get() -> Image
+```
+
+Read a snapshot clone of the latest Image.
+
+**Returns**: Current Image.
+
+### `WatchImage.set`
+
+```up
+WatchImage.set(nextImg: Image) -> nil
+```
+
+Replace the current Image snapshot and broadcast it downstream.
+
+**Parameters**
+
+- `nextImg`: New Image snapshot.
+
+### `WatchImage.stream`
+
+```up
+WatchImage.stream() -> ImageStream
+```
+
+Access the composable ImageStream driven by updates to this WatchImage.
+
+**Returns**: Downstream ImageStream.
+
+### `watchImage`
+
+```up
+func watchImage(initImg: Image) -> WatchImage
+```
+
+Construct a reactive WatchImage container initialized with initImg.
+
+**Parameters**
+
+- `initImg`: Initial Image snapshot.
+
+**Returns**: Initialized WatchImage.
+
+### `ReactiveFilterGraph`
+
+```up
+class ReactiveFilterGraph
+```
+
+Acyclic reactive live-preview filter graph combining watched scalar parameters with a fused .lazy() evaluator and reactive .stream() output.
+
+**Fields**: `sourceImg: Image`, `exposureVal: float`, `contrastVal: float`, `gammaVal: float`, `saturationVal: float`, `blurSigmaVal: float`, `vignetteVal: float`, `sepiaVal: float`, `opacityVal: float`, `workers: int`, `paused: bool`, `dirty: bool`, `recomputes: int`, `latestFrame: Image`, `extraStages: List<(Image) -> Image>`, `outStream: ImageStream`
+
+```up
+import up.image
+func main() {
+    exposure = watchFloat(0.0)
+    graph = imgNew(24, 24, rgb(120, 140, 160)).reactive().bindExposure(exposure)
+    frames = graph.stream().collect()
+    exposure.set(0.4)
+    graph.setContrast(1.15)
+    print(len(frames), graph.recomputeCount())
+}
+```
+
+### `ReactiveFilterGraph.init`
+
+```up
+ReactiveFilterGraph.init(src: Image, workers: int = 1)
+```
+
+Initialize a ReactiveFilterGraph bound to an owned clone of src.
+
+**Parameters**
+
+- `src`: Initial source RGBA8 Image.
+- `workers`: Parallel upflow worker count for fused preview recomputation (default 1).
+
+### `ReactiveFilterGraph.markDirty`
+
+```up
+ReactiveFilterGraph.markDirty() -> nil
+```
+
+Trigger reactive invalidation (defers until endUpdate() while paused).
+
+### `ReactiveFilterGraph.setSource`
+
+```up
+ReactiveFilterGraph.setSource(nextImg: Image) -> nil
+```
+
+Update the source image and trigger live recomputation.
+
+**Parameters**
+
+- `nextImg`: New source Image.
+
+### `ReactiveFilterGraph.setExposure`
+
+```up
+ReactiveFilterGraph.setExposure(v: float) -> nil
+```
+
+Update exposure in EV stops and trigger live recomputation.
+
+**Parameters**
+
+- `v`: Exposure in stops.
+
+### `ReactiveFilterGraph.setContrast`
+
+```up
+ReactiveFilterGraph.setContrast(v: float) -> nil
+```
+
+Update contrast multiplier and trigger live recomputation.
+
+**Parameters**
+
+- `v`: Contrast factor (1.0 = identity).
+
+### `ReactiveFilterGraph.setGamma`
+
+```up
+ReactiveFilterGraph.setGamma(v: float) -> nil
+```
+
+Update gamma exponent and trigger live recomputation.
+
+**Parameters**
+
+- `v`: Gamma value (> 0.0).
+
+### `ReactiveFilterGraph.setSaturation`
+
+```up
+ReactiveFilterGraph.setSaturation(v: float) -> nil
+```
+
+Update saturation multiplier and trigger live recomputation.
+
+**Parameters**
+
+- `v`: Saturation factor (1.0 = identity).
+
+### `ReactiveFilterGraph.setBlurSigma`
+
+```up
+ReactiveFilterGraph.setBlurSigma(v: float) -> nil
+```
+
+Update Gaussian blur sigma and trigger live recomputation.
+
+**Parameters**
+
+- `v`: Blur sigma in pixels (0.0 disables blur).
+
+### `ReactiveFilterGraph.setVignette`
+
+```up
+ReactiveFilterGraph.setVignette(v: float) -> nil
+```
+
+Update radial vignette strength and trigger live recomputation.
+
+**Parameters**
+
+- `v`: Vignette strength in [0.0, 1.0].
+
+### `ReactiveFilterGraph.setSepia`
+
+```up
+ReactiveFilterGraph.setSepia(v: float) -> nil
+```
+
+Update sepia blend strength and trigger live recomputation.
+
+**Parameters**
+
+- `v`: Sepia amount in [0.0, 1.0].
+
+### `ReactiveFilterGraph.setOpacity`
+
+```up
+ReactiveFilterGraph.setOpacity(v: float) -> nil
+```
+
+Update opacity scale and trigger live recomputation.
+
+**Parameters**
+
+- `v`: Opacity in [0.0, 1.0].
+
+### `ReactiveFilterGraph.bindExposure`
+
+```up
+ReactiveFilterGraph.bindExposure(sig: WatchFloat) -> ReactiveFilterGraph
+```
+
+Bind an external WatchFloat signal to drive exposure reactively (acyclic, zero leaks).
+
+**Parameters**
+
+- `sig`: External WatchFloat signal.
+
+**Returns**: This ReactiveFilterGraph for fluent binding.
+
+### `ReactiveFilterGraph.bindContrast`
+
+```up
+ReactiveFilterGraph.bindContrast(sig: WatchFloat) -> ReactiveFilterGraph
+```
+
+Bind an external WatchFloat signal to drive contrast reactively.
+
+**Parameters**
+
+- `sig`: External WatchFloat signal.
+
+**Returns**: This ReactiveFilterGraph for fluent binding.
+
+### `ReactiveFilterGraph.bindBlurSigma`
+
+```up
+ReactiveFilterGraph.bindBlurSigma(sig: WatchFloat) -> ReactiveFilterGraph
+```
+
+Bind an external WatchFloat signal to drive Gaussian blur sigma reactively.
+
+**Parameters**
+
+- `sig`: External WatchFloat signal.
+
+**Returns**: This ReactiveFilterGraph for fluent binding.
+
+### `ReactiveFilterGraph.bindSource`
+
+```up
+ReactiveFilterGraph.bindSource(sig: WatchImage) -> ReactiveFilterGraph
+```
+
+Bind an external WatchImage signal to drive the source frame reactively.
+
+**Parameters**
+
+- `sig`: External WatchImage signal.
+
+**Returns**: This ReactiveFilterGraph for fluent binding.
+
+### `ReactiveFilterGraph.beginUpdate`
+
+```up
+ReactiveFilterGraph.beginUpdate() -> ReactiveFilterGraph
+```
+
+Pause automatic recomputation so multiple parameters can be updated atomically before endUpdate().
+
+**Returns**: This ReactiveFilterGraph.
+
+### `ReactiveFilterGraph.endUpdate`
+
+```up
+ReactiveFilterGraph.endUpdate() -> Image
+```
+
+Resume automatic recomputation and trigger a single fused evaluation if any parameter changed while paused.
+
+**Returns**: Latest rendered Image.
+
+### `ReactiveFilterGraph.addStage`
+
+```up
+ReactiveFilterGraph.addStage(fn: (Image) -> Image)
+```
+
+Attach an additional custom Image transform stage executed after the fused lazy pipeline.
+
+**Parameters**
+
+- `fn`: Custom stage closure (Image) -> Image.
+
+**Returns**: This ReactiveFilterGraph.
+
+### `ReactiveFilterGraph.recompute`
+
+```up
+ReactiveFilterGraph.recompute() -> Image
+```
+
+Recompute the preview frame in a single fused lazy pass and emit it to .stream().
+
+**Returns**: Newly rendered RGBA8 Image.
+
+### `ReactiveFilterGraph.stream`
+
+```up
+ReactiveFilterGraph.stream() -> ImageStream
+```
+
+Access the composable ImageStream emitting every recomputed preview frame.
+
+**Returns**: Downstream ImageStream.
+
+### `ReactiveFilterGraph.latest`
+
+```up
+ReactiveFilterGraph.latest() -> Image
+```
+
+Return a clone of the most recently rendered preview Image.
+
+**Returns**: Latest RGBA8 Image.
+
+### `ReactiveFilterGraph.recomputeCount`
+
+```up
+ReactiveFilterGraph.recomputeCount() -> int
+```
+
+Return the total number of reactive preview recomputations triggered so far.
+
+**Returns**: Recomputation counter.
+
+### `Image.reactive`
+
+```up
+func Image.reactive(workers: int = 1) -> ReactiveFilterGraph
+```
+
+Wrap this Image in a live ReactiveFilterGraph driven by watched parameters and .stream() notifications.
+
+**Parameters**
+
+- `workers`: Parallel upflow worker count (default 1).
+
+**Returns**: Initialized ReactiveFilterGraph.
+
+```up
+import up.image
+func main() {
+    exposure = watchFloat(0.0)
+    g = imgNew(16, 16, rgb(100, 150, 200)).reactive().bindExposure(exposure)
+    exposure.set(0.3)
+    print(g.recomputeCount())
+}
+```
+
 ## PNG Codec
 
 Source: `src/codec_png.up`
@@ -7257,3 +9631,1446 @@ Read a QOI file from disk at path and decode it into an RGBA8 Image.
 - `path`: Source QOI file path.
 
 **Returns**: Decoded RGBA8 Image.
+
+## JPEG Codec & EXIF
+
+Source: `src/codec_jpeg.up`
+
+Pure up Baseline DCT JPEG encoder and decoder supporting YCbCr 4:4:4/4:2:2/4:2:0, quality-scaled quantization, and EXIF APP1 orientation tag reading and writing.
+
+### `jpegBaseLumaQuant`
+
+```up
+func jpegBaseLumaQuant() -> List<int>
+```
+
+Standard ITU-T T.81 Annex K luminance quantization matrix (quality = 50 base).
+
+**Returns**: 64 entry luminance quantization table in natural row-major order.
+
+### `jpegBaseChromaQuant`
+
+```up
+func jpegBaseChromaQuant() -> List<int>
+```
+
+Standard ITU-T T.81 Annex K chrominance quantization matrix (quality = 50 base).
+
+**Returns**: 64 entry chrominance quantization table in natural row-major order.
+
+### `jpegZigZagOrder`
+
+```up
+func jpegZigZagOrder() -> List<int>
+```
+
+ZigZag scan index mapping from ZigZag position 0..63 to natural 8x8 index.
+
+**Returns**: 64 entry ZigZag index table.
+
+### `jpegScaleQuant`
+
+```up
+func jpegScaleQuant(base: List<int>, quality: int) -> List<int>
+```
+
+Scale a 64 entry JPEG quantization table for a quality setting in [1, 100].
+
+**Parameters**
+
+- `base`: Base quality-50 quantization matrix.
+- `quality`: Target JPEG quality in [1, 100].
+
+**Returns**: Scaled 64 entry quantization table in ZigZag order.
+
+### `jpegCosTable`
+
+```up
+func jpegCosTable() -> List<float>
+```
+
+Build an 8x8 DCT cosine lookup table cos((2*x + 1) * u * pi / 16) with orthonormal scaling.
+
+**Returns**: 64 entry float table indexed by u * 8 + x.
+
+### `jpegFdct8x8`
+
+```up
+func jpegFdct8x8(blk: List<float>, cosT: List<float>) -> List<float>
+```
+
+Compute the separable 2D 8x8 Forward DCT on an input block of 64 level-shifted floats.
+
+**Parameters**
+
+- `blk`: Input 64 float sample block in [-128.0, 127.0].
+- `cosT`: Precomputed 64 entry cosine table from jpegCosTable().
+
+**Returns**: 64 entry DCT coefficient list in natural 8x8 order.
+
+### `jpegIdct8x8`
+
+```up
+func jpegIdct8x8(coeff: List<float>, cosT: List<float>) -> List<float>
+```
+
+Compute the separable 2D 8x8 Inverse DCT on 64 dequantized coefficients in natural order.
+
+**Parameters**
+
+- `coeff`: Input 64 float DCT coefficients.
+- `cosT`: Precomputed 64 entry cosine table from jpegCosTable().
+
+**Returns**: 64 entry spatial sample block (add 128.0 to reconstruct byte range).
+
+### `jpegBuildHuffEnc`
+
+```up
+func jpegBuildHuffEnc(bits: List<int>, vals: List<int>) -> List<int>
+```
+
+Build canonical JPEG Huffman encoding tables (code values and bit lengths per symbol 0..255).
+
+**Parameters**
+
+- `bits`: 16 entry code count per bit length (1..16).
+- `vals`: Ordered symbol list corresponding to bits.
+
+**Returns**: 512 entry list: [0..255] are codes, [256..511] are bit lengths.
+
+### `jpegCategory`
+
+```up
+func jpegCategory(v: int) -> int
+```
+
+Return the JPEG bit-category (0..11) for a signed integer magnitude.
+
+**Parameters**
+
+- `v`: Signed coefficient difference or AC value.
+
+**Returns**: Category bit width in [0, 11].
+
+### `jpegStdHuffSpec`
+
+```up
+func jpegStdHuffSpec(which: int) -> List<int>
+```
+
+Standard Annex K Huffman bit-length counts and symbol tables for baseline JPEG.
+
+**Parameters**
+
+- `which`: Table selector: 0 = DC Luma, 1 = DC Chroma, 2 = AC Luma, 3 = AC Chroma.
+
+**Returns**: Concatenated [16 bit counts ..., symbols ...] integer list.
+
+### `jpegWriteBits`
+
+```up
+func jpegWriteBits(out: List<int>, state: List<int>, bits: int, nbits: int) -> nil
+```
+
+Append nbits MSB-first into a JPEG entropy-coded byte buffer with automatic 0xFF00 byte stuffing.
+
+**Parameters**
+
+- `out`: Output byte accumulator list.
+- `state`: 2 entry bit buffer state [bitBuf, bitCount].
+- `bits`: Value whose lower nbits are emitted.
+- `nbits`: Number of bits to emit.
+
+### `jpegEncodeBlock`
+
+```up
+func jpegEncodeBlock(qBlk: List<int>, prevDc: int, dcEnc: List<int>, acEnc: List<int>, out: List<int>, state: List<int>) -> int
+```
+
+Encode a single 8x8 quantized block (DC delta + AC run-length symbols) into the JPEG bitstream.
+
+**Parameters**
+
+- `qBlk`: 64 entry quantized coefficients in ZigZag order.
+- `prevDc`: Previous DC value for this component.
+- `dcEnc`: 512 entry DC Huffman encode table.
+- `acEnc`: 512 entry AC Huffman encode table.
+- `out`: Output byte accumulator list.
+- `state`: 2 entry bit buffer state [bitBuf, bitCount].
+
+**Returns**: Current DC coefficient for the next block predictor.
+
+### `jpegBuildExifApp1`
+
+```up
+func jpegBuildExifApp1(orientation: int) -> List<int>
+```
+
+Build a minimal standard EXIF APP1 segment encoding an Orientation tag (1..8).
+
+**Parameters**
+
+- `orientation`: EXIF Orientation tag value in [1, 8].
+
+**Returns**: List of bytes for the full 0xFFE1 APP1 marker segment.
+
+### `jpegEncode`
+
+```up
+func jpegEncode(img: Image, quality: int = 85) -> Bytes
+```
+
+Encode an Image into Baseline DCT JPEG bytes (YCbCr 4:4:4) with optional EXIF Orientation preservation.
+
+**Parameters**
+
+- `img`: Source RGBA8 Image.
+- `quality`: Quality factor in [1, 100] (default 85).
+
+**Returns**: Encoded JPEG Bytes.
+
+```up
+import up.image
+func main() {
+    img = imgNew(16, 16, rgb(56, 189, 248))
+    jpg = jpegEncode(img, 85)
+    print(jpg.len() > 100)
+}
+```
+
+### `jpegParseExifOrientation`
+
+```up
+func jpegParseExifOrientation(data: Bytes) -> int
+```
+
+Extract EXIF Orientation tag (1..8) from an APP1 EXIF segment inside JPEG bytes.
+
+**Parameters**
+
+- `data`: Raw JPEG Bytes.
+
+**Returns**: EXIF Orientation in [1, 8] (defaults to 1 when absent).
+
+### `jpegReadBit`
+
+```up
+func jpegReadBit(data: Bytes, rState: List<int>) -> int
+```
+
+Read next bit from JPEG entropy-coded bitstream with 0xFF00 unstuffing.
+
+**Parameters**
+
+- `data`: Raw JPEG Bytes.
+- `rState`: 3 entry reader state [bytePos, bitBuf, bitCount].
+
+**Returns**: Next bit (0 or 1).
+
+### `jpegReadBits`
+
+```up
+func jpegReadBits(data: Bytes, rState: List<int>, nbits: int) -> int
+```
+
+Read nbits unsigned value from JPEG entropy-coded bitstream.
+
+**Parameters**
+
+- `data`: Raw JPEG Bytes.
+- `rState`: 3 entry reader state.
+- `nbits`: Number of bits to read.
+
+**Returns**: Unsigned integer formed from nbits.
+
+### `jpegDecodeHuffSym`
+
+```up
+func jpegDecodeHuffSym(data: Bytes, rState: List<int>, counts: List<int>, syms: List<int>) -> int
+```
+
+Decode one canonical Huffman symbol from JPEG bitstream using length counts and ordered values.
+
+**Parameters**
+
+- `data`: Raw JPEG Bytes.
+- `rState`: 3 entry reader state.
+- `counts`: 16 entry code count per bit length.
+- `syms`: Ordered Huffman symbol list.
+
+**Returns**: Decoded symbol byte in [0, 255].
+
+### `jpegDecodeBlock`
+
+```up
+func jpegDecodeBlock(data: Bytes, rState: List<int>, dcCounts: List<int>, dcSyms: List<int>, acCounts: List<int>, acSyms: List<int>, qTbl: List<int>, zz: List<int>, cosT: List<float>, dcOut: List<int>) -> List<float>
+```
+
+Decode a single 8x8 JPEG block into natural-order spatial samples in [-128.0, 127.0].
+
+**Parameters**
+
+- `data`: Raw JPEG Bytes.
+- `rState`: 3 entry reader state.
+- `dcCounts`: 16 entry DC Huffman counts.
+- `dcSyms`: DC Huffman symbols.
+- `acCounts`: 16 entry AC Huffman counts.
+- `acSyms`: AC Huffman symbols.
+- `qTbl`: 64 entry quantization table in ZigZag order.
+- `zz`: 64 entry ZigZag index mapping.
+- `cosT`: 64 entry cosine table.
+- `dcOut`: 1 entry list holding and updating the running DC predictor.
+
+**Returns**: 64 entry spatial sample list (add 128.0 for pixel range).
+
+### `jpegDecode`
+
+```up
+func jpegDecode(data: Bytes) -> Image
+```
+
+Decode Baseline DCT JPEG bytes (grayscale, YCbCr 4:4:4, 4:2:2, or 4:2:0) into an RGBA8 Image with EXIF orientation preserved.
+
+**Parameters**
+
+- `data`: Raw JPEG Bytes.
+
+**Returns**: Decoded RGBA8 Image with exifOrientation populated from APP1 when present.
+
+```up
+import up.image
+func main() {
+    src = imgNew(16, 16, rgb(120, 200, 90))
+    dec = jpegDecode(jpegEncode(src, 90))
+    print(dec.width, dec.height)
+}
+```
+
+### `saveJpeg`
+
+```up
+func saveJpeg(path: str, img: Image, quality: int = 85) -> int
+```
+
+Encode an Image as JPEG and write it to disk at path.
+
+**Parameters**
+
+- `path`: Destination JPEG file path.
+- `img`: Source Image.
+- `quality`: Quality factor in [1, 100] (default 85).
+
+**Returns**: Number of bytes written.
+
+```up
+import up.image
+func main() {
+    n = saveJpeg("sample.jpg", imgNew(16, 16, rgb(200, 120, 60)), 85)
+    print(n > 100)
+}
+```
+
+### `loadJpeg`
+
+```up
+func loadJpeg(path: str) -> Image
+```
+
+Read a JPEG file from disk and decode it into an RGBA8 Image.
+
+**Parameters**
+
+- `path`: Source JPEG file path.
+
+**Returns**: Decoded RGBA8 Image with exifOrientation preserved.
+
+```up
+import up.image
+func main() {
+    _ = saveJpeg("in.jpg", imgNew(16, 16, rgb(90, 160, 220)), 90)
+    img = loadJpeg("in.jpg")
+    print(img.width, img.height)
+}
+```
+
+## GIF89a & Animated ImageFrames Codec
+
+Source: `src/codec_gif.up`
+
+Pure up single-frame and animated multi-frame GIF89a LZW encoder and decoder with 256 color quantization, transparency, frame delays, and filmstrip export.
+
+### `GifFrame`
+
+```up
+class GifFrame
+```
+
+Single frame inside an animated GIF sequence with display delay in centiseconds (1/100 s).
+
+**Fields**: `image: Image`, `delayCs: int`
+
+### `GifFrame.init`
+
+```up
+GifFrame.init(image: Image, delayCs: int = 10)
+```
+
+Create a GifFrame wrapping an Image and a frame delay in centiseconds.
+
+**Parameters**
+
+- `image`: RGBA8 Image for this animation frame.
+- `delayCs`: Delay before advancing to the next frame in centiseconds (default 10 = 100 ms).
+
+### `ImageFrames`
+
+```up
+class ImageFrames
+```
+
+Multi-frame animated image container supporting GIF89a encoding, decoding, and filmstrip export.
+
+**Fields**: `frames: List<GifFrame>`, `loopCount: int`
+
+### `ImageFrames.init`
+
+```up
+ImageFrames.init(frames: List<GifFrame>, loopCount: int = 0)
+```
+
+Initialize an ImageFrames sequence with optional initial frames and GIF loop count (0 = infinite).
+
+**Parameters**
+
+- `frames`: Initial list of GifFrame entries.
+- `loopCount`: Number of animation loops (0 = loop forever).
+
+### `ImageFrames.addFrame`
+
+```up
+ImageFrames.addFrame(img: Image, delayCs: int = 10) -> ImageFrames
+```
+
+Append a frame to this animation sequence and return this for chaining.
+
+**Parameters**
+
+- `img`: RGBA8 Image for the new frame.
+- `delayCs`: Frame delay in centiseconds (default 10).
+
+**Returns**: This ImageFrames sequence.
+
+### `ImageFrames.frameCount`
+
+```up
+ImageFrames.frameCount() -> int
+```
+
+Return the number of frames in this sequence.
+
+**Returns**: Frame count.
+
+### `ImageFrames.frameAt`
+
+```up
+ImageFrames.frameAt(idx: int) -> Image
+```
+
+Return the Image at the given frame index.
+
+**Parameters**
+
+- `idx`: Zero-based frame index.
+
+**Returns**: Frame Image.
+
+### `ImageFrames.encodeGif`
+
+```up
+ImageFrames.encodeGif() -> Bytes
+```
+
+Encode all frames in this sequence into an animated GIF89a Bytes buffer.
+
+**Returns**: Encoded GIF89a Bytes.
+
+### `ImageFrames.saveGif`
+
+```up
+ImageFrames.saveGif(path: str) -> int
+```
+
+Encode and save all frames as an animated GIF89a file at path.
+
+**Parameters**
+
+- `path`: Destination GIF file path.
+
+**Returns**: Number of bytes written.
+
+### `ImageFrames.toFilmstrip`
+
+```up
+ImageFrames.toFilmstrip(gap: int = 2, bg: Color = Color(0, 0, 0, 255)
+```
+
+Stitch all frames horizontally into a single filmstrip Image.
+
+**Parameters**
+
+- `gap`: Pixel spacing between frames (default 2).
+- `bg`: Background fill Color (default opaque black).
+
+**Returns**: Combined filmstrip Image.
+
+### `imageFrames`
+
+```up
+func imageFrames(loopCount: int = 0) -> ImageFrames
+```
+
+Construct an empty ImageFrames container with the requested GIF loop count (0 = infinite).
+
+**Parameters**
+
+- `loopCount`: Loop count (0 = loop forever, default 0).
+
+**Returns**: Empty ImageFrames container.
+
+```up
+import up.image
+func main() {
+    anim = imageFrames(0).addFrame(imgNew(8, 8, rgb(255, 0, 0)), 10)
+    print(anim.frameCount())
+}
+```
+
+### `gifBuildPalette`
+
+```up
+func gifBuildPalette() -> List<int>
+```
+
+Build a standard 256 color GIF palette (6x6x6 RGB cube + 39 grayscale ramp + index 255 transparent).
+
+**Returns**: 768 entry RGB byte list (256 * 3).
+
+### `gifQuantizePixel`
+
+```up
+func gifQuantizePixel(p: int) -> int
+```
+
+Quantize a single RGBA8 pixel to the nearest index in the standard 256 entry GIF palette.
+
+**Parameters**
+
+- `p`: Packed RGBA32 pixel integer.
+
+**Returns**: Palette index in [0, 255] (255 when alpha < 128).
+
+### `gifLzwEmit`
+
+```up
+func gifLzwEmit(out: List<int>, bitState: List<int>, code: int, codeSize: int) -> nil
+```
+
+Emit an LSB-first LZW code into GIF sub-blocks.
+
+**Parameters**
+
+- `out`: Byte accumulator for raw LZW bytes.
+- `bitState`: 2 entry state [bitBuf, bitCount].
+- `code`: LZW code value.
+- `codeSize`: Current bit width in [3, 12].
+
+### `gifLzwCompress`
+
+```up
+func gifLzwCompress(indices: List<int>) -> List<int>
+```
+
+Compress a list of 8 bit palette indices using GIF variable-width LZW (minCodeSize = 8).
+
+**Parameters**
+
+- `indices`: Palette index list of length w * h.
+
+**Returns**: Compressed LZW byte stream (ready to split into <=255 byte GIF sub-blocks).
+
+### `gifLzwDecompress`
+
+```up
+func gifLzwDecompress(lzwBytes: List<int>, minCodeSize: int, expectedCount: int) -> List<int>
+```
+
+Decompress a GIF LZW sub-block payload into palette indices.
+
+**Parameters**
+
+- `lzwBytes`: Concatenated raw LZW bytes.
+- `minCodeSize`: Minimum LZW code size (typically 2..8).
+- `expectedCount`: Maximum number of pixels to output.
+
+**Returns**: Decoded palette index list.
+
+### `gifEncodeAnimated`
+
+```up
+func gifEncodeAnimated(anim: ImageFrames) -> Bytes
+```
+
+Encode an ImageFrames sequence into a standards-compliant animated GIF89a byte buffer.
+
+**Parameters**
+
+- `anim`: ImageFrames sequence containing 1 or more frames.
+
+**Returns**: Encoded GIF89a Bytes.
+
+```up
+import up.image
+func main() {
+    anim = imageFrames(0).addFrame(imgNew(8, 8, rgb(255, 0, 0)), 10).addFrame(imgNew(8, 8, rgb(0, 0, 255)), 10)
+    raw = gifEncodeAnimated(anim)
+    print(raw.len() > 800)
+}
+```
+
+### `gifEncode`
+
+```up
+func gifEncode(img: Image) -> Bytes
+```
+
+Encode a single Image into GIF89a bytes.
+
+**Parameters**
+
+- `img`: Source RGBA8 Image.
+
+**Returns**: Encoded GIF89a Bytes.
+
+```up
+import up.image
+func main() {
+    raw = gifEncode(imgNew(16, 16, rgb(56, 189, 248)))
+    print(raw.len() > 768)
+}
+```
+
+### `gifDecodeAnimated`
+
+```up
+func gifDecodeAnimated(data: Bytes) -> ImageFrames
+```
+
+Decode all frames of a GIF87a or GIF89a byte buffer into an ImageFrames sequence.
+
+**Parameters**
+
+- `data`: Raw GIF Bytes.
+
+**Returns**: Decoded ImageFrames container with per-frame RGBA8 Images and delays.
+
+```up
+import up.image
+func main() {
+    anim = imageFrames(0).addFrame(imgNew(8, 8, rgb(255, 0, 0)), 12).addFrame(imgNew(8, 8, rgb(0, 255, 0)), 15)
+    dec = gifDecodeAnimated(gifEncodeAnimated(anim))
+    print(dec.frameCount(), dec.frames[1].delayCs)
+}
+```
+
+### `gifDecode`
+
+```up
+func gifDecode(data: Bytes) -> Image
+```
+
+Decode the first frame of a GIF byte buffer into an RGBA8 Image.
+
+**Parameters**
+
+- `data`: Raw GIF Bytes.
+
+**Returns**: Decoded first frame RGBA8 Image.
+
+```up
+import up.image
+func main() {
+    dec = gifDecode(gifEncode(imgNew(12, 12, rgb(255, 102, 0))))
+    print(dec.width, dec.height)
+}
+```
+
+### `saveGif`
+
+```up
+func saveGif(path: str, img: Image) -> int
+```
+
+Encode a single Image as GIF89a and save it to disk.
+
+**Parameters**
+
+- `path`: Destination GIF file path.
+- `img`: Source Image.
+
+**Returns**: Number of bytes written.
+
+### `loadGif`
+
+```up
+func loadGif(path: str) -> Image
+```
+
+Read and decode the first frame of a GIF file from disk.
+
+**Parameters**
+
+- `path`: Source GIF file path.
+
+**Returns**: Decoded RGBA8 Image.
+
+### `saveGifAnimated`
+
+```up
+func saveGifAnimated(path: str, frames: ImageFrames) -> int
+```
+
+Encode an animated ImageFrames sequence as GIF89a and save it to disk.
+
+**Parameters**
+
+- `path`: Destination GIF file path.
+- `frames`: Animated ImageFrames sequence.
+
+**Returns**: Number of bytes written.
+
+### `loadGifAnimated`
+
+```up
+func loadGifAnimated(path: str) -> ImageFrames
+```
+
+Read and decode all frames of an animated GIF file from disk.
+
+**Parameters**
+
+- `path`: Source GIF file path.
+
+**Returns**: Decoded ImageFrames sequence.
+
+## WebP (VP8L) & Windows ICO Codecs
+
+Source: `src/codec_webp_ico.up`
+
+Pure up RFC 9649 RIFF WebP VP8L lossless encoder and decoder plus multi-resolution Windows ICO container encoder and decoder.
+
+### `webpReverseBits`
+
+```up
+func webpReverseBits(val: int, nbits: int) -> int
+```
+
+Reverse the lowest nbits of an integer for VP8L canonical LSB-first Huffman codes.
+
+**Parameters**
+
+- `val`: Unsigned code value.
+- `nbits`: Bit width in [1, 15].
+
+**Returns**: Bit-reversed integer of width nbits.
+
+### `webpWriteBits`
+
+```up
+func webpWriteBits(out: List<int>, state: List<int>, val: int, nbits: int) -> nil
+```
+
+Append nbits LSB-first into a WebP VP8L byte accumulator.
+
+**Parameters**
+
+- `out`: Output byte list.
+- `state`: 2 entry bit writer state [bitBuf, bitCount].
+- `val`: Unsigned bit payload.
+- `nbits`: Number of bits to write.
+
+### `webpReadBits`
+
+```up
+func webpReadBits(data: Bytes, rState: List<int>, nbits: int) -> int
+```
+
+Read nbits LSB-first from a WebP VP8L byte stream.
+
+**Parameters**
+
+- `data`: Raw WebP Bytes.
+- `rState`: 3 entry reader state [bytePos, bitBuf, bitCount].
+- `nbits`: Number of bits to read.
+
+**Returns**: Unsigned value of width nbits.
+
+### `webpWriteUniform8Code`
+
+```up
+func webpWriteUniform8Code(out: List<int>, state: List<int>, trailingZeros: int) -> nil
+```
+
+Emit a VP8L canonical uniform 8 bit prefix code covering symbols 0..255 (exact RFC 9649 format).
+
+**Parameters**
+
+- `out`: Output byte list.
+- `state`: Bit writer state [bitBuf, bitCount].
+- `trailingZeros`: Number of trailing unused zero-length symbols after 255 (24 for Green alphabet 280, 0 for R/B/A 256).
+
+### `webpWriteSingleZeroCode`
+
+```up
+func webpWriteSingleZeroCode(out: List<int>, state: List<int>) -> nil
+```
+
+Emit a VP8L 1 symbol simple prefix code for symbol 0 (used for unused Distance alphabet).
+
+**Parameters**
+
+- `out`: Output byte list.
+- `state`: Bit writer state [bitBuf, bitCount].
+
+### `webpEncode`
+
+```up
+func webpEncode(img: Image, quality: int = 95) -> Bytes
+```
+
+Encode an RGBA8 Image into RFC 9649 RIFF WebP (VP8L) bytes.
+
+**Parameters**
+
+- `img`: Source RGBA8 Image.
+- `quality`: Quality hint in [1, 100]; 100 encodes exact lossless pixels, lower values apply gentle channel quantization before VP8L coding (default 95).
+
+**Returns**: Standards-compliant RIFF WEBP VP8L Bytes.
+
+```up
+import up.image
+func main() {
+    raw = webpEncode(imgNew(16, 16, rgb(56, 189, 248)), 100)
+    print(raw.len() > 20)
+}
+```
+
+### `Vp8lCode`
+
+```up
+class Vp8lCode
+```
+
+Canonical VP8L prefix-code lookup table holding [tableSize, code0..N, len0..N, sym0..N].
+
+**Fields**: `maxBits: int`, `syms: List<int>`, `lens: List<int>`
+
+### `Vp8lCode.init`
+
+```up
+Vp8lCode.init(codeLengths: List<int>)
+```
+
+Build a canonical VP8L prefix-code table from per-symbol bit lengths.
+
+**Parameters**
+
+- `codeLengths`: Bit length (0..15) for each symbol in the alphabet.
+
+### `Vp8lCode.decode`
+
+```up
+Vp8lCode.decode(data: Bytes, rState: List<int>) -> int
+```
+
+Decode one symbol from the LSB-first VP8L bitstream.
+
+**Parameters**
+
+- `data`: Raw WebP Bytes.
+- `rState`: 3 entry reader state [bytePos, bitBuf, bitCount].
+
+**Returns**: Decoded symbol integer.
+
+### `webpReadPrefixCode`
+
+```up
+func webpReadPrefixCode(data: Bytes, rState: List<int>, alphabetSize: int) -> Vp8lCode
+```
+
+Read a single VP8L prefix code (simple 1/2 symbol or normal canonical) from the bitstream.
+
+**Parameters**
+
+- `data`: Raw WebP Bytes.
+- `rState`: Bitstream reader state.
+- `alphabetSize`: Alphabet size for this channel.
+
+**Returns**: Constructed Vp8lCode decoder table.
+
+### `webpDecode`
+
+```up
+func webpDecode(data: Bytes) -> Image
+```
+
+Decode an RFC 9649 RIFF WebP (VP8L lossless) byte buffer into an RGBA8 Image.
+
+**Parameters**
+
+- `data`: Raw WebP Bytes.
+
+**Returns**: Decoded RGBA8 Image.
+
+```up
+import up.image
+func main() {
+    src = imgNew(16, 16, rgba(56, 189, 248, 220))
+    dec = webpDecode(webpEncode(src, 100))
+    print(dec.width, dec.height, dec.getPixel(0, 0).a)
+}
+```
+
+### `saveWebp`
+
+```up
+func saveWebp(path: str, img: Image, quality: int = 95) -> int
+```
+
+Encode an Image as WebP (VP8L) and write it to disk.
+
+**Parameters**
+
+- `path`: Destination WebP file path.
+- `img`: Source Image.
+- `quality`: Quality hint in [1, 100] (default 95).
+
+**Returns**: Number of bytes written.
+
+### `loadWebp`
+
+```up
+func loadWebp(path: str) -> Image
+```
+
+Read a WebP file from disk and decode it into an RGBA8 Image.
+
+**Parameters**
+
+- `path`: Source WebP file path.
+
+**Returns**: Decoded RGBA8 Image.
+
+### `icoEncodeMulti`
+
+```up
+func icoEncodeMulti(imgs: List<Image>) -> Bytes
+```
+
+Encode multiple Images into a single Windows ICO container using PNG-encoded icon frames.
+
+**Parameters**
+
+- `imgs`: List of 1 or more RGBA8 Images (typically 16x16, 32x32, 64x64, or 256x256).
+
+**Returns**: Encoded Windows ICO Bytes.
+
+```up
+import up.image
+func main() {
+    raw = icoEncodeMulti([imgNew(16, 16, rgb(56, 189, 248)), imgNew(32, 32, rgb(56, 189, 248))])
+    print(raw.len() > 40)
+}
+```
+
+### `icoEncode`
+
+```up
+func icoEncode(img: Image) -> Bytes
+```
+
+Encode a single Image into a Windows ICO byte buffer.
+
+**Parameters**
+
+- `img`: Source RGBA8 Image.
+
+**Returns**: Encoded Windows ICO Bytes.
+
+```up
+import up.image
+func main() {
+    raw = icoEncode(imgNew(32, 32, rgb(16, 185, 129)))
+    print(raw.len() > 22)
+}
+```
+
+### `icoDecodeAll`
+
+```up
+func icoDecodeAll(data: Bytes) -> List<Image>
+```
+
+Decode all icon frames stored inside a Windows ICO byte buffer.
+
+**Parameters**
+
+- `data`: Raw ICO Bytes.
+
+**Returns**: List of decoded RGBA8 Images (PNG-wrapped and 32 bit DIB frames supported).
+
+```up
+import up.image
+func main() {
+    imgs = icoDecodeAll(icoEncodeMulti([imgNew(16, 16, rgb(255, 0, 0)), imgNew(32, 32, rgb(0, 0, 255))]))
+    print(len(imgs), imgs[1].width)
+}
+```
+
+### `icoDecode`
+
+```up
+func icoDecode(data: Bytes) -> Image
+```
+
+Decode the highest-resolution frame from a Windows ICO byte buffer.
+
+**Parameters**
+
+- `data`: Raw ICO Bytes.
+
+**Returns**: Largest decoded RGBA8 Image in the ICO container.
+
+### `saveIco`
+
+```up
+func saveIco(path: str, img: Image) -> int
+```
+
+Encode an Image as Windows ICO and write it to disk.
+
+**Parameters**
+
+- `path`: Destination ICO file path.
+- `img`: Source Image.
+
+**Returns**: Number of bytes written.
+
+### `loadIco`
+
+```up
+func loadIco(path: str) -> Image
+```
+
+Read a Windows ICO file from disk and decode its largest icon frame.
+
+**Parameters**
+
+- `path`: Source ICO file path.
+
+**Returns**: Decoded RGBA8 Image.
+
+## Unified Auto-Detecting Image I/O
+
+Source: `src/codec_io.up`
+
+Magic-byte format detection, EXIF metadata extraction, openImage/decodeImage/saveImage, and fluent Bytes and Image receiver extensions for all 11 formats.
+
+### `ImageFormat`
+
+```up
+enum ImageFormat
+```
+
+Image container format identifiers supported by up.image's unified open/decode/save API.
+
+**Variants**: `Unknown`, `Png`, `Jpeg`, `Webp`, `Gif`, `Bmp`, `Tga`, `Qoi`, `Ppm`, `Pgm`, `Ico`, `Svg`
+
+### `ExifMetadata`
+
+```up
+class ExifMetadata
+```
+
+Parsed EXIF and container metadata attached to or extracted from an encoded image file.
+
+**Fields**: `orientation: int`, `format: int`, `width: int`, `height: int`, `software: str`
+
+### `ExifMetadata.init`
+
+```up
+ExifMetadata.init(orientation: int = 1, format: int = ImageFormat.Unknown, width: int = 0, height: int = 0, software: str = "up.image")
+```
+
+Initialize an ExifMetadata record.
+
+**Parameters**
+
+- `orientation`: EXIF Orientation tag value in [1, 8].
+- `format`: ImageFormat variant.
+- `width`: Image width in pixels (0 if unknown).
+- `height`: Image height in pixels (0 if unknown).
+- `software`: Software tag string.
+
+### `formatName`
+
+```up
+func formatName(fmt: int) -> str
+```
+
+Return the lowercase canonical format name string for an ImageFormat enum value.
+
+**Parameters**
+
+- `fmt`: ImageFormat enum value.
+
+**Returns**: Format name such as "png", "jpeg", "webp", "gif", "ico", or "unknown".
+
+### `detectImageFormat`
+
+```up
+func detectImageFormat(data: Bytes) -> int
+```
+
+Detect the ImageFormat of an encoded byte buffer by inspecting magic header bytes.
+
+**Parameters**
+
+- `data`: Raw encoded image Bytes.
+
+**Returns**: Detected ImageFormat enum value (or ImageFormat.Unknown).
+
+```up
+import up.image
+func main() {
+    raw = imgNew(8, 8, rgb(56, 189, 248)).encodeWebp()
+    print(formatName(detectImageFormat(raw)))
+}
+```
+
+### `formatFromPath`
+
+```up
+func formatFromPath(path: str) -> int
+```
+
+Infer the target ImageFormat from a file path extension (case-insensitive).
+
+**Parameters**
+
+- `path`: File path or filename such as "photo.webp" or "icon.ico".
+
+**Returns**: Matching ImageFormat enum value (or ImageFormat.Unknown).
+
+### `parseExifFromBytes`
+
+```up
+func parseExifFromBytes(data: Bytes) -> ExifMetadata
+```
+
+Parse EXIF Orientation and container format metadata from raw encoded image bytes.
+
+**Parameters**
+
+- `data`: Raw encoded image Bytes.
+
+**Returns**: ExifMetadata record with orientation and format populated.
+
+```up
+import up.image
+func main() {
+    raw = imgNew(16, 12, rgb(255, 0, 0)).withExifOrientation(6).encodeJpeg(90)
+    meta = parseExifFromBytes(raw)
+    print(meta.orientation, formatName(meta.format))
+}
+```
+
+### `decodeImage`
+
+```up
+func decodeImage(data: Bytes) -> Image
+```
+
+Decode any supported image format from raw bytes using magic-byte auto-detection.
+
+**Parameters**
+
+- `data`: Encoded PNG, JPEG, WebP, GIF, BMP, TGA, QOI, PPM, PGM, ICO, or SVG Bytes.
+
+**Returns**: Decoded RGBA8 Image with EXIF orientation preserved when present.
+
+```up
+import up.image
+func main() {
+    raw = imgNew(12, 10, rgb(34, 197, 94)).encodePng()
+    img = decodeImage(raw)
+    print(img.width, img.height)
+}
+```
+
+### `openImage`
+
+```up
+func openImage(path: str) -> Image
+```
+
+Read an image file from disk and decode it automatically via magic-byte detection.
+
+**Parameters**
+
+- `path`: Source file path (PNG, JPEG, WebP, GIF, BMP, TGA, QOI, PPM, PGM, ICO, or SVG).
+
+**Returns**: Decoded RGBA8 Image.
+
+```up
+import up.image
+func main() {
+    _ = imgNew(12, 12, rgb(56, 189, 248)).save("auto_test.webp")
+    img = openImage("auto_test.webp")
+    print(img.width, img.height)
+}
+```
+
+### `encodeImage`
+
+```up
+func encodeImage(img: Image, fmt: int, quality: int = 85) -> Bytes
+```
+
+Encode an Image into the requested ImageFormat.
+
+**Parameters**
+
+- `img`: Source RGBA8 Image.
+- `fmt`: Target ImageFormat enum value.
+- `quality`: Quality factor in [1, 100] used by JPEG and WebP (default 85).
+
+**Returns**: Encoded image Bytes.
+
+### `saveImage`
+
+```up
+func saveImage(img: Image, path: str, quality: int = 85) -> int
+```
+
+Encode an Image based on the destination file extension and write it to disk.
+
+**Parameters**
+
+- `img`: Source RGBA8 Image.
+- `path`: Destination path (.png, .jpg/.jpeg, .webp, .gif, .bmp, .tga, .qoi, .ppm, .pgm, .ico).
+- `quality`: Quality factor in [1, 100] for JPEG/WebP (default 85).
+
+**Returns**: Number of bytes written.
+
+### `Bytes.detectImageFormat`
+
+```up
+func Bytes.detectImageFormat() -> int
+```
+
+Detect the ImageFormat of this encoded Bytes buffer via magic bytes.
+
+**Returns**: ImageFormat enum value.
+
+### `Bytes.decodeImage`
+
+```up
+func Bytes.decodeImage() -> Image
+```
+
+Decode this Bytes buffer into an RGBA8 Image using magic-byte auto-detection.
+
+**Returns**: Decoded RGBA8 Image.
+
+```up
+import up.image
+func main() {
+    img = imgNew(10, 10, rgb(244, 63, 94)).encodeQoi().decodeImage()
+    print(img.width, img.height)
+}
+```
+
+### `Bytes.decodeGifFrames`
+
+```up
+func Bytes.decodeGifFrames() -> ImageFrames
+```
+
+Decode this animated GIF Bytes buffer into an ImageFrames container.
+
+**Returns**: Decoded ImageFrames sequence.
+
+### `Bytes.extractExif`
+
+```up
+func Bytes.extractExif() -> ExifMetadata
+```
+
+Parse EXIF orientation and container metadata from this encoded Bytes buffer.
+
+**Returns**: ExifMetadata record.
+
+### `Image.encodePng`
+
+```up
+func Image.encodePng() -> Bytes
+```
+
+Encode this Image as lossless PNG bytes.
+
+**Returns**: PNG Bytes.
+
+### `Image.encodeJpeg`
+
+```up
+func Image.encodeJpeg(quality: int = 85) -> Bytes
+```
+
+Encode this Image as Baseline DCT JPEG bytes (preserving exifOrientation in APP1).
+
+**Parameters**
+
+- `quality`: Quality factor in [1, 100] (default 85).
+
+**Returns**: JPEG Bytes.
+
+### `Image.encodeWebp`
+
+```up
+func Image.encodeWebp(quality: int = 95) -> Bytes
+```
+
+Encode this Image as RFC 9649 WebP (VP8L) bytes.
+
+**Parameters**
+
+- `quality`: Quality hint in [1, 100] (default 95).
+
+**Returns**: WebP Bytes.
+
+### `Image.encodeGif`
+
+```up
+func Image.encodeGif() -> Bytes
+```
+
+Encode this Image as GIF89a bytes.
+
+**Returns**: GIF Bytes.
+
+### `Image.encodeBmp`
+
+```up
+func Image.encodeBmp() -> Bytes
+```
+
+Encode this Image as uncompressed 24 bit BMP bytes.
+
+**Returns**: BMP Bytes.
+
+### `Image.encodeTga`
+
+```up
+func Image.encodeTga() -> Bytes
+```
+
+Encode this Image as uncompressed 32 bit TGA bytes.
+
+**Returns**: TGA Bytes.
+
+### `Image.encodeQoi`
+
+```up
+func Image.encodeQoi() -> Bytes
+```
+
+Encode this Image as lossless QOI bytes.
+
+**Returns**: QOI Bytes.
+
+### `Image.encodePpm`
+
+```up
+func Image.encodePpm() -> Bytes
+```
+
+Encode this Image as Netpbm P6 PPM bytes.
+
+**Returns**: PPM Bytes.
+
+### `Image.encodePgm`
+
+```up
+func Image.encodePgm() -> Bytes
+```
+
+Encode this Image as Netpbm P5 PGM grayscale bytes.
+
+**Returns**: PGM Bytes.
+
+### `Image.encodeIco`
+
+```up
+func Image.encodeIco() -> Bytes
+```
+
+Encode this Image as Windows ICO bytes.
+
+**Returns**: ICO Bytes.
+
+### `Image.save`
+
+```up
+func Image.save(path: str, quality: int = 85) -> int
+```
+
+Save this Image to disk, auto-selecting the codec from the file extension (.png, .jpg, .webp, .gif, .bmp, .tga, .qoi, .ppm, .pgm, .ico).
+
+**Parameters**
+
+- `path`: Destination file path.
+- `quality`: Quality factor in [1, 100] for JPEG/WebP (default 85).
+
+**Returns**: Number of bytes written.
+
+```up
+import up.image
+func main() {
+    n = imgNew(16, 16, rgb(56, 189, 248)).adjustContrast(1.1).save("fluent_out.png")
+    print(n > 50)
+}
+```
+
+### `Image.withExifOrientation`
+
+```up
+func Image.withExifOrientation(orientation: int) -> Image
+```
+
+Clone this Image with an updated EXIF Orientation tag (1..8) for fluent EXIF metadata preservation.
+
+**Parameters**
+
+- `orientation`: EXIF Orientation tag in [1, 8].
+
+**Returns**: Cloned Image carrying the requested exifOrientation.
+
+### `Image.toExifMetadata`
+
+```up
+func Image.toExifMetadata() -> ExifMetadata
+```
+
+Export an ExifMetadata summary for this Image.
+
+**Returns**: ExifMetadata record containing current orientation and dimensions.

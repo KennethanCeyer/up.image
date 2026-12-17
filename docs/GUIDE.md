@@ -181,4 +181,81 @@ func main() {
 }
 ```
 
-See [docs/REFERENCE.md](./REFERENCE.md) for the complete API reference across all 10 modules.
+## Lazy Fused Single-Pass Pipelines
+
+Call `.lazy()` to record crop, flip, rotate, scale, affine, color-space, exposure, contrast, gamma, vignette, and tiled convolution stages and execute them in 1 single pass with 0 intermediate full-frame `Image` allocations:
+
+```up
+import up.image
+
+func main() {
+    src = genPlasma(128, 96, 3.0)
+    pipe = src.lazy()
+        .crop(8, 8, 112, 80)
+        .flipH()
+        .toLinearRgb()
+        .adjustExposure(0.25)
+        .adjustContrast(1.12)
+        .adjustGamma(1.1)
+        .toSrgb()
+        .parallel(4)
+    out = pipe.eval()
+    print("fused:", out.width, "x", out.height, "saved_allocs:", pipe.allocationsSaved())
+}
+```
+
+## Multi-Core Parallel Heavy Kernels & `ImageBatch`
+
+Parallelize bicubic, Lanczos3, bilateral, arbitrary 2D convolution, Canny, affine, and perspective kernels across CPU cores via `upflow`, and process image lists or directories with `ImageBatch` and reactive `.stream()` progress events:
+
+```up
+import up.image
+
+func main() {
+    src = genPlasma(64, 64, 3.0)
+    resized = src.resizeLanczosParallel(48, 48, 4)
+    edges = src.cannyParallel(25.0, 75.0, 4)
+    batch = batchFromImages([src, resized]).parallel(2).map { it.thumbnail(32, 32) }
+    events = batch.stream().collect()
+    results = batch.collect()
+    print("edges:", edges.width, "batch:", len(results), "events:", len(events))
+}
+```
+
+## Reactive `watch` Signals and `.stream()` Filter Graphs
+
+Bind reactive `watchFloat` and `watchImage` signals to `img.reactive()` so parameter updates automatically recompute the fused lazy preview and broadcast frames to subscribers or animated GIF recorders:
+
+```up
+import up.image
+
+func main() {
+    exposure = watchFloat(0.0)
+    contrast = watchFloat(1.0)
+    graph = genPlasma(48, 32, 2.5).reactive(2).bindExposure(exposure).bindContrast(contrast)
+    anim = graph.stream().recordFrames(10)
+    exposure.set(0.35)
+    contrast.set(1.15)
+    gifBytes = anim.encodeGif()
+    print("recomputes:", graph.recomputeCount(), "frames:", anim.frameCount(), "gif_bytes:", gifBytes.len())
+}
+```
+
+## Unified Auto-Detecting 11 Codec I/O, Animated GIF, and EXIF
+
+Use `openImage(path)`, `decodeImage(bytes)`, and fluent `img.save(path, quality = 85)` across PNG, JPEG (Baseline DCT + EXIF APP1), WebP (VP8L lossless), GIF89a (single and animated `ImageFrames`), ICO, QOI, BMP, TGA, PPM, PGM, and SVG:
+
+```up
+import up.image
+
+func main() {
+    src = imgNew(24, 16, rgba(56, 189, 248, 220)).withExifOrientation(6)
+    jpg = src.encodeJpeg(90)
+    meta = parseExifFromBytes(jpg)
+    upright = decodeImage(jpg).exifAutoOrient()
+    webp = upright.encodeWebp(100)
+    print("exif:", meta.orientation, "upright:", upright.width, "x", upright.height, "webp_fmt:", formatName(detectImageFormat(webp)))
+}
+```
+
+See [docs/image_parity.md](./image_parity.md) for the full 1:1 Pillow/OpenCV/Sharp/Skia parity matrix and [docs/REFERENCE.md](./REFERENCE.md) for all 18 modules.

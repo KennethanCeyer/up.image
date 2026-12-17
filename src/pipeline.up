@@ -1,0 +1,1143 @@
+# up.image: Zero-intermediate-allocation lazy fused pixel, geometry, and tiled convolution pipelines
+
+import c
+import math
+import Color, clampByte, clamp01, srgbToLinear, linearToSrgb, fromHsl from color
+import Image, imgFromData from image
+import gaussianKernel1D from filter
+import imageToCmem, ptrToImage from parallel
+import saveImage from codec_io
+
+## Operation opcodes for fused ImagePipeline stages.
+enum PipelineOp {
+    Crop
+    FlipH
+    FlipV
+    Rotate90
+    Rotate180
+    Rotate270
+    Scale
+    Affine
+    ToLinearRgb
+    ToSrgb
+    Exposure
+    Brightness
+    Contrast
+    Gamma
+    Saturation
+    HueShift
+    Grayscale
+    Invert
+    Sepia
+    Opacity
+    Threshold
+    Posterize
+    Solarize
+    ColorMatrix
+    Vignette
+    MapPixel
+    BoxBlur
+    GaussianBlur
+    Sharpen
+    Convolve2d
+}
+
+## Single recorded stage inside a lazy fused ImagePipeline.
+class PipelineStage {
+    op: int
+    i1: int
+    i2: int
+    i3: int
+    i4: int
+    f1: float
+    f2: float
+    f3: float
+    mat: List<float>
+    hasFn: bool
+    pixelFn: (Color) -> Color
+
+    ## Initialize a PipelineStage with opcode, integer/float parameters, optional matrix, and optional pixel closure.
+    ## @param op PipelineOp enum value.
+    ## @param i1 First integer parameter.
+    ## @param i2 Second integer parameter.
+    ## @param i3 Third integer parameter.
+    ## @param i4 Fourth integer parameter.
+    ## @param f1 First float parameter.
+    ## @param f2 Second float parameter.
+    ## @param f3 Third float parameter.
+    ## @param mat Optional float list (affine matrix, color matrix, or convolution kernel).
+    ## @param hasFn True when pixelFn should be invoked.
+    ## @param pixelFn Per-pixel Color transform closure.
+    func init(op: int, i1: int, i2: int, i3: int, i4: int, f1: float, f2: float, f3: float, mat: List<float>, hasFn: bool, pixelFn: (Color) -> Color) {
+        this.op = op
+        this.i1 = i1
+        this.i2 = i2
+        this.i3 = i3
+        this.i4 = i4
+        this.f1 = f1
+        this.f2 = f2
+        this.f3 = f3
+        this.mat = mat
+        this.hasFn = hasFn
+        this.pixelFn = pixelFn
+    }
+}
+
+## Identity Color closure placeholder used by non-closure PipelineStage entries.
+## @param c Input Color.
+## @return Unchanged Color.
+func pipeIdentityColor(c: Color) -> Color => c
+
+## Return true if a PipelineOp is a geometric coordinate transform stage.
+## @param op PipelineOp enum value.
+## @return True for Crop, Flip, Rotate, Scale, or Affine.
+func isGeoStage(op: int) -> bool {
+    return op == PipelineOp.Crop || op == PipelineOp.FlipH || op == PipelineOp.FlipV ||
+           op == PipelineOp.Rotate90 || op == PipelineOp.Rotate180 || op == PipelineOp.Rotate270 ||
+           op == PipelineOp.Scale || op == PipelineOp.Affine
+}
+
+## Return true if a PipelineOp is a spatial neighborhood convolution stage.
+## @param op PipelineOp enum value.
+## @return True for BoxBlur, GaussianBlur, Sharpen, or Convolve2d.
+func isSpatialStage(op: int) -> bool {
+    return op == PipelineOp.BoxBlur || op == PipelineOp.GaussianBlur ||
+           op == PipelineOp.Sharpen || op == PipelineOp.Convolve2d
+}
+
+## Map an output coordinate (ox, oy) backward through all fused geometric stages and sample the source Image pixel.
+## @param source Source Image.
+## @param geoStages Recorded geometric PipelineStage list.
+## @param geoWs Input widths before each geometric stage.
+## @param geoHs Input heights before each geometric stage.
+## @param ox Output x coordinate.
+## @param oy Output y coordinate.
+## @return Packed RGBA32 pixel sampled from source.
+func pipelineSampleGeo(source: Image, geoStages: List<PipelineStage>, geoWs: List<int>, geoHs: List<int>, ox: int, oy: int) -> int {
+    srcData = source.data
+    srcW = source.width
+    srcH = source.height
+    fx = float(ox)
+    fy = float(oy)
+    exact = true
+    gi = len(geoStages) - 1
+    while gi >= 0 {
+        st = geoStages[gi]
+        pw = geoWs[gi]
+        ph = geoHs[gi]
+        if st.op == PipelineOp.Crop {
+            fx += float(st.i1)
+            fy += float(st.i2)
+        } else if st.op == PipelineOp.FlipH {
+            fx = float(pw - 1) - fx
+        } else if st.op == PipelineOp.FlipV {
+            fy = float(ph - 1) - fy
+        } else if st.op == PipelineOp.Rotate90 {
+            nx = fy
+            ny = float(ph - 1) - fx
+            fx = nx
+            fy = ny
+        } else if st.op == PipelineOp.Rotate180 {
+            fx = float(pw - 1) - fx
+            fy = float(ph - 1) - fy
+        } else if st.op == PipelineOp.Rotate270 {
+            nx = float(pw - 1) - fy
+            ny = fx
+            fx = nx
+            fy = ny
+        } else if st.op == PipelineOp.Scale {
+            fx = fx / max(st.f1, 1e-6)
+            fy = fy / max(st.f2, 1e-6)
+            exact = false
+        } else if st.op == PipelineOp.Affine {
+            m = st.mat
+            nx = m[0] * fx + m[1] * fy + m[2]
+            ny = m[3] * fx + m[4] * fy + m[5]
+            fx = nx
+            fy = ny
+            exact = false
+        }
+        gi -= 1
+    }
+    if exact {
+        ix = int(round(fx))
+        iy = int(round(fy))
+        if ix < 0 { ix = 0 } else if ix >= srcW { ix = srcW - 1 }
+        if iy < 0 { iy = 0 } else if iy >= srcH { iy = srcH - 1 }
+        return srcData[iy * srcW + ix]
+    }
+    cObj = source.sampleBilinear(fx, fy)
+    return cObj.r | (cObj.g << 8) | (cObj.b << 16) | (cObj.a << 24)
+}
+
+## Apply a sequence of fused pixelwise stages in-place to a single packed RGBA32 pixel.
+## @param px Packed RGBA32 pixel integer.
+## @param x Output pixel x coordinate (used by Vignette).
+## @param y Output pixel y coordinate (used by Vignette).
+## @param w Output image width.
+## @param h Output image height.
+## @param stages PipelineStage list to evaluate.
+## @param startIdx Inclusive start stage index.
+## @param endIdx Exclusive end stage index.
+## @return Transformed packed RGBA32 pixel integer.
+func applyFusedPixelStages(px: int, x: int, y: int, w: int, h: int, stages: List<PipelineStage>, startIdx: int, endIdx: int) -> int {
+    rf = float(px & 255)
+    gf = float((px >> 8) & 255)
+    bf = float((px >> 16) & 255)
+    af = float((px >> 24) & 255)
+
+    for sIdx in range(startIdx, endIdx) {
+        st = stages[sIdx]
+        op = st.op
+        if op == PipelineOp.ToLinearRgb {
+            rf = srgbToLinear(rf / 255.0) * 255.0
+            gf = srgbToLinear(gf / 255.0) * 255.0
+            bf = srgbToLinear(bf / 255.0) * 255.0
+        } else if op == PipelineOp.ToSrgb {
+            rf = linearToSrgb(clamp01(rf / 255.0)) * 255.0
+            gf = linearToSrgb(clamp01(gf / 255.0)) * 255.0
+            bf = linearToSrgb(clamp01(bf / 255.0)) * 255.0
+        } else if op == PipelineOp.Exposure {
+            mul = math.pow(2.0, st.f1)
+            rf *= mul; gf *= mul; bf *= mul
+        } else if op == PipelineOp.Brightness {
+            d = float(st.i1)
+            rf += d; gf += d; bf += d
+        } else if op == PipelineOp.Contrast {
+            f = st.f1
+            rf = (rf - 128.0) * f + 128.0
+            gf = (gf - 128.0) * f + 128.0
+            bf = (bf - 128.0) * f + 128.0
+        } else if op == PipelineOp.Gamma {
+            invG = 1.0 / st.f1
+            rf = math.pow(clamp01(rf / 255.0), invG) * 255.0
+            gf = math.pow(clamp01(gf / 255.0), invG) * 255.0
+            bf = math.pow(clamp01(bf / 255.0), invG) * 255.0
+        } else if op == PipelineOp.Saturation {
+            luma = 0.2126 * rf + 0.7152 * gf + 0.0722 * bf
+            f = st.f1
+            rf = luma + (rf - luma) * f
+            gf = luma + (gf - luma) * f
+            bf = luma + (bf - luma) * f
+        } else if op == PipelineOp.HueShift {
+            cObj = Color(clampByte(int(round(rf))), clampByte(int(round(gf))), clampByte(int(round(bf))), clampByte(int(round(af))))
+            hsl = cObj.toHsl()
+            nc = fromHsl(hsl[0] + st.f1, hsl[1], hsl[2], cObj.a)
+            rf = float(nc.r); gf = float(nc.g); bf = float(nc.b)
+        } else if op == PipelineOp.Grayscale {
+            l = 0.2126 * rf + 0.7152 * gf + 0.0722 * bf
+            rf = l; gf = l; bf = l
+        } else if op == PipelineOp.Invert {
+            rf = 255.0 - rf; gf = 255.0 - gf; bf = 255.0 - bf
+        } else if op == PipelineOp.Sepia {
+            amt = clamp01(st.f1)
+            sr = rf * 0.393 + gf * 0.769 + bf * 0.189
+            sg = rf * 0.349 + gf * 0.686 + bf * 0.168
+            sb = rf * 0.272 + gf * 0.534 + bf * 0.131
+            rf = rf + (sr - rf) * amt
+            gf = gf + (sg - gf) * amt
+            bf = bf + (sb - bf) * amt
+        } else if op == PipelineOp.Opacity {
+            af = af * clamp01(st.f1)
+        } else if op == PipelineOp.Threshold {
+            luma = 0.2126 * rf + 0.7152 * gf + 0.0722 * bf
+            v = 0.0
+            if luma >= float(st.i1) { v = 255.0 }
+            rf = v; gf = v; bf = v
+        } else if op == PipelineOp.Posterize {
+            lv = st.i1
+            if lv < 2 { lv = 2 }
+            step = 255.0 / float(lv - 1)
+            rf = math.round(clamp01(rf / 255.0) * float(lv - 1)) * step
+            gf = math.round(clamp01(gf / 255.0) * float(lv - 1)) * step
+            bf = math.round(clamp01(bf / 255.0) * float(lv - 1)) * step
+        } else if op == PipelineOp.Solarize {
+            th = float(st.i1)
+            if rf > th { rf = 255.0 - rf }
+            if gf > th { gf = 255.0 - gf }
+            if bf > th { bf = 255.0 - bf }
+        } else if op == PipelineOp.ColorMatrix {
+            m = st.mat
+            nr = m[0]*rf + m[1]*gf + m[2]*bf + m[3]*af + m[4]*255.0
+            ng = m[5]*rf + m[6]*gf + m[7]*bf + m[8]*af + m[9]*255.0
+            nb = m[10]*rf + m[11]*gf + m[12]*bf + m[13]*af + m[14]*255.0
+            na = m[15]*rf + m[16]*gf + m[17]*bf + m[18]*af + m[19]*255.0
+            rf = nr; gf = ng; bf = nb; af = na
+        } else if op == PipelineOp.Vignette {
+            cx = float(w) * 0.5
+            cy = float(h) * 0.5
+            dx = (float(x) - cx) / max(cx, 1.0)
+            dy = (float(y) - cy) / max(cy, 1.0)
+            dist = sqrt(dx * dx + dy * dy)
+            rad = st.f2
+            if dist > rad {
+                t = clamp01((dist - rad) / max(1.41421356 - rad, 0.001))
+                att = 1.0 - st.f1 * t * t
+                rf *= att; gf *= att; bf *= att
+            }
+        } else if op == PipelineOp.MapPixel && st.hasFn {
+            fn = st.pixelFn
+            nc = fn(Color(clampByte(int(round(rf))), clampByte(int(round(gf))), clampByte(int(round(bf))), clampByte(int(round(af)))))
+            rf = float(nc.r); gf = float(nc.g); bf = float(nc.b); af = float(nc.a)
+        }
+        # Clamp between stages to preserve exact equivalence with eager uint8 ops
+        if rf < 0.0 { rf = 0.0 } else if rf > 255.0 { rf = 255.0 }
+        if gf < 0.0 { gf = 0.0 } else if gf > 255.0 { gf = 255.0 }
+        if bf < 0.0 { bf = 0.0 } else if bf > 255.0 { bf = 255.0 }
+        if af < 0.0 { af = 0.0 } else if af > 255.0 { af = 255.0 }
+    }
+    r = clampByte(int(round(rf)))
+    g = clampByte(int(round(gf)))
+    b = clampByte(int(round(bf)))
+    a = clampByte(int(round(af)))
+    return r | (g << 8) | (b << 16) | (a << 24)
+}
+
+## Return true if a PipelineOp is a channel-independent 1D transfer function eligible for 256 entry LUT fusion.
+## @param op PipelineOp enum value.
+## @return True when op can be pre-composed into a 256 entry lookup table.
+func isLutFusibleStage(op: int) -> bool {
+    return op == PipelineOp.ToLinearRgb || op == PipelineOp.ToSrgb ||
+           op == PipelineOp.Exposure || op == PipelineOp.Brightness ||
+           op == PipelineOp.Contrast || op == PipelineOp.Gamma ||
+           op == PipelineOp.Invert || op == PipelineOp.Posterize ||
+           op == PipelineOp.Solarize
+}
+
+## Pre-compose a contiguous span of channel-independent 1D stages into a single 256 entry byte LUT with full float64 precision between stages.
+## @param stages PipelineStage list.
+## @param startIdx Inclusive start stage index.
+## @param endIdx Exclusive end stage index.
+## @return 256 entry byte lookup table.
+func buildFusedLut1d(stages: List<PipelineStage>, startIdx: int, endIdx: int) -> List<int> {
+    lut = listFill(256, 0)
+    for v in range(256) {
+        x = float(v)
+        for sIdx in range(startIdx, endIdx) {
+            st = stages[sIdx]
+            op = st.op
+            if op == PipelineOp.ToLinearRgb {
+                x = srgbToLinear(x / 255.0) * 255.0
+            } else if op == PipelineOp.ToSrgb {
+                x = linearToSrgb(clamp01(x / 255.0)) * 255.0
+            } else if op == PipelineOp.Exposure {
+                x = x * math.pow(2.0, st.f1)
+            } else if op == PipelineOp.Brightness {
+                x = x + float(st.i1)
+            } else if op == PipelineOp.Contrast {
+                x = (x - 128.0) * st.f1 + 128.0
+            } else if op == PipelineOp.Gamma {
+                x = math.pow(clamp01(x / 255.0), 1.0 / st.f1) * 255.0
+            } else if op == PipelineOp.Invert {
+                x = 255.0 - x
+            } else if op == PipelineOp.Posterize {
+                lv = st.i1
+                if lv < 2 { lv = 2 }
+                step = 255.0 / float(lv - 1)
+                x = math.round(clamp01(x / 255.0) * float(lv - 1)) * step
+            } else if op == PipelineOp.Solarize {
+                th = float(st.i1)
+                if x > th { x = 255.0 - x }
+            }
+            if x < 0.0 { x = 0.0 } else if x > 255.0 { x = 255.0 }
+        }
+        lut[v] = clampByte(int(round(x)))
+    }
+    return lut
+}
+
+## Parallel strip worker executing a pre-fused 256 entry LUT + optional vignette + optional opacity + crop/flip in one pass.
+## @param srcPtr Pointer to source packed RGBA32 pixels.
+## @param dstPtr Pointer to destination packed RGBA32 pixels.
+## @param lutPtr Pointer to 256 entry i32 fused RGB LUT.
+## @param sw Source width.
+## @param sh Source height.
+## @param ow Output width.
+## @param oh Output height.
+## @param cropX Crop x offset.
+## @param cropY Crop y offset.
+## @param flipH Non-zero when horizontally flipped.
+## @param flipV Non-zero when vertically flipped.
+## @param hasVignette Non-zero when radial vignette is fused.
+## @param vigStr Vignette strength.
+## @param vigRad Vignette inner radius.
+## @param opScale Opacity scale factor in [0.0, 1.0].
+## @param y0 Inclusive start row.
+## @param y1 Exclusive end row.
+## @return Number of rows processed.
+func fusedLutStripWorker(srcPtr: Ptr, dstPtr: Ptr, lutPtr: Ptr, sw: int, sh: int, ow: int, oh: int, cropX: int, cropY: int, flipH: int, flipV: int, hasVignette: int, vigStr: float, vigRad: float, opScale: float, y0: int, y1: int) -> int {
+    cx = float(ow) * 0.5
+    cy = float(oh) * 0.5
+    invCx = 1.0 / max(cx, 1.0)
+    invCy = 1.0 / max(cy, 1.0)
+    invSpan = 1.0 / max(1.41421356 - vigRad, 0.001)
+    scaleAlpha = opScale < 0.999999
+    for y in range(y0, y1) {
+        sy = cropY + y
+        if flipV != 0 { sy = cropY + (oh - 1 - y) }
+        if sy < 0 { sy = 0 } else if sy >= sh { sy = sh - 1 }
+        srcRow = sy * sw
+        dstRow = y * ow
+        dy = (float(y) - cy) * invCy
+        dy2 = dy * dy
+        for x in range(ow) {
+            sx = cropX + x
+            if flipH != 0 { sx = cropX + (ow - 1 - x) }
+            if sx < 0 { sx = 0 } else if sx >= sw { sx = sw - 1 }
+            px = srcPtr.readI32((srcRow + sx) * 4)
+            r = lutPtr.readI32((px & 255) * 4)
+            g = lutPtr.readI32(((px >> 8) & 255) * 4)
+            b = lutPtr.readI32(((px >> 16) & 255) * 4)
+            a = (px >> 24) & 255
+            if hasVignette != 0 {
+                dx = (float(x) - cx) * invCx
+                dist = sqrt(dx * dx + dy2)
+                if dist > vigRad {
+                    t = (dist - vigRad) * invSpan
+                    if t > 1.0 { t = 1.0 }
+                    att = 1.0 - vigStr * t * t
+                    r = clampByte(int(round(float(r) * att)))
+                    g = clampByte(int(round(float(g) * att)))
+                    b = clampByte(int(round(float(b) * att)))
+                }
+            }
+            if scaleAlpha {
+                a = clampByte(int(round(float(a) * opScale)))
+            }
+            dstPtr.writeI32((dstRow + x) * 4, r | (g << 8) | (b << 16) | (a << 24))
+        }
+    }
+    return y1 - y0
+}
+
+## Parallel strip worker executing fused bytecode pixel stages over rows [y0, y1) directly in CMem.
+## @param srcPtr Pointer to packed source uint32 pixel buffer.
+## @param dstPtr Pointer to packed destination uint32 pixel buffer.
+## @param sw Source image width.
+## @param sh Source image height.
+## @param ow Output image width.
+## @param oh Output image height.
+## @param cropX Horizontal crop offset into source.
+## @param cropY Vertical crop offset into source.
+## @param flipH Non-zero if horizontally flipped.
+## @param flipV Non-zero if vertically flipped.
+## @param opsPtr Pointer to encoded stage opcodes (i32 array).
+## @param p1Ptr Pointer to encoded stage float param 1 (f64 array).
+## @param p2Ptr Pointer to encoded stage float param 2 (f64 array).
+## @param nOps Number of fused pixelwise stages.
+## @param y0 Inclusive start row.
+## @param y1 Exclusive end row.
+## @return Number of rows processed.
+func fusedPixelStripWorker(srcPtr: Ptr, dstPtr: Ptr, sw: int, sh: int, ow: int, oh: int, cropX: int, cropY: int, flipH: int, flipV: int, opsPtr: Ptr, p1Ptr: Ptr, p2Ptr: Ptr, nOps: int, y0: int, y1: int) -> int {
+    for y in range(y0, y1) {
+        sy = cropY + y
+        if flipV != 0 { sy = cropY + (oh - 1 - y) }
+        if sy < 0 { sy = 0 } else if sy >= sh { sy = sh - 1 }
+        srcRow = sy * sw
+        dstRow = y * ow
+        for x in range(ow) {
+            sx = cropX + x
+            if flipH != 0 { sx = cropX + (ow - 1 - x) }
+            if sx < 0 { sx = 0 } else if sx >= sw { sx = sw - 1 }
+            px = srcPtr.readI32((srcRow + sx) * 4)
+            rf = float(px & 255)
+            gf = float((px >> 8) & 255)
+            bf = float((px >> 16) & 255)
+            af = float((px >> 24) & 255)
+            for k in range(nOps) {
+                op = opsPtr.readI32(k * 4)
+                f1 = p1Ptr.readF64(k * 8)
+                f2 = p2Ptr.readF64(k * 8)
+                if op == PipelineOp.ToLinearRgb {
+                    rf = srgbToLinear(rf / 255.0) * 255.0
+                    gf = srgbToLinear(gf / 255.0) * 255.0
+                    bf = srgbToLinear(bf / 255.0) * 255.0
+                } else if op == PipelineOp.ToSrgb {
+                    rf = linearToSrgb(clamp01(rf / 255.0)) * 255.0
+                    gf = linearToSrgb(clamp01(gf / 255.0)) * 255.0
+                    bf = linearToSrgb(clamp01(bf / 255.0)) * 255.0
+                } else if op == PipelineOp.Exposure {
+                    rf *= f1; gf *= f1; bf *= f1
+                } else if op == PipelineOp.Brightness {
+                    rf += f1; gf += f1; bf += f1
+                } else if op == PipelineOp.Contrast {
+                    rf = (rf - 128.0) * f1 + 128.0
+                    gf = (gf - 128.0) * f1 + 128.0
+                    bf = (bf - 128.0) * f1 + 128.0
+                } else if op == PipelineOp.Gamma {
+                    rf = math.pow(clamp01(rf / 255.0), f1) * 255.0
+                    gf = math.pow(clamp01(gf / 255.0), f1) * 255.0
+                    bf = math.pow(clamp01(bf / 255.0), f1) * 255.0
+                } else if op == PipelineOp.Saturation {
+                    luma = 0.2126 * rf + 0.7152 * gf + 0.0722 * bf
+                    rf = luma + (rf - luma) * f1
+                    gf = luma + (gf - luma) * f1
+                    bf = luma + (bf - luma) * f1
+                } else if op == PipelineOp.Grayscale {
+                    l = 0.2126 * rf + 0.7152 * gf + 0.0722 * bf
+                    rf = l; gf = l; bf = l
+                } else if op == PipelineOp.Invert {
+                    rf = 255.0 - rf; gf = 255.0 - gf; bf = 255.0 - bf
+                } else if op == PipelineOp.Sepia {
+                    sr = rf * 0.393 + gf * 0.769 + bf * 0.189
+                    sg = rf * 0.349 + gf * 0.686 + bf * 0.168
+                    sb = rf * 0.272 + gf * 0.534 + bf * 0.131
+                    rf = rf + (sr - rf) * f1
+                    gf = gf + (sg - gf) * f1
+                    bf = bf + (sb - bf) * f1
+                } else if op == PipelineOp.Opacity {
+                    af = af * f1
+                } else if op == PipelineOp.Threshold {
+                    luma = 0.2126 * rf + 0.7152 * gf + 0.0722 * bf
+                    v = 0.0; if luma >= f1 { v = 255.0 }
+                    rf = v; gf = v; bf = v
+                } else if op == PipelineOp.Posterize {
+                    step = 255.0 / (f1 - 1.0)
+                    rf = math.round(clamp01(rf / 255.0) * (f1 - 1.0)) * step
+                    gf = math.round(clamp01(gf / 255.0) * (f1 - 1.0)) * step
+                    bf = math.round(clamp01(bf / 255.0) * (f1 - 1.0)) * step
+                } else if op == PipelineOp.Solarize {
+                    if rf > f1 { rf = 255.0 - rf }
+                    if gf > f1 { gf = 255.0 - gf }
+                    if bf > f1 { bf = 255.0 - bf }
+                } else if op == PipelineOp.Vignette {
+                    cx = float(ow) * 0.5; cy = float(oh) * 0.5
+                    dx = (float(x) - cx) / max(cx, 1.0)
+                    dy = (float(y) - cy) / max(cy, 1.0)
+                    dist = sqrt(dx * dx + dy * dy)
+                    if dist > f2 {
+                        t = clamp01((dist - f2) / max(1.41421356 - f2, 0.001))
+                        att = 1.0 - f1 * t * t
+                        rf *= att; gf *= att; bf *= att
+                    }
+                }
+                if rf < 0.0 { rf = 0.0 } else if rf > 255.0 { rf = 255.0 }
+                if gf < 0.0 { gf = 0.0 } else if gf > 255.0 { gf = 255.0 }
+                if bf < 0.0 { bf = 0.0 } else if bf > 255.0 { bf = 255.0 }
+                if af < 0.0 { af = 0.0 } else if af > 255.0 { af = 255.0 }
+            }
+            r = clampByte(int(round(rf)))
+            g = clampByte(int(round(gf)))
+            b = clampByte(int(round(bf)))
+            a = clampByte(int(round(af)))
+            dstPtr.writeI32((dstRow + x) * 4, r | (g << 8) | (b << 16) | (a << 24))
+        }
+    }
+    return y1 - y0
+}
+
+## Lazy fused image transformation pipeline executing chained geometric, pixelwise, and tiled convolution stages in a single pass with zero intermediate full-frame Image allocations.
+## @example import up.image
+## @example func main() {
+## @example     out = imgNew(32, 32, rgb(100, 140, 180)).lazy().crop(4, 4, 24, 24).adjustExposure(0.25).adjustContrast(1.1).eval()
+## @example     print(out.width, out.height)
+## @example }
+class ImagePipeline {
+    source: Image
+    stages: List<PipelineStage>
+    tileHeight: int
+    workers: int
+
+    ## Initialize a lazy ImagePipeline backed by source with default 64 row tiles and single-threaded execution.
+    ## @param source Input RGBA8 Image.
+    func init(source: Image) {
+        this.source = source
+        this.stages = List<PipelineStage>()
+        this.tileHeight = 64
+        this.workers = 1
+    }
+
+    ## Record a crop stage without allocating an intermediate Image.
+    ## @param x Left crop coordinate.
+    ## @param y Top crop coordinate.
+    ## @param w Crop width.
+    ## @param h Crop height.
+    ## @return This ImagePipeline for fluent chaining.
+    func crop(x: int, y: int, w: int, h: int) -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.Crop, x, y, w, h, 0.0, 0.0, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record a horizontal mirror flip stage.
+    ## @return This ImagePipeline.
+    func flipH() -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.FlipH, 0, 0, 0, 0, 0.0, 0.0, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record a vertical mirror flip stage.
+    ## @return This ImagePipeline.
+    func flipV() -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.FlipV, 0, 0, 0, 0, 0.0, 0.0, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record a 90 degree clockwise rotation stage.
+    ## @return This ImagePipeline.
+    func rotate90() -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.Rotate90, 0, 0, 0, 0, 0.0, 0.0, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record a 180 degree rotation stage.
+    ## @return This ImagePipeline.
+    func rotate180() -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.Rotate180, 0, 0, 0, 0, 0.0, 0.0, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record a 270 degree clockwise rotation stage.
+    ## @return This ImagePipeline.
+    func rotate270() -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.Rotate270, 0, 0, 0, 0, 0.0, 0.0, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record a bilinear scaling stage with factors sx and sy.
+    ## @param sx Horizontal scale factor.
+    ## @param sy Vertical scale factor.
+    ## @return This ImagePipeline.
+    func scale(sx: float, sy: float) -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.Scale, 0, 0, 0, 0, sx, sy, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record a 2x3 inverse affine transform stage.
+    ## @param m 6 element affine matrix [a, b, tx, c, d, ty].
+    ## @param outW Output width (0 preserves current width).
+    ## @param outH Output height (0 preserves current height).
+    ## @return This ImagePipeline.
+    func affineTransform(m: List<float>, outW: int = 0, outH: int = 0) -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.Affine, outW, outH, 0, 0, 0.0, 0.0, 0.0, m, false, pipeIdentityColor))
+        return this
+    }
+
+    ## Convert pixel channels from sRGB to linear light inside the fused pixel loop.
+    ## @return This ImagePipeline.
+    func toLinearRgb() -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.ToLinearRgb, 0, 0, 0, 0, 0.0, 0.0, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Convert pixel channels from linear light back to sRGB inside the fused pixel loop.
+    ## @return This ImagePipeline.
+    func toSrgb() -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.ToSrgb, 0, 0, 0, 0, 0.0, 0.0, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record an exposure adjustment stage in EV stops (multiplies RGB by 2^ev).
+    ## @param ev Exposure compensation in stops.
+    ## @return This ImagePipeline.
+    func adjustExposure(ev: float = 0.0) -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.Exposure, 0, 0, 0, 0, ev, 0.0, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record an additive brightness stage.
+    ## @param delta Signed byte delta in [-255, 255].
+    ## @return This ImagePipeline.
+    func adjustBrightness(delta: int) -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.Brightness, delta, 0, 0, 0, float(delta), 0.0, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record a contrast adjustment stage around midpoint 128.
+    ## @param factor Contrast multiplier (1.0 = identity).
+    ## @return This ImagePipeline.
+    func adjustContrast(factor: float = 1.0) -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.Contrast, 0, 0, 0, 0, factor, 0.0, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record a gamma correction stage (pow(c, 1/gamma)).
+    ## @param gamma Positive gamma exponent.
+    ## @return This ImagePipeline.
+    func adjustGamma(gamma: float = 1.0) -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.Gamma, 0, 0, 0, 0, gamma, 0.0, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record a saturation multiplier stage.
+    ## @param factor Saturation scale (0.0 = grayscale, 1.0 = unchanged).
+    ## @return This ImagePipeline.
+    func adjustSaturation(factor: float = 1.0) -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.Saturation, 0, 0, 0, 0, factor, 0.0, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record a hue rotation stage in degrees.
+    ## @param degrees Hue shift angle in degrees.
+    ## @return This ImagePipeline.
+    func hueShift(degrees: float = 0.0) -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.HueShift, 0, 0, 0, 0, degrees, 0.0, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record a Rec. 709 grayscale conversion stage.
+    ## @return This ImagePipeline.
+    func toGrayscale() -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.Grayscale, 0, 0, 0, 0, 0.0, 0.0, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record an RGB channel inversion stage.
+    ## @return This ImagePipeline.
+    func invert() -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.Invert, 0, 0, 0, 0, 0.0, 0.0, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record a sepia tone grading stage.
+    ## @param amount Sepia blend strength in [0.0, 1.0] (default 1.0).
+    ## @return This ImagePipeline.
+    func sepia(amount: float = 1.0) -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.Sepia, 0, 0, 0, 0, amount, 0.0, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record an opacity scaling stage.
+    ## @param opacity Alpha multiplier in [0.0, 1.0].
+    ## @return This ImagePipeline.
+    func setOpacity(opacity: float = 1.0) -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.Opacity, 0, 0, 0, 0, opacity, 0.0, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record a binary luminance threshold stage.
+    ## @param level Cutoff threshold in [0, 255].
+    ## @return This ImagePipeline.
+    func threshold(level: int = 128) -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.Threshold, level, 0, 0, 0, float(level), 0.0, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record a posterize quantization stage.
+    ## @param levels Quantization levels per channel (>= 2).
+    ## @return This ImagePipeline.
+    func posterize(levels: int = 4) -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.Posterize, levels, 0, 0, 0, float(levels), 0.0, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record a solarize partial inversion stage.
+    ## @param thresholdVal Cutoff byte above which channels invert.
+    ## @return This ImagePipeline.
+    func solarize(thresholdVal: int = 128) -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.Solarize, thresholdVal, 0, 0, 0, float(thresholdVal), 0.0, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record a 4x5 RGBA color matrix stage.
+    ## @param m 20 element float matrix in row-major order.
+    ## @return This ImagePipeline.
+    func applyColorMatrix(m: List<float>) -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.ColorMatrix, 0, 0, 0, 0, 0.0, 0.0, 0.0, m, false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record a radial vignette darkening stage.
+    ## @param strength Edge darkening amount in [0.0, 1.0].
+    ## @param radius Inner bright radius in normalized coordinates (default 0.75).
+    ## @return This ImagePipeline.
+    func vignette(strength: float = 0.5, radius: float = 0.75) -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.Vignette, 0, 0, 0, 0, strength, radius, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record a custom per-pixel Color closure fused into the single evaluation pass.
+    ## @param fn Color transform closure (Color) -> Color.
+    ## @return This ImagePipeline.
+    func mapPixel(fn: (Color) -> Color) -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.MapPixel, 0, 0, 0, 0, 0.0, 0.0, 0.0, List<float>(), true, fn))
+        return this
+    }
+
+    ## Record a tiled box blur spatial stage executed with halo strips (no full-frame intermediate buffer).
+    ## @param radius Blur radius in pixels (default 1).
+    ## @return This ImagePipeline.
+    func boxBlur(radius: int = 1) -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.BoxBlur, radius, 0, 0, 0, 0.0, 0.0, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record a tiled Gaussian blur spatial stage executed with halo strips.
+    ## @param sigma Gaussian standard deviation in pixels (default 1.2).
+    ## @return This ImagePipeline.
+    func gaussianBlur(sigma: float = 1.2) -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.GaussianBlur, 0, 0, 0, 0, sigma, 0.0, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record a tiled 3x3 sharpening spatial stage executed with halo strips.
+    ## @param amount Sharpening intensity (default 0.8).
+    ## @return This ImagePipeline.
+    func sharpen(amount: float = 0.8) -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.Sharpen, 0, 0, 0, 0, amount, 0.0, 0.0, List<float>(), false, pipeIdentityColor))
+        return this
+    }
+
+    ## Record an arbitrary 2D convolution spatial stage executed in tiled strips.
+    ## @param kernel Row-major kernel weights of length kw * kh.
+    ## @param kw Kernel width (odd).
+    ## @param kh Kernel height (odd).
+    ## @param divisor Normalization divisor (default 1.0).
+    ## @param bias Additive bias (default 0.0).
+    ## @return This ImagePipeline.
+    func convolve2d(kernel: List<float>, kw: int, kh: int, divisor: float = 1.0, bias: float = 0.0) -> ImagePipeline {
+        this.stages.push(PipelineStage(PipelineOp.Convolve2d, kw, kh, 0, 0, divisor, bias, 0.0, kernel, false, pipeIdentityColor))
+        return this
+    }
+
+    ## Configure the strip tile height in rows used during tiled spatial evaluation.
+    ## @param rows Tile height in rows (clamped to >= 8).
+    ## @return This ImagePipeline.
+    func tileSize(rows: int = 64) -> ImagePipeline {
+        th = rows
+        if th < 8 { th = 8 }
+        this.tileHeight = th
+        return this
+    }
+
+    ## Configure multi-core upflow strip parallelism for fused pipeline execution.
+    ## @param workers Number of parallel upflow workers (1, 2, or 4).
+    ## @return This ImagePipeline.
+    func parallel(workers: int = 4) -> ImagePipeline {
+        w = workers
+        if w < 1 { w = 1 }
+        this.workers = w
+        return this
+    }
+
+    ## Return the number of recorded pipeline stages.
+    ## @return Stage count.
+    func stageCount() -> int {
+        return len(this.stages)
+    }
+
+    ## Return the number of full-frame intermediate Image allocations eliminated by fusing this pipeline.
+    ## @return Saved intermediate buffer count (max(0, stageCount - 1)).
+    func allocationsSaved() -> int {
+        n = len(this.stages)
+        if n <= 1 { return 0 }
+        return n - 1
+    }
+
+    ## Execute all recorded stages in a single fused tiled pass (optionally parallelized via upflow) and materialize the output Image.
+    ## @return Final materialized RGBA8 Image.
+    func eval() -> Image {
+        nStages = len(this.stages)
+        if nStages == 0 { return this.source.clone() }
+
+        # Split stages into leading geometric ops, pre-spatial pixel ops, optional spatial op, and post-spatial pixel ops
+        spatialIdx = -1
+        for i in range(nStages) {
+            if isSpatialStage(this.stages[i].op) {
+                spatialIdx = i
+                break
+            }
+        }
+
+        # Check fast parallel CMem path (simple crop/flip + pure bytecode pixel stages, no spatial/closure/hue/matrix)
+        canFastParallel = this.workers > 1 && spatialIdx < 0
+        cropX = 0; cropY = 0; outW = this.source.width; outH = this.source.height
+        flipH = 0; flipV = 0
+        geoEnd = 0
+        for i in range(nStages) {
+            st = this.stages[i]
+            if isGeoStage(st.op) {
+                if i != geoEnd { canFastParallel = false }
+                if st.op == PipelineOp.Crop {
+                    cropX += st.i1; cropY += st.i2; outW = st.i3; outH = st.i4
+                } else if st.op == PipelineOp.FlipH {
+                    flipH = 1 - flipH
+                } else if st.op == PipelineOp.FlipV {
+                    flipV = 1 - flipV
+                } else {
+                    canFastParallel = false
+                }
+                geoEnd += 1
+            } else {
+                op = st.op
+                if op == PipelineOp.HueShift || op == PipelineOp.ColorMatrix || op == PipelineOp.MapPixel {
+                    canFastParallel = false
+                }
+            }
+        }
+
+        # Check fast LUT-fused path (crop/flip + leading LUT-fusible 1D stages + optional trailing vignette/opacity)
+        canLutFuse = spatialIdx < 0
+        lutEnd = geoEnd
+        hasVig = 0; vigStr = 0.0; vigRad = 0.75; opScale = 1.0
+        for i in range(nStages) {
+            st = this.stages[i]
+            if i < geoEnd {
+                if st.op != PipelineOp.Crop && st.op != PipelineOp.FlipH && st.op != PipelineOp.FlipV {
+                    canLutFuse = false
+                }
+            } else if i == lutEnd && isLutFusibleStage(st.op) {
+                lutEnd += 1
+            } else if st.op == PipelineOp.Vignette && hasVig == 0 {
+                hasVig = 1; vigStr = st.f1; vigRad = st.f2
+            } else if st.op == PipelineOp.Opacity {
+                opScale = opScale * clamp01(st.f1)
+            } else {
+                canLutFuse = false
+            }
+        }
+        if canLutFuse && (lutEnd > geoEnd || hasVig != 0 || opScale < 0.999999) {
+            lut = buildFusedLut1d(this.stages, geoEnd, lutEnd)
+            if this.workers <= 1 || outH < 16 {
+                srcData = this.source.data
+                sw = this.source.width; sh = this.source.height
+                dst = listFill(outW * outH, 0)
+                cx = float(outW) * 0.5; cy = float(outH) * 0.5
+                invCx = 1.0 / max(cx, 1.0); invCy = 1.0 / max(cy, 1.0)
+                invSpan = 1.0 / max(1.41421356 - vigRad, 0.001)
+                scaleA = opScale < 0.999999
+                for y in range(outH) {
+                    sy = cropY + y
+                    if flipV != 0 { sy = cropY + (outH - 1 - y) }
+                    if sy < 0 { sy = 0 } else if sy >= sh { sy = sh - 1 }
+                    srcRow = sy * sw; dstRow = y * outW
+                    dy = (float(y) - cy) * invCy
+                    dy2 = dy * dy
+                    for x in range(outW) {
+                        sx = cropX + x
+                        if flipH != 0 { sx = cropX + (outW - 1 - x) }
+                        if sx < 0 { sx = 0 } else if sx >= sw { sx = sw - 1 }
+                        px = srcData[srcRow + sx]
+                        r = lut[px & 255]
+                        g = lut[(px >> 8) & 255]
+                        b = lut[(px >> 16) & 255]
+                        a = (px >> 24) & 255
+                        if hasVig != 0 {
+                            dx = (float(x) - cx) * invCx
+                            dist = sqrt(dx * dx + dy2)
+                            if dist > vigRad {
+                                t = (dist - vigRad) * invSpan
+                                if t > 1.0 { t = 1.0 }
+                                att = 1.0 - vigStr * t * t
+                                r = clampByte(int(round(float(r) * att)))
+                                g = clampByte(int(round(float(g) * att)))
+                                b = clampByte(int(round(float(b) * att)))
+                            }
+                        }
+                        if scaleA { a = clampByte(int(round(float(a) * opScale))) }
+                        dst[dstRow + x] = r | (g << 8) | (b << 16) | (a << 24)
+                    }
+                }
+                return imgFromData(outW, outH, dst)
+            }
+            srcMem = imageToCmem(this.source)
+            dstMem = c.alloc(outW * outH * 4)
+            lutMem = c.alloc(256 * 4)
+            lp = lutMem.ptr()
+            for i in range(256) { lp.writeI32(i * 4, lut[i]) }
+            sp = srcMem.ptr(); dp = dstMem.ptr()
+            sw = this.source.width; sh = this.source.height
+            if this.workers <= 2 || outH < 32 {
+                m = outH / 2
+                f0 = up fusedLutStripWorker(sp, dp, lp, sw, sh, outW, outH, cropX, cropY, flipH, flipV, hasVig, vigStr, vigRad, opScale, 0, m)
+                f1 = up fusedLutStripWorker(sp, dp, lp, sw, sh, outW, outH, cropX, cropY, flipH, flipV, hasVig, vigStr, vigRad, opScale, m, outH)
+                _ = down f0; _ = down f1
+            } else {
+                q1 = outH / 4; q2 = outH / 2; q3 = (outH * 3) / 4
+                f0 = up fusedLutStripWorker(sp, dp, lp, sw, sh, outW, outH, cropX, cropY, flipH, flipV, hasVig, vigStr, vigRad, opScale, 0, q1)
+                f1 = up fusedLutStripWorker(sp, dp, lp, sw, sh, outW, outH, cropX, cropY, flipH, flipV, hasVig, vigStr, vigRad, opScale, q1, q2)
+                f2 = up fusedLutStripWorker(sp, dp, lp, sw, sh, outW, outH, cropX, cropY, flipH, flipV, hasVig, vigStr, vigRad, opScale, q2, q3)
+                f3 = up fusedLutStripWorker(sp, dp, lp, sw, sh, outW, outH, cropX, cropY, flipH, flipV, hasVig, vigStr, vigRad, opScale, q3, outH)
+                _ = down f0; _ = down f1; _ = down f2; _ = down f3
+            }
+            return ptrToImage(dp, outW, outH)
+        }
+
+        if canFastParallel && outH >= 8 {
+            nPixOps = nStages - geoEnd
+            srcMem = imageToCmem(this.source)
+            dstMem = c.alloc(outW * outH * 4)
+            opsMem = c.alloc(max(nPixOps, 1) * 4)
+            p1Mem = c.alloc(max(nPixOps, 1) * 8)
+            p2Mem = c.alloc(max(nPixOps, 1) * 8)
+            opsPtr = opsMem.ptr(); p1Ptr = p1Mem.ptr(); p2Ptr = p2Mem.ptr()
+            for k in range(nPixOps) {
+                st = this.stages[geoEnd + k]
+                opsPtr.writeI32(k * 4, st.op)
+                if st.op == PipelineOp.Exposure {
+                    p1Ptr.writeF64(k * 8, math.pow(2.0, st.f1))
+                } else if st.op == PipelineOp.Gamma {
+                    p1Ptr.writeF64(k * 8, 1.0 / st.f1)
+                } else {
+                    p1Ptr.writeF64(k * 8, st.f1)
+                }
+                p2Ptr.writeF64(k * 8, st.f2)
+            }
+            sp = srcMem.ptr(); dp = dstMem.ptr()
+            sw = this.source.width; sh = this.source.height
+            if this.workers <= 2 || outH < 16 {
+                m = outH / 2
+                f0 = up fusedPixelStripWorker(sp, dp, sw, sh, outW, outH, cropX, cropY, flipH, flipV, opsPtr, p1Ptr, p2Ptr, nPixOps, 0, m)
+                f1 = up fusedPixelStripWorker(sp, dp, sw, sh, outW, outH, cropX, cropY, flipH, flipV, opsPtr, p1Ptr, p2Ptr, nPixOps, m, outH)
+                _ = down f0; _ = down f1
+            } else {
+                q1 = outH / 4; q2 = outH / 2; q3 = (outH * 3) / 4
+                f0 = up fusedPixelStripWorker(sp, dp, sw, sh, outW, outH, cropX, cropY, flipH, flipV, opsPtr, p1Ptr, p2Ptr, nPixOps, 0, q1)
+                f1 = up fusedPixelStripWorker(sp, dp, sw, sh, outW, outH, cropX, cropY, flipH, flipV, opsPtr, p1Ptr, p2Ptr, nPixOps, q1, q2)
+                f2 = up fusedPixelStripWorker(sp, dp, sw, sh, outW, outH, cropX, cropY, flipH, flipV, opsPtr, p1Ptr, p2Ptr, nPixOps, q2, q3)
+                f3 = up fusedPixelStripWorker(sp, dp, sw, sh, outW, outH, cropX, cropY, flipH, flipV, opsPtr, p1Ptr, p2Ptr, nPixOps, q3, outH)
+                _ = down f0; _ = down f1; _ = down f2; _ = down f3
+            }
+            res = ptrToImage(dp, outW, outH)
+            return res
+        }
+
+        # General fused single-pass evaluator supporting arbitrary geometry + pixelwise + tiled spatial stages
+        geoStages = List<PipelineStage>()
+        prePix = List<PipelineStage>()
+        postPix = List<PipelineStage>()
+        for i in range(nStages) {
+            st = this.stages[i]
+            if isGeoStage(st.op) {
+                geoStages.push(st)
+            } else if spatialIdx < 0 || i < spatialIdx {
+                prePix.push(st)
+            } else if i > spatialIdx && !isSpatialStage(st.op) {
+                postPix.push(st)
+            }
+        }
+
+        # Compute output dimensions through all geometric stages
+        curW = this.source.width
+        curH = this.source.height
+        geoWs = List<int>()
+        geoHs = List<int>()
+        for i in range(len(geoStages)) {
+            geoWs.push(curW); geoHs.push(curH)
+            st = geoStages[i]
+            if st.op == PipelineOp.Crop { curW = st.i3; curH = st.i4 }
+            else if st.op == PipelineOp.Rotate90 || st.op == PipelineOp.Rotate270 {
+                tmp = curW; curW = curH; curH = tmp
+            } else if st.op == PipelineOp.Scale {
+                curW = max(1, int(round(float(curW) * st.f1)))
+                curH = max(1, int(round(float(curH) * st.f2)))
+            } else if st.op == PipelineOp.Affine {
+                if st.i1 > 0 { curW = st.i1 }
+                if st.i2 > 0 { curH = st.i2 }
+            }
+        }
+        outW = curW; outH = curH
+        dst = listFill(outW * outH, 0)
+
+        # Case 1: Pure fused geo + pixelwise pass (0 intermediate buffers!)
+        if spatialIdx < 0 {
+            for y in range(outH) {
+                rowOff = y * outW
+                for x in range(outW) {
+                    px = pipelineSampleGeo(this.source, geoStages, geoWs, geoHs, x, y)
+                    dst[rowOff + x] = applyFusedPixelStages(px, x, y, outW, outH, prePix, 0, len(prePix))
+                }
+            }
+            return imgFromData(outW, outH, dst)
+        }
+
+        # Case 2: Tiled strip evaluation with halo padding around the spatial convolution stage
+        spStage = this.stages[spatialIdx]
+        kw = 3; kh = 3; div = 1.0; bias = 0.0
+        kern = List<float>()
+        if spStage.op == PipelineOp.BoxBlur {
+            rad = spStage.i1
+            if rad < 1 { rad = 1 }
+            kw = rad * 2 + 1; kh = kw
+            div = float(kw * kh)
+            kern = listFill(kw * kh, 1.0)
+        } else if spStage.op == PipelineOp.GaussianBlur {
+            k1 = gaussianKernel1D(spStage.f1)
+            kw = len(k1); kh = kw
+            kern = listFill(kw * kh, 0.0)
+            for ky in range(kh) {
+                for kx in range(kw) { kern[ky * kw + kx] = k1[ky] * k1[kx] }
+            }
+            div = 1.0
+        } else if spStage.op == PipelineOp.Sharpen {
+            a = spStage.f1
+            kw = 3; kh = 3
+            kern = [0.0, -a, 0.0, -a, 1.0 + 4.0 * a, -a, 0.0, -a, 0.0]
+            div = 1.0
+        } else {
+            kw = spStage.i1; kh = spStage.i2; div = spStage.f1; bias = spStage.f2
+            kern = spStage.mat
+        }
+        rx = kw / 2; ry = kh / 2
+        if div == 0.0 { div = 1.0 }
+        invDiv = 1.0 / div
+
+        tileH = this.tileHeight
+        ty = 0
+        while ty < outH {
+            tyEnd = ty + tileH
+            if tyEnd > outH { tyEnd = outH }
+            inY0 = ty - ry
+            inY1 = tyEnd + ry
+            stripH = inY1 - inY0
+            # Small tile strip buffer (outW * (tileH + 2*ry)) instead of full-frame intermediate
+            tileBuf = listFill(outW * stripH, 0)
+            for sy in range(stripH) {
+                gy = inY0 + sy
+                cy = gy
+                if cy < 0 { cy = 0 } else if cy >= outH { cy = outH - 1 }
+                tOff = sy * outW
+                for x in range(outW) {
+                    px = pipelineSampleGeo(this.source, geoStages, geoWs, geoHs, x, cy)
+                    tileBuf[tOff + x] = applyFusedPixelStages(px, x, cy, outW, outH, prePix, 0, len(prePix))
+                }
+            }
+            for y in range(ty, tyEnd) {
+                localY = y - inY0
+                dstRow = y * outW
+                for x in range(outW) {
+                    sr = 0.0; sg = 0.0; sb = 0.0
+                    for ky in range(kh) {
+                        tRow = (localY + ky - ry) * outW
+                        kRow = ky * kw
+                        for kx in range(kw) {
+                            nx = x + kx - rx
+                            if nx < 0 { nx = 0 } else if nx >= outW { nx = outW - 1 }
+                            p = tileBuf[tRow + nx]
+                            wt = kern[kRow + kx]
+                            sr += float(p & 255) * wt
+                            sg += float((p >> 8) & 255) * wt
+                            sb += float((p >> 16) & 255) * wt
+                        }
+                    }
+                    ca = (tileBuf[localY * outW + x] >> 24) & 255
+                    cr = clampByte(int(round(sr * invDiv + bias)))
+                    cg = clampByte(int(round(sg * invDiv + bias)))
+                    cb = clampByte(int(round(sb * invDiv + bias)))
+                    convPx = cr | (cg << 8) | (cb << 16) | (ca << 24)
+                    dst[dstRow + x] = applyFusedPixelStages(convPx, x, y, outW, outH, postPix, 0, len(postPix))
+                }
+            }
+            ty = tyEnd
+        }
+        return imgFromData(outW, outH, dst)
+    }
+
+    ## Materialize this lazy fused pipeline and save directly to disk at path.
+    ## @param path Destination file path (auto-selects codec from extension).
+    ## @param quality Quality factor for JPEG/WebP (default 85).
+    ## @return Number of bytes written.
+    func save(path: str, quality: int = 85) -> int {
+        return saveImage(this.eval(), path, quality)
+    }
+}
+
+## Begin a lazy, zero-intermediate-allocation fused ImagePipeline from this Image.
+## @return Initialized ImagePipeline ready for fluent chaining and .eval().
+## @example import up.image
+## @example func main() {
+## @example     res = imgNew(24, 24, rgb(80, 120, 160)).lazy().toLinearRgb().adjustExposure(0.3).adjustContrast(1.1).toSrgb().eval()
+## @example     print(res.width, res.height)
+## @example }
+func Image.lazy() -> ImagePipeline {
+    return ImagePipeline(this)
+}

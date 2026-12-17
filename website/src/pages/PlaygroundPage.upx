@@ -164,6 +164,26 @@ const PIPELINE_STEPS = [
         kernel: ["Hist", "CDF", "LUT", "Scale", "Clamp"],
         metric: BENCHMARK_DATA.extendedOperations[2].mpPerSec.toFixed(1) + " MP/s",
         code: "import mod\n\nfunc main() {\n    src = genMandelbrot(256, 192, 64)\n    eq = src.equalizeHistogram()\n    written = savePng(\"equalize_hist.png\", eq)\n    print(\"equalize_hist.png bytes=\", written)\n}"
+    },
+    {
+        id: "lazy",
+        label: "Lazy Fused",
+        preview: "/gallery/color_curves.png",
+        description: "Single-pass fused .lazy() pipeline composing linear-light exposure, contrast, gamma, and vignette with 0 intermediate full-frame buffers.",
+        kernelLabel: "Fused 256 Entry LUT",
+        kernel: ["Crop", "LinRGB", "EV+0.2", "Gamma", "Vignette"],
+        metric: "1.82x faster / 1 alloc",
+        code: "import mod\n\nfunc main() {\n    src = genMandelbrot(128, 96, 32)\n    out = src.lazy().crop(8, 8, 112, 80).toLinearRgb().adjustExposure(0.25).adjustContrast(1.12).adjustGamma(1.1).toSrgb().parallel(4).eval()\n    written = out.save(\"lazy_fused.webp\", quality = 95)\n    print(\"lazy_fused.webp bytes=\", written)\n}"
+    },
+    {
+        id: "reactive",
+        label: "Reactive",
+        preview: "/gallery/pixelate_parallel.png",
+        description: "Live ReactiveFilterGraph bound to watchFloat signals recomputing a fused lazy preview and recording frames to animated GIF89a.",
+        kernelLabel: "watchFloat -> .stream()",
+        kernel: ["Watch", "Fused", "Emit", "Stream", "GIF89a"],
+        metric: "0 B leaks (acyclic)",
+        code: "import mod\n\nfunc main() {\n    exposure = watchFloat(0.0)\n    graph = genPlasma(64, 48, 2.5).reactive(2).bindExposure(exposure)\n    anim = graph.stream().recordFrames(10)\n    exposure.set(0.35)\n    exposure.set(0.65)\n    print(\"frames=\", anim.frameCount(), \"gif_bytes=\", anim.encodeGif().len())\n}"
     }
 ]
 

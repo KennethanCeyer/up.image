@@ -1,0 +1,513 @@
+# Comprehensive test suite for up.image 5 up-native pillars and full 11-codec parity
+
+import bytes
+import file
+import os
+import path
+import mod
+
+func makeTestPattern(w: int, h: int) -> Image {
+    buf = listFill(w * h, 0)
+    for y in range(h) {
+        for x in range(w) {
+            r = (x * 255) / max(1, w - 1)
+            g = (y * 255) / max(1, h - 1)
+            b = ((x + y) * 127) / max(1, w + h - 2)
+            a = 255
+            if x < 4 && y < 4 { a = 180 }
+            buf[y * w + x] = r | (g << 8) | (b << 16) | (a << 24)
+        }
+    }
+    return imgFromData(w, h, buf)
+}
+
+test "up.image: JPEG Baseline DCT encode/decode and EXIF APP1 orientation round-trip" {
+    td = path.join(file.tempDir(), "up_img_jpeg_" + str(os.pid()))
+    _ = file.mkdirAll(td)
+
+    src = makeTestPattern(24, 16)
+    jpg85 = src.encodeJpeg(85)
+    assertTrue(jpg85.len() > 200)
+    assertEq(jpg85.detectImageFormat(), ImageFormat.Jpeg)
+    assertEq(formatName(ImageFormat.Jpeg), "jpeg")
+
+    assertEq(jpg85.decodeImage().width, 24)
+    dec = decodeImage(jpg85)
+    assertEq(dec.width, 24)
+    assertEq(dec.height, 16)
+    assertEq(dec.exifOrientation, 1)
+    pSrc = src.getPixel(12, 8)
+    pDec = dec.getPixel(12, 8)
+    assertTrue(abs(pSrc.r - pDec.r) <= 15)
+    assertTrue(abs(pSrc.g - pDec.g) <= 15)
+    assertTrue(abs(pSrc.b - pDec.b) <= 15)
+
+    # EXIF APP1 orientation write -> read -> exifAutoOrient
+    oriented = src.withExifOrientation(6)
+    metaImg = oriented.toExifMetadata()
+    assertEq(metaImg.orientation, 6)
+    assertEq(metaImg.width, 24)
+    jpgExif = oriented.encodeJpeg(92)
+    meta = jpgExif.extractExif()
+    assertEq(meta.orientation, 6)
+    assertEq(meta.format, ImageFormat.Jpeg)
+    decExif = jpegDecode(jpgExif)
+    assertEq(decExif.exifOrientation, 6)
+    upright = decExif.exifAutoOrient()
+    assertEq(upright.width, 16)
+    assertEq(upright.height, 24)
+    assertEq(upright.exifOrientation, 1)
+
+    # Disk saveJpeg / loadJpeg and quality clamping
+    jp = path.join(td, "sample.jpg")
+    n = saveJpeg(jp, src, 50)
+    assertTrue(n > 100)
+    reloaded = loadJpeg(jp)
+    assertEq(reloaded.width, 24)
+    assertEq(reloaded.height, 16)
+    _ = jpegEncode(imgNew(8, 8, rgb(10, 20, 30)), 1)
+    _ = jpegEncode(imgNew(8, 8, rgb(250, 240, 230)), 100)
+
+    _ = file.remove(jp)
+}
+
+test "up.image: WebP VP8L lossless and Windows ICO multi-frame codecs" {
+    td = path.join(file.tempDir(), "up_img_webp_ico_" + str(os.pid()))
+    _ = file.mkdirAll(td)
+
+    src = makeTestPattern(20, 14)
+    wp = src.encodeWebp(100)
+    assertEq(wp.detectImageFormat(), ImageFormat.Webp)
+    assertEq(formatName(ImageFormat.Webp), "webp")
+
+    assertEq(wp.decodeImage().width, 20)
+    dec = decodeImage(wp)
+    assertEq(dec.width, 20)
+    assertEq(dec.height, 14)
+    for y in range(14) {
+        for x in range(20) {
+            p0 = src.getPixel(x, y)
+            p1 = dec.getPixel(x, y)
+            assertEq(p0.r, p1.r)
+            assertEq(p0.g, p1.g)
+            assertEq(p0.b, p1.b)
+            assertEq(p0.a, p1.a)
+        }
+    }
+
+    # Quality quantized WebP paths + disk save/load
+    _ = webpDecode(webpEncode(src, 70))
+    _ = webpDecode(webpEncode(src, 50))
+    wPath = path.join(td, "out.webp")
+    assertTrue(saveWebp(wPath, src, 95) > 20)
+    wLoaded = loadWebp(wPath)
+    assertEq(wLoaded.width, 20)
+
+    # Windows ICO single & multi-resolution
+    i16 = imgNew(16, 16, rgb(56, 189, 248))
+    i32 = imgNew(32, 32, rgba(16, 185, 129, 200))
+    icoBytes = icoEncodeMulti([i16, i32])
+    assertEq(icoBytes.detectImageFormat(), ImageFormat.Ico)
+    assertEq(formatName(ImageFormat.Ico), "ico")
+    allIcons = icoDecodeAll(icoBytes)
+    assertEq(len(allIcons), 2)
+    assertEq(allIcons[0].width, 16)
+    assertEq(allIcons[1].width, 32)
+    assertEq(icoBytes.decodeImage().width, 32)
+    best = decodeImage(icoBytes)
+    assertEq(best.width, 32)
+    assertEq(best.getPixel(4, 4).a, 200)
+
+    iPath = path.join(td, "app.ico")
+    assertTrue(saveIco(iPath, i16) > 22)
+    assertEq(loadIco(iPath).width, 16)
+    _ = i16.encodeIco()
+
+    _ = file.remove(wPath)
+    _ = file.remove(iPath)
+}
+
+test "up.image: GIF89a single-frame and animated multi-frame ImageFrames" {
+    td = path.join(file.tempDir(), "up_img_gif_" + str(os.pid()))
+    _ = file.mkdirAll(td)
+
+    f1 = imgNew(16, 12, rgb(255, 0, 0))
+    f2 = imgNew(16, 12, rgb(0, 255, 0))
+    f3 = imgNew(16, 12, rgba(0, 0, 255, 0))
+    f3.setPixel(5, 5, rgb(204, 204, 204))
+
+    anim = imageFrames(2).addFrame(f1, 8).addFrame(f2, 12).addFrame(f3, 20)
+    assertEq(anim.frameCount(), 3)
+    assertEq(anim.frameAt(1).getPixel(2, 2).g, 255)
+
+    raw = anim.encodeGif()
+    assertEq(raw.detectImageFormat(), ImageFormat.Gif)
+    assertEq(formatName(ImageFormat.Gif), "gif")
+
+    assertEq(raw.decodeGifFrames().loopCount, 2)
+    dec = gifDecodeAnimated(raw)
+    assertEq(dec.frameCount(), 3)
+    assertEq(dec.loopCount, 2)
+    assertEq(dec.frames[0].delayCs, 8)
+    assertEq(dec.frames[1].delayCs, 12)
+    assertEq(dec.frames[2].delayCs, 20)
+    assertEq(dec.frames[0].image.getPixel(4, 4).r, 255)
+    assertEq(dec.frames[1].image.getPixel(4, 4).g, 255)
+    assertEq(dec.frames[2].image.getPixel(0, 0).a, 0)
+    assertTrue(abs(dec.frames[2].image.getPixel(5, 5).r - 204) <= 10)
+
+    strip = anim.toFilmstrip(2, rgb(0, 0, 0))
+    assertEq(strip.width, 16 * 3 + 4)
+
+    g1Path = path.join(td, "single.gif")
+    g2Path = path.join(td, "anim.gif")
+    assertTrue(saveGif(g1Path, f1) > 768)
+    assertEq(loadGif(g1Path).width, 16)
+    assertTrue(anim.saveGif(g2Path) > 800)
+    assertEq(loadGifAnimated(g2Path).frameCount(), 3)
+    assertTrue(saveGifAnimated(g2Path, anim) > 800)
+    assertEq(gifDecode(f2.encodeGif()).getPixel(2, 2).g, 255)
+
+    _ = file.remove(g1Path)
+    _ = file.remove(g2Path)
+}
+
+test "up.image: unified auto-detecting open/decode/save across all 11 formats and fluent pipeline" {
+    td = path.join(file.tempDir(), "up_img_io_" + str(os.pid()))
+    _ = file.mkdirAll(td)
+
+    src = makeTestPattern(16, 12)
+    assertEq(src.encodePng().detectImageFormat(), ImageFormat.Png)
+    assertEq(src.encodeBmp().detectImageFormat(), ImageFormat.Bmp)
+    assertEq(src.encodeTga().detectImageFormat(), ImageFormat.Tga)
+    assertEq(src.encodeQoi().detectImageFormat(), ImageFormat.Qoi)
+    assertEq(src.encodePpm().detectImageFormat(), ImageFormat.Ppm)
+    assertEq(src.encodePgm().detectImageFormat(), ImageFormat.Pgm)
+    assertEq(formatName(ImageFormat.Png), "png")
+    assertEq(formatName(ImageFormat.Bmp), "bmp")
+    assertEq(formatName(ImageFormat.Tga), "tga")
+    assertEq(formatName(ImageFormat.Qoi), "qoi")
+    assertEq(formatName(ImageFormat.Ppm), "ppm")
+    assertEq(formatName(ImageFormat.Pgm), "pgm")
+    assertEq(formatName(ImageFormat.Svg), "svg")
+    assertEq(formatName(ImageFormat.Unknown), "unknown")
+
+    # Decode via Bytes.decodeImage() across all formats including SVG
+    assertEq(src.encodePng().decodeImage().width, 16)
+    assertEq(src.encodeBmp().decodeImage().width, 16)
+    assertEq(src.encodeTga().decodeImage().width, 16)
+    assertEq(src.encodeQoi().decodeImage().width, 16)
+    assertEq(src.encodePpm().decodeImage().width, 16)
+    assertEq(src.encodePgm().decodeImage().width, 16)
+
+    svgDoc = SvgDoc(24, 16)
+    svgDoc.addRect(0.0, 0.0, 24.0, 16.0, 0.0, "#38bdf8")
+    svgBytes = bytes.fromStr(svgDoc.toSvg())
+    assertEq(svgBytes.detectImageFormat(), ImageFormat.Svg)
+    assertEq(svgBytes.decodeImage().width, 24)
+
+    # Path extension inference and fluent save -> openImage pipeline
+    assertEq(formatFromPath("a.PNG"), ImageFormat.Png)
+    assertEq(formatFromPath("a.JPG"), ImageFormat.Jpeg)
+    assertEq(formatFromPath("a.webp"), ImageFormat.Webp)
+    assertEq(formatFromPath("a.gif"), ImageFormat.Gif)
+    assertEq(formatFromPath("a.bmp"), ImageFormat.Bmp)
+    assertEq(formatFromPath("a.tga"), ImageFormat.Tga)
+    assertEq(formatFromPath("a.qoi"), ImageFormat.Qoi)
+    assertEq(formatFromPath("a.ppm"), ImageFormat.Ppm)
+    assertEq(formatFromPath("a.pgm"), ImageFormat.Pgm)
+    assertEq(formatFromPath("a.ico"), ImageFormat.Ico)
+    assertEq(formatFromPath("a.svg"), ImageFormat.Svg)
+    assertEq(formatFromPath("a.bin"), ImageFormat.Unknown)
+
+    inPng = path.join(td, "in.png")
+    outWebp = path.join(td, "out.webp")
+    _ = src.save(inPng)
+    written = openImage(inPng).exifAutoOrient().fit(24, 24, mode = FitMode.Cover).adjustContrast(1.12).unsharpMask(sigma = 1.0, amount = 0.5).save(outWebp, quality = 90)
+    assertTrue(written > 30)
+    reopen = openImage(outWebp)
+    assertEq(reopen.width, 24)
+    assertEq(reopen.height, 24)
+
+    # Fallback extension open for unknown extension defaults to PNG
+    outBin = path.join(td, "fallback.dat")
+    _ = src.save(outBin)
+    assertEq(openImage(outBin).width, 16)
+
+    _ = file.remove(inPng)
+    _ = file.remove(outWebp)
+    _ = file.remove(outBin)
+}
+
+test "up.image: lazy fused single-pass pipelines match eager ops and parallelize cleanly" {
+    td = path.join(file.tempDir(), "up_img_lazy_" + str(os.pid()))
+    _ = file.mkdirAll(td)
+
+    src = makeTestPattern(32, 24)
+
+    # 1. Fused geo + tone chain matches eager step-by-step within +-2 rounding
+    eager = src.crop(4, 2, 24, 18).flipH().adjustExposure(0.35).adjustContrast(1.15).adjustGamma(1.2)
+    pipe = src.lazy().crop(4, 2, 24, 18).flipH().adjustExposure(0.35).adjustContrast(1.15).adjustGamma(1.2)
+    assertEq(pipe.stageCount(), 5)
+    assertEq(pipe.allocationsSaved(), 4)
+    fused = pipe.eval()
+    assertEq(fused.width, eager.width)
+    assertEq(fused.height, eager.height)
+    for y in range(fused.height) {
+        for x in range(fused.width) {
+            pE = eager.getPixel(x, y)
+            pF = fused.getPixel(x, y)
+            assertTrue(abs(pE.r - pF.r) <= 2)
+            assertTrue(abs(pE.g - pF.g) <= 2)
+            assertTrue(abs(pE.b - pF.b) <= 2)
+        }
+    }
+    # Linear-light fused chain keeps full float64 precision between toLinearRgb and toSrgb
+    linFused = src.lazy().crop(4, 2, 24, 18).toLinearRgb().adjustExposure(0.35).adjustContrast(1.15).adjustGamma(1.2).toSrgb().eval()
+    assertEq(linFused.width, 24)
+    assertEq(linFused.height, 18)
+
+    # 2. Parallel fused lazy pipeline (2 and 4 workers) matches 1-worker bit-for-bit
+    pSeq = src.lazy().crop(2, 2, 24, 20).flipV().adjustBrightness(12).adjustContrast(1.1).adjustSaturation(1.2).sepia(0.25).vignette(0.4, 0.7).setOpacity(0.9).eval()
+    pPar2 = src.lazy().crop(2, 2, 24, 20).flipV().adjustBrightness(12).adjustContrast(1.1).adjustSaturation(1.2).sepia(0.25).vignette(0.4, 0.7).setOpacity(0.9).parallel(2).eval()
+    pPar4 = src.lazy().crop(2, 2, 24, 20).flipV().adjustBrightness(12).adjustContrast(1.1).adjustSaturation(1.2).sepia(0.25).vignette(0.4, 0.7).setOpacity(0.9).parallel(4).eval()
+    assertEq(pPar2.width, pSeq.width)
+    assertEq(pPar4.height, pSeq.height)
+    for i in range(len(pSeq.data)) {
+        assertEq(pSeq.data[i], pPar2.data[i])
+        assertEq(pSeq.data[i], pPar4.data[i])
+    }
+
+    # 3. Remaining geometric, pixelwise, closure, and tiled spatial stages
+    _ = src.lazy().eval()
+    r90 = src.lazy().rotate90().eval()
+    assertEq(r90.width, 24)
+    assertEq(r90.height, 32)
+    _ = src.lazy().rotate180().rotate270().scale(0.5, 0.5).eval()
+    _ = src.lazy().affineTransform([1.0, 0.0, 1.0, 0.0, 1.0, 1.0], 20, 16).eval()
+    _ = src.lazy().hueShift(30.0).toGrayscale().invert().threshold(100).eval()
+    _ = src.lazy().posterize(4).solarize(128).parallel(4).eval()
+    _ = src.lazy().toLinearRgb().adjustExposure(0.2).adjustGamma(1.1).toSrgb().toGrayscale().invert().threshold(120).parallel(4).eval()
+    idMat = [
+        1.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 1.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 1.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 1.0, 0.0
+    ]
+    cmRes = src.lazy().applyColorMatrix(idMat).mapPixel { Color(it.b, it.g, it.r, it.a) }.eval()
+    assertEq(cmRes.getPixel(10, 10).r, src.getPixel(10, 10).b)
+
+    # 4. Tiled halo spatial convolution stages (boxBlur, gaussianBlur, sharpen, convolve2d)
+    bTiled = src.lazy().tileSize(8).adjustBrightness(10).boxBlur(1).invert().eval()
+    assertEq(bTiled.width, 32)
+    gTiled = src.lazy().tileSize(10).gaussianBlur(1.0).eval()
+    assertEq(gTiled.height, 24)
+    sTiled = src.lazy().sharpen(0.6).eval()
+    assertEq(sTiled.width, 32)
+    k3 = [0.0, -1.0, 0.0, -1.0, 5.0, -1.0, 0.0, -1.0, 0.0]
+    cTiled = src.lazy().convolve2d(k3, 3, 3, 1.0, 0.0).eval()
+    assertEq(cTiled.width, 32)
+
+    outP = path.join(td, "lazy_out.png")
+    assertTrue(src.lazy().invert().save(outP) > 40)
+    _ = file.remove(outP)
+}
+
+test "up.image: parallel upflow heavy kernels match single-threaded deterministically" {
+    src = makeTestPattern(36, 36)
+
+    # Bicubic & Lanczos3 parallel resize: 2 and 4 workers match bit-for-bit and match separable within +-2
+    bcSep = src.resizeBicubic(24, 24)
+    bc2 = src.resizeBicubicParallel(24, 24, 2)
+    bc4 = src.resizeBicubicParallel(24, 24, 4)
+    assertEq(bc4.width, 24)
+    for i in range(len(bc2.data)) {
+        assertEq(bc2.data[i], bc4.data[i])
+        p0 = bcSep.data[i]; p1 = bc4.data[i]
+        assertTrue(abs((p0 & 255) - (p1 & 255)) <= 2)
+        assertTrue(abs(((p0 >> 8) & 255) - ((p1 >> 8) & 255)) <= 2)
+        assertTrue(abs(((p0 >> 16) & 255) - ((p1 >> 16) & 255)) <= 2)
+    }
+    _ = src.resizeBicubicParallel(12, 12, 1)
+
+    lzSep = src.resizeLanczos(24, 24)
+    lz2 = src.resizeLanczosParallel(24, 24, 2)
+    lz4 = src.resizeLanczosParallel(24, 24, 4)
+    assertEq(lz4.width, 24)
+    for i in range(len(lz2.data)) {
+        assertEq(lz2.data[i], lz4.data[i])
+        p0 = lzSep.data[i]; p1 = lz4.data[i]
+        assertTrue(abs((p0 & 255) - (p1 & 255)) <= 2)
+        assertTrue(abs(((p0 >> 8) & 255) - ((p1 >> 8) & 255)) <= 2)
+        assertTrue(abs(((p0 >> 16) & 255) - ((p1 >> 16) & 255)) <= 2)
+    }
+    _ = src.resizeLanczosParallel(12, 12, 1)
+
+    # Bilateral parallel
+    bi1 = src.bilateralFilterParallel(1, 2.0, 25.0, 1)
+    bi2 = src.bilateralFilterParallel(1, 2.0, 25.0, 2)
+    bi4 = src.bilateralFilterParallel(1, 2.0, 25.0, 4)
+    for i in range(len(bi1.data)) {
+        assertEq(bi1.data[i], bi2.data[i])
+        assertEq(bi1.data[i], bi4.data[i])
+    }
+
+    # Arbitrary 2D convolution parallel
+    kern = [1.0, 2.0, 1.0, 2.0, 4.0, 2.0, 1.0, 2.0, 1.0]
+    cv1 = src.convolve2dParallel(kern, 3, 3, 16.0, 0.0, BorderMode.Clamp, 1)
+    cv2 = src.convolve2dParallel(kern, 3, 3, 16.0, 0.0, BorderMode.Clamp, 2)
+    cv4 = src.convolve2dParallel(kern, 3, 3, 16.0, 0.0, BorderMode.Clamp, 4)
+    for i in range(len(cv1.data)) {
+        assertEq(cv1.data[i], cv2.data[i])
+        assertEq(cv1.data[i], cv4.data[i])
+    }
+
+    # Canny parallel
+    cImg = imgNew(36, 36, rgb(0, 0, 0)).draw { it.fillRect(10, 10, 16, 16, rgb(255, 255, 255)) }
+    cn1 = cImg.cannyParallel(25.0, 75.0, 1)
+    cn2 = cImg.cannyParallel(25.0, 75.0, 2)
+    cn4 = cImg.cannyParallel(25.0, 75.0, 4)
+    assertEq(cn4.width, 36)
+    for i in range(len(cn1.data)) {
+        assertEq(cn1.data[i], cn2.data[i])
+        assertEq(cn1.data[i], cn4.data[i])
+    }
+
+    # Affine & perspective parallel
+    aff = [1.0, 0.0, -2.0, 0.0, 1.0, -2.0]
+    af1 = src.affineTransformParallel(aff, 36, 36, Color(0, 0, 0, 255), BorderMode.Constant, 1)
+    af2 = src.affineTransformParallel(aff, 36, 36, Color(0, 0, 0, 255), BorderMode.Constant, 2)
+    af4 = src.affineTransformParallel(aff, 36, 36, Color(0, 0, 0, 255), BorderMode.Constant, 4)
+    for i in range(len(af1.data)) {
+        assertEq(af1.data[i], af2.data[i])
+        assertEq(af1.data[i], af4.data[i])
+    }
+
+    hom = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.001, 0.0, 1.0]
+    pw1 = src.perspectiveWarpParallel(hom, 36, 36, Color(0, 0, 0, 255), 1)
+    pw2 = src.perspectiveWarpParallel(hom, 36, 36, Color(0, 0, 0, 255), 2)
+    pw4 = src.perspectiveWarpParallel(hom, 36, 36, Color(0, 0, 0, 255), 4)
+    for i in range(len(pw1.data)) {
+        assertEq(pw1.data[i], pw2.data[i])
+        assertEq(pw1.data[i], pw4.data[i])
+    }
+}
+
+test "up.image: upflow ImageFlowPool and parallel reactive ImageBatch processor" {
+    td = path.join(file.tempDir(), "up_img_batch_" + str(os.pid()))
+    inDir = path.join(td, "in")
+    outDir1 = path.join(td, "out1")
+    outDir2 = path.join(td, "out2")
+    _ = file.mkdirAll(inDir)
+
+    # Test ImageFlowPool across 1, 2, 3, 4 workers
+    assertEq(ImageFlowPool(1).dispatchCount(4, 2), 4)
+    assertEq(ImageFlowPool(2).dispatchCount(6, 2), 6)
+    assertEq(ImageFlowPool(3).dispatchCount(6, 2), 6)
+    assertEq(ImageFlowPool(4).dispatchCount(8, 2), 8)
+    assertEq(ImageFlowPool(4).dispatchCount(0, 1), 0)
+
+    # Save 4 test PNGs to inDir
+    for i in range(4) {
+        im = imgNew(24, 16, rgb(40 + i * 50, 120, 200))
+        _ = im.save(path.join(inDir, "img_" + str(i) + ".png"))
+    }
+
+    # 1. Disk directory batch -> fast parallel upflow+pipe saveTo WebP
+    bDisk = batchFromDir(inDir).parallel(4)
+    assertEq(bDisk.count(), 4)
+    diskEvs = bDisk.stream().filter { it.total == 4 }.collect()
+    saved1 = bDisk.saveTo(outDir1, "webp", 95)
+    assertEq(len(saved1), 4)
+    assertEq(len(diskEvs), 4)
+    assertEq(openImage(saved1[0]).width, 24)
+
+    # 2. Disk path batch with .map/.filter + progress callback -> saveTo PNG
+    seenNames = List<str>()
+    bMap = batchFromPaths(saved1).parallel(2).filter { it.width >= 16 }.map { it.thumbnail(12, 12) }.onProgress { ev => seenNames.push(ev.name) }
+    saved2 = bMap.saveTo(outDir2, "png", 85)
+    assertEq(len(saved2), 4)
+    assertEq(len(seenNames), 4)
+    assertEq(openImage(saved2[0]).width, 12)
+
+    # 3. In-memory batch collect()
+    memImgs = [imgNew(16, 16, rgb(255, 0, 0)), imgNew(8, 8, rgb(0, 255, 0))]
+    memOut = batchFromImages(memImgs, ["red", "green"]).parallel(2).filter { it.width >= 16 }.map { it.invert() }.collect()
+    assertEq(len(memOut), 1)
+    assertEq(memOut[0].getPixel(0, 0).r, 0)
+    assertEq(memOut[0].getPixel(0, 0).g, 255)
+
+    # Cleanup
+    for i in range(4) {
+        _ = file.remove(path.join(inDir, "img_" + str(i) + ".png"))
+        _ = file.remove(saved1[i])
+        _ = file.remove(saved2[i])
+    }
+}
+
+test "up.image: reactive watch signals, ImageStream, and ReactiveFilterGraph" {
+    # WatchFloat + ParamStream filter/map/subscribe/collect
+    wf = watchFloat(0.0)
+    wfSeen = wf.stream().filter { it > 0.1 }.map { it * 2.0 }.collect()
+    subHits = [0]
+    _ = wf.stream().subscribe { _ => subHits[0] = subHits[0] + 1 }
+    wf.set(0.05)
+    wf.set(0.5)
+    assertEq(len(wfSeen), 1)
+    assertTrue(abs(wfSeen[0] - 1.0) < 1e-6)
+    assertEq(subHits[0], 2)
+
+    # WatchInt & WatchColor
+    wi = watchInt(1)
+    wiLast = [0]
+    _ = wi.subscribe { _, nv => wiLast[0] = nv }
+    wi.set(7)
+    assertEq(wi.get(), 7)
+    assertEq(wiLast[0], 7)
+
+    wc = watchColor(rgb(10, 20, 30))
+    wcHit = [0]
+    _ = wc.subscribe { _, nc => wcHit[0] = nc.r }
+    wc.set(rgb(99, 20, 30))
+    assertEq(wc.get().r, 99)
+    assertEq(wcHit[0], 99)
+
+    # WatchImage + ImageStream
+    base = imgNew(20, 16, rgb(100, 120, 140))
+    wImg = watchImage(base)
+    mapped = wImg.stream().filter { it.width == 20 }.map { it.invert() }.collect()
+    wImg.set(imgNew(20, 16, rgb(50, 60, 70)))
+    assertEq(len(mapped), 1)
+    assertEq(mapped[0].getPixel(0, 0).r, 205)
+
+    # ReactiveFilterGraph live recomputation with external watched signals, atomic beginUpdate/endUpdate, and GIF frame recording
+    exposure = watchFloat(0.0)
+    contrast = watchFloat(1.0)
+    blurSigma = watchFloat(0.0)
+    srcWatch = watchImage(base)
+    graph = base.reactive(2).bindExposure(exposure).bindContrast(contrast).bindBlurSigma(blurSigma).bindSource(srcWatch)
+    recorded = graph.stream().recordFrames(10)
+    exposure.set(0.5)
+    assertEq(graph.recomputeCount(), 1)
+    assertTrue(graph.latest().getPixel(4, 4).r > base.getPixel(4, 4).r)
+
+    # Batch multiple parameter edits into 1 recomputation
+    _ = graph.beginUpdate()
+    contrast.set(1.2)
+    graph.setGamma(1.1)
+    graph.setSaturation(1.3)
+    graph.setSepia(0.2)
+    graph.setVignette(0.3)
+    graph.setOpacity(0.9)
+    blurSigma.set(0.8)
+    _ = graph.addStage { it.flipH() }
+    _ = graph.endUpdate()
+    assertEq(graph.recomputeCount(), 2)
+    assertEq(recorded.frameCount(), 2)
+
+    # Updating watched source triggers reactive recompute
+    srcWatch.set(imgNew(20, 16, rgb(180, 90, 45)))
+    assertEq(graph.recomputeCount(), 3)
+    assertEq(recorded.frameCount(), 3)
+    assertTrue(recorded.encodeGif().len() > 800)
+}

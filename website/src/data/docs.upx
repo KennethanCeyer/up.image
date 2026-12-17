@@ -279,39 +279,108 @@ export const DOC_CHAPTERS = [
         ]
     },
     {
+        slug: "lazy-pipelines",
+        group: "up-Native Architecture",
+        title: "Lazy Fused Pipelines and upflow Parallelism",
+        subtitle: "Fuse chained transforms into 1 pass with 0 intermediate full-frame buffers and parallelize heavy kernels and directory batches via upflow.",
+        description: "Eliminate intermediate full-frame allocations with Image.lazy(), run parallel bicubic, Lanczos3, bilateral, Canny, convolution, affine, and perspective kernels, and process image batches with ImageFlowPool.",
+        sections: [
+            {
+                id: "lazy-fusion",
+                heading: "Single-Pass Fused .lazy() Pipelines",
+                body: "Calling img.lazy() records geometric transforms, color-space conversions, tone adjustments, and tiled spatial filters without allocating intermediate full-frame Image buffers. Channel-independent 1D stages compose into 1 precomputed 256 entry LUT, cutting a 6 stage 720p chain from 109 ms (6 allocs) to 60 ms (1 alloc).",
+                codeTitle: "Fused linear-light grading chain",
+                codeLang: "up",
+                code: "import up.image\n\nfunc main() {\n    src = genPlasma(128, 96, 3.0)\n    pipe = src.lazy().crop(8, 8, 112, 80).flipH().toLinearRgb().adjustExposure(0.25).adjustContrast(1.12).adjustGamma(1.1).toSrgb().parallel(4)\n    out = pipe.eval()\n    print(\"fused:\", out.width, \"x\", out.height, \"saved_allocs:\", pipe.allocationsSaved())\n}"
+            },
+            {
+                id: "upflow-parallel-batch",
+                heading: "upflow Parallel Heavy Kernels and ImageBatch",
+                body: "Run bicubic, Lanczos3, bilateral, arbitrary 2D convolution, Canny, affine, and perspective warps across CPU cores, and process image lists or directories with ImageBatch and live BatchProgressStream notifications.",
+                codeTitle: "Parallel kernels and reactive batch",
+                codeLang: "up",
+                code: "import up.image\n\nfunc main() {\n    src = genPlasma(64, 64, 3.0)\n    lz = src.resizeLanczosParallel(48, 48, 4)\n    edges = src.cannyParallel(25.0, 75.0, 4)\n    batch = batchFromImages([src, lz]).parallel(2).map { it.thumbnail(32, 32) }\n    evs = batch.stream().collect()\n    out = batch.collect()\n    print(\"edges:\", edges.width, \"batch:\", len(out), \"events:\", len(evs))\n}"
+            }
+        ]
+    },
+    {
+        slug: "reactive-streams",
+        group: "up-Native Architecture",
+        title: "Reactive Watch and Stream Filter Graphs",
+        subtitle: "Bind watched parameters to live-updating fused preview pipelines and animated GIF recorders.",
+        description: "Build acyclic, 0 leak reactive image pipelines using watchFloat, watchInt, watchColor, watchImage, ImageStream, and ReactiveFilterGraph.",
+        sections: [
+            {
+                id: "reactive-graph",
+                heading: "Live ReactiveFilterGraph Previews",
+                body: "Bind external watchFloat and watchImage signals to img.reactive(). Every parameter update automatically re-evaluates the fused .lazy() pipeline and emits the new frame to subscribers or animated GIF recorders with 0 leaked bytes.",
+                codeTitle: "Reactive preview with animated GIF capture",
+                codeLang: "up",
+                code: "import up.image\n\nfunc main() {\n    exposure = watchFloat(0.0)\n    contrast = watchFloat(1.0)\n    graph = genPlasma(48, 32, 2.5).reactive(2).bindExposure(exposure).bindContrast(contrast)\n    anim = graph.stream().recordFrames(10)\n    exposure.set(0.35)\n    contrast.set(1.15)\n    print(\"recomputes:\", graph.recomputeCount(), \"frames:\", anim.frameCount(), \"gif_bytes:\", anim.encodeGif().len())\n}"
+            }
+        ]
+    },
+    {
         slug: "codecs",
         group: "Codecs & Pipelines",
-        title: "Codecs and Batch Pipelines",
-        subtitle: "Encode and decode PNG, QOI, BMP, TGA, PPM, and PGM, compose filmstrips, and export SVG.",
-        description: "Choose between lossless PNG, high-speed QOI, uncompressed BMP/TGA/PPM/PGM, multi-frame filmstrips, and resolution-independent SVG export.",
+        title: "11 Native Codecs, Animated GIF, and EXIF",
+        subtitle: "Auto-detect, encode, and decode PNG, JPEG (with EXIF), WebP (VP8L), GIF89a, ICO, QOI, BMP, TGA, PPM, PGM, and SVG.",
+        description: "Use unified openImage(path), decodeImage(bytes), and img.save(path, quality = 85) across all 11 formats with 0 external C dependencies.",
         sections: [
             {
                 id: "png-qoi",
-                heading: "Measured Codec Comparison",
-                body: "pngEncode writes RFC 2083 RGBA8 streams using Sub scanline filtering and zlib level 6 compression. qoiEncode runs at 40.05 MP/s on 512x512 frames and beats PNG size on smooth fractal images like mandelbrot.png.",
-                codeTitle: "Roundtrip PNG, QOI, and PGM",
+                heading: "Unified 11 Format Auto-Detecting I/O",
+                body: "Call img.encodePng(), img.encodeJpeg(90), img.encodeWebp(100), img.encodeGif(), img.encodeIco(), img.encodeQoi(), or img.save(path). Reading back with openImage(path) or decodeImage(bytes) automatically detects magic bytes and preserves EXIF APP1 orientation.",
+                codeTitle: "Roundtrip JPEG (EXIF), WebP (VP8L), GIF, and ICO",
                 codeLang: "up",
-                code: "import up.image\n\nfunc main() {\n    img = genPlasma(256, 256, 4.0)\n    _ = savePng(\"frame.png\", img)\n    _ = saveQoi(\"frame.qoi\", img)\n    _ = savePgm(\"frame_gray.pgm\", img)\n    reloaded = loadQoi(\"frame.qoi\")\n    print(reloaded.width, reloaded.height)\n}",
+                code: "import up.image\n\nfunc main() {\n    img = imgNew(24, 16, rgba(56, 189, 248, 220)).withExifOrientation(6)\n    jpg = img.encodeJpeg(90)\n    meta = parseExifFromBytes(jpg)\n    upright = decodeImage(jpg).exifAutoOrient()\n    wp = upright.encodeWebp(100)\n    ico = upright.encodeIco()\n    print(\"exif:\", meta.orientation, \"webp:\", formatName(detectImageFormat(wp)), \"ico:\", ico.len())\n}",
                 table: {
-                    headers: ["Format", "Alpha", "Mandelbrot 640x360", "Poster 640x360", "512x512 Enc / Dec"],
+                    headers: ["Format", "Alpha", "Compression / Features", "API"],
                     rows: [
-                        ["PNG", "Yes (RGBA8)", "55.3 KB", "103.1 KB", "7.06 / 21.37 MP/s"],
-                        ["QOI", "Yes (RGBA8)", "44.1 KB", "142.1 KB", "40.05 / 19.47 MP/s"],
-                        ["BMP", "Yes (32 bit)", "900.1 KB", "900.1 KB", "38.06 / 42.36 MP/s"],
-                        ["TGA", "Yes (32 bit)", "900.0 KB", "900.0 KB", "37.53 / 45.10 MP/s"],
-                        ["PPM (P6)", "No (RGB24)", "675.0 KB", "675.0 KB", "Uncompressed RGB"],
-                        ["PGM (P5)", "No (Luma8)", "225.0 KB", "225.0 KB", "Uncompressed Gray"],
-                        ["SVG", "CSS opacity", "N/A (Vector)", "0.7 KB (vector_scene)", "XML Vector Export"]
+                        ["PNG", "Yes (RGBA8)", "Lossless Sub/Up/Avg/Paeth + zlib", "img.encodePng() / pngDecode()"],
+                        ["JPEG", "No (YCbCr)", "Baseline DCT + quality + EXIF APP1", "img.encodeJpeg(85) / jpegDecode()"],
+                        ["WebP", "Yes (RGBA8)", "RFC 9649 VP8L lossless bitstream", "img.encodeWebp(95) / webpDecode()"],
+                        ["GIF89a", "1 bit index", "LZW + single & animated ImageFrames", "img.encodeGif() / gifDecodeAnimated()"],
+                        ["ICO", "Yes (RGBA8)", "Multi-resolution PNG & 32 bit DIB", "icoEncodeMulti() / icoDecodeAll()"],
+                        ["QOI", "Yes (RGBA8)", "Fast lossless 40+ MP/s codec", "img.encodeQoi() / qoiDecode()"],
+                        ["BMP / TGA / PPM / PGM", "BMP/TGA", "Uncompressed raster interchange", "img.encodeBmp() / encodeTga() / encodePpm()"],
+                        ["SVG", "CSS opacity", "Vector builder & rasterizer", "SvgDoc / rasterizeSvg()"]
                     ]
                 }
             },
             {
                 id: "filmstrip-svg",
-                heading: "Multi-Frame Filmstrips and SVG Export",
-                body: "Compose animation frames or before/after filter galleries horizontally with createFilmstrip, or emit resolution-independent vector XML with SvgDoc.",
-                codeTitle: "Filmstrip and SVG export",
+                heading: "Animated GIF Frames, Filmstrips, and SVG Export",
+                body: "Build animated multi-frame GIF89a streams with ImageFrames, stitch frames horizontally with toFilmstrip() or createFilmstrip(), or emit resolution-independent vector XML with SvgDoc.",
+                codeTitle: "Animated GIF, filmstrip, and SVG export",
                 codeLang: "up",
-                code: "import up.image\n\nfunc main() {\n    orig = genMandelbrot(160, 120, 32)\n    strip = createFilmstrip([orig, gaussianBlur(orig, 2.0), sobelEdges(orig)], 8, rgb(16, 16, 18))\n    _ = savePng(\"strip.png\", strip)\n\n    doc = SvgDoc(480, 240)\n    doc.addRect(0.0, 0.0, 480.0, 240.0, 12.0, \"#0a0a0a\")\n    doc.addCircle(120.0, 120.0, 56.0, \"#ffffff\", \"#8c8c8c\", 2.0)\n    doc.addText(\"UP.IMAGE SVG\", 200.0, 126.0, 18, \"#ffffff\")\n    written = doc.save(\"diagram.svg\")\n    print(\"svg bytes=\", written)\n}"
+                code: "import up.image\n\nfunc main() {\n    f1 = genMandelbrot(32, 24, 24)\n    f2 = f1.gaussianBlur(1.5)\n    anim = imageFrames(0).addFrame(f1, 10).addFrame(f2, 12)\n    strip = anim.toFilmstrip(4, rgb(16, 16, 18))\n    doc = SvgDoc(240, 120)\n    doc.addRect(0.0, 0.0, 240.0, 120.0, 8.0, \"#0a0a0a\")\n    doc.addText(\"UP.IMAGE\", 64.0, 68.0, 18, \"#ffffff\")\n    print(\"gif:\", anim.encodeGif().len(), \"strip:\", strip.width, \"svg:\", len(doc.toSvg()))\n}"
+            }
+        ]
+    },
+    {
+        slug: "image-parity",
+        group: "Codecs & Pipelines",
+        title: "1:1 Parity Matrix (Pillow, OpenCV, Sharp, Skia)",
+        subtitle: "Side-by-side feature coverage across Pillow, OpenCV imgproc, Sharp, and Skia 2D graphics.",
+        description: "Verify complete 1:1 API parity across color spaces, 23 blend modes, filters, morphology, Sharp-style sizing, Skia-style Canvas, 11 codecs, lazy fusion, upflow parallelism, and reactive streams.",
+        sections: [
+            {
+                id: "parity-matrix",
+                heading: "Industry Library Parity Summary",
+                body: "up.image implements 18 pure up modules (654 documented symbols, 100% docstring coverage, 0 external C dependencies) covering everyday Pillow, OpenCV, Sharp, and Skia 2D workflows plus up native lazy fusion, upflow parallelism, and reactive streams.",
+                table: {
+                    headers: ["Domain", "up.image", "Pillow / OpenCV / Sharp / Skia Parity"],
+                    rows: [
+                        ["Color & Linear Light", "RGBA, RGB, Gray, GrayA, HSV, HSL, CIELAB + Delta-E, YCbCr, CMYK, LinearRGB, premultiplied alpha", "Full 1:1 parity across PIL, cv2, Sharp, and Skia"],
+                        ["23 Blend Modes", "8 Porter-Duff + 15 Photoshop modes, alpha masking, matte compositing", "Matches Sharp composite and Skia SkBlendMode"],
+                        ["Filters & Vision", "Gaussian, Box, Median, Bilateral, Unsharp, Sharpen, Emboss, Convolve2D (4 border modes), Sobel/Scharr/Prewitt/Laplacian/Canny, Morphology, CLAHE, Otsu, AdaptiveThreshold, ConnectedComponents, Pixelate, Motion/Radial Blur", "Matches OpenCV imgproc and Pillow ImageFilter"],
+                        ["Geometry & Warps", "fit (Cover/Contain/Fill/Inside/Outside), thumbnail, EXIF auto-orient, Affine, Perspective, Quad, Mesh, Lens, UV, Camera3D, split/merge channels", "Matches Sharp resize, OpenCV warp, and PIL transform"],
+                        ["Skia-Style 2D Canvas", "img.draw { ... }, Path2D, LineCap/LineJoin/Dash, clipPath, transform stack, Beziers, splines, gradients, rich typography, SVG rasterizer", "Matches Skia SkCanvas/SkPath and Pillow ImageDraw"],
+                        ["11 Native Codecs", "PNG, JPEG (DCT + EXIF), WebP (VP8L), GIF89a (single + animated ImageFrames), ICO, QOI, BMP, TGA, PPM, PGM, SVG + FloatTensor/NdArray interop", "Unified openImage/decodeImage/save with magic-byte detection"],
+                        ["up Native Pillars", "Receiver extensions, trailing blocks, freeze(), .lazy() 1 pass fusion (1.82x faster), upflow parallel kernels + ImageBatch, watchFloat/ReactiveFilterGraph .stream()", "Unique to up with deterministic 0 byte leak cleanup"]
+                    ]
+                }
             }
         ]
     }

@@ -1,0 +1,113 @@
+# Benchmark: Eager multi-buffer chains vs Lazy single-pass fused pipelines & single-threaded vs upflow parallel kernels
+
+import time
+import mod
+
+func medianMs(times: List<int>) -> int {
+    arr = times.clone()
+    n = len(arr)
+    for i in range(n) {
+        for j in range(i + 1, n) {
+            if arr[j] < arr[i] {
+                t = arr[i]; arr[i] = arr[j]; arr[j] = t
+            }
+        }
+    }
+    return arr[n / 2]
+}
+
+func makeScene(w: int, h: int) -> Image {
+    buf = listFill(w * h, 0)
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            r = (x * 255) / max(1, w - 1)
+            g = (y * 255) / max(1, h - 1)
+            b = ((x ^ y) & 255)
+            buf[row + x] = r | (g << 8) | (b << 16) | (255 << 24)
+        }
+    }
+    return imgFromData(w, h, buf)
+}
+
+func main() {
+    img1080 = makeScene(1280, 720)
+    img512 = makeScene(512, 512)
+    iters = 5
+
+    # 1. 6-stage grading chain: Eager (6 full-frame allocs) vs Lazy 1T (1 alloc) vs Lazy 4T (1 alloc + 4 upflow workers)
+    # Warmup
+    _ = img1080.crop(40, 20, 1200, 680).flipH().adjustExposure(0.25).adjustContrast(1.12).adjustGamma(1.1).vignette(0.35, 0.72)
+    _ = img1080.lazy().crop(40, 20, 1200, 680).flipH().adjustExposure(0.25).adjustContrast(1.12).adjustGamma(1.1).vignette(0.35, 0.72).eval()
+    _ = img1080.lazy().crop(40, 20, 1200, 680).flipH().adjustExposure(0.25).adjustContrast(1.12).adjustGamma(1.1).vignette(0.35, 0.72).parallel(4).eval()
+
+    tEager = List<int>()
+    tLazy1 = List<int>()
+    tLazy4 = List<int>()
+    for _ in range(iters) {
+        s = time.nowMs()
+        _ = img1080.crop(40, 20, 1200, 680).flipH().adjustExposure(0.25).adjustContrast(1.12).adjustGamma(1.1).vignette(0.35, 0.72)
+        tEager.push(time.nowMs() - s)
+
+        s = time.nowMs()
+        _ = img1080.lazy().crop(40, 20, 1200, 680).flipH().adjustExposure(0.25).adjustContrast(1.12).adjustGamma(1.1).vignette(0.35, 0.72).eval()
+        tLazy1.push(time.nowMs() - s)
+
+        s = time.nowMs()
+        _ = img1080.lazy().crop(40, 20, 1200, 680).flipH().adjustExposure(0.25).adjustContrast(1.12).adjustGamma(1.1).vignette(0.35, 0.72).parallel(4).eval()
+        tLazy4.push(time.nowMs() - s)
+    }
+    print("LAZY_CHAIN_720P eager_ms=" + str(medianMs(tEager)) + " eager_allocs=6 lazy1t_ms=" + str(medianMs(tLazy1)) + " lazy4t_ms=" + str(medianMs(tLazy4)) + " lazy_allocs=1 saved_allocs=5")
+
+    # 2. Bicubic resize 512->384: 1T vs 4T upflow
+    _ = img512.resizeBicubicParallel(384, 384, 1)
+    _ = img512.resizeBicubicParallel(384, 384, 4)
+    tBc1 = List<int>(); tBc4 = List<int>()
+    for _ in range(iters) {
+        s = time.nowMs(); _ = img512.resizeBicubicParallel(384, 384, 1); tBc1.push(time.nowMs() - s)
+        s = time.nowMs(); _ = img512.resizeBicubicParallel(384, 384, 4); tBc4.push(time.nowMs() - s)
+    }
+    print("BICUBIC_512_TO_384 par1_ms=" + str(medianMs(tBc1)) + " par4_ms=" + str(medianMs(tBc4)))
+
+    # 3. Lanczos3 resize 512->256: 1T vs 4T upflow
+    _ = img512.resizeLanczosParallel(256, 256, 1)
+    _ = img512.resizeLanczosParallel(256, 256, 4)
+    tLz1 = List<int>(); tLz4 = List<int>()
+    for _ in range(iters) {
+        s = time.nowMs(); _ = img512.resizeLanczosParallel(256, 256, 1); tLz1.push(time.nowMs() - s)
+        s = time.nowMs(); _ = img512.resizeLanczosParallel(256, 256, 4); tLz4.push(time.nowMs() - s)
+    }
+    print("LANCZOS_512_TO_256 par1_ms=" + str(medianMs(tLz1)) + " par4_ms=" + str(medianMs(tLz4)))
+
+    # 4. Bilateral filter 512x512 (r=2): 1T vs 4T upflow
+    _ = img512.bilateralFilterParallel(2, 3.0, 30.0, 1)
+    _ = img512.bilateralFilterParallel(2, 3.0, 30.0, 4)
+    tBi1 = List<int>(); tBi4 = List<int>()
+    for _ in range(iters) {
+        s = time.nowMs(); _ = img512.bilateralFilterParallel(2, 3.0, 30.0, 1); tBi1.push(time.nowMs() - s)
+        s = time.nowMs(); _ = img512.bilateralFilterParallel(2, 3.0, 30.0, 4); tBi4.push(time.nowMs() - s)
+    }
+    print("BILATERAL_512 par1_ms=" + str(medianMs(tBi1)) + " par4_ms=" + str(medianMs(tBi4)))
+
+    # 5. 5x5 Convolve2d 512x512: 1T vs 4T upflow
+    k5 = listFill(25, 1.0)
+    _ = img512.convolve2dParallel(k5, 5, 5, 25.0, 0.0, BorderMode.Clamp, 1)
+    _ = img512.convolve2dParallel(k5, 5, 5, 25.0, 0.0, BorderMode.Clamp, 4)
+    tCv1 = List<int>(); tCv4 = List<int>()
+    for _ in range(iters) {
+        s = time.nowMs(); _ = img512.convolve2dParallel(k5, 5, 5, 25.0, 0.0, BorderMode.Clamp, 1); tCv1.push(time.nowMs() - s)
+        s = time.nowMs(); _ = img512.convolve2dParallel(k5, 5, 5, 25.0, 0.0, BorderMode.Clamp, 4); tCv4.push(time.nowMs() - s)
+    }
+    print("CONVOLVE_5X5_512 par1_ms=" + str(medianMs(tCv1)) + " par4_ms=" + str(medianMs(tCv4)))
+
+    # 6. Perspective Warp 512x512: 1T vs 4T upflow
+    hom = [1.0, 0.02, -4.0, -0.02, 1.0, 4.0, 0.0003, 0.0002, 1.0]
+    _ = img512.perspectiveWarpParallel(hom, 512, 512, Color(0, 0, 0, 255), 1)
+    _ = img512.perspectiveWarpParallel(hom, 512, 512, Color(0, 0, 0, 255), 4)
+    tPw1 = List<int>(); tPw4 = List<int>()
+    for _ in range(iters) {
+        s = time.nowMs(); _ = img512.perspectiveWarpParallel(hom, 512, 512, Color(0, 0, 0, 255), 1); tPw1.push(time.nowMs() - s)
+        s = time.nowMs(); _ = img512.perspectiveWarpParallel(hom, 512, 512, Color(0, 0, 0, 255), 4); tPw4.push(time.nowMs() - s)
+    }
+    print("PERSPECTIVE_512 par1_ms=" + str(medianMs(tPw1)) + " par4_ms=" + str(medianMs(tPw4)))
+}

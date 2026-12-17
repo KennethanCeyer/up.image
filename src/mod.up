@@ -1,5 +1,6 @@
 # up.image: Unified entry point for 2D vector and raster graphics, geometry/UV/3D camera warps,
-# rich typography/glyphs, spatial filters, multi-core parallel & asyncio pipelines, and 7 image codecs
+# rich typography/glyphs, spatial filters, lazy fused pipelines, multi-core upflow parallelism,
+# reactive watch/stream graphs, and 11 native image codecs (PNG, JPEG, WebP, GIF, BMP, TGA, QOI, PPM, PGM, ICO, SVG)
 
 import color
 import image
@@ -8,8 +9,16 @@ import canvas
 import text
 import filter
 import parallel
+import parallel_kernels
 import codec_png
 import codec_formats
+import codec_jpeg
+import codec_gif
+import codec_webp_ico
+import codec_io
+import pipeline
+import batch
+import reactive
 
 ## Return the semantic version string of the up.image package.
 ## @return Package version string such as "0.1.0".

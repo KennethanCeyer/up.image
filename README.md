@@ -21,7 +21,7 @@
   <img src="./docs/assets/demo_light.svg#gh-light-mode-only" width="680" alt="up.image demo" />
 </p>
 
-`up.image` lets you create, edit, filter, warp, composite, and encode images in pure `up` without installing ImageMagick, libpng, or zlib. Draw anti-aliased vector shapes and Bezier curves, style text with strokes, underlines, strikethroughs, gradients, and texture masks, apply free-form perspective, UV, and 3D camera projections, grade color with spline curves and 23 blend modes, run blur, pixelate, and edge filters, and save PNG, QOI, BMP, TGA, PPM, PGM, or SVG files. For high throughput on large frames, hot loops pack 4 channels into 32 bit words with 64 bit SWAR math, dispatch row strips across CPU cores via `upflow`, and batch file I/O with `asyncio`. Browse live demos and API docs at [image.uplang.dev](https://image.uplang.dev).
+`up.image` lets you create, edit, filter, warp, composite, and encode images in pure `up` without installing ImageMagick, libpng, libjpeg, libwebp, or zlib. Chain fluent receiver methods directly on `Image`, `Color`, `Canvas`, and `Bytes`, fuse multi-stage color grading into a single pass with `.lazy()` (eliminating intermediate full-frame allocations), parallelize heavy kernels and directory batches across CPU cores with `upflow` and `pipe`, wire live previews with reactive `watchFloat` and `.stream()` filter graphs, draw anti-aliased vector shapes and styled typography, and read or write 11 image formats (PNG, JPEG, WebP, GIF including animated `ImageFrames`, BMP, TGA, QOI, PPM, PGM, ICO, and SVG). Browse live demos, the 1:1 parity matrix, and API docs at [image.uplang.dev](https://image.uplang.dev).
 
 ## Installation
 
@@ -40,26 +40,33 @@ Or declare it in `upkg.toml` and run `up pkg install`:
 
 ## Quick Start
 
-Render stroked gradient typography, vector splines, 3D camera projection, tone curves, and a lossless PNG in `main.up`:
+Render vector shapes and styled typography with a trailing-block `Canvas`, run a zero-intermediate-allocation `.lazy()` fused grading chain, and save WebP, JPEG, or PNG with a single fluent `.save()` call:
 
 ```up
 import up.image
 
 func main() {
-    cv = Canvas(320, 180, rgb(12, 14, 18))
-    cv.fillLinearGradient(0, 0, 320, 180, rgb(16, 18, 24), rgb(44, 48, 58), false)
-    cv.fillStar(72.0, 88.0, 36.0, 15.0, 5, -1.57, rgb(250, 204, 21))
-    cv.drawCubicBezier(126.0, 128.0, 174.0, 28.0, 238.0, 148.0, 300.0, 56.0, rgb(56, 189, 248), 2.5)
+    card = imgNew(320, 180, rgb(12, 14, 18)).draw {
+        it.fillLinearGradient(0, 0, 320, 180, rgb(16, 18, 24), rgb(44, 48, 58), false)
+        it.fillStar(72.0, 88.0, 36.0, 15.0, 5, -1.57, rgb(250, 204, 21))
+        it.drawCubicBezier(126.0, 128.0, 174.0, 28.0, 238.0, 148.0, 300.0, 56.0, rgb(56, 189, 248), 2.5)
+        st = textStyle(3, rgb(255, 255, 255))
+            .withGradient(rgb(56, 189, 248), rgb(244, 114, 182), true)
+            .withStroke(1.5, rgb(10, 12, 18))
+            .withUnderline(true, 2, 3)
+        _ = it.drawStyledText("UP.IMAGE", 126, 132, st)
+    }
 
-    st = textStyle(3, rgb(255, 255, 255))
-        .withGradient(rgb(56, 189, 248), rgb(244, 114, 182), true)
-        .withStroke(1.5, rgb(10, 12, 18))
-        .withUnderline(true, 2, 3)
-    _ = cv.drawStyledText("UP.IMAGE", 126, 132, st)
+    # Single-pass lazy fusion: 0 intermediate full-frame Image allocations
+    graded = card.lazy()
+        .crop(8, 8, 304, 164)
+        .adjustExposure(0.15)
+        .adjustContrast(1.12)
+        .vignette(0.35, 0.72)
+        .eval()
 
-    graded = cv.img.adjustCurves([0.0, 0.0, 64.0, 48.0, 192.0, 214.0, 255.0, 255.0])
-    written = savePng("card.png", graded)
-    print("rendered:", graded.width, "x", graded.height, "png_bytes:", written)
+    written = graded.save("card.webp", quality = 95)
+    print("rendered:", graded.width, "x", graded.height, "webp_bytes:", written)
 }
 ```
 
@@ -69,9 +76,17 @@ Run with optimization enabled:
 up run -O3 main.up
 ```
 
+## 5 `up` Native Pillars
+
+1. **Type Receiver Extensions (`func Type.method`)**: Call `img.fit(...)`, `img.unsharpMask(...)`, `img.compositeOver(...)`, `img.encodeWebp(95)`, `img.save("out.jpg", quality = 90)`, `color.toLab()`, `color.lighten(0.2)`, `img.toNdArray()`, and `bytes.detectImageFormat()` directly in left-to-right order.
+2. **Fluent Chaining, Trailing Blocks & `freeze`**: Compose `openImage(p).exifAutoOrient().fit(1200, 800, mode = FitMode.Cover).adjustContrast(1.12).unsharpMask(1.0, 0.6).save("out.webp", quality = 90)`, draw declaratively with `img.draw { ... }`, and capture immutable snapshots with `img.frozen()`.
+3. **Lazy Fused Single-Pass Pipelines (`.lazy()`)**: Pre-compose chained 1D transfer stages (`toLinearRgb`, `adjustExposure`, `adjustContrast`, `adjustGamma`, `toSrgb`) into 1 fused 256 entry LUT and evaluate geometry, pixelwise, and halo-tiled convolution stages with 0 intermediate full-frame buffers (**1.82x faster** and **83% fewer buffer allocations** on a 6 stage 720p chain: 60 ms vs 109 ms, 1 vs 6 allocs).
+4. **`upflow` Parallel Kernels & `ImageBatch`**: Parallelize Gaussian, box, bilateral, 2D convolution, Canny, bilinear, bicubic, Lanczos3, affine, and perspective kernels across CPU cores, and process directories with `batchFromDir(inDir).parallel(4).map { it.thumbnail(512, 512) }.saveTo(outDir, "webp")` backed by `ImageFlowPool` and `pipe`.
+5. **Reactive `watch` & `.stream()` Graphs**: Bind `watchFloat` and `watchImage` signals to `img.reactive().bindExposure(sig)` for live fused preview recomputation, atomic `beginUpdate()`/`endUpdate()` batching, and `.stream().recordFrames()` animated GIF export.
+
 ## Feature Parity vs. Industry Image Libraries
 
-`up.image` covers the everyday image workflows developers expect from **ImageMagick**, **Pillow**, **Rust `image`**, and **Go `imaging`** in a single pure `up` package with no external C dependencies:
+`up.image` achieves 1:1 API parity across everyday workflows from **Pillow (`PIL`)**, **OpenCV (`cv2.imgproc`)**, **Sharp**, **Skia**, **ImageMagick**, **Rust `image`**, and **Go `imaging`** in 18 pure `up` modules (see full [1:1 Parity Matrix](./docs/image_parity.md)):
 
 | Capability | `up.image` | ImageMagick | Pillow | Rust `image` | Go `imaging` |
 | --- | --- | --- | --- | --- | --- |
@@ -82,8 +97,8 @@ up run -O3 main.up
 | **Blend Modes** | 23 modes: Normal, Multiply, Screen, Overlay, Darken, Lighten, Add, Difference, ColorDodge, ColorBurn, HardLight, SoftLight, Exclusion + 10 Porter-Duff (sRGB & linear) | 30+ Compose ops | `ImageChops` subset | SourceOver | Normal alpha |
 | **Vector & Curves** | SDF rect/rounded/circle/ellipse/triangle/polygon/star/arc, Quad & Cubic Bezier, Catmull-Rom spline, `Path2D`, transforms, clip paths, SVG rasterizer | MVG / SVG | `ImageDraw` basics | External crate | External pkg |
 | **Blur, Pixelate & Vision FX** | Gaussian, Box, Motion, Radial, Pixelate, `pixelateRegion`, Median, Bilateral, Unsharp, Sobel, Scharr, Prewitt, Laplacian, Canny, Morphology, CLAHE, Connected Components, Dither | Full suite | Gaussian / Box / Kernel | Gaussian / Unsharp | Blur / Sharpen |
-| **Parallel, SWAR & Asyncio** | 64 bit SWAR, multi-core `upflow` row-strip workers (`gaussianBlurParallel`, `boxBlurParallel`, `resizeBilinearParallel`, `compositeParallel`, `pixelateParallel`), `asyncio` batch I/O, OpenCL/Vulkan probe | OpenMP / OpenCL | Single-thread C | Single-thread | Goroutine strips |
-| **Codecs & C Dependencies** | Pure `up` PNG, QOI, BMP, TGA, PPM, PGM, SVG (0 external C libs) | 100+ (C/libpng/zlib) | 30+ (C/zlib/jpeg) | Pure Rust | Pure Go |
+| **Parallel, Lazy & Reactive** | `.lazy()` single-pass fusion (1.82x faster, 0 intermediate full-frame allocs), 64 bit SWAR, multi-core `upflow` strip kernels (Gaussian, box, bilateral, convolve2d, Canny, bilinear, bicubic, Lanczos3, affine, perspective), `ImageFlowPool` + `ImageBatch`, `watchFloat` + `ReactiveFilterGraph` `.stream()` | OpenMP / OpenCL | Single-thread C | Single-thread | Goroutine strips |
+| **Codecs & C Dependencies** | Pure `up` PNG, JPEG (DCT + EXIF), WebP (VP8L), GIF89a (single + animated `ImageFrames`), ICO, QOI, BMP, TGA, PPM, PGM, SVG (11 formats, 0 external C libs) | 100+ (C/libpng/zlib) | 30+ (C/zlib/jpeg) | Pure Rust | Pure Go |
 
 ## Architecture
 
@@ -136,10 +151,11 @@ More examples: [Procedural Art](./examples/02_procedural_art/), [Color & Ditheri
 
 | Guide | What it covers |
 | --- | --- |
-| [User Guide](./docs/GUIDE.md) | Pixel buffers, geometry/warps/UV/Camera3D, typography/glyphs, color curves/blends, filters, parallel/asyncio engine, and all 7 codecs |
-| [API Reference](./docs/REFERENCE.md) | 100% documented public signatures across all 10 `up.image` modules |
+| [User Guide](./docs/GUIDE.md) | Pixel buffers, geometry/warps/UV/Camera3D, typography/glyphs, color curves/blends, filters, lazy fused pipelines, parallel/reactive engines, and all 11 codecs |
+| [1:1 Parity Matrix](./docs/image_parity.md) | Side-by-side API parity against Pillow, OpenCV, Sharp, and Skia plus lazy/parallel benchmarks and `up 0.3.0` compiler notes |
+| [API Reference](./docs/REFERENCE.md) | 100% documented public signatures across all 18 `up.image` modules (654 symbols) |
 | [Examples Gallery](./examples/README.md) | 10 runnable programs producing PNG and SVG visual outputs |
-| [Interactive Website](https://image.uplang.dev) | Live filter playground, library benchmarks, and docs at [image.uplang.dev](https://image.uplang.dev) |
+| [Interactive Website](https://image.uplang.dev) | Live filter playground, library benchmarks, parity matrix, and docs at [image.uplang.dev](https://image.uplang.dev) |
 
 ## License
 

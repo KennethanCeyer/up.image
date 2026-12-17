@@ -1,0 +1,845 @@
+# up.image: Multi-core upflow strip-parallel kernels for bicubic/Lanczos resize, bilateral filter, 2D convolution, Canny edges, affine transform, and perspective warp
+
+import c
+import math
+import Color, clampByte from color
+import Image, imgFromData, cubicWeight, lanczosWeight from image
+import BorderMode, borderCoord from geometry
+import imageToCmem, ptrToImage, gaussianBlurParallel from parallel
+
+## Horizontal separable strip worker for precomputed 4 tap bicubic resampling.
+## @param sp Source pixels pointer (sw x sh).
+## @param tp Temp pixels pointer (nw x sh).
+## @param xIdxP Precomputed 4*nw i32 clamped source x indices.
+## @param xWgtP Precomputed 4*nw f64 normalized weights.
+## @param sw Source width.
+## @param nw Target width.
+## @param y0 Inclusive start row.
+## @param y1 Exclusive end row.
+## @return Number of rows processed.
+func bicubicHorizStrip(sp: Ptr, tp: Ptr, xIdxP: Ptr, xWgtP: Ptr, sw: int, nw: int, y0: int, y1: int) -> int {
+    for y in range(y0, y1) {
+        sRow = y * sw
+        tRow = y * nw
+        for x in range(nw) {
+            base = x * 4
+            i0 = xIdxP.readI32(base * 4); i1 = xIdxP.readI32((base + 1) * 4)
+            i2 = xIdxP.readI32((base + 2) * 4); i3 = xIdxP.readI32((base + 3) * 4)
+            w0 = xWgtP.readF64(base * 8); w1 = xWgtP.readF64((base + 1) * 8)
+            w2 = xWgtP.readF64((base + 2) * 8); w3 = xWgtP.readF64((base + 3) * 8)
+            p0 = sp.readI32((sRow + i0) * 4); p1 = sp.readI32((sRow + i1) * 4)
+            p2 = sp.readI32((sRow + i2) * 4); p3 = sp.readI32((sRow + i3) * 4)
+            r = clampByte(int(round(float(p0 & 255)*w0 + float(p1 & 255)*w1 + float(p2 & 255)*w2 + float(p3 & 255)*w3)))
+            g = clampByte(int(round(float((p0 >> 8) & 255)*w0 + float((p1 >> 8) & 255)*w1 + float((p2 >> 8) & 255)*w2 + float((p3 >> 8) & 255)*w3)))
+            b = clampByte(int(round(float((p0 >> 16) & 255)*w0 + float((p1 >> 16) & 255)*w1 + float((p2 >> 16) & 255)*w2 + float((p3 >> 16) & 255)*w3)))
+            a = clampByte(int(round(float((p0 >> 24) & 255)*w0 + float((p1 >> 24) & 255)*w1 + float((p2 >> 24) & 255)*w2 + float((p3 >> 24) & 255)*w3)))
+            tp.writeI32((tRow + x) * 4, r | (g << 8) | (b << 16) | (a << 24))
+        }
+    }
+    return y1 - y0
+}
+
+## Vertical separable strip worker for precomputed 4 tap bicubic resampling.
+## @param tp Temp pixels pointer (nw x sh).
+## @param dp Destination pixels pointer (nw x nh).
+## @param yIdxP Precomputed 4*nh i32 clamped source y indices.
+## @param yWgtP Precomputed 4*nh f64 normalized weights.
+## @param nw Target width.
+## @param y0 Inclusive start output row.
+## @param y1 Exclusive end output row.
+## @return Number of rows processed.
+func bicubicVertStrip(tp: Ptr, dp: Ptr, yIdxP: Ptr, yWgtP: Ptr, nw: int, y0: int, y1: int) -> int {
+    for y in range(y0, y1) {
+        base = y * 4
+        r0 = yIdxP.readI32(base * 4) * nw; r1 = yIdxP.readI32((base + 1) * 4) * nw
+        r2 = yIdxP.readI32((base + 2) * 4) * nw; r3 = yIdxP.readI32((base + 3) * 4) * nw
+        w0 = yWgtP.readF64(base * 8); w1 = yWgtP.readF64((base + 1) * 8)
+        w2 = yWgtP.readF64((base + 2) * 8); w3 = yWgtP.readF64((base + 3) * 8)
+        dRow = y * nw
+        for x in range(nw) {
+            p0 = tp.readI32((r0 + x) * 4); p1 = tp.readI32((r1 + x) * 4)
+            p2 = tp.readI32((r2 + x) * 4); p3 = tp.readI32((r3 + x) * 4)
+            r = clampByte(int(round(float(p0 & 255)*w0 + float(p1 & 255)*w1 + float(p2 & 255)*w2 + float(p3 & 255)*w3)))
+            g = clampByte(int(round(float((p0 >> 8) & 255)*w0 + float((p1 >> 8) & 255)*w1 + float((p2 >> 8) & 255)*w2 + float((p3 >> 8) & 255)*w3)))
+            b = clampByte(int(round(float((p0 >> 16) & 255)*w0 + float((p1 >> 16) & 255)*w1 + float((p2 >> 16) & 255)*w2 + float((p3 >> 16) & 255)*w3)))
+            a = clampByte(int(round(float((p0 >> 24) & 255)*w0 + float((p1 >> 24) & 255)*w1 + float((p2 >> 24) & 255)*w2 + float((p3 >> 24) & 255)*w3)))
+            dp.writeI32((dRow + x) * 4, r | (g << 8) | (b << 16) | (a << 24))
+        }
+    }
+    return y1 - y0
+}
+
+## Resize an Image using separable 2 pass Catmull-Rom bicubic interpolation distributed across parallel upflow workers.
+## @param img Source Image.
+## @param nw Target width.
+## @param nh Target height.
+## @param workers Number of parallel upflow workers (default 4).
+## @return Resized RGBA8 Image.
+func resizeBicubicParallel(img: Image, nw: int, nh: int, workers: int = 4) -> Image {
+    if nw <= 0 || nh <= 0 { return img.clone() }
+    if workers <= 1 || (img.height < 16 && nh < 16) { return img.resizeBicubic(nw, nh) }
+    sw = img.width; sh = img.height
+    srcMem = imageToCmem(img)
+    tmpMem = c.alloc(nw * sh * 4)
+    dstMem = c.alloc(nw * nh * 4)
+    xIdxM = c.alloc(nw * 4 * 4); xWgtM = c.alloc(nw * 4 * 8)
+    yIdxM = c.alloc(nh * 4 * 4); yWgtM = c.alloc(nh * 4 * 8)
+    xIdxP = xIdxM.ptr(); xWgtP = xWgtM.ptr()
+    yIdxP = yIdxM.ptr(); yWgtP = yWgtM.ptr()
+
+    scaleX = float(sw) / float(nw)
+    for x in range(nw) {
+        fx = (float(x) + 0.5) * scaleX - 0.5
+        ix = int(math.floor(fx)); tx = fx - float(ix)
+        w0 = cubicWeight(-1.0 - tx); w1 = cubicWeight(-tx)
+        w2 = cubicWeight(1.0 - tx); w3 = cubicWeight(2.0 - tx)
+        inv = 1.0 / (w0 + w1 + w2 + w3)
+        b = x * 4
+        for j in range(4) {
+            cx = ix + j - 1
+            if cx < 0 { cx = 0 } else if cx >= sw { cx = sw - 1 }
+            xIdxP.writeI32((b + j) * 4, cx)
+        }
+        xWgtP.writeF64(b * 8, w0 * inv); xWgtP.writeF64((b + 1) * 8, w1 * inv)
+        xWgtP.writeF64((b + 2) * 8, w2 * inv); xWgtP.writeF64((b + 3) * 8, w3 * inv)
+    }
+    scaleY = float(sh) / float(nh)
+    for y in range(nh) {
+        fy = (float(y) + 0.5) * scaleY - 0.5
+        iy = int(math.floor(fy)); ty = fy - float(iy)
+        w0 = cubicWeight(-1.0 - ty); w1 = cubicWeight(-ty)
+        w2 = cubicWeight(1.0 - ty); w3 = cubicWeight(2.0 - ty)
+        inv = 1.0 / (w0 + w1 + w2 + w3)
+        b = y * 4
+        for j in range(4) {
+            cy = iy + j - 1
+            if cy < 0 { cy = 0 } else if cy >= sh { cy = sh - 1 }
+            yIdxP.writeI32((b + j) * 4, cy)
+        }
+        yWgtP.writeF64(b * 8, w0 * inv); yWgtP.writeF64((b + 1) * 8, w1 * inv)
+        yWgtP.writeF64((b + 2) * 8, w2 * inv); yWgtP.writeF64((b + 3) * 8, w3 * inv)
+    }
+
+    sp = srcMem.ptr(); tp = tmpMem.ptr(); dp = dstMem.ptr()
+    if workers <= 2 || sh < 32 {
+        m = sh / 2
+        f0 = up bicubicHorizStrip(sp, tp, xIdxP, xWgtP, sw, nw, 0, m)
+        f1 = up bicubicHorizStrip(sp, tp, xIdxP, xWgtP, sw, nw, m, sh)
+        _ = down f0; _ = down f1
+    } else {
+        q1 = sh / 4; q2 = sh / 2; q3 = (sh * 3) / 4
+        f0 = up bicubicHorizStrip(sp, tp, xIdxP, xWgtP, sw, nw, 0, q1)
+        f1 = up bicubicHorizStrip(sp, tp, xIdxP, xWgtP, sw, nw, q1, q2)
+        f2 = up bicubicHorizStrip(sp, tp, xIdxP, xWgtP, sw, nw, q2, q3)
+        f3 = up bicubicHorizStrip(sp, tp, xIdxP, xWgtP, sw, nw, q3, sh)
+        _ = down f0; _ = down f1; _ = down f2; _ = down f3
+    }
+    if workers <= 2 || nh < 32 {
+        m = nh / 2
+        v0 = up bicubicVertStrip(tp, dp, yIdxP, yWgtP, nw, 0, m)
+        v1 = up bicubicVertStrip(tp, dp, yIdxP, yWgtP, nw, m, nh)
+        _ = down v0; _ = down v1
+    } else {
+        q1 = nh / 4; q2 = nh / 2; q3 = (nh * 3) / 4
+        v0 = up bicubicVertStrip(tp, dp, yIdxP, yWgtP, nw, 0, q1)
+        v1 = up bicubicVertStrip(tp, dp, yIdxP, yWgtP, nw, q1, q2)
+        v2 = up bicubicVertStrip(tp, dp, yIdxP, yWgtP, nw, q2, q3)
+        v3 = up bicubicVertStrip(tp, dp, yIdxP, yWgtP, nw, q3, nh)
+        _ = down v0; _ = down v1; _ = down v2; _ = down v3
+    }
+    return ptrToImage(dp, nw, nh)
+}
+
+## Horizontal separable strip worker for precomputed Lanczos3 resampling.
+## @param sp Source pixels pointer (sw x sh).
+## @param tp Temp pixels pointer (nw x sh).
+## @param startP Per-x start source index i32 array.
+## @param cntP Per-x tap count i32 array.
+## @param wgtP Per-x normalized f64 weights (stride maxTaps).
+## @param maxTaps Maximum tap stride per output coordinate.
+## @param sw Source width.
+## @param nw Target width.
+## @param y0 Inclusive start row.
+## @param y1 Exclusive end row.
+## @return Number of rows processed.
+func lanczosHorizStrip(sp: Ptr, tp: Ptr, startP: Ptr, cntP: Ptr, wgtP: Ptr, maxTaps: int, sw: int, nw: int, y0: int, y1: int) -> int {
+    for y in range(y0, y1) {
+        sRow = y * sw
+        tRow = y * nw
+        for x in range(nw) {
+            st = startP.readI32(x * 4)
+            cnt = cntP.readI32(x * 4)
+            wBase = x * maxTaps
+            sr = 0.0; sg = 0.0; sb = 0.0; sa = 0.0
+            for k in range(cnt) {
+                wt = wgtP.readF64((wBase + k) * 8)
+                cx = st + k
+                if cx < 0 { cx = 0 } else if cx >= sw { cx = sw - 1 }
+                p = sp.readI32((sRow + cx) * 4)
+                sr += float(p & 255) * wt
+                sg += float((p >> 8) & 255) * wt
+                sb += float((p >> 16) & 255) * wt
+                sa += float((p >> 24) & 255) * wt
+            }
+            r = clampByte(int(round(sr))); g = clampByte(int(round(sg)))
+            b = clampByte(int(round(sb))); a = clampByte(int(round(sa)))
+            tp.writeI32((tRow + x) * 4, r | (g << 8) | (b << 16) | (a << 24))
+        }
+    }
+    return y1 - y0
+}
+
+## Vertical separable strip worker for precomputed Lanczos3 resampling.
+## @param tp Temp pixels pointer (nw x sh).
+## @param dp Destination pixels pointer (nw x nh).
+## @param startP Per-y start source index i32 array.
+## @param cntP Per-y tap count i32 array.
+## @param wgtP Per-y normalized f64 weights (stride maxTaps).
+## @param maxTaps Maximum tap stride per output coordinate.
+## @param sh Source height.
+## @param nw Target width.
+## @param y0 Inclusive start output row.
+## @param y1 Exclusive end output row.
+## @return Number of rows processed.
+func lanczosVertStrip(tp: Ptr, dp: Ptr, startP: Ptr, cntP: Ptr, wgtP: Ptr, maxTaps: int, sh: int, nw: int, y0: int, y1: int) -> int {
+    for y in range(y0, y1) {
+        st = startP.readI32(y * 4)
+        cnt = cntP.readI32(y * 4)
+        wBase = y * maxTaps
+        dRow = y * nw
+        for x in range(nw) {
+            sr = 0.0; sg = 0.0; sb = 0.0; sa = 0.0
+            for k in range(cnt) {
+                wt = wgtP.readF64((wBase + k) * 8)
+                cy = st + k
+                if cy < 0 { cy = 0 } else if cy >= sh { cy = sh - 1 }
+                p = tp.readI32((cy * nw + x) * 4)
+                sr += float(p & 255) * wt
+                sg += float((p >> 8) & 255) * wt
+                sb += float((p >> 16) & 255) * wt
+                sa += float((p >> 24) & 255) * wt
+            }
+            r = clampByte(int(round(sr))); g = clampByte(int(round(sg)))
+            b = clampByte(int(round(sb))); a = clampByte(int(round(sa)))
+            dp.writeI32((dRow + x) * 4, r | (g << 8) | (b << 16) | (a << 24))
+        }
+    }
+    return y1 - y0
+}
+
+## Resize an Image using separable 2 pass 3 lobe Lanczos resampling distributed across parallel upflow workers.
+## @param img Source Image.
+## @param nw Target width.
+## @param nh Target height.
+## @param workers Number of parallel upflow workers (default 4).
+## @return Resized RGBA8 Image.
+func resizeLanczosParallel(img: Image, nw: int, nh: int, workers: int = 4) -> Image {
+    if nw <= 0 || nh <= 0 { return img.clone() }
+    if workers <= 1 || (img.height < 16 && nh < 16) { return img.resizeLanczos(nw, nh) }
+    sw = img.width; sh = img.height
+    srcMem = imageToCmem(img)
+    tmpMem = c.alloc(nw * sh * 4)
+    dstMem = c.alloc(nw * nh * 4)
+
+    scaleX = float(sw) / float(nw)
+    supX = 3.0 * max(1.0, scaleX)
+    invSX = 1.0 / max(1.0, scaleX)
+    maxTX = int(math.ceil(supX * 2.0)) + 2
+    xStM = c.alloc(nw * 4); xCnM = c.alloc(nw * 4); xWgM = c.alloc(nw * maxTX * 8)
+    xStP = xStM.ptr(); xCnP = xCnM.ptr(); xWgP = xWgM.ptr()
+    for x in range(nw) {
+        fx = (float(x) + 0.5) * scaleX - 0.5
+        i0 = int(math.floor(fx - supX)); i1 = int(math.ceil(fx + supX))
+        xStP.writeI32(x * 4, i0)
+        cnt = 0; wsum = 0.0
+        base = x * maxTX
+        ix = i0
+        while ix <= i1 && cnt < maxTX {
+            wt = lanczosWeight((float(ix) - fx) * invSX, 3.0)
+            xWgP.writeF64((base + cnt) * 8, wt)
+            wsum += wt; cnt += 1; ix += 1
+        }
+        xCnP.writeI32(x * 4, cnt)
+        if wsum != 0.0 {
+            inv = 1.0 / wsum
+            for k in range(cnt) { xWgP.writeF64((base + k) * 8, xWgP.readF64((base + k) * 8) * inv) }
+        }
+    }
+
+    scaleY = float(sh) / float(nh)
+    supY = 3.0 * max(1.0, scaleY)
+    invSY = 1.0 / max(1.0, scaleY)
+    maxTY = int(math.ceil(supY * 2.0)) + 2
+    yStM = c.alloc(nh * 4); yCnM = c.alloc(nh * 4); yWgM = c.alloc(nh * maxTY * 8)
+    yStP = yStM.ptr(); yCnP = yCnM.ptr(); yWgP = yWgM.ptr()
+    for y in range(nh) {
+        fy = (float(y) + 0.5) * scaleY - 0.5
+        i0 = int(math.floor(fy - supY)); i1 = int(math.ceil(fy + supY))
+        yStP.writeI32(y * 4, i0)
+        cnt = 0; wsum = 0.0
+        base = y * maxTY
+        iy = i0
+        while iy <= i1 && cnt < maxTY {
+            wt = lanczosWeight((float(iy) - fy) * invSY, 3.0)
+            yWgP.writeF64((base + cnt) * 8, wt)
+            wsum += wt; cnt += 1; iy += 1
+        }
+        yCnP.writeI32(y * 4, cnt)
+        if wsum != 0.0 {
+            inv = 1.0 / wsum
+            for k in range(cnt) { yWgP.writeF64((base + k) * 8, yWgP.readF64((base + k) * 8) * inv) }
+        }
+    }
+
+    sp = srcMem.ptr(); tp = tmpMem.ptr(); dp = dstMem.ptr()
+    if workers <= 2 || sh < 32 {
+        m = sh / 2
+        f0 = up lanczosHorizStrip(sp, tp, xStP, xCnP, xWgP, maxTX, sw, nw, 0, m)
+        f1 = up lanczosHorizStrip(sp, tp, xStP, xCnP, xWgP, maxTX, sw, nw, m, sh)
+        _ = down f0; _ = down f1
+    } else {
+        q1 = sh / 4; q2 = sh / 2; q3 = (sh * 3) / 4
+        f0 = up lanczosHorizStrip(sp, tp, xStP, xCnP, xWgP, maxTX, sw, nw, 0, q1)
+        f1 = up lanczosHorizStrip(sp, tp, xStP, xCnP, xWgP, maxTX, sw, nw, q1, q2)
+        f2 = up lanczosHorizStrip(sp, tp, xStP, xCnP, xWgP, maxTX, sw, nw, q2, q3)
+        f3 = up lanczosHorizStrip(sp, tp, xStP, xCnP, xWgP, maxTX, sw, nw, q3, sh)
+        _ = down f0; _ = down f1; _ = down f2; _ = down f3
+    }
+    if workers <= 2 || nh < 32 {
+        m = nh / 2
+        v0 = up lanczosVertStrip(tp, dp, yStP, yCnP, yWgP, maxTY, sh, nw, 0, m)
+        v1 = up lanczosVertStrip(tp, dp, yStP, yCnP, yWgP, maxTY, sh, nw, m, nh)
+        _ = down v0; _ = down v1
+    } else {
+        q1 = nh / 4; q2 = nh / 2; q3 = (nh * 3) / 4
+        v0 = up lanczosVertStrip(tp, dp, yStP, yCnP, yWgP, maxTY, sh, nw, 0, q1)
+        v1 = up lanczosVertStrip(tp, dp, yStP, yCnP, yWgP, maxTY, sh, nw, q1, q2)
+        v2 = up lanczosVertStrip(tp, dp, yStP, yCnP, yWgP, maxTY, sh, nw, q2, q3)
+        v3 = up lanczosVertStrip(tp, dp, yStP, yCnP, yWgP, maxTY, sh, nw, q3, nh)
+        _ = down v0; _ = down v1; _ = down v2; _ = down v3
+    }
+    return ptrToImage(dp, nw, nh)
+}
+
+## Parallel row-strip worker for edge-preserving bilateral filtering.
+## @param sp Pointer to source pixels.
+## @param dp Pointer to destination pixels.
+## @param w Image width.
+## @param h Image height.
+## @param radius Filter radius in pixels.
+## @param inv2ss Precomputed -0.5 / (sigmaSpace^2).
+## @param inv2sc Precomputed -0.5 / (sigmaColor^2).
+## @param y0 Inclusive start row.
+## @param y1 Exclusive end row.
+## @return Number of rows processed.
+func bilateralStrip(sp: Ptr, dp: Ptr, w: int, h: int, radius: int, inv2ss: float, inv2sc: float, y0: int, y1: int) -> int {
+    for y in range(y0, y1) {
+        rowOff = y * w
+        for x in range(w) {
+            cp = sp.readI32((rowOff + x) * 4)
+            cr = float(cp & 255); cg = float((cp >> 8) & 255)
+            cb = float((cp >> 16) & 255); ca = (cp >> 24) & 255
+            sr = 0.0; sg = 0.0; sb = 0.0; wsum = 0.0
+            dy = -radius
+            while dy <= radius {
+                ny = y + dy
+                if ny < 0 { ny = 0 } else if ny >= h { ny = h - 1 }
+                nRow = ny * w
+                dx = -radius
+                while dx <= radius {
+                    nx = x + dx
+                    if nx < 0 { nx = 0 } else if nx >= w { nx = w - 1 }
+                    np = sp.readI32((nRow + nx) * 4)
+                    nr = float(np & 255); ng = float((np >> 8) & 255); nb = float((np >> 16) & 255)
+                    d2 = float(dx * dx + dy * dy)
+                    c2 = (nr - cr) * (nr - cr) + (ng - cg) * (ng - cg) + (nb - cb) * (nb - cb)
+                    wt = math.exp(d2 * inv2ss + c2 * inv2sc)
+                    sr += nr * wt; sg += ng * wt; sb += nb * wt; wsum += wt
+                    dx += 1
+                }
+                dy += 1
+            }
+            inv = 1.0 / max(wsum, 1e-9)
+            r = clampByte(int(round(sr * inv)))
+            g = clampByte(int(round(sg * inv)))
+            b = clampByte(int(round(sb * inv)))
+            dp.writeI32((rowOff + x) * 4, r | (g << 8) | (b << 16) | (ca << 24))
+        }
+    }
+    return y1 - y0
+}
+
+## Apply an edge-preserving bilateral filter distributed across parallel upflow workers.
+## @param img Source Image.
+## @param radius Spatial neighborhood radius (default 2).
+## @param sigmaSpace Spatial Gaussian sigma (default 3.0).
+## @param sigmaColor Color-range Gaussian sigma (default 30.0).
+## @param workers Number of parallel upflow workers (default 4).
+## @return Denoised RGBA8 Image.
+func bilateralFilterParallel(img: Image, radius: int = 2, sigmaSpace: float = 3.0, sigmaColor: float = 30.0, workers: int = 4) -> Image {
+    w = img.width; h = img.height
+    inv2ss = -0.5 / max(sigmaSpace * sigmaSpace, 1e-6)
+    inv2sc = -0.5 / max(sigmaColor * sigmaColor, 1e-6)
+    srcMem = imageToCmem(img)
+    dstMem = c.alloc(w * h * 4)
+    sp = srcMem.ptr(); dp = dstMem.ptr()
+    if workers <= 1 || h < 16 {
+        _ = bilateralStrip(sp, dp, w, h, radius, inv2ss, inv2sc, 0, h)
+    } else if workers <= 2 || h < 32 {
+        m = h / 2
+        f0 = up bilateralStrip(sp, dp, w, h, radius, inv2ss, inv2sc, 0, m)
+        f1 = up bilateralStrip(sp, dp, w, h, radius, inv2ss, inv2sc, m, h)
+        _ = down f0; _ = down f1
+    } else {
+        q1 = h / 4; q2 = h / 2; q3 = (h * 3) / 4
+        f0 = up bilateralStrip(sp, dp, w, h, radius, inv2ss, inv2sc, 0, q1)
+        f1 = up bilateralStrip(sp, dp, w, h, radius, inv2ss, inv2sc, q1, q2)
+        f2 = up bilateralStrip(sp, dp, w, h, radius, inv2ss, inv2sc, q2, q3)
+        f3 = up bilateralStrip(sp, dp, w, h, radius, inv2ss, inv2sc, q3, h)
+        _ = down f0; _ = down f1; _ = down f2; _ = down f3
+    }
+    out = ptrToImage(dp, w, h)
+    return out
+}
+
+## Parallel row-strip worker for arbitrary kw x kh 2D convolution.
+## @param sp Pointer to source pixels.
+## @param dp Pointer to destination pixels.
+## @param kp Pointer to f64 kernel array of length kw * kh.
+## @param w Image width.
+## @param h Image height.
+## @param kw Kernel width.
+## @param kh Kernel height.
+## @param invDiv Reciprocal of divisor.
+## @param bias Additive channel bias.
+## @param border BorderMode variant.
+## @param y0 Inclusive start row.
+## @param y1 Exclusive end row.
+## @return Number of rows processed.
+func convolve2dStrip(sp: Ptr, dp: Ptr, kp: Ptr, w: int, h: int, kw: int, kh: int, invDiv: float, bias: float, border: int, y0: int, y1: int) -> int {
+    rx = kw / 2; ry = kh / 2
+    for y in range(y0, y1) {
+        rowOff = y * w
+        for x in range(w) {
+            sr = 0.0; sg = 0.0; sb = 0.0
+            for ky in range(kh) {
+                cy = borderCoord(y + ky - ry, h, border)
+                kRow = ky * kw
+                for kx in range(kw) {
+                    cx = borderCoord(x + kx - rx, w, border)
+                    if cy >= 0 && cx >= 0 {
+                        wt = kp.readF64((kRow + kx) * 8)
+                        p = sp.readI32((cy * w + cx) * 4)
+                        sr += float(p & 255) * wt
+                        sg += float((p >> 8) & 255) * wt
+                        sb += float((p >> 16) & 255) * wt
+                    }
+                }
+            }
+            ca = (sp.readI32((rowOff + x) * 4) >> 24) & 255
+            r = clampByte(int(round(sr * invDiv + bias)))
+            g = clampByte(int(round(sg * invDiv + bias)))
+            b = clampByte(int(round(sb * invDiv + bias)))
+            dp.writeI32((rowOff + x) * 4, r | (g << 8) | (b << 16) | (ca << 24))
+        }
+    }
+    return y1 - y0
+}
+
+## Apply an arbitrary 2D convolution kernel distributed across parallel upflow workers.
+## @param img Source Image.
+## @param kernel Row-major float kernel of length kw * kh.
+## @param kw Kernel width.
+## @param kh Kernel height.
+## @param divisor Normalization divisor (default 1.0).
+## @param bias Additive bias (default 0.0).
+## @param border BorderMode variant (default BorderMode.Clamp).
+## @param workers Number of parallel upflow workers (default 4).
+## @return Convolved RGBA8 Image.
+func convolve2dParallel(img: Image, kernel: List<float>, kw: int, kh: int, divisor: float = 1.0, bias: float = 0.0, border: int = BorderMode.Clamp, workers: int = 4) -> Image {
+    w = img.width; h = img.height
+    invDiv = 1.0
+    if divisor != 0.0 { invDiv = 1.0 / divisor }
+    srcMem = imageToCmem(img)
+    dstMem = c.alloc(w * h * 4)
+    kMem = c.alloc(len(kernel) * 8)
+    kp = kMem.ptr()
+    for i in range(len(kernel)) { kp.writeF64(i * 8, kernel[i]) }
+    sp = srcMem.ptr(); dp = dstMem.ptr()
+    if workers <= 1 || h < 16 {
+        _ = convolve2dStrip(sp, dp, kp, w, h, kw, kh, invDiv, bias, border, 0, h)
+    } else if workers <= 2 || h < 32 {
+        m = h / 2
+        f0 = up convolve2dStrip(sp, dp, kp, w, h, kw, kh, invDiv, bias, border, 0, m)
+        f1 = up convolve2dStrip(sp, dp, kp, w, h, kw, kh, invDiv, bias, border, m, h)
+        _ = down f0; _ = down f1
+    } else {
+        q1 = h / 4; q2 = h / 2; q3 = (h * 3) / 4
+        f0 = up convolve2dStrip(sp, dp, kp, w, h, kw, kh, invDiv, bias, border, 0, q1)
+        f1 = up convolve2dStrip(sp, dp, kp, w, h, kw, kh, invDiv, bias, border, q1, q2)
+        f2 = up convolve2dStrip(sp, dp, kp, w, h, kw, kh, invDiv, bias, border, q2, q3)
+        f3 = up convolve2dStrip(sp, dp, kp, w, h, kw, kh, invDiv, bias, border, q3, h)
+        _ = down f0; _ = down f1; _ = down f2; _ = down f3
+    }
+    out = ptrToImage(dp, w, h)
+    return out
+}
+
+## Parallel strip worker computing Sobel gradient magnitude and quantized direction for Canny edge detection.
+## @param lp Pointer to grayscale luminance f64 buffer.
+## @param magP Pointer to gradient magnitude f64 buffer.
+## @param dirP Pointer to quantized edge direction i32 buffer (0, 45, 90, 135).
+## @param w Image width.
+## @param h Image height.
+## @param y0 Inclusive start row.
+## @param y1 Exclusive end row.
+## @return Number of rows processed.
+func cannyGradStrip(lp: Ptr, magP: Ptr, dirP: Ptr, w: int, h: int, y0: int, y1: int) -> int {
+    pi = 3.14159265358979323846
+    for y in range(y0, y1) {
+        if y == 0 || y >= h - 1 { continue }
+        for x in range(1, w - 1) {
+            tl = lp.readF64(((y - 1) * w + (x - 1)) * 8)
+            tc = lp.readF64(((y - 1) * w + x) * 8)
+            tr = lp.readF64(((y - 1) * w + (x + 1)) * 8)
+            ml = lp.readF64((y * w + (x - 1)) * 8)
+            mr = lp.readF64((y * w + (x + 1)) * 8)
+            bl = lp.readF64(((y + 1) * w + (x - 1)) * 8)
+            bc = lp.readF64(((y + 1) * w + x) * 8)
+            br = lp.readF64(((y + 1) * w + (x + 1)) * 8)
+            gx = -tl + tr - 2.0 * ml + 2.0 * mr - bl + br
+            gy = -tl - 2.0 * tc - tr + bl + 2.0 * bc + br
+            idx = y * w + x
+            magP.writeF64(idx * 8, sqrt(gx * gx + gy * gy))
+            ang = math.atan2(gy, gx) * 180.0 / pi
+            if ang < 0.0 { ang += 180.0 }
+            d = 0
+            if (ang >= 22.5 && ang < 67.5) { d = 45 }
+            else if (ang >= 67.5 && ang < 112.5) { d = 90 }
+            else if (ang >= 112.5 && ang < 157.5) { d = 135 }
+            dirP.writeI32(idx * 4, d)
+        }
+    }
+    return y1 - y0
+}
+
+## Run Canny edge detection (parallel Gaussian smoothing + parallel Sobel gradients + NMS + hysteresis) across upflow workers.
+## @param img Source Image.
+## @param low Low hysteresis threshold (default 30.0).
+## @param high High hysteresis threshold (default 90.0).
+## @param workers Number of parallel upflow workers (default 4).
+## @return Binary RGBA8 edge map Image.
+func cannyEdgesParallel(img: Image, low: float = 30.0, high: float = 90.0, workers: int = 4) -> Image {
+    smoothed = gaussianBlurParallel(img, 1.4, workers)
+    w = smoothed.width; h = smoothed.height
+    n = w * h
+    lMem = c.alloc(n * 8)
+    magMem = c.alloc(n * 8)
+    dirMem = c.alloc(n * 4)
+    lp = lMem.ptr(); magP = magMem.ptr(); dirP = dirMem.ptr()
+    src = smoothed.data
+    for i in range(n) {
+        p = src[i]
+        luma = 0.2126 * float(p & 255) + 0.7152 * float((p >> 8) & 255) + 0.0722 * float((p >> 16) & 255)
+        lp.writeF64(i * 8, luma)
+        magP.writeF64(i * 8, 0.0)
+        dirP.writeI32(i * 4, 0)
+    }
+    if workers <= 1 || h < 16 {
+        _ = cannyGradStrip(lp, magP, dirP, w, h, 0, h)
+    } else if workers <= 2 || h < 32 {
+        m = h / 2
+        f0 = up cannyGradStrip(lp, magP, dirP, w, h, 0, m)
+        f1 = up cannyGradStrip(lp, magP, dirP, w, h, m, h)
+        _ = down f0; _ = down f1
+    } else {
+        q1 = h / 4; q2 = h / 2; q3 = (h * 3) / 4
+        f0 = up cannyGradStrip(lp, magP, dirP, w, h, 0, q1)
+        f1 = up cannyGradStrip(lp, magP, dirP, w, h, q1, q2)
+        f2 = up cannyGradStrip(lp, magP, dirP, w, h, q2, q3)
+        f3 = up cannyGradStrip(lp, magP, dirP, w, h, q3, h)
+        _ = down f0; _ = down f1; _ = down f2; _ = down f3
+    }
+    # Non-maximum suppression & double threshold
+    edges = listFill(n, 0)
+    for y in range(1, h - 1) {
+        for x in range(1, w - 1) {
+            idx = y * w + x
+            m = magP.readF64(idx * 8)
+            d = dirP.readI32(idx * 4)
+            m1 = 0.0; m2 = 0.0
+            if d == 0 {
+                m1 = magP.readF64((idx - 1) * 8); m2 = magP.readF64((idx + 1) * 8)
+            } else if d == 45 {
+                m1 = magP.readF64(((y - 1) * w + x + 1) * 8); m2 = magP.readF64(((y + 1) * w + x - 1) * 8)
+            } else if d == 90 {
+                m1 = magP.readF64(((y - 1) * w + x) * 8); m2 = magP.readF64(((y + 1) * w + x) * 8)
+            } else {
+                m1 = magP.readF64(((y - 1) * w + x - 1) * 8); m2 = magP.readF64(((y + 1) * w + x + 1) * 8)
+            }
+            if m >= m1 && m >= m2 {
+                if m >= high { edges[idx] = 2 }
+                else if m >= low { edges[idx] = 1 }
+            }
+        }
+    }
+    # Hysteresis edge tracking
+    changed = true
+    while changed {
+        changed = false
+        for y in range(1, h - 1) {
+            for x in range(1, w - 1) {
+                idx = y * w + x
+                if edges[idx] == 1 {
+                    if edges[idx - 1] == 2 || edges[idx + 1] == 2 ||
+                       edges[idx - w] == 2 || edges[idx + w] == 2 ||
+                       edges[idx - w - 1] == 2 || edges[idx - w + 1] == 2 ||
+                       edges[idx + w - 1] == 2 || edges[idx + w + 1] == 2 {
+                        edges[idx] = 2
+                        changed = true
+                    }
+                }
+            }
+        }
+    }
+    dst = listFill(n, 255 << 24)
+    white = 255 | (255 << 8) | (255 << 16) | (255 << 24)
+    for i in range(n) {
+        if edges[i] == 2 { dst[i] = white }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Parallel row-strip worker for inverse affine transformation with bilinear interpolation.
+## @param sp Pointer to source pixels.
+## @param dp Pointer to destination pixels.
+## @param sw Source width.
+## @param sh Source height.
+## @param ow Output width.
+## @param oh Output height.
+## @param a00 Inverse affine matrix [0,0].
+## @param a01 Inverse affine matrix [0,1].
+## @param a02 Inverse affine matrix [0,2].
+## @param a10 Inverse affine matrix [1,0].
+## @param a11 Inverse affine matrix [1,1].
+## @param a12 Inverse affine matrix [1,2].
+## @param bgPacked Packed background pixel for out-of-bounds.
+## @param border BorderMode variant.
+## @param y0 Inclusive start row.
+## @param y1 Exclusive end row.
+## @return Number of rows processed.
+func affineStrip(sp: Ptr, dp: Ptr, sw: int, sh: int, ow: int, oh: int, a00: float, a01: float, a02: float, a10: float, a11: float, a12: float, bgPacked: int, border: int, y0: int, y1: int) -> int {
+    for y in range(y0, y1) {
+        rowOff = y * ow
+        fyBase = a11 * float(y) + a12
+        fxBase = a01 * float(y) + a02
+        for x in range(ow) {
+            fx = a00 * float(x) + fxBase
+            fy = a10 * float(x) + fyBase
+            ix = int(math.floor(fx)); iy = int(math.floor(fy))
+            tx = fx - float(ix); ty = fy - float(iy)
+            x0 = borderCoord(ix, sw, border); x1 = borderCoord(ix + 1, sw, border)
+            y0c = borderCoord(iy, sh, border); y1c = borderCoord(iy + 1, sh, border)
+            p00 = bgPacked; p10 = bgPacked; p01 = bgPacked; p11 = bgPacked
+            if x0 >= 0 && y0c >= 0 { p00 = sp.readI32((y0c * sw + x0) * 4) }
+            if x1 >= 0 && y0c >= 0 { p10 = sp.readI32((y0c * sw + x1) * 4) }
+            if x0 >= 0 && y1c >= 0 { p01 = sp.readI32((y1c * sw + x0) * 4) }
+            if x1 >= 0 && y1c >= 0 { p11 = sp.readI32((y1c * sw + x1) * 4) }
+            w00 = (1.0 - tx) * (1.0 - ty); w10 = tx * (1.0 - ty)
+            w01 = (1.0 - tx) * ty; w11 = tx * ty
+            r = clampByte(int(round(float(p00 & 255)*w00 + float(p10 & 255)*w10 + float(p01 & 255)*w01 + float(p11 & 255)*w11)))
+            g = clampByte(int(round(float((p00 >> 8) & 255)*w00 + float((p10 >> 8) & 255)*w10 + float((p01 >> 8) & 255)*w01 + float((p11 >> 8) & 255)*w11)))
+            b = clampByte(int(round(float((p00 >> 16) & 255)*w00 + float((p10 >> 16) & 255)*w10 + float((p01 >> 16) & 255)*w01 + float((p11 >> 16) & 255)*w11)))
+            a = clampByte(int(round(float((p00 >> 24) & 255)*w00 + float((p10 >> 24) & 255)*w10 + float((p01 >> 24) & 255)*w01 + float((p11 >> 24) & 255)*w11)))
+            dp.writeI32((rowOff + x) * 4, r | (g << 8) | (b << 16) | (a << 24))
+        }
+    }
+    return y1 - y0
+}
+
+## Apply a 2x3 inverse affine transform distributed across parallel upflow workers.
+## @param img Source Image.
+## @param m 6 element affine matrix [a00, a01, a02, a10, a11, a12].
+## @param outW Output width (0 preserves input width).
+## @param outH Output height (0 preserves input height).
+## @param bg Background Color for BorderMode.Constant.
+## @param border BorderMode variant (default BorderMode.Constant).
+## @param workers Number of parallel upflow workers (default 4).
+## @return Warped RGBA8 Image.
+func affineTransformParallel(img: Image, m: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0), border: int = BorderMode.Constant, workers: int = 4) -> Image {
+    ow = outW; if ow <= 0 { ow = img.width }
+    oh = outH; if oh <= 0 { oh = img.height }
+    bgPacked = bg.r | (bg.g << 8) | (bg.b << 16) | (bg.a << 24)
+    srcMem = imageToCmem(img)
+    dstMem = c.alloc(ow * oh * 4)
+    sp = srcMem.ptr(); dp = dstMem.ptr()
+    sw = img.width; sh = img.height
+    if workers <= 1 || oh < 16 {
+        _ = affineStrip(sp, dp, sw, sh, ow, oh, m[0], m[1], m[2], m[3], m[4], m[5], bgPacked, border, 0, oh)
+    } else if workers <= 2 || oh < 32 {
+        mid = oh / 2
+        f0 = up affineStrip(sp, dp, sw, sh, ow, oh, m[0], m[1], m[2], m[3], m[4], m[5], bgPacked, border, 0, mid)
+        f1 = up affineStrip(sp, dp, sw, sh, ow, oh, m[0], m[1], m[2], m[3], m[4], m[5], bgPacked, border, mid, oh)
+        _ = down f0; _ = down f1
+    } else {
+        q1 = oh / 4; q2 = oh / 2; q3 = (oh * 3) / 4
+        f0 = up affineStrip(sp, dp, sw, sh, ow, oh, m[0], m[1], m[2], m[3], m[4], m[5], bgPacked, border, 0, q1)
+        f1 = up affineStrip(sp, dp, sw, sh, ow, oh, m[0], m[1], m[2], m[3], m[4], m[5], bgPacked, border, q1, q2)
+        f2 = up affineStrip(sp, dp, sw, sh, ow, oh, m[0], m[1], m[2], m[3], m[4], m[5], bgPacked, border, q2, q3)
+        f3 = up affineStrip(sp, dp, sw, sh, ow, oh, m[0], m[1], m[2], m[3], m[4], m[5], bgPacked, border, q3, oh)
+        _ = down f0; _ = down f1; _ = down f2; _ = down f3
+    }
+    out = ptrToImage(dp, ow, oh)
+    return out
+}
+
+## Parallel row-strip worker for 3x3 homography perspective warp.
+## @param sp Pointer to source pixels.
+## @param dp Pointer to destination pixels.
+## @param hp Pointer to 9 entry f64 inverse homography matrix.
+## @param sw Source width.
+## @param sh Source height.
+## @param ow Output width.
+## @param oh Output height.
+## @param bgPacked Packed background pixel.
+## @param y0 Inclusive start row.
+## @param y1 Exclusive end row.
+## @return Number of rows processed.
+func perspectiveStrip(sp: Ptr, dp: Ptr, hp: Ptr, sw: int, sh: int, ow: int, oh: int, bgPacked: int, y0: int, y1: int) -> int {
+    h0 = hp.readF64(0); h1 = hp.readF64(8); h2 = hp.readF64(16)
+    h3 = hp.readF64(24); h4 = hp.readF64(32); h5 = hp.readF64(40)
+    h6 = hp.readF64(48); h7 = hp.readF64(56); h8 = hp.readF64(64)
+    for y in range(y0, y1) {
+        rowOff = y * ow
+        yf = float(y)
+        for x in range(ow) {
+            xf = float(x)
+            denom = h6 * xf + h7 * yf + h8
+            if abs(denom) < 1e-9 {
+                dp.writeI32((rowOff + x) * 4, bgPacked)
+                continue
+            }
+            fx = (h0 * xf + h1 * yf + h2) / denom
+            fy = (h3 * xf + h4 * yf + h5) / denom
+            if fx < 0.0 || fy < 0.0 || fx > float(sw - 1) || fy > float(sh - 1) {
+                dp.writeI32((rowOff + x) * 4, bgPacked)
+                continue
+            }
+            ix = int(math.floor(fx)); iy = int(math.floor(fy))
+            tx = fx - float(ix); ty = fy - float(iy)
+            ix1 = ix + 1; if ix1 >= sw { ix1 = sw - 1 }
+            iy1 = iy + 1; if iy1 >= sh { iy1 = sh - 1 }
+            p00 = sp.readI32((iy * sw + ix) * 4)
+            p10 = sp.readI32((iy * sw + ix1) * 4)
+            p01 = sp.readI32((iy1 * sw + ix) * 4)
+            p11 = sp.readI32((iy1 * sw + ix1) * 4)
+            w00 = (1.0 - tx) * (1.0 - ty); w10 = tx * (1.0 - ty)
+            w01 = (1.0 - tx) * ty; w11 = tx * ty
+            r = clampByte(int(round(float(p00 & 255)*w00 + float(p10 & 255)*w10 + float(p01 & 255)*w01 + float(p11 & 255)*w11)))
+            g = clampByte(int(round(float((p00 >> 8) & 255)*w00 + float((p10 >> 8) & 255)*w10 + float((p01 >> 8) & 255)*w01 + float((p11 >> 8) & 255)*w11)))
+            b = clampByte(int(round(float((p00 >> 16) & 255)*w00 + float((p10 >> 16) & 255)*w10 + float((p01 >> 16) & 255)*w01 + float((p11 >> 16) & 255)*w11)))
+            a = clampByte(int(round(float((p00 >> 24) & 255)*w00 + float((p10 >> 24) & 255)*w10 + float((p01 >> 24) & 255)*w01 + float((p11 >> 24) & 255)*w11)))
+            dp.writeI32((rowOff + x) * 4, r | (g << 8) | (b << 16) | (a << 24))
+        }
+    }
+    return y1 - y0
+}
+
+## Apply a 3x3 homography perspective warp distributed across parallel upflow workers.
+## @param img Source Image.
+## @param hMat 9 element row-major inverse homography matrix.
+## @param outW Output width (0 preserves input width).
+## @param outH Output height (0 preserves input height).
+## @param bg Background Color outside source bounds.
+## @param workers Number of parallel upflow workers (default 4).
+## @return Perspective-warped RGBA8 Image.
+func perspectiveWarpParallel(img: Image, hMat: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0), workers: int = 4) -> Image {
+    ow = outW; if ow <= 0 { ow = img.width }
+    oh = outH; if oh <= 0 { oh = img.height }
+    bgPacked = bg.r | (bg.g << 8) | (bg.b << 16) | (bg.a << 24)
+    srcMem = imageToCmem(img)
+    dstMem = c.alloc(ow * oh * 4)
+    hMem = c.alloc(9 * 8)
+    hp = hMem.ptr()
+    for i in range(9) { hp.writeF64(i * 8, hMat[i]) }
+    sp = srcMem.ptr(); dp = dstMem.ptr()
+    sw = img.width; sh = img.height
+    if workers <= 1 || oh < 16 {
+        _ = perspectiveStrip(sp, dp, hp, sw, sh, ow, oh, bgPacked, 0, oh)
+    } else if workers <= 2 || oh < 32 {
+        mid = oh / 2
+        f0 = up perspectiveStrip(sp, dp, hp, sw, sh, ow, oh, bgPacked, 0, mid)
+        f1 = up perspectiveStrip(sp, dp, hp, sw, sh, ow, oh, bgPacked, mid, oh)
+        _ = down f0; _ = down f1
+    } else {
+        q1 = oh / 4; q2 = oh / 2; q3 = (oh * 3) / 4
+        f0 = up perspectiveStrip(sp, dp, hp, sw, sh, ow, oh, bgPacked, 0, q1)
+        f1 = up perspectiveStrip(sp, dp, hp, sw, sh, ow, oh, bgPacked, q1, q2)
+        f2 = up perspectiveStrip(sp, dp, hp, sw, sh, ow, oh, bgPacked, q2, q3)
+        f3 = up perspectiveStrip(sp, dp, hp, sw, sh, ow, oh, bgPacked, q3, oh)
+        _ = down f0; _ = down f1; _ = down f2; _ = down f3
+    }
+    out = ptrToImage(dp, ow, oh)
+    return out
+}
+
+# === Fluent Image Receiver Extensions for Parallel Heavy Kernels ===
+
+## Multi-core upflow Catmull-Rom bicubic resize receiver.
+## @param nw Target width.
+## @param nh Target height.
+## @param workers Worker count (default 4).
+## @return Resized RGBA8 Image.
+func Image.resizeBicubicParallel(nw: int, nh: int, workers: int = 4) -> Image => resizeBicubicParallel(this, nw, nh, workers)
+
+## Multi-core upflow Lanczos3 resize receiver.
+## @param nw Target width.
+## @param nh Target height.
+## @param workers Worker count (default 4).
+## @return Resized RGBA8 Image.
+func Image.resizeLanczosParallel(nw: int, nh: int, workers: int = 4) -> Image => resizeLanczosParallel(this, nw, nh, workers)
+
+## Multi-core upflow bilateral filter receiver.
+## @param radius Filter radius (default 2).
+## @param sigmaSpace Spatial sigma (default 3.0).
+## @param sigmaColor Color sigma (default 30.0).
+## @param workers Worker count (default 4).
+## @return Filtered RGBA8 Image.
+func Image.bilateralFilterParallel(radius: int = 2, sigmaSpace: float = 3.0, sigmaColor: float = 30.0, workers: int = 4) -> Image => bilateralFilterParallel(this, radius, sigmaSpace, sigmaColor, workers)
+
+## Multi-core upflow arbitrary 2D convolution receiver.
+## @param kernel Row-major float kernel.
+## @param kw Kernel width.
+## @param kh Kernel height.
+## @param divisor Normalization divisor (default 1.0).
+## @param bias Additive bias (default 0.0).
+## @param border BorderMode variant (default BorderMode.Clamp).
+## @param workers Worker count (default 4).
+## @return Convolved RGBA8 Image.
+func Image.convolve2dParallel(kernel: List<float>, kw: int, kh: int, divisor: float = 1.0, bias: float = 0.0, border: int = BorderMode.Clamp, workers: int = 4) -> Image => convolve2dParallel(this, kernel, kw, kh, divisor, bias, border, workers)
+
+## Multi-core upflow Canny edge detection receiver.
+## @param low Low hysteresis threshold (default 30.0).
+## @param high High hysteresis threshold (default 90.0).
+## @param workers Worker count (default 4).
+## @return Binary edge map Image.
+func Image.cannyParallel(low: float = 30.0, high: float = 90.0, workers: int = 4) -> Image => cannyEdgesParallel(this, low, high, workers)
+
+## Multi-core upflow 2x3 affine transform receiver.
+## @param m 6 element affine matrix.
+## @param outW Output width (0 keeps source width).
+## @param outH Output height (0 keeps source height).
+## @param bg Background fill Color.
+## @param border BorderMode variant.
+## @param workers Worker count (default 4).
+## @return Transformed RGBA8 Image.
+func Image.affineTransformParallel(m: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0), border: int = BorderMode.Constant, workers: int = 4) -> Image => affineTransformParallel(this, m, outW, outH, bg, border, workers)
+
+## Multi-core upflow 3x3 homography perspective warp receiver.
+## @param hMat 9 element inverse homography matrix.
+## @param outW Output width (0 keeps source width).
+## @param outH Output height (0 keeps source height).
+## @param bg Background fill Color.
+## @param workers Worker count (default 4).
+## @return Warped RGBA8 Image.
+func Image.perspectiveWarpParallel(hMat: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0), workers: int = 4) -> Image => perspectiveWarpParallel(this, hMat, outW, outH, bg, workers)

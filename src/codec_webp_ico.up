@@ -1,0 +1,581 @@
+# up.image: Pure-up RFC 9649 WebP (VP8L lossless) and Windows ICO multi-frame codecs
+
+import bytes
+import file
+import Color from color
+import Image, imgFromData from image
+import pngEncode, pngDecode from codec_png
+
+## Reverse the lowest nbits of an integer for VP8L canonical LSB-first Huffman codes.
+## @param val Unsigned code value.
+## @param nbits Bit width in [1, 15].
+## @return Bit-reversed integer of width nbits.
+func webpReverseBits(val: int, nbits: int) -> int {
+    r = 0
+    v = val
+    for _ in range(nbits) {
+        r = (r << 1) | (v & 1)
+        v = v >> 1
+    }
+    return r
+}
+
+## Append nbits LSB-first into a WebP VP8L byte accumulator.
+## @param out Output byte list.
+## @param state 2 entry bit writer state [bitBuf, bitCount].
+## @param val Unsigned bit payload.
+## @param nbits Number of bits to write.
+func webpWriteBits(out: List<int>, state: List<int>, val: int, nbits: int) -> nil {
+    if nbits <= 0 { return }
+    mask = (1 << nbits) - 1
+    state[0] = state[0] | ((val & mask) << state[1])
+    state[1] = state[1] + nbits
+    while state[1] >= 8 {
+        out.push(state[0] & 255)
+        state[0] = state[0] >> 8
+        state[1] = state[1] - 8
+    }
+}
+
+## Read nbits LSB-first from a WebP VP8L byte stream.
+## @param data Raw WebP Bytes.
+## @param rState 3 entry reader state [bytePos, bitBuf, bitCount].
+## @param nbits Number of bits to read.
+## @return Unsigned value of width nbits.
+func webpReadBits(data: Bytes, rState: List<int>, nbits: int) -> int {
+    if nbits <= 0 { return 0 }
+    n = data.len()
+    while rState[2] < nbits {
+        b = 0
+        if rState[0] < n {
+            b = data.get(rState[0])
+            rState[0] = rState[0] + 1
+        }
+        rState[1] = rState[1] | (b << rState[2])
+        rState[2] = rState[2] + 8
+    }
+    val = rState[1] & ((1 << nbits) - 1)
+    rState[1] = rState[1] >> nbits
+    rState[2] = rState[2] - nbits
+    return val
+}
+
+## Emit a VP8L canonical uniform 8 bit prefix code covering symbols 0..255 (exact RFC 9649 format).
+## @param out Output byte list.
+## @param state Bit writer state [bitBuf, bitCount].
+## @param trailingZeros Number of trailing unused zero-length symbols after 255 (24 for Green alphabet 280, 0 for R/B/A 256).
+func webpWriteUniform8Code(out: List<int>, state: List<int>, trailingZeros: int) -> nil {
+    # Normal code length code: simple=0
+    webpWriteBits(out, state, 0, 1)
+    # num_code_lengths = 12 (indices 0..11 of kCodeLengthCodeOrder cover sym 18 at idx 1, sym 16 at idx 8, sym 8 at idx 11)
+    webpWriteBits(out, state, 12 - 4, 4)
+    if trailingZeros > 0 {
+        # 3 symbol complete prefix code: sym 8 -> len 1 (code 0), sym 16 -> len 2 (rev 01=1), sym 18 -> len 2 (rev 11=3)
+        for i in range(12) {
+            if i == 11 { webpWriteBits(out, state, 1, 3) }
+            else if i == 1 || i == 8 { webpWriteBits(out, state, 2, 3) }
+            else { webpWriteBits(out, state, 0, 3) }
+        }
+        webpWriteBits(out, state, 0, 1) # use_max_symbol = 0
+        # Emit sym 8 (code 0, 1 bit) -> length[0] = 8
+        webpWriteBits(out, state, 0, 1)
+        # Repeat 6 times x 42 = 252 more -> 253 total
+        for _ in range(42) {
+            webpWriteBits(out, state, 1, 2)
+            webpWriteBits(out, state, 3, 2)
+        }
+        # Repeat 3 times -> 256 total
+        webpWriteBits(out, state, 1, 2)
+        webpWriteBits(out, state, 0, 2)
+        # Emit sym 18 (code 3, 2 bits) + (trailingZeros - 11) in 7 bits -> fills remaining zero-length symbols
+        webpWriteBits(out, state, 3, 2)
+        webpWriteBits(out, state, trailingZeros - 11, 7)
+    } else {
+        # 2 symbol complete prefix code: sym 8 -> len 1 (code 0), sym 16 -> len 1 (code 1)
+        for i in range(12) {
+            if i == 8 || i == 11 { webpWriteBits(out, state, 1, 3) }
+            else { webpWriteBits(out, state, 0, 3) }
+        }
+        webpWriteBits(out, state, 0, 1) # use_max_symbol = 0
+        webpWriteBits(out, state, 0, 1)
+        for _ in range(42) {
+            webpWriteBits(out, state, 1, 1)
+            webpWriteBits(out, state, 3, 2)
+        }
+        webpWriteBits(out, state, 1, 1)
+        webpWriteBits(out, state, 0, 2)
+    }
+}
+
+## Emit a VP8L 1 symbol simple prefix code for symbol 0 (used for unused Distance alphabet).
+## @param out Output byte list.
+## @param state Bit writer state [bitBuf, bitCount].
+func webpWriteSingleZeroCode(out: List<int>, state: List<int>) -> nil {
+    webpWriteBits(out, state, 1, 1) # simple_code = 1
+    webpWriteBits(out, state, 0, 1) # num_symbols - 1 = 0
+    webpWriteBits(out, state, 0, 1) # is_first_8bits = 0
+    webpWriteBits(out, state, 0, 1) # symbol0 = 0
+}
+
+## Encode an RGBA8 Image into RFC 9649 RIFF WebP (VP8L) bytes.
+## @param img Source RGBA8 Image.
+## @param quality Quality hint in [1, 100]; 100 encodes exact lossless pixels, lower values apply gentle channel quantization before VP8L coding (default 95).
+## @return Standards-compliant RIFF WEBP VP8L Bytes.
+## @example import up.image
+## @example func main() {
+## @example     raw = webpEncode(imgNew(16, 16, rgb(56, 189, 248)), 100)
+## @example     print(raw.len() > 20)
+## @example }
+func webpEncode(img: Image, quality: int = 95) -> Bytes {
+    w = img.width
+    h = img.height
+    if w <= 0 || h <= 0 || w > 16384 || h > 16384 {
+        throw Error("webpEncode: dimensions must be in 1..16384")
+    }
+    src = img.data
+    hasAlpha = 0
+    for i in range(w * h) {
+        if ((src[i] >> 24) & 255) != 255 {
+            hasAlpha = 1
+            break
+        }
+    }
+    # Precompute bit-reversed 8 bit canonical codes for 0..255
+    rev8 = listFill(256, 0)
+    for i in range(256) { rev8[i] = webpReverseBits(i, 8) }
+
+    # Optional gentle bit quantization when quality < 80 for smaller WebP streams
+    qMask = 255
+    if quality < 60 { qMask = 248 }
+    else if quality < 80 { qMask = 252 }
+
+    vp8l = List<int>()
+    vp8l.push(0x2F)
+    st = [0, 0]
+    webpWriteBits(vp8l, st, w - 1, 14)
+    webpWriteBits(vp8l, st, h - 1, 14)
+    webpWriteBits(vp8l, st, hasAlpha, 1)
+    webpWriteBits(vp8l, st, 0, 3) # version 0
+    webpWriteBits(vp8l, st, 0, 1) # no transforms
+    webpWriteBits(vp8l, st, 0, 1) # no color cache
+    webpWriteBits(vp8l, st, 0, 1) # no meta-huffman
+
+    # 5 Huffman prefix codes: Green(280 = 256 + 24), Red(256), Blue(256), Alpha(256), Dist(40)
+    webpWriteUniform8Code(vp8l, st, 24)
+    webpWriteUniform8Code(vp8l, st, 0)
+    webpWriteUniform8Code(vp8l, st, 0)
+    webpWriteUniform8Code(vp8l, st, 0)
+    webpWriteSingleZeroCode(vp8l, st)
+
+    # Pixel payload in VP8L order: Green, Red, Blue, Alpha
+    nPx = w * h
+    for i in range(nPx) {
+        p = src[i]
+        r = (p & 255) & qMask
+        g = ((p >> 8) & 255) & qMask
+        b = ((p >> 16) & 255) & qMask
+        a = (p >> 24) & 255
+        webpWriteBits(vp8l, st, rev8[g], 8)
+        webpWriteBits(vp8l, st, rev8[r], 8)
+        webpWriteBits(vp8l, st, rev8[b], 8)
+        webpWriteBits(vp8l, st, rev8[a], 8)
+    }
+    if st[1] > 0 { vp8l.push(st[0] & 255) }
+
+    payloadLen = len(vp8l)
+    paddedLen = payloadLen + (payloadLen & 1)
+    riffSize = 4 + 8 + paddedLen
+    out = bytes.alloc(8 + riffSize)
+    # "RIFF"
+    out.set(0, 0x52); out.set(1, 0x49); out.set(2, 0x46); out.set(3, 0x46)
+    out.set(4, riffSize & 255); out.set(5, (riffSize >> 8) & 255)
+    out.set(6, (riffSize >> 16) & 255); out.set(7, (riffSize >> 24) & 255)
+    # "WEBP"
+    out.set(8, 0x57); out.set(9, 0x45); out.set(10, 0x42); out.set(11, 0x50)
+    # "VP8L"
+    out.set(12, 0x56); out.set(13, 0x50); out.set(14, 0x38); out.set(15, 0x4C)
+    out.set(16, payloadLen & 255); out.set(17, (payloadLen >> 8) & 255)
+    out.set(18, (payloadLen >> 16) & 255); out.set(19, (payloadLen >> 24) & 255)
+    for i in range(payloadLen) { out.set(20 + i, vp8l[i]) }
+    return out
+}
+
+## Canonical VP8L prefix-code lookup table holding [tableSize, code0..N, len0..N, sym0..N].
+class Vp8lCode {
+    maxBits: int
+    syms: List<int>
+    lens: List<int>
+
+    ## Build a canonical VP8L prefix-code table from per-symbol bit lengths.
+    ## @param codeLengths Bit length (0..15) for each symbol in the alphabet.
+    func init(codeLengths: List<int>) {
+        n = len(codeLengths)
+        mb = 0
+        for i in range(n) {
+            if codeLengths[i] > mb { mb = codeLengths[i] }
+        }
+        if mb == 0 {
+            this.maxBits = 0
+            this.syms = [0]
+            this.lens = [0]
+            return
+        }
+        if mb > 15 { mb = 15 }
+        this.maxBits = mb
+        tblSz = 1 << mb
+        this.syms = listFill(tblSz, 0)
+        this.lens = listFill(tblSz, 0)
+        blCount = listFill(16, 0)
+        for i in range(n) {
+            cl = codeLengths[i]
+            if cl > 0 && cl <= 15 { blCount[cl] = blCount[cl] + 1 }
+        }
+        nextCode = listFill(16, 0)
+        code = 0
+        for b in range(1, 16) {
+            code = (code + blCount[b - 1]) << 1
+            nextCode[b] = code
+        }
+        for sym in range(n) {
+            cl = codeLengths[sym]
+            if cl > 0 && cl <= 15 {
+                c = nextCode[cl]
+                nextCode[cl] = c + 1
+                rev = webpReverseBits(c, cl)
+                step = 1 << cl
+                idx = rev
+                while idx < tblSz {
+                    this.syms[idx] = sym
+                    this.lens[idx] = cl
+                    idx += step
+                }
+            }
+        }
+    }
+
+    ## Decode one symbol from the LSB-first VP8L bitstream.
+    ## @param data Raw WebP Bytes.
+    ## @param rState 3 entry reader state [bytePos, bitBuf, bitCount].
+    ## @return Decoded symbol integer.
+    func decode(data: Bytes, rState: List<int>) -> int {
+        if this.maxBits == 0 { return this.syms[0] }
+        n = data.len()
+        while rState[2] < this.maxBits {
+            b = 0
+            if rState[0] < n {
+                b = data.get(rState[0])
+                rState[0] = rState[0] + 1
+            }
+            rState[1] = rState[1] | (b << rState[2])
+            rState[2] = rState[2] + 8
+        }
+        idx = rState[1] & ((1 << this.maxBits) - 1)
+        sym = this.syms[idx]
+        cl = this.lens[idx]
+        if cl <= 0 { cl = 1 }
+        rState[1] = rState[1] >> cl
+        rState[2] = rState[2] - cl
+        return sym
+    }
+}
+
+## Read a single VP8L prefix code (simple 1/2 symbol or normal canonical) from the bitstream.
+## @param data Raw WebP Bytes.
+## @param rState Bitstream reader state.
+## @param alphabetSize Alphabet size for this channel.
+## @return Constructed Vp8lCode decoder table.
+func webpReadPrefixCode(data: Bytes, rState: List<int>, alphabetSize: int) -> Vp8lCode {
+    simple = webpReadBits(data, rState, 1)
+    if simple == 1 {
+        numSyms = webpReadBits(data, rState, 1) + 1
+        isFirst8 = webpReadBits(data, rState, 1)
+        s0 = 0
+        if isFirst8 == 1 { s0 = webpReadBits(data, rState, 8) }
+        else { s0 = webpReadBits(data, rState, 1) }
+        if numSyms == 1 {
+            c = Vp8lCode(List<int>())
+            c.syms = [s0]
+            return c
+        }
+        s1 = webpReadBits(data, rState, 8)
+        lens = listFill(alphabetSize, 0)
+        if s0 < alphabetSize { lens[s0] = 1 }
+        if s1 < alphabetSize { lens[s1] = 1 }
+        return Vp8lCode(lens)
+    }
+    order = [17, 18, 0, 1, 2, 3, 4, 5, 16, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    numCl = webpReadBits(data, rState, 4) + 4
+    clLens = listFill(19, 0)
+    for i in range(numCl) {
+        if i < 19 { clLens[order[i]] = webpReadBits(data, rState, 3) }
+    }
+    clCode = Vp8lCode(clLens)
+    maxSym = alphabetSize
+    if webpReadBits(data, rState, 1) == 1 {
+        lnBits = 2 + 2 * webpReadBits(data, rState, 3)
+        maxSym = 2 + webpReadBits(data, rState, lnBits)
+    }
+    lens = listFill(alphabetSize, 0)
+    prevNonZero = 8
+    sym = 0
+    while sym < alphabetSize {
+        if maxSym <= 0 { break }
+        maxSym -= 1
+        cs = clCode.decode(data, rState)
+        if cs < 16 {
+            lens[sym] = cs
+            if cs != 0 { prevNonZero = cs }
+            sym += 1
+        } else if cs == 16 {
+            rep = 3 + webpReadBits(data, rState, 2)
+            for _ in range(rep) {
+                if sym < alphabetSize { lens[sym] = prevNonZero; sym += 1 }
+            }
+        } else if cs == 17 {
+            rep = 3 + webpReadBits(data, rState, 3)
+            sym += rep
+        } else {
+            rep = 11 + webpReadBits(data, rState, 7)
+            sym += rep
+        }
+    }
+    return Vp8lCode(lens)
+}
+
+## Decode an RFC 9649 RIFF WebP (VP8L lossless) byte buffer into an RGBA8 Image.
+## @param data Raw WebP Bytes.
+## @return Decoded RGBA8 Image.
+## @example import up.image
+## @example func main() {
+## @example     src = imgNew(16, 16, rgba(56, 189, 248, 220))
+## @example     dec = webpDecode(webpEncode(src, 100))
+## @example     print(dec.width, dec.height, dec.getPixel(0, 0).a)
+## @example }
+func webpDecode(data: Bytes) -> Image {
+    n = data.len()
+    if n < 25 || data.get(0) != 0x52 || data.get(1) != 0x49 || data.get(2) != 0x46 || data.get(3) != 0x46 {
+        throw Error("webpDecode: invalid RIFF header")
+    }
+    if data.get(8) != 0x57 || data.get(9) != 0x45 || data.get(10) != 0x42 || data.get(11) != 0x50 {
+        throw Error("webpDecode: invalid WEBP signature")
+    }
+    pos = 12
+    vp8lPos = -1
+    while pos + 8 <= n {
+        c0 = data.get(pos); c1 = data.get(pos + 1); c2 = data.get(pos + 2); c3 = data.get(pos + 3)
+        chunkSz = data.get(pos + 4) | (data.get(pos + 5) << 8) | (data.get(pos + 6) << 16) | (data.get(pos + 7) << 24)
+        if c0 == 0x56 && c1 == 0x50 && c2 == 0x38 && c3 == 0x4C {
+            vp8lPos = pos + 8
+            break
+        }
+        pos += 8 + chunkSz + (chunkSz & 1)
+    }
+    if vp8lPos < 0 || vp8lPos + 5 > n || data.get(vp8lPos) != 0x2F {
+        throw Error("webpDecode: missing VP8L lossless chunk")
+    }
+    rState = [vp8lPos + 1, 0, 0]
+    w = webpReadBits(data, rState, 14) + 1
+    h = webpReadBits(data, rState, 14) + 1
+    _ = webpReadBits(data, rState, 1) # alpha flag
+    _ = webpReadBits(data, rState, 3) # version
+
+    hasSubGreen = false
+    while webpReadBits(data, rState, 1) == 1 {
+        tType = webpReadBits(data, rState, 2)
+        if tType == 2 {
+            hasSubGreen = true
+        } else {
+            throw Error("webpDecode: unsupported VP8L spatial transform type " + str(tType))
+        }
+    }
+    cacheBits = 0
+    if webpReadBits(data, rState, 1) == 1 {
+        cacheBits = webpReadBits(data, rState, 4)
+    }
+    if webpReadBits(data, rState, 1) == 1 {
+        throw Error("webpDecode: meta-Huffman streams are not supported")
+    }
+
+    cacheSize = 0
+    if cacheBits > 0 { cacheSize = 1 << cacheBits }
+    gCode = webpReadPrefixCode(data, rState, 256 + 24 + cacheSize)
+    rCode = webpReadPrefixCode(data, rState, 256)
+    bCode = webpReadPrefixCode(data, rState, 256)
+    aCode = webpReadPrefixCode(data, rState, 256)
+    _ = webpReadPrefixCode(data, rState, 40)
+
+    nPx = w * h
+    dst = listFill(nPx, 0)
+    for i in range(nPx) {
+        g = gCode.decode(data, rState)
+        r = rCode.decode(data, rState)
+        b = bCode.decode(data, rState)
+        a = aCode.decode(data, rState)
+        if hasSubGreen {
+            r = (r + g) & 255
+            b = (b + g) & 255
+        }
+        dst[i] = r | (g << 8) | (b << 16) | (a << 24)
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Encode an Image as WebP (VP8L) and write it to disk.
+## @param path Destination WebP file path.
+## @param img Source Image.
+## @param quality Quality hint in [1, 100] (default 95).
+## @return Number of bytes written.
+func saveWebp(path: str, img: Image, quality: int = 95) -> int {
+    return file.writeBytes(path, webpEncode(img, quality))
+}
+
+## Read a WebP file from disk and decode it into an RGBA8 Image.
+## @param path Source WebP file path.
+## @return Decoded RGBA8 Image.
+func loadWebp(path: str) -> Image {
+    return webpDecode(file.readBytes(path))
+}
+
+## Encode multiple Images into a single Windows ICO container using PNG-encoded icon frames.
+## @param imgs List of 1 or more RGBA8 Images (typically 16x16, 32x32, 64x64, or 256x256).
+## @return Encoded Windows ICO Bytes.
+## @example import up.image
+## @example func main() {
+## @example     raw = icoEncodeMulti([imgNew(16, 16, rgb(56, 189, 248)), imgNew(32, 32, rgb(56, 189, 248))])
+## @example     print(raw.len() > 40)
+## @example }
+func icoEncodeMulti(imgs: List<Image>) -> Bytes {
+    cnt = len(imgs)
+    if cnt == 0 { throw Error("icoEncodeMulti: at least 1 image is required") }
+    pngs = List<Bytes>()
+    totalPayload = 0
+    for i in range(cnt) {
+        p = pngEncode(imgs[i])
+        pngs.push(p)
+        totalPayload += p.len()
+    }
+    headerSz = 6 + cnt * 16
+    out = bytes.alloc(headerSz + totalPayload)
+    # ICONDIR: reserved=0, type=1 (ICO), count=cnt
+    out.set(0, 0); out.set(1, 0)
+    out.set(2, 1); out.set(3, 0)
+    out.set(4, cnt & 255); out.set(5, (cnt >> 8) & 255)
+
+    offset = headerSz
+    for i in range(cnt) {
+        im = imgs[i]
+        pb = pngs[i]
+        psz = pb.len()
+        ent = 6 + i * 16
+        bw = im.width
+        if bw >= 256 { bw = 0 }
+        bh = im.height
+        if bh >= 256 { bh = 0 }
+        out.set(ent, bw & 255)
+        out.set(ent + 1, bh & 255)
+        out.set(ent + 2, 0) # palette count
+        out.set(ent + 3, 0) # reserved
+        out.set(ent + 4, 1); out.set(ent + 5, 0)   # color planes
+        out.set(ent + 6, 32); out.set(ent + 7, 0)  # bits per pixel
+        out.set(ent + 8, psz & 255)
+        out.set(ent + 9, (psz >> 8) & 255)
+        out.set(ent + 10, (psz >> 16) & 255)
+        out.set(ent + 11, (psz >> 24) & 255)
+        out.set(ent + 12, offset & 255)
+        out.set(ent + 13, (offset >> 8) & 255)
+        out.set(ent + 14, (offset >> 16) & 255)
+        out.set(ent + 15, (offset >> 24) & 255)
+        for k in range(psz) { out.set(offset + k, pb.get(k)) }
+        offset += psz
+    }
+    return out
+}
+
+## Encode a single Image into a Windows ICO byte buffer.
+## @param img Source RGBA8 Image.
+## @return Encoded Windows ICO Bytes.
+## @example import up.image
+## @example func main() {
+## @example     raw = icoEncode(imgNew(32, 32, rgb(16, 185, 129)))
+## @example     print(raw.len() > 22)
+## @example }
+func icoEncode(img: Image) -> Bytes {
+    return icoEncodeMulti([img])
+}
+
+## Decode all icon frames stored inside a Windows ICO byte buffer.
+## @param data Raw ICO Bytes.
+## @return List of decoded RGBA8 Images (PNG-wrapped and 32 bit DIB frames supported).
+## @example import up.image
+## @example func main() {
+## @example     imgs = icoDecodeAll(icoEncodeMulti([imgNew(16, 16, rgb(255, 0, 0)), imgNew(32, 32, rgb(0, 0, 255))]))
+## @example     print(len(imgs), imgs[1].width)
+## @example }
+func icoDecodeAll(data: Bytes) -> List<Image> {
+    n = data.len()
+    if n < 6 || data.get(0) != 0 || data.get(1) != 0 || data.get(2) != 1 || data.get(3) != 0 {
+        throw Error("icoDecodeAll: invalid ICO header")
+    }
+    cnt = data.get(4) | (data.get(5) << 8)
+    out = List<Image>()
+    for i in range(cnt) {
+        ent = 6 + i * 16
+        if ent + 16 > n { break }
+        sz = data.get(ent + 8) | (data.get(ent + 9) << 8) | (data.get(ent + 10) << 16) | (data.get(ent + 11) << 24)
+        off = data.get(ent + 12) | (data.get(ent + 13) << 8) | (data.get(ent + 14) << 16) | (data.get(ent + 15) << 24)
+        if off + sz > n || sz < 8 { continue }
+        # Check PNG magic signature (89 50 4E 47)
+        if data.get(off) == 0x89 && data.get(off + 1) == 0x50 && data.get(off + 2) == 0x4E && data.get(off + 3) == 0x47 {
+            sub = bytes.alloc(sz)
+            for k in range(sz) { sub.set(k, data.get(off + k)) }
+            out.push(pngDecode(sub))
+        } else {
+            # 32 bit uncompressed BMP/DIB fallback
+            w = data.get(ent); if w == 0 { w = 256 }
+            h = data.get(ent + 1); if h == 0 { h = 256 }
+            hdrSz = data.get(off) | (data.get(off + 1) << 8) | (data.get(off + 2) << 16) | (data.get(off + 3) << 24)
+            pxOff = off + hdrSz
+            buf = listFill(w * h, 0)
+            for y in range(h) {
+                srcY = h - 1 - y
+                for x in range(w) {
+                    p = pxOff + (srcY * w + x) * 4
+                    if p + 3 < off + sz {
+                        bl = data.get(p); g = data.get(p + 1); r = data.get(p + 2); a = data.get(p + 3)
+                        buf[y * w + x] = r | (g << 8) | (bl << 16) | (a << 24)
+                    }
+                }
+            }
+            out.push(imgFromData(w, h, buf))
+        }
+    }
+    return out
+}
+
+## Decode the highest-resolution frame from a Windows ICO byte buffer.
+## @param data Raw ICO Bytes.
+## @return Largest decoded RGBA8 Image in the ICO container.
+func icoDecode(data: Bytes) -> Image {
+    all = icoDecodeAll(data)
+    if len(all) == 0 { throw Error("icoDecode: no icon frames found") }
+    best = all[0]
+    for i in range(1, len(all)) {
+        if all[i].width * all[i].height > best.width * best.height { best = all[i] }
+    }
+    return best
+}
+
+## Encode an Image as Windows ICO and write it to disk.
+## @param path Destination ICO file path.
+## @param img Source Image.
+## @return Number of bytes written.
+func saveIco(path: str, img: Image) -> int {
+    return file.writeBytes(path, icoEncode(img))
+}
+
+## Read a Windows ICO file from disk and decode its largest icon frame.
+## @param path Source ICO file path.
+## @return Decoded RGBA8 Image.
+func loadIco(path: str) -> Image {
+    return icoDecode(file.readBytes(path))
+}

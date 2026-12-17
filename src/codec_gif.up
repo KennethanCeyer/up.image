@@ -1,0 +1,554 @@
+# up.image: Pure-up GIF89a single-frame and animated multi-frame LZW encoder and decoder
+
+import bytes
+import file
+import Color from color
+import Image, imgFromData from image
+import createFilmstrip from codec_formats
+
+## Single frame inside an animated GIF sequence with display delay in centiseconds (1/100 s).
+class GifFrame {
+    image: Image
+    delayCs: int
+
+    ## Create a GifFrame wrapping an Image and a frame delay in centiseconds.
+    ## @param image RGBA8 Image for this animation frame.
+    ## @param delayCs Delay before advancing to the next frame in centiseconds (default 10 = 100 ms).
+    func init(image: Image, delayCs: int = 10) {
+        this.image = image
+        this.delayCs = delayCs
+    }
+}
+
+## Multi-frame animated image container supporting GIF89a encoding, decoding, and filmstrip export.
+class ImageFrames {
+    frames: List<GifFrame>
+    loopCount: int
+
+    ## Initialize an ImageFrames sequence with optional initial frames and GIF loop count (0 = infinite).
+    ## @param frames Initial list of GifFrame entries.
+    ## @param loopCount Number of animation loops (0 = loop forever).
+    func init(frames: List<GifFrame>, loopCount: int = 0) {
+        this.frames = frames
+        this.loopCount = loopCount
+    }
+
+    ## Append a frame to this animation sequence and return this for chaining.
+    ## @param img RGBA8 Image for the new frame.
+    ## @param delayCs Frame delay in centiseconds (default 10).
+    ## @return This ImageFrames sequence.
+    func addFrame(img: Image, delayCs: int = 10) -> ImageFrames {
+        this.frames.push(GifFrame(img, delayCs))
+        return this
+    }
+
+    ## Return the number of frames in this sequence.
+    ## @return Frame count.
+    func frameCount() -> int {
+        return len(this.frames)
+    }
+
+    ## Return the Image at the given frame index.
+    ## @param idx Zero-based frame index.
+    ## @return Frame Image.
+    func frameAt(idx: int) -> Image {
+        return this.frames[idx].image
+    }
+
+    ## Encode all frames in this sequence into an animated GIF89a Bytes buffer.
+    ## @return Encoded GIF89a Bytes.
+    func encodeGif() -> Bytes {
+        return gifEncodeAnimated(this)
+    }
+
+    ## Encode and save all frames as an animated GIF89a file at path.
+    ## @param path Destination GIF file path.
+    ## @return Number of bytes written.
+    func saveGif(path: str) -> int {
+        return file.writeBytes(path, gifEncodeAnimated(this))
+    }
+
+    ## Stitch all frames horizontally into a single filmstrip Image.
+    ## @param gap Pixel spacing between frames (default 2).
+    ## @param bg Background fill Color (default opaque black).
+    ## @return Combined filmstrip Image.
+    func toFilmstrip(gap: int = 2, bg: Color = Color(0, 0, 0, 255)) -> Image {
+        imgs = List<Image>()
+        for i in range(len(this.frames)) { imgs.push(this.frames[i].image) }
+        return createFilmstrip(imgs, gap, bg)
+    }
+}
+
+## Construct an empty ImageFrames container with the requested GIF loop count (0 = infinite).
+## @param loopCount Loop count (0 = loop forever, default 0).
+## @return Empty ImageFrames container.
+## @example import up.image
+## @example func main() {
+## @example     anim = imageFrames(0).addFrame(imgNew(8, 8, rgb(255, 0, 0)), 10)
+## @example     print(anim.frameCount())
+## @example }
+func imageFrames(loopCount: int = 0) -> ImageFrames {
+    return ImageFrames(List<GifFrame>(), loopCount)
+}
+
+## Build a standard 256 color GIF palette (6x6x6 RGB cube + 39 grayscale ramp + index 255 transparent).
+## @return 768 entry RGB byte list (256 * 3).
+func gifBuildPalette() -> List<int> {
+    pal = listFill(768, 0)
+    idx = 0
+    for r in range(6) {
+        rv = r * 51
+        for g in range(6) {
+            gv = g * 51
+            for b in range(6) {
+                bv = b * 51
+                pal[idx * 3] = rv
+                pal[idx * 3 + 1] = gv
+                pal[idx * 3 + 2] = bv
+                idx += 1
+            }
+        }
+    }
+    for i in range(39) {
+        v = (i * 255) / 38
+        pal[idx * 3] = v
+        pal[idx * 3 + 1] = v
+        pal[idx * 3 + 2] = v
+        idx += 1
+    }
+    # Index 255 reserved for transparency
+    pal[255 * 3] = 0; pal[255 * 3 + 1] = 0; pal[255 * 3 + 2] = 0
+    return pal
+}
+
+## Quantize a single RGBA8 pixel to the nearest index in the standard 256 entry GIF palette.
+## @param p Packed RGBA32 pixel integer.
+## @return Palette index in [0, 255] (255 when alpha < 128).
+func gifQuantizePixel(p: int) -> int {
+    a = (p >> 24) & 255
+    if a < 128 { return 255 }
+    r = p & 255
+    g = (p >> 8) & 255
+    b = (p >> 16) & 255
+    ri = (r * 5 + 127) / 255
+    gi = (g * 5 + 127) / 255
+    bi = (b * 5 + 127) / 255
+    cubeIdx = ri * 36 + gi * 6 + bi
+    cr = ri * 51; cg = gi * 51; cb = bi * 51
+    dCube = (r - cr) * (r - cr) + (g - cg) * (g - cg) + (b - cb) * (b - cb)
+    luma = (r * 77 + g * 150 + b * 29) >> 8
+    gStep = (luma * 38 + 127) / 255
+    gv = (gStep * 255) / 38
+    dGray = (r - gv) * (r - gv) + (g - gv) * (g - gv) + (b - gv) * (b - gv)
+    if dGray < dCube { return 216 + gStep }
+    return cubeIdx
+}
+
+## Emit an LSB-first LZW code into GIF sub-blocks.
+## @param out Byte accumulator for raw LZW bytes.
+## @param bitState 2 entry state [bitBuf, bitCount].
+## @param code LZW code value.
+## @param codeSize Current bit width in [3, 12].
+func gifLzwEmit(out: List<int>, bitState: List<int>, code: int, codeSize: int) -> nil {
+    bitState[0] = bitState[0] | (code << bitState[1])
+    bitState[1] = bitState[1] + codeSize
+    while bitState[1] >= 8 {
+        out.push(bitState[0] & 255)
+        bitState[0] = bitState[0] >> 8
+        bitState[1] = bitState[1] - 8
+    }
+}
+
+## Compress a list of 8 bit palette indices using GIF variable-width LZW (minCodeSize = 8).
+## @param indices Palette index list of length w * h.
+## @return Compressed LZW byte stream (ready to split into <=255 byte GIF sub-blocks).
+func gifLzwCompress(indices: List<int>) -> List<int> {
+    clearCode = 256
+    eoiCode = 257
+    out = List<int>()
+    bitState = [0, 0]
+    codeSize = 9
+    nextCode = 258
+    # Open-addressed hash table for (prefix << 8) | k -> code
+    tableCap = 8192
+    keys = listFill(tableCap, -1)
+    vals = listFill(tableCap, 0)
+
+    gifLzwEmit(out, bitState, clearCode, codeSize)
+    n = len(indices)
+    if n == 0 {
+        gifLzwEmit(out, bitState, eoiCode, codeSize)
+        if bitState[1] > 0 { out.push(bitState[0] & 255) }
+        return out
+    }
+
+    prefix = indices[0]
+    for i in range(1, n) {
+        k = indices[i]
+        key = (prefix << 8) | k
+        h = ((key * 2654435761) >> 19) & (tableCap - 1)
+        found = -1
+        while keys[h] != -1 {
+            if keys[h] == key {
+                found = vals[h]
+                break
+            }
+            h = (h + 1) & (tableCap - 1)
+        }
+        if found != -1 {
+            prefix = found
+        } else {
+            gifLzwEmit(out, bitState, prefix, codeSize)
+            if nextCode < 4096 {
+                keys[h] = key
+                vals[h] = nextCode
+                nextCode += 1
+                if nextCode > (1 << codeSize) && codeSize < 12 {
+                    codeSize += 1
+                }
+            } else {
+                gifLzwEmit(out, bitState, clearCode, codeSize)
+                for j in range(tableCap) { keys[j] = -1 }
+                codeSize = 9
+                nextCode = 258
+            }
+            prefix = k
+        }
+    }
+    gifLzwEmit(out, bitState, prefix, codeSize)
+    gifLzwEmit(out, bitState, eoiCode, codeSize)
+    if bitState[1] > 0 { out.push(bitState[0] & 255) }
+    return out
+}
+
+## Decompress a GIF LZW sub-block payload into palette indices.
+## @param lzwBytes Concatenated raw LZW bytes.
+## @param minCodeSize Minimum LZW code size (typically 2..8).
+## @param expectedCount Maximum number of pixels to output.
+## @return Decoded palette index list.
+func gifLzwDecompress(lzwBytes: List<int>, minCodeSize: int, expectedCount: int) -> List<int> {
+    clearCode = 1 << minCodeSize
+    eoiCode = clearCode + 1
+    codeSize = minCodeSize + 1
+    nextCode = eoiCode + 1
+
+    # Dictionary stored via prefix/suffix chains for O(1) insert and zero string allocations
+    pref = listFill(4096, -1)
+    suff = listFill(4096, 0)
+    for i in range(clearCode) { suff[i] = i }
+
+    out = List<int>()
+    stack = listFill(4096, 0)
+    bitBuf = 0
+    bitCount = 0
+    bytePos = 0
+    nBytes = len(lzwBytes)
+    prevCode = -1
+    firstChar = 0
+
+    while len(out) < expectedCount {
+        while bitCount < codeSize && bytePos < nBytes {
+            bitBuf = bitBuf | (lzwBytes[bytePos] << bitCount)
+            bitCount += 8
+            bytePos += 1
+        }
+        if bitCount < codeSize { break }
+        code = bitBuf & ((1 << codeSize) - 1)
+        bitBuf = bitBuf >> codeSize
+        bitCount -= codeSize
+
+        if code == clearCode {
+            codeSize = minCodeSize + 1
+            nextCode = eoiCode + 1
+            prevCode = -1
+            continue
+        }
+        if code == eoiCode { break }
+
+        inCode = code
+        sp = 0
+        if code >= nextCode {
+            if prevCode < 0 { break }
+            stack[sp] = firstChar
+            sp += 1
+            code = prevCode
+        }
+        while code >= clearCode && sp < 4095 {
+            stack[sp] = suff[code]
+            sp += 1
+            code = pref[code]
+        }
+        firstChar = suff[code]
+        stack[sp] = firstChar
+        sp += 1
+
+        while sp > 0 && len(out) < expectedCount {
+            sp -= 1
+            out.push(stack[sp])
+        }
+
+        if prevCode >= 0 && nextCode < 4096 {
+            pref[nextCode] = prevCode
+            suff[nextCode] = firstChar
+            nextCode += 1
+            if nextCode >= (1 << codeSize) && codeSize < 12 {
+                codeSize += 1
+            }
+        }
+        prevCode = inCode
+    }
+    return out
+}
+
+## Encode an ImageFrames sequence into a standards-compliant animated GIF89a byte buffer.
+## @param anim ImageFrames sequence containing 1 or more frames.
+## @return Encoded GIF89a Bytes.
+## @example import up.image
+## @example func main() {
+## @example     anim = imageFrames(0).addFrame(imgNew(8, 8, rgb(255, 0, 0)), 10).addFrame(imgNew(8, 8, rgb(0, 0, 255)), 10)
+## @example     raw = gifEncodeAnimated(anim)
+## @example     print(raw.len() > 800)
+## @example }
+func gifEncodeAnimated(anim: ImageFrames) -> Bytes {
+    if len(anim.frames) == 0 {
+        throw Error("gifEncodeAnimated: at least 1 frame is required")
+    }
+    w = anim.frames[0].image.width
+    h = anim.frames[0].image.height
+    pal = gifBuildPalette()
+    out = List<int>()
+
+    # Header "GIF89a"
+    hdr = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]
+    for i in range(6) { out.push(hdr[i]) }
+    # Logical Screen Descriptor: w, h, packed(GCT=1, colorRes=7, sort=0, size=7 => 256 entries), bg=255, aspect=0
+    out.push(w & 255); out.push((w >> 8) & 255)
+    out.push(h & 255); out.push((h >> 8) & 255)
+    out.push(0xF7); out.push(255); out.push(0)
+    # Global Color Table (768 bytes)
+    for i in range(768) { out.push(pal[i]) }
+
+    # NETSCAPE2.0 Application Extension for multi-frame looping
+    if len(anim.frames) > 1 {
+        net = [0x21, 0xFF, 11, 0x4E,0x45,0x54,0x53,0x43,0x41,0x50,0x45,0x32,0x2E,0x30, 3, 1, anim.loopCount & 255, (anim.loopCount >> 8) & 255, 0]
+        for i in range(len(net)) { out.push(net[i]) }
+    }
+
+    for fIdx in range(len(anim.frames)) {
+        fr = anim.frames[fIdx]
+        img = fr.image
+        delay = fr.delayCs
+        if delay < 0 { delay = 0 }
+        # Graphic Control Extension (disposal=2 restore background, transparency flag=1, index=255)
+        out.push(0x21); out.push(0xF9); out.push(4)
+        out.push(0x09)
+        out.push(delay & 255); out.push((delay >> 8) & 255)
+        out.push(255); out.push(0)
+
+        # Image Descriptor
+        fw = img.width; fh = img.height
+        out.push(0x2C)
+        out.push(0); out.push(0); out.push(0); out.push(0)
+        out.push(fw & 255); out.push((fw >> 8) & 255)
+        out.push(fh & 255); out.push((fh >> 8) & 255)
+        out.push(0)
+
+        indices = listFill(fw * fh, 0)
+        src = img.data
+        for i in range(fw * fh) { indices[i] = gifQuantizePixel(src[i]) }
+        lzw = gifLzwCompress(indices)
+        out.push(8) # LZW min code size
+        pos = 0
+        ln = len(lzw)
+        while pos < ln {
+            blk = ln - pos
+            if blk > 255 { blk = 255 }
+            out.push(blk)
+            for k in range(blk) { out.push(lzw[pos + k]) }
+            pos += blk
+        }
+        out.push(0) # Block terminator
+    }
+    out.push(0x3B) # GIF Trailer
+
+    res = bytes.alloc(len(out))
+    for i in range(len(out)) { res.set(i, out[i]) }
+    return res
+}
+
+## Encode a single Image into GIF89a bytes.
+## @param img Source RGBA8 Image.
+## @return Encoded GIF89a Bytes.
+## @example import up.image
+## @example func main() {
+## @example     raw = gifEncode(imgNew(16, 16, rgb(56, 189, 248)))
+## @example     print(raw.len() > 768)
+## @example }
+func gifEncode(img: Image) -> Bytes {
+    return gifEncodeAnimated(imageFrames(0).addFrame(img, 0))
+}
+
+## Decode all frames of a GIF87a or GIF89a byte buffer into an ImageFrames sequence.
+## @param data Raw GIF Bytes.
+## @return Decoded ImageFrames container with per-frame RGBA8 Images and delays.
+## @example import up.image
+## @example func main() {
+## @example     anim = imageFrames(0).addFrame(imgNew(8, 8, rgb(255, 0, 0)), 12).addFrame(imgNew(8, 8, rgb(0, 255, 0)), 15)
+## @example     dec = gifDecodeAnimated(gifEncodeAnimated(anim))
+## @example     print(dec.frameCount(), dec.frames[1].delayCs)
+## @example }
+func gifDecodeAnimated(data: Bytes) -> ImageFrames {
+    n = data.len()
+    if n < 14 || data.get(0) != 0x47 || data.get(1) != 0x49 || data.get(2) != 0x46 {
+        throw Error("gifDecodeAnimated: invalid GIF header")
+    }
+    sw = data.get(6) | (data.get(7) << 8)
+    sh = data.get(8) | (data.get(9) << 8)
+    packed = data.get(10)
+    pos = 13
+    gct = listFill(768, 0)
+    if (packed & 0x80) != 0 {
+        gctEntries = 1 << ((packed & 7) + 1)
+        for i in range(gctEntries * 3) {
+            if pos < n { gct[i] = data.get(pos); pos += 1 }
+        }
+    }
+
+    frames = List<GifFrame>()
+    loopCnt = 0
+    canvasBuf = listFill(sw * sh, 0)
+    curDelay = 10
+    hasTrans = false
+    transIdx = -1
+
+    while pos < n {
+        b = data.get(pos); pos += 1
+        if b == 0x3B { break }
+        if b == 0x21 {
+            if pos >= n { break }
+            label = data.get(pos); pos += 1
+            if label == 0xF9 && pos + 5 < n {
+                blkSz = data.get(pos); pos += 1
+                gPacked = data.get(pos)
+                hasTrans = (gPacked & 1) != 0
+                curDelay = data.get(pos + 1) | (data.get(pos + 2) << 8)
+                transIdx = data.get(pos + 3)
+                pos += blkSz
+                if pos < n && data.get(pos) == 0 { pos += 1 }
+            } else {
+                # Skip sub-blocks (and inspect NETSCAPE2.0 loop count if present)
+                firstBlk = true
+                isNet = false
+                while pos < n {
+                    sz = data.get(pos); pos += 1
+                    if sz == 0 { break }
+                    if firstBlk && label == 0xFF && sz == 11 && pos + 11 <= n {
+                        if data.get(pos) == 0x4E && data.get(pos + 1) == 0x45 { isNet = true }
+                    } else if isNet && sz >= 3 && pos + 3 <= n && data.get(pos) == 1 {
+                        loopCnt = data.get(pos + 1) | (data.get(pos + 2) << 8)
+                    }
+                    firstBlk = false
+                    pos += sz
+                }
+            }
+        } else if b == 0x2C {
+            if pos + 9 > n { break }
+            lx = data.get(pos) | (data.get(pos + 1) << 8)
+            ly = data.get(pos + 2) | (data.get(pos + 3) << 8)
+            lw = data.get(pos + 4) | (data.get(pos + 5) << 8)
+            lh = data.get(pos + 6) | (data.get(pos + 7) << 8)
+            lPacked = data.get(pos + 8)
+            pos += 9
+
+            pal = gct
+            if (lPacked & 0x80) != 0 {
+                lctEntries = 1 << ((lPacked & 7) + 1)
+                pal = listFill(768, 0)
+                for i in range(lctEntries * 3) {
+                    if pos < n { pal[i] = data.get(pos); pos += 1 }
+                }
+            }
+            if pos >= n { break }
+            minCodeSize = data.get(pos); pos += 1
+            lzwBytes = List<int>()
+            while pos < n {
+                sz = data.get(pos); pos += 1
+                if sz == 0 { break }
+                for k in range(sz) {
+                    if pos < n { lzwBytes.push(data.get(pos)); pos += 1 }
+                }
+            }
+            indices = gifLzwDecompress(lzwBytes, minCodeSize, lw * lh)
+            frameBuf = listFill(sw * sh, 0)
+            for i in range(sw * sh) { frameBuf[i] = canvasBuf[i] }
+            for y in range(lh) {
+                dy = ly + y
+                if dy < 0 || dy >= sh { continue }
+                for x in range(lw) {
+                    dx = lx + x
+                    if dx < 0 || dx >= sw { continue }
+                    pIdx = y * lw + x
+                    if pIdx >= len(indices) { continue }
+                    ci = indices[pIdx]
+                    if hasTrans && ci == transIdx {
+                        frameBuf[dy * sw + dx] = 0
+                    } else {
+                        r = pal[ci * 3]
+                        g = pal[ci * 3 + 1]
+                        bl = pal[ci * 3 + 2]
+                        frameBuf[dy * sw + dx] = r | (g << 8) | (bl << 16) | (255 << 24)
+                    }
+                }
+            }
+            for i in range(sw * sh) { canvasBuf[i] = frameBuf[i] }
+            frames.push(GifFrame(imgFromData(sw, sh, frameBuf), curDelay))
+            hasTrans = false
+            transIdx = -1
+        }
+    }
+    return ImageFrames(frames, loopCnt)
+}
+
+## Decode the first frame of a GIF byte buffer into an RGBA8 Image.
+## @param data Raw GIF Bytes.
+## @return Decoded first frame RGBA8 Image.
+## @example import up.image
+## @example func main() {
+## @example     dec = gifDecode(gifEncode(imgNew(12, 12, rgb(255, 102, 0))))
+## @example     print(dec.width, dec.height)
+## @example }
+func gifDecode(data: Bytes) -> Image {
+    anim = gifDecodeAnimated(data)
+    if len(anim.frames) == 0 { throw Error("gifDecode: no frames found in GIF stream") }
+    return anim.frames[0].image
+}
+
+## Encode a single Image as GIF89a and save it to disk.
+## @param path Destination GIF file path.
+## @param img Source Image.
+## @return Number of bytes written.
+func saveGif(path: str, img: Image) -> int {
+    return file.writeBytes(path, gifEncode(img))
+}
+
+## Read and decode the first frame of a GIF file from disk.
+## @param path Source GIF file path.
+## @return Decoded RGBA8 Image.
+func loadGif(path: str) -> Image {
+    return gifDecode(file.readBytes(path))
+}
+
+## Encode an animated ImageFrames sequence as GIF89a and save it to disk.
+## @param path Destination GIF file path.
+## @param frames Animated ImageFrames sequence.
+## @return Number of bytes written.
+func saveGifAnimated(path: str, frames: ImageFrames) -> int {
+    return file.writeBytes(path, gifEncodeAnimated(frames))
+}
+
+## Read and decode all frames of an animated GIF file from disk.
+## @param path Source GIF file path.
+## @return Decoded ImageFrames sequence.
+func loadGifAnimated(path: str) -> ImageFrames {
+    return gifDecodeAnimated(file.readBytes(path))
+}

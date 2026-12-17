@@ -1,0 +1,339 @@
+# up.image: Unified magic-byte auto-detecting image I/O, EXIF metadata, and fluent Image/Bytes codec receivers
+
+import bytes
+import file
+import Image from image
+import rasterizeSvg from canvas
+import pngEncode, pngDecode from codec_png
+import bmpEncode, bmpDecode, ppmEncode, ppmDecode, pgmEncode, pgmDecode, tgaEncode, tgaDecode, qoiEncode, qoiDecode from codec_formats
+import jpegEncode, jpegDecode, jpegParseExifOrientation from codec_jpeg
+import gifEncode, gifDecode, gifDecodeAnimated, ImageFrames from codec_gif
+import webpEncode, webpDecode, icoEncode, icoDecode from codec_webp_ico
+
+## Image container format identifiers supported by up.image's unified open/decode/save API.
+enum ImageFormat {
+    Unknown
+    Png
+    Jpeg
+    Webp
+    Gif
+    Bmp
+    Tga
+    Qoi
+    Ppm
+    Pgm
+    Ico
+    Svg
+}
+
+## Parsed EXIF and container metadata attached to or extracted from an encoded image file.
+class ExifMetadata {
+    orientation: int
+    format: int
+    width: int
+    height: int
+    software: str
+
+    ## Initialize an ExifMetadata record.
+    ## @param orientation EXIF Orientation tag value in [1, 8].
+    ## @param format ImageFormat variant.
+    ## @param width Image width in pixels (0 if unknown).
+    ## @param height Image height in pixels (0 if unknown).
+    ## @param software Software tag string.
+    func init(orientation: int = 1, format: int = ImageFormat.Unknown, width: int = 0, height: int = 0, software: str = "up.image") {
+        this.orientation = orientation
+        this.format = format
+        this.width = width
+        this.height = height
+        this.software = software
+    }
+}
+
+## Return the lowercase canonical format name string for an ImageFormat enum value.
+## @param fmt ImageFormat enum value.
+## @return Format name such as "png", "jpeg", "webp", "gif", "ico", or "unknown".
+func formatName(fmt: int) -> str {
+    if fmt == ImageFormat.Png { return "png" }
+    if fmt == ImageFormat.Jpeg { return "jpeg" }
+    if fmt == ImageFormat.Webp { return "webp" }
+    if fmt == ImageFormat.Gif { return "gif" }
+    if fmt == ImageFormat.Bmp { return "bmp" }
+    if fmt == ImageFormat.Tga { return "tga" }
+    if fmt == ImageFormat.Qoi { return "qoi" }
+    if fmt == ImageFormat.Ppm { return "ppm" }
+    if fmt == ImageFormat.Pgm { return "pgm" }
+    if fmt == ImageFormat.Ico { return "ico" }
+    if fmt == ImageFormat.Svg { return "svg" }
+    return "unknown"
+}
+
+## Detect the ImageFormat of an encoded byte buffer by inspecting magic header bytes.
+## @param data Raw encoded image Bytes.
+## @return Detected ImageFormat enum value (or ImageFormat.Unknown).
+## @example import up.image
+## @example func main() {
+## @example     raw = imgNew(8, 8, rgb(56, 189, 248)).encodeWebp()
+## @example     print(formatName(detectImageFormat(raw)))
+## @example }
+func detectImageFormat(data: Bytes) -> int {
+    n = data.len()
+    if n < 2 { return ImageFormat.Unknown }
+    b0 = data.get(0); b1 = data.get(1)
+    # PNG: 89 50 4E 47 0D 0A 1A 0A
+    if n >= 8 && b0 == 0x89 && b1 == 0x50 && data.get(2) == 0x4E && data.get(3) == 0x47 {
+        return ImageFormat.Png
+    }
+    # JPEG: FF D8
+    if b0 == 0xFF && b1 == 0xD8 {
+        return ImageFormat.Jpeg
+    }
+    # WebP: RIFF....WEBP
+    if n >= 12 && b0 == 0x52 && b1 == 0x49 && data.get(2) == 0x46 && data.get(3) == 0x46 &&
+       data.get(8) == 0x57 && data.get(9) == 0x45 && data.get(10) == 0x42 && data.get(11) == 0x50 {
+        return ImageFormat.Webp
+    }
+    # GIF87a / GIF89a
+    if n >= 6 && b0 == 0x47 && b1 == 0x49 && data.get(2) == 0x46 && data.get(3) == 0x38 {
+        return ImageFormat.Gif
+    }
+    # BMP: "BM"
+    if b0 == 0x42 && b1 == 0x4D {
+        return ImageFormat.Bmp
+    }
+    # QOI: "qoif"
+    if n >= 14 && b0 == 0x71 && b1 == 0x6F && data.get(2) == 0x69 && data.get(3) == 0x66 {
+        return ImageFormat.Qoi
+    }
+    # PPM: "P6" or "P3"
+    if b0 == 0x50 && (b1 == 0x36 || b1 == 0x33) {
+        return ImageFormat.Ppm
+    }
+    # PGM: "P5" or "P2"
+    if b0 == 0x50 && (b1 == 0x35 || b1 == 0x32) {
+        return ImageFormat.Pgm
+    }
+    # ICO: 00 00 01 00
+    if n >= 6 && b0 == 0 && b1 == 0 && data.get(2) == 1 && data.get(3) == 0 {
+        return ImageFormat.Ico
+    }
+    # SVG: starts with '<svg' or '<?xml' (after optional whitespace)
+    s = 0
+    while s < n && (data.get(s) == 0x20 || data.get(s) == 0x0A || data.get(s) == 0x0D || data.get(s) == 0x09) {
+        s += 1
+    }
+    if s + 4 <= n && data.get(s) == 0x3C {
+        c1 = data.get(s + 1); c2 = data.get(s + 2); c3 = data.get(s + 3)
+        if (c1 == 0x73 && c2 == 0x76 && c3 == 0x67) || (c1 == 0x3F && c2 == 0x78 && c3 == 0x6D) {
+            return ImageFormat.Svg
+        }
+    }
+    # TGA heuristic: uncompressed/RLE truecolor or grayscale header (18+ bytes)
+    if n >= 18 && data.get(1) == 0 && (data.get(2) == 2 || data.get(2) == 3 || data.get(2) == 10) {
+        bpp = data.get(16)
+        if bpp == 24 || bpp == 32 || bpp == 8 { return ImageFormat.Tga }
+    }
+    return ImageFormat.Unknown
+}
+
+## Infer the target ImageFormat from a file path extension (case-insensitive).
+## @param path File path or filename such as "photo.webp" or "icon.ico".
+## @return Matching ImageFormat enum value (or ImageFormat.Unknown).
+func formatFromPath(path: str) -> int {
+    low = path.toLower()
+    if low.endsWith(".png") { return ImageFormat.Png }
+    if low.endsWith(".jpg") || low.endsWith(".jpeg") { return ImageFormat.Jpeg }
+    if low.endsWith(".webp") { return ImageFormat.Webp }
+    if low.endsWith(".gif") { return ImageFormat.Gif }
+    if low.endsWith(".bmp") { return ImageFormat.Bmp }
+    if low.endsWith(".tga") { return ImageFormat.Tga }
+    if low.endsWith(".qoi") { return ImageFormat.Qoi }
+    if low.endsWith(".ppm") { return ImageFormat.Ppm }
+    if low.endsWith(".pgm") { return ImageFormat.Pgm }
+    if low.endsWith(".ico") { return ImageFormat.Ico }
+    if low.endsWith(".svg") { return ImageFormat.Svg }
+    return ImageFormat.Unknown
+}
+
+## Parse EXIF Orientation and container format metadata from raw encoded image bytes.
+## @param data Raw encoded image Bytes.
+## @return ExifMetadata record with orientation and format populated.
+## @example import up.image
+## @example func main() {
+## @example     raw = imgNew(16, 12, rgb(255, 0, 0)).withExifOrientation(6).encodeJpeg(90)
+## @example     meta = parseExifFromBytes(raw)
+## @example     print(meta.orientation, formatName(meta.format))
+## @example }
+func parseExifFromBytes(data: Bytes) -> ExifMetadata {
+    fmt = detectImageFormat(data)
+    orient = 1
+    if fmt == ImageFormat.Jpeg {
+        orient = jpegParseExifOrientation(data)
+    }
+    return ExifMetadata(orient, fmt, 0, 0, "up.image")
+}
+
+## Decode any supported image format from raw bytes using magic-byte auto-detection.
+## @param data Encoded PNG, JPEG, WebP, GIF, BMP, TGA, QOI, PPM, PGM, ICO, or SVG Bytes.
+## @return Decoded RGBA8 Image with EXIF orientation preserved when present.
+## @example import up.image
+## @example func main() {
+## @example     raw = imgNew(12, 10, rgb(34, 197, 94)).encodePng()
+## @example     img = decodeImage(raw)
+## @example     print(img.width, img.height)
+## @example }
+func decodeImage(data: Bytes) -> Image {
+    fmt = detectImageFormat(data)
+    if fmt == ImageFormat.Png { return pngDecode(data) }
+    if fmt == ImageFormat.Jpeg { return jpegDecode(data) }
+    if fmt == ImageFormat.Webp { return webpDecode(data) }
+    if fmt == ImageFormat.Gif { return gifDecode(data) }
+    if fmt == ImageFormat.Bmp { return bmpDecode(data) }
+    if fmt == ImageFormat.Qoi { return qoiDecode(data) }
+    if fmt == ImageFormat.Ppm { return ppmDecode(data) }
+    if fmt == ImageFormat.Pgm { return pgmDecode(data) }
+    if fmt == ImageFormat.Ico { return icoDecode(data) }
+    if fmt == ImageFormat.Svg { return rasterizeSvg(data.toStr()) }
+    if fmt == ImageFormat.Tga { return tgaDecode(data) }
+    throw Error("decodeImage: unrecognized image format")
+}
+
+## Read an image file from disk and decode it automatically via magic-byte detection.
+## @param path Source file path (PNG, JPEG, WebP, GIF, BMP, TGA, QOI, PPM, PGM, ICO, or SVG).
+## @return Decoded RGBA8 Image.
+## @example import up.image
+## @example func main() {
+## @example     _ = imgNew(12, 12, rgb(56, 189, 248)).save("auto_test.webp")
+## @example     img = openImage("auto_test.webp")
+## @example     print(img.width, img.height)
+## @example }
+func openImage(path: str) -> Image {
+    raw = file.readBytes(path)
+    fmt = detectImageFormat(raw)
+    if fmt == ImageFormat.Unknown {
+        # Fallback to path extension for headerless/ambiguous TGA files
+        pFmt = formatFromPath(path)
+        if pFmt == ImageFormat.Tga { return tgaDecode(raw) }
+    }
+    return decodeImage(raw)
+}
+
+## Encode an Image into the requested ImageFormat.
+## @param img Source RGBA8 Image.
+## @param fmt Target ImageFormat enum value.
+## @param quality Quality factor in [1, 100] used by JPEG and WebP (default 85).
+## @return Encoded image Bytes.
+func encodeImage(img: Image, fmt: int, quality: int = 85) -> Bytes {
+    if fmt == ImageFormat.Png { return pngEncode(img) }
+    if fmt == ImageFormat.Jpeg { return jpegEncode(img, quality) }
+    if fmt == ImageFormat.Webp { return webpEncode(img, quality) }
+    if fmt == ImageFormat.Gif { return gifEncode(img) }
+    if fmt == ImageFormat.Bmp { return bmpEncode(img) }
+    if fmt == ImageFormat.Tga { return tgaEncode(img) }
+    if fmt == ImageFormat.Qoi { return qoiEncode(img) }
+    if fmt == ImageFormat.Ppm { return ppmEncode(img) }
+    if fmt == ImageFormat.Pgm { return pgmEncode(img) }
+    if fmt == ImageFormat.Ico { return icoEncode(img) }
+    throw Error("encodeImage: unsupported output format " + formatName(fmt))
+}
+
+## Encode an Image based on the destination file extension and write it to disk.
+## @param img Source RGBA8 Image.
+## @param path Destination path (.png, .jpg/.jpeg, .webp, .gif, .bmp, .tga, .qoi, .ppm, .pgm, .ico).
+## @param quality Quality factor in [1, 100] for JPEG/WebP (default 85).
+## @return Number of bytes written.
+func saveImage(img: Image, path: str, quality: int = 85) -> int {
+    fmt = formatFromPath(path)
+    if fmt == ImageFormat.Unknown { fmt = ImageFormat.Png }
+    return file.writeBytes(path, encodeImage(img, fmt, quality))
+}
+
+# === Idiomatic Bytes & Image Receiver Extensions ===
+
+## Detect the ImageFormat of this encoded Bytes buffer via magic bytes.
+## @return ImageFormat enum value.
+func Bytes.detectImageFormat() -> int => detectImageFormat(this)
+
+## Decode this Bytes buffer into an RGBA8 Image using magic-byte auto-detection.
+## @return Decoded RGBA8 Image.
+## @example import up.image
+## @example func main() {
+## @example     img = imgNew(10, 10, rgb(244, 63, 94)).encodeQoi().decodeImage()
+## @example     print(img.width, img.height)
+## @example }
+func Bytes.decodeImage() -> Image => decodeImage(this)
+
+## Decode this animated GIF Bytes buffer into an ImageFrames container.
+## @return Decoded ImageFrames sequence.
+func Bytes.decodeGifFrames() -> ImageFrames => gifDecodeAnimated(this)
+
+## Parse EXIF orientation and container metadata from this encoded Bytes buffer.
+## @return ExifMetadata record.
+func Bytes.extractExif() -> ExifMetadata => parseExifFromBytes(this)
+
+## Encode this Image as lossless PNG bytes.
+## @return PNG Bytes.
+func Image.encodePng() -> Bytes => pngEncode(this)
+
+## Encode this Image as Baseline DCT JPEG bytes (preserving exifOrientation in APP1).
+## @param quality Quality factor in [1, 100] (default 85).
+## @return JPEG Bytes.
+func Image.encodeJpeg(quality: int = 85) -> Bytes => jpegEncode(this, quality)
+
+## Encode this Image as RFC 9649 WebP (VP8L) bytes.
+## @param quality Quality hint in [1, 100] (default 95).
+## @return WebP Bytes.
+func Image.encodeWebp(quality: int = 95) -> Bytes => webpEncode(this, quality)
+
+## Encode this Image as GIF89a bytes.
+## @return GIF Bytes.
+func Image.encodeGif() -> Bytes => gifEncode(this)
+
+## Encode this Image as uncompressed 24 bit BMP bytes.
+## @return BMP Bytes.
+func Image.encodeBmp() -> Bytes => bmpEncode(this)
+
+## Encode this Image as uncompressed 32 bit TGA bytes.
+## @return TGA Bytes.
+func Image.encodeTga() -> Bytes => tgaEncode(this)
+
+## Encode this Image as lossless QOI bytes.
+## @return QOI Bytes.
+func Image.encodeQoi() -> Bytes => qoiEncode(this)
+
+## Encode this Image as Netpbm P6 PPM bytes.
+## @return PPM Bytes.
+func Image.encodePpm() -> Bytes => ppmEncode(this)
+
+## Encode this Image as Netpbm P5 PGM grayscale bytes.
+## @return PGM Bytes.
+func Image.encodePgm() -> Bytes => pgmEncode(this)
+
+## Encode this Image as Windows ICO bytes.
+## @return ICO Bytes.
+func Image.encodeIco() -> Bytes => icoEncode(this)
+
+## Save this Image to disk, auto-selecting the codec from the file extension (.png, .jpg, .webp, .gif, .bmp, .tga, .qoi, .ppm, .pgm, .ico).
+## @param path Destination file path.
+## @param quality Quality factor in [1, 100] for JPEG/WebP (default 85).
+## @return Number of bytes written.
+## @example import up.image
+## @example func main() {
+## @example     n = imgNew(16, 16, rgb(56, 189, 248)).adjustContrast(1.1).save("fluent_out.png")
+## @example     print(n > 50)
+## @example }
+func Image.save(path: str, quality: int = 85) -> int => saveImage(this, path, quality)
+
+## Clone this Image with an updated EXIF Orientation tag (1..8) for fluent EXIF metadata preservation.
+## @param orientation EXIF Orientation tag in [1, 8].
+## @return Cloned Image carrying the requested exifOrientation.
+func Image.withExifOrientation(orientation: int) -> Image {
+    out = this.clone()
+    out.exifOrientation = orientation
+    return out
+}
+
+## Export an ExifMetadata summary for this Image.
+## @return ExifMetadata record containing current orientation and dimensions.
+func Image.toExifMetadata() -> ExifMetadata {
+    return ExifMetadata(this.exifOrientation, ImageFormat.Unknown, this.width, this.height, "up.image")
+}

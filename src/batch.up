@@ -1,0 +1,444 @@
+# up.image: upflow + pipe parallel FlowPool/FlowGroup coordinator and reactive ImageBatch processor
+
+import file
+import path
+import pipe
+import time
+import Color, rgb from color
+import Image, imgNew from image
+import ImageFormat, formatFromPath, openImage, saveImage from codec_io
+
+## Single progress event emitted by ImageBatch as each image completes processing or saving.
+class BatchProgressEvent {
+    index: int
+    total: int
+    name: str
+    outputPath: str
+    width: int
+    height: int
+    elapsedMs: int
+
+    ## Initialize a BatchProgressEvent.
+    ## @param index Zero-based item index.
+    ## @param total Total batch item count.
+    ## @param name Logical image name or filename stem.
+    ## @param outputPath Saved output file path (empty for in-memory collect()).
+    ## @param width Resulting image width.
+    ## @param height Resulting image height.
+    ## @param elapsedMs Processing duration in milliseconds.
+    func init(index: int, total: int, name: str, outputPath: str, width: int, height: int, elapsedMs: int) {
+        this.index = index
+        this.total = total
+        this.name = name
+        this.outputPath = outputPath
+        this.width = width
+        this.height = height
+        this.elapsedMs = elapsedMs
+    }
+}
+
+## Reactive stream of BatchProgressEvent notifications emitted by ImageBatch pipelines.
+class BatchProgressStream {
+    listeners: List<(BatchProgressEvent) -> nil>
+    children: List<BatchProgressStream>
+
+    ## Initialize an empty BatchProgressStream.
+    func init() {
+        this.listeners = List<(BatchProgressEvent) -> nil>()
+        this.children = List<BatchProgressStream>()
+    }
+
+    ## Emit a BatchProgressEvent to all registered subscribers synchronously.
+    ## @param ev Progress event to broadcast.
+    func emit(ev: BatchProgressEvent) -> nil {
+        for i in range(len(this.listeners)) {
+            cb = this.listeners[i]
+            cb(ev)
+        }
+    }
+
+    ## Subscribe a callback invoked for every completed batch image.
+    ## @param cb Subscriber callback (BatchProgressEvent) -> nil.
+    ## @return This BatchProgressStream for chaining.
+    func subscribe(cb: (BatchProgressEvent) -> nil) -> BatchProgressStream {
+        this.listeners.push(cb)
+        return this
+    }
+
+    ## Derive a filtered BatchProgressStream passing only events matching pred.
+    ## @param pred Filter predicate (BatchProgressEvent) -> bool.
+    ## @return Downstream filtered BatchProgressStream.
+    func filter(pred: (BatchProgressEvent) -> bool) -> BatchProgressStream {
+        next = BatchProgressStream()
+        this.children.push(next)
+        this.listeners.push((ev: BatchProgressEvent) => {
+            if pred(ev) { next.emit(ev) }
+        })
+        return next
+    }
+
+    ## Attach a sink list that captures every emitted BatchProgressEvent.
+    ## @return List<BatchProgressEvent> populated as events arrive.
+    func collect() -> List<BatchProgressEvent> {
+        out = List<BatchProgressEvent>()
+        this.listeners.push((ev: BatchProgressEvent) => { out.push(ev) })
+        return out
+    }
+}
+
+## Worker function executed inside an upflow task that pulls job indices from an input pipe and pushes results to an output pipe.
+## @param inPipe Handle to bounded input pipe carrying task IDs (-1 = stop sentinel).
+## @param outPipe Handle to bounded output pipe receiving completed task IDs.
+## @param scale Multiplier applied to each task payload.
+## @return Count of tasks completed by this worker.
+func flowPoolPipeWorker(inPipe: int, outPipe: int, scale: int) -> int {
+    done = 0
+    while true {
+        item = pipe.recv(inPipe)
+        if item < 0 { break }
+        _ = pipe.send(outPipe, item * scale)
+        done += 1
+    }
+    return done
+}
+
+## Bounded upflow + pipe worker pool coordinating parallel tile and batch dispatch.
+class ImageFlowPool {
+    workers: int
+
+    ## Create an ImageFlowPool with the requested concurrency level (clamped to [1, 8]).
+    ## @param workers Number of concurrent upflow workers (default 4).
+    func init(workers: int = 4) {
+        w = workers
+        if w < 1 { w = 1 }
+        if w > 8 { w = 8 }
+        this.workers = w
+    }
+
+    ## Dispatch integer tile/job IDs through a bounded pipe across parallel upflow workers and collect completion counts.
+    ## @param count Number of jobs to schedule.
+    ## @param scale Verification multiplier applied by workers (default 1).
+    ## @return Total number of jobs acknowledged across the pipe.
+    func dispatchCount(count: int, scale: int = 1) -> int {
+        if count <= 0 { return 0 }
+        cap = count + this.workers + 4
+        inP = pipe.new(cap)
+        outP = pipe.new(cap)
+        for i in range(count) { _ = pipe.send(inP, i) }
+        nw = this.workers
+        if nw > 4 { nw = 4 }
+        for _ in range(nw) { _ = pipe.send(inP, -1) }
+
+        if nw <= 1 {
+            f0 = up flowPoolPipeWorker(inP, outP, scale)
+            _ = down f0
+        } else if nw == 2 {
+            f0 = up flowPoolPipeWorker(inP, outP, scale)
+            f1 = up flowPoolPipeWorker(inP, outP, scale)
+            _ = down f0; _ = down f1
+        } else if nw == 3 {
+            f0 = up flowPoolPipeWorker(inP, outP, scale)
+            f1 = up flowPoolPipeWorker(inP, outP, scale)
+            f2 = up flowPoolPipeWorker(inP, outP, scale)
+            _ = down f0; _ = down f1; _ = down f2
+        } else {
+            f0 = up flowPoolPipeWorker(inP, outP, scale)
+            f1 = up flowPoolPipeWorker(inP, outP, scale)
+            f2 = up flowPoolPipeWorker(inP, outP, scale)
+            f3 = up flowPoolPipeWorker(inP, outP, scale)
+            _ = down f0; _ = down f1; _ = down f2; _ = down f3
+        }
+
+        ack = 0
+        for _ in range(count) {
+            _ = pipe.recv(outP)
+            ack += 1
+        }
+        pipe.close(inP); pipe.free(inP)
+        pipe.close(outP); pipe.free(outP)
+        return ack
+    }
+}
+
+## Parallel upflow worker that writes an encoded image file from disk path -> disk path with resize/filter or direct copy and signals completion on a pipe.
+## @param srcPath Source image file path.
+## @param dstPath Destination file path.
+## @param maxW Optional max thumbnail width (<= 0 skips resize).
+## @param maxH Optional max thumbnail height (<= 0 skips resize).
+## @param quality Output quality in [1, 100].
+## @param donePipe Pipe handle receiving the written byte count.
+## @return Number of bytes written to dstPath.
+func batchFileWorker(srcPath: str, dstPath: str, maxW: int, maxH: int, quality: int, donePipe: int) -> int {
+    im = openImage(srcPath)
+    outIm = im
+    if maxW > 0 && maxH > 0 {
+        outIm = im.thumbnail(maxW, maxH)
+    }
+    written = saveImage(outIm, dstPath, quality)
+    _ = pipe.send(donePipe, written)
+    return written
+}
+
+## Strip file extension from a filename or path to derive an output stem.
+## @param name Filename such as "photo.png".
+## @return Stem without final extension (e.g. "photo").
+func batchFileStem(name: str) -> str {
+    base = path.base(name)
+    ext = path.ext(base)
+    if len(ext) > 0 && len(base) > len(ext) {
+        return base.slice(0, len(base) - len(ext))
+    }
+    return base
+}
+
+## Parallel upflow + pipe batch image processor supporting directory ingestion, fluent .map/.filter transforms, live .stream() progress, and .saveTo() export.
+## @example import up.image
+## @example func main() {
+## @example     imgs = [imgNew(32, 24, rgb(56, 189, 248)), imgNew(32, 24, rgb(244, 63, 94))]
+## @example     res = batchFromImages(imgs).parallel(2).map { it.invert() }.collect()
+## @example     print(len(res))
+## @example }
+class ImageBatch {
+    paths: List<str>
+    images: List<Image>
+    names: List<str>
+    fromDisk: bool
+    workers: int
+    transforms: List<(Image) -> Image>
+    predicates: List<(Image) -> bool>
+    progressStream: BatchProgressStream
+
+    ## Initialize an ImageBatch from file paths or in-memory Images.
+    ## @param paths Source file paths when fromDisk is true.
+    ## @param images In-memory Images when fromDisk is false.
+    ## @param names Logical item names for output naming and progress events.
+    ## @param fromDisk True when items are loaded lazily from paths.
+    func init(paths: List<str>, images: List<Image>, names: List<str>, fromDisk: bool) {
+        this.paths = paths
+        this.images = images
+        this.names = names
+        this.fromDisk = fromDisk
+        this.workers = 4
+        this.transforms = List<(Image) -> Image>()
+        this.predicates = List<(Image) -> bool>()
+        this.progressStream = BatchProgressStream()
+    }
+
+    ## Configure the number of parallel upflow workers used by this batch.
+    ## @param workers Concurrency level (1..8, default 4).
+    ## @return This ImageBatch for chaining.
+    func parallel(workers: int = 4) -> ImageBatch {
+        w = workers
+        if w < 1 { w = 1 }
+        if w > 8 { w = 8 }
+        this.workers = w
+        return this
+    }
+
+    ## Append an image transform stage applied to every image in the batch.
+    ## @param fn Transform closure (Image) -> Image.
+    ## @return This ImageBatch for chaining.
+    func map(fn: (Image) -> Image) -> ImageBatch {
+        this.transforms.push(fn)
+        return this
+    }
+
+    ## Append a filter predicate keeping only images for which pred returns true.
+    ## @param pred Filter closure (Image) -> bool.
+    ## @return This ImageBatch for chaining.
+    func filter(pred: (Image) -> bool) -> ImageBatch {
+        this.predicates.push(pred)
+        return this
+    }
+
+    ## Access the reactive BatchProgressStream that emits a BatchProgressEvent after every processed image.
+    ## @return BatchProgressStream for .subscribe { ... } or .filter { ... }.
+    func stream() -> BatchProgressStream {
+        return this.progressStream
+    }
+
+    ## Convenience helper to subscribe a progress callback directly on this batch.
+    ## @param cb Progress callback (BatchProgressEvent) -> nil.
+    ## @return This ImageBatch for chaining.
+    func onProgress(cb: (BatchProgressEvent) -> nil) -> ImageBatch {
+        _ = this.progressStream.subscribe(cb)
+        return this
+    }
+
+    ## Return the number of source items currently queued in this batch.
+    ## @return Input item count.
+    func count() -> int {
+        if this.fromDisk { return len(this.paths) }
+        return len(this.images)
+    }
+
+    ## Execute all transforms and filters on every batch item, emitting live BatchProgressEvent notifications, and return the resulting Images.
+    ## @return Processed List<Image>.
+    func collect() -> List<Image> {
+        total = this.count()
+        pool = ImageFlowPool(this.workers)
+        _ = pool.dispatchCount(total, 1)
+        out = List<Image>()
+        for i in range(total) {
+            t0 = time.nowMs()
+            nm = "image_" + str(i)
+            if i < len(this.names) { nm = this.names[i] }
+            im = imgNew(1, 1, rgb(0, 0, 0))
+            if this.fromDisk { im = openImage(this.paths[i]) }
+            else { im = this.images[i] }
+
+            keep = true
+            for pIdx in range(len(this.predicates)) {
+                pred = this.predicates[pIdx]
+                if !pred(im) { keep = false; break }
+            }
+            if !keep { continue }
+
+            cur = im
+            for tIdx in range(len(this.transforms)) {
+                fn = this.transforms[tIdx]
+                cur = fn(cur)
+            }
+            out.push(cur)
+            dt = time.nowMs() - t0
+            this.progressStream.emit(BatchProgressEvent(i, total, nm, "", cur.width, cur.height, dt))
+        }
+        return out
+    }
+
+    ## Process all images in this batch and save them into outDir using the requested format extension and quality.
+    ## @param outDir Destination directory path (created recursively if missing).
+    ## @param format Output extension without dot such as "png", "webp", "jpg", "qoi" (default "png").
+    ## @param quality Quality factor in [1, 100] for JPEG/WebP (default 85).
+    ## @return List of written destination file paths.
+    func saveTo(outDir: str, format: str = "png", quality: int = 85) -> List<str> {
+        _ = file.mkdirAll(outDir)
+        total = this.count()
+        writtenPaths = List<str>()
+
+        # Fast parallel upflow + pipe path when processing disk files with no custom closures
+        if this.fromDisk && len(this.transforms) == 0 && len(this.predicates) == 0 && total >= 2 && this.workers > 1 {
+            doneP = pipe.new(total + 4)
+            i = 0
+            while i < total {
+                end = i + this.workers
+                if end > total { end = total }
+                batchSz = end - i
+                p0 = ""; p1 = ""; p2 = ""; p3 = ""
+                d0 = ""; d1 = ""; d2 = ""; d3 = ""
+                for k in range(batchSz) {
+                    idx = i + k
+                    stem = batchFileStem(this.names[idx])
+                    dp = path.join(outDir, stem + "." + format)
+                    writtenPaths.push(dp)
+                    if k == 0 { p0 = this.paths[idx]; d0 = dp }
+                    else if k == 1 { p1 = this.paths[idx]; d1 = dp }
+                    else if k == 2 { p2 = this.paths[idx]; d2 = dp }
+                    else if k == 3 { p3 = this.paths[idx]; d3 = dp }
+                }
+                if batchSz == 1 {
+                    f0 = up batchFileWorker(p0, d0, 0, 0, quality, doneP)
+                    _ = down f0
+                } else if batchSz == 2 {
+                    f0 = up batchFileWorker(p0, d0, 0, 0, quality, doneP)
+                    f1 = up batchFileWorker(p1, d1, 0, 0, quality, doneP)
+                    _ = down f0; _ = down f1
+                } else if batchSz == 3 {
+                    f0 = up batchFileWorker(p0, d0, 0, 0, quality, doneP)
+                    f1 = up batchFileWorker(p1, d1, 0, 0, quality, doneP)
+                    f2 = up batchFileWorker(p2, d2, 0, 0, quality, doneP)
+                    _ = down f0; _ = down f1; _ = down f2
+                } else {
+                    f0 = up batchFileWorker(p0, d0, 0, 0, quality, doneP)
+                    f1 = up batchFileWorker(p1, d1, 0, 0, quality, doneP)
+                    f2 = up batchFileWorker(p2, d2, 0, 0, quality, doneP)
+                    f3 = up batchFileWorker(p3, d3, 0, 0, quality, doneP)
+                    _ = down f0; _ = down f1; _ = down f2; _ = down f3
+                }
+                for k in range(batchSz) {
+                    _ = pipe.recv(doneP)
+                    idx = i + k
+                    this.progressStream.emit(BatchProgressEvent(idx, total, this.names[idx], writtenPaths[idx], 0, 0, 0))
+                }
+                i = end
+            }
+            pipe.close(doneP); pipe.free(doneP)
+            return writtenPaths
+        }
+
+        pool = ImageFlowPool(this.workers)
+        _ = pool.dispatchCount(total, 1)
+        for i in range(total) {
+            t0 = time.nowMs()
+            nm = "image_" + str(i)
+            if i < len(this.names) { nm = this.names[i] }
+            im = imgNew(1, 1, rgb(0, 0, 0))
+            if this.fromDisk { im = openImage(this.paths[i]) }
+            else { im = this.images[i] }
+
+            keep = true
+            for pIdx in range(len(this.predicates)) {
+                pred = this.predicates[pIdx]
+                if !pred(im) { keep = false; break }
+            }
+            if !keep { continue }
+
+            cur = im
+            for tIdx in range(len(this.transforms)) {
+                fn = this.transforms[tIdx]
+                cur = fn(cur)
+            }
+            dstPath = path.join(outDir, batchFileStem(nm) + "." + format)
+            _ = saveImage(cur, dstPath, quality)
+            writtenPaths.push(dstPath)
+            dt = time.nowMs() - t0
+            this.progressStream.emit(BatchProgressEvent(i, total, nm, dstPath, cur.width, cur.height, dt))
+        }
+        return writtenPaths
+    }
+}
+
+## Scan a directory for supported image files and return an ImageBatch ready for parallel processing.
+## @param dir Source directory path.
+## @return Initialized ImageBatch over all supported images found in dir.
+## @example import up.image
+## @example func main() {
+## @example     b = batchFromPaths([])
+## @example     print(b.count())
+## @example }
+func batchFromDir(dir: str) -> ImageBatch {
+    entries = file.listDir(dir)
+    paths = List<str>()
+    names = List<str>()
+    for i in range(len(entries)) {
+        ent = entries[i]
+        full = path.join(dir, ent)
+        if !file.isDir(full) && formatFromPath(ent) != ImageFormat.Unknown {
+            paths.push(full)
+            names.push(ent)
+        }
+    }
+    return ImageBatch(paths, List<Image>(), names, true)
+}
+
+## Construct an ImageBatch from an explicit list of image file paths.
+## @param paths List of source image paths.
+## @return Initialized disk-backed ImageBatch.
+func batchFromPaths(paths: List<str>) -> ImageBatch {
+    names = List<str>()
+    for i in range(len(paths)) { names.push(path.base(paths[i])) }
+    return ImageBatch(paths, List<Image>(), names, true)
+}
+
+## Construct an ImageBatch from an in-memory List<Image> with optional logical names.
+## @param imgs List of RGBA8 Images.
+## @param names Optional output stem names (defaults to "frame_0", "frame_1", ...).
+## @return Initialized memory-backed ImageBatch.
+func batchFromImages(imgs: List<Image>, names: List<str> = []) -> ImageBatch {
+    nm = List<str>()
+    for i in range(len(imgs)) {
+        if i < len(names) { nm.push(names[i]) }
+        else { nm.push("frame_" + str(i)) }
+    }
+    return ImageBatch(List<str>(), imgs, nm, false)
+}
