@@ -3,17 +3,12 @@ import { DOC_CHAPTERS, DOC_GROUPS } from '../data/docs.upx'
 import { SHOWCASE_EXAMPLES } from '../data/examples.upx'
 import { API_STATS } from '../data/reference.upx'
 
-// Canonical 11x10 monochrome pixel-block emblem matching logo_dark.svg, logo_light.svg, favicon.svg, and og-image.png
+// Canonical monochrome vector image-frame emblem matching docs/assets/logo_dark.svg, logo_light.svg, and favicon.svg
 func BrandLogo() {
-    return <svg viewBox="0 0 22 20" width="22" height="20" fill="none" aria-hidden="true">
-        <rect x="0" y="2" width="22" height="2" fill="var(--text-tertiary)" />
-        <rect x="0" y="16" width="22" height="2" fill="var(--text-tertiary)" />
-        <rect x="0" y="2" width="2" height="16" fill="var(--text-tertiary)" />
-        <rect x="20" y="2" width="2" height="16" fill="var(--text-tertiary)" />
-        <rect x="4" y="6" width="2" height="2" fill="currentColor" />
-        <rect x="10" y="8" width="2" height="2" fill="currentColor" />
-        <rect x="8" y="10" width="6" height="2" fill="currentColor" />
-        <rect x="4" y="12" width="14" height="2" fill="currentColor" />
+    return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true">
+        <rect x="2.5" y="3.5" width="19" height="17" rx="2.5" stroke="currentColor" strokeWidth="1.9" />
+        <circle cx="8.2" cy="9" r="1.7" fill="currentColor" />
+        <path d="M3.5 17.5L9.2 12L13 15.6L16.2 12.6L20.5 17.5" stroke="var(--text-tertiary)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
 }
 

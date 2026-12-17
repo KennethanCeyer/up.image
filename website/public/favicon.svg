@@ -1,21 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <style>
-    .bg { fill: #ffffff; }
-    .frame { fill: #6e6e6e; }
-    .mark { fill: #0a0a0a; }
-    @media (prefers-color-scheme: dark) {
-      .bg { fill: #000000; }
-      .frame { fill: #8c8c8c; }
-      .mark { fill: #ffffff; }
-    }
-  </style>
-  <rect class="bg" width="64" height="64" rx="12" />
-  <rect class="frame" x="10" y="16" width="44" height="4" />
-  <rect class="frame" x="10" y="44" width="44" height="4" />
-  <rect class="frame" x="10" y="16" width="4" height="32" />
-  <rect class="frame" x="50" y="16" width="4" height="32" />
-  <rect class="mark" x="18" y="24" width="4" height="4" />
-  <rect class="mark" x="30" y="28" width="4" height="4" />
-  <rect class="mark" x="26" y="32" width="12" height="4" />
-  <rect class="mark" x="18" y="36" width="28" height="4" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="up.image icon">
+  <rect width="64" height="64" rx="14" fill="#101216" />
+  <g transform="translate(10, 10) scale(1.8333)">
+    <rect x="2.5" y="3.5" width="19" height="17" rx="2.5" stroke="#FFFFFF" stroke-width="1.9" />
+    <circle cx="8.2" cy="9" r="1.7" fill="#FFFFFF" />
+    <path d="M3.5 17.5L9.2 12L13 15.6L16.2 12.6L20.5 17.5" stroke="#8C8C8C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
 </svg>
