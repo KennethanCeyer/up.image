@@ -318,7 +318,7 @@ try {
   const zone = envJson?.zone || "us-central1-a";
   const kernel = envJson?.kernel || os.release();
   const osLabel = envJson?.os || `${os.type()} ${os.release()} (${os.arch()})`;
-  const upVersion = envJson?.upVersion || "up 0.2.0";
+  const upVersion = envJson?.upVersion || "up 0.3.0";
   const upCommit = envJson?.upCommit || "";
   const runId = envJson?.runId || process.env.BENCH_RUN_ID || process.env.GITHUB_RUN_ID || "";
   const runUrl = envJson?.runUrl

@@ -113,7 +113,7 @@ const PIPELINE_STEPS = [
         kernelLabel: "Identity 3x3",
         kernel: ["0", "0", "0", "0", "1", "0", "0", "0", "0"],
         metric: "0.00 ms",
-        code: "import mod\n\nfunc main() {\n    src = genMandelbrot(256, 192, 64)\n    print(src.width, src.height, len(src.data))\n}"
+        code: "import { genMandelbrot } from up.image\n\nfunc main() {\n    src = genMandelbrot(256, 192, 64)\n    print(src.width, src.height, len(src.data))\n}"
     },
     {
         id: "gaussian",
@@ -123,7 +123,7 @@ const PIPELINE_STEPS = [
         kernelLabel: "1D Gaussian (5 tap)",
         kernel: ["0.06", "0.24", "0.40", "0.24", "0.06"],
         metric: BENCHMARK_DATA.crossLanguage[0].upMpPerSec.toFixed(1) + " MP/s",
-        code: "import mod\n\nfunc main() {\n    src = genMandelbrot(256, 192, 64)\n    soft = gaussianBlur(src, 2.2)\n    written = savePng(\"gaussian_blur.png\", soft)\n    print(\"gaussian_blur.png bytes=\", written)\n}"
+        code: "import { gaussianBlur, genMandelbrot, savePng } from up.image\n\nfunc main() {\n    src = genMandelbrot(256, 192, 64)\n    soft = gaussianBlur(src, 2.2)\n    written = savePng(\"gaussian_blur.png\", soft)\n    print(\"gaussian_blur.png bytes=\", written)\n}"
     },
     {
         id: "sobel",
@@ -133,7 +133,7 @@ const PIPELINE_STEPS = [
         kernelLabel: "Sobel Gx 3x3",
         kernel: ["-1", "0", "+1", "-2", "0", "+2", "-1", "0", "+1"],
         metric: BENCHMARK_DATA.crossLanguage[1].upMpPerSec.toFixed(1) + " MP/s",
-        code: "import mod\n\nfunc main() {\n    src = genMandelbrot(256, 192, 64)\n    edges = sobelEdges(src)\n    written = savePng(\"sobel_edges.png\", edges)\n    print(\"sobel_edges.png bytes=\", written)\n}"
+        code: "import { genMandelbrot, savePng, sobelEdges } from up.image\n\nfunc main() {\n    src = genMandelbrot(256, 192, 64)\n    edges = sobelEdges(src)\n    written = savePng(\"sobel_edges.png\", edges)\n    print(\"sobel_edges.png bytes=\", written)\n}"
     },
     {
         id: "canny",
@@ -143,7 +143,7 @@ const PIPELINE_STEPS = [
         kernelLabel: "Hysteresis Thresholds",
         kernel: ["G=1.0", "NMS", "Low 30", "High 90", "1 px"],
         metric: BENCHMARK_DATA.extendedOperations[3].mpPerSec.toFixed(1) + " MP/s",
-        code: "import mod\n\nfunc main() {\n    src = genMandelbrot(256, 192, 64)\n    thin = cannyEdges(src, 30.0, 90.0)\n    written = savePng(\"canny_edges.png\", thin)\n    print(\"canny_edges.png bytes=\", written)\n}"
+        code: "import { cannyEdges, genMandelbrot, savePng } from up.image\n\nfunc main() {\n    src = genMandelbrot(256, 192, 64)\n    thin = cannyEdges(src, 30.0, 90.0)\n    written = savePng(\"canny_edges.png\", thin)\n    print(\"canny_edges.png bytes=\", written)\n}"
     },
     {
         id: "unsharp",
@@ -153,7 +153,7 @@ const PIPELINE_STEPS = [
         kernelLabel: "Sharpen 3x3",
         kernel: ["0", "-1", "0", "-1", "+5", "-1", "0", "-1", "0"],
         metric: "sigma 1.5, amount 1.4",
-        code: "import mod\n\nfunc main() {\n    src = genMandelbrot(256, 192, 64)\n    crisp = unsharpMask(src, 1.5, 1.4)\n    written = savePng(\"unsharp_mask.png\", crisp)\n    print(\"unsharp_mask.png bytes=\", written)\n}"
+        code: "import { genMandelbrot, savePng, unsharpMask } from up.image\n\nfunc main() {\n    src = genMandelbrot(256, 192, 64)\n    crisp = unsharpMask(src, 1.5, 1.4)\n    written = savePng(\"unsharp_mask.png\", crisp)\n    print(\"unsharp_mask.png bytes=\", written)\n}"
     },
     {
         id: "equalize",
@@ -163,7 +163,7 @@ const PIPELINE_STEPS = [
         kernelLabel: "256 Bin CDF LUT",
         kernel: ["Hist", "CDF", "LUT", "Scale", "Clamp"],
         metric: BENCHMARK_DATA.extendedOperations[2].mpPerSec.toFixed(1) + " MP/s",
-        code: "import mod\n\nfunc main() {\n    src = genMandelbrot(256, 192, 64)\n    eq = src.equalizeHistogram()\n    written = savePng(\"equalize_hist.png\", eq)\n    print(\"equalize_hist.png bytes=\", written)\n}"
+        code: "import { genMandelbrot, savePng } from up.image\n\nfunc main() {\n    src = genMandelbrot(256, 192, 64)\n    eq = src.equalizeHistogram()\n    written = savePng(\"equalize_hist.png\", eq)\n    print(\"equalize_hist.png bytes=\", written)\n}"
     },
     {
         id: "lazy",
@@ -173,7 +173,7 @@ const PIPELINE_STEPS = [
         kernelLabel: "Fused 256 Entry LUT",
         kernel: ["Crop", "LinRGB", "EV+0.2", "Gamma", "Vignette"],
         metric: "1.82x faster / 1 alloc",
-        code: "import mod\n\nfunc main() {\n    src = genMandelbrot(128, 96, 32)\n    out = src.lazy().crop(8, 8, 112, 80).toLinearRgb().adjustExposure(0.25).adjustContrast(1.12).adjustGamma(1.1).toSrgb().parallel(4).eval()\n    written = out.save(\"lazy_fused.webp\", quality = 95)\n    print(\"lazy_fused.webp bytes=\", written)\n}"
+        code: "import { genMandelbrot } from up.image\n\nfunc main() {\n    src = genMandelbrot(128, 96, 32)\n    out = src.lazy().crop(8, 8, 112, 80).toLinearRgb().adjustExposure(0.25).adjustContrast(1.12).adjustGamma(1.1).toSrgb().parallel(4).eval()\n    written = out.save(\"lazy_fused.webp\", quality = 95)\n    print(\"lazy_fused.webp bytes=\", written)\n}"
     },
     {
         id: "reactive",
@@ -183,7 +183,7 @@ const PIPELINE_STEPS = [
         kernelLabel: "watchFloat -> .stream()",
         kernel: ["Watch", "Fused", "Emit", "Stream", "GIF89a"],
         metric: "0 B leaks (acyclic)",
-        code: "import mod\n\nfunc main() {\n    exposure = watchFloat(0.0)\n    graph = genPlasma(64, 48, 2.5).reactive(2).bindExposure(exposure)\n    anim = graph.stream().recordFrames(10)\n    exposure.set(0.35)\n    exposure.set(0.65)\n    print(\"frames=\", anim.frameCount(), \"gif_bytes=\", anim.encodeGif().len())\n}"
+        code: "import { genPlasma, watchFloat } from up.image\n\nfunc main() {\n    exposure = watchFloat(0.0)\n    graph = genPlasma(64, 48, 2.5).reactive(2).bindExposure(exposure)\n    anim = graph.stream().recordFrames(10)\n    exposure.set(0.35)\n    exposure.set(0.65)\n    print(\"frames=\", anim.frameCount(), \"gif_bytes=\", anim.encodeGif().len())\n}"
     }
 ]
 
@@ -304,7 +304,7 @@ export func PlaygroundPage() {
     const bb = Math.round((blendCh(128 / 255, bVal / 255, blendMode) * sa + (128 / 255) * (1 - sa)) * 255)
     const blendedHex = "#" + toHexByte(br) + toHexByte(bg) + toHexByte(bb)
 
-    const colorCode = "import mod\n\nfunc main() {\n" +
+    const colorCode = "import { BlendMode, blendPixel, rgb, rgba } from up.image\n\nfunc main() {\n" +
         "    base = rgb(128, 128, 128)\n" +
         "    fg = rgba(" + rVal + ", " + gVal + ", " + bVal + ", " + aVal + ")\n" +
         "    lin = fg.toLinearRgb()\n" +

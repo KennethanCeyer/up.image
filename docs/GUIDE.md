@@ -4,7 +4,7 @@ This guide shows how to load, transform, draw on, filter, and save images with `
 
 ## Installation
 
-Add `up.image` to your project with [upkg](https://upkg.uplang.dev):
+Requires **`up v0.3.0`** or newer from [uplang.dev](https://uplang.dev). Add `up.image` to your project with [upkg](https://upkg.uplang.dev):
 
 ```bash
 up pkg add up.image
@@ -15,9 +15,12 @@ Or declare it in `upkg.toml`:
 ```toml
 [dependencies]
 "up.image" = "0.1.0"
+
+[toolchain]
+up = "0.3.0"
 ```
 
-Compile image processing pipelines with `-O3` (`up run -O3` or `up build -O3`) so LLVM 18 optimizes packed RGBA32 channel math and separable filter passes.
+Compile image processing pipelines with `-O3` (`up run -O3` or `up build -O3`) so LLVM 18 optimizes packed RGBA32 channel math and separable filter passes while preserving strict IEEE-754 floating-point parity with `-O0`.
 
 ## Pipeline Architecture
 
@@ -49,8 +52,7 @@ All geometric transforms return new `Image` values without mutating the source b
 | `resizeLanczos` | `6x6` (3 lobe sinc) | Sharp print-quality downscaling with minimal aliasing |
 
 ```up
-import up.image
-
+import { genPlasma, rgb, savePng } from up.image
 func main() {
     src = genPlasma(512, 512, 4.0)
     thumb = src.resizeBilinear(256, 256)
@@ -65,8 +67,7 @@ func main() {
 `Color` clamps every RGBA channel to `[0, 255]` on construction and converts cleanly between sRGB, hex strings (`#rrggbb` / `#rrggbbaa`), HSL, HSV, and linear RGB. Use `Color.luminance()` for Rec. 709 perceived brightness calculations.
 
 ```up
-import up.image
-
+import { BlendMode, blendPixel, fromHsl, hexColor } from up.image
 func main() {
     base = hexColor("#18181b")
     accent = fromHsl(210.0, 0.75, 0.52, 180)
@@ -82,8 +83,7 @@ func main() {
 `Canvas` wraps an `Image` with a mutable scissor rectangle (`setClip` / `resetClip`) and renders circles, rounded rectangles, thick lines, polygons, and quadratic/cubic Bezier curves using analytic signed-distance-field (SDF) coverage so curved silhouettes stay smooth without supersampling memory overhead.
 
 ```up
-import up.image
-
+import { Canvas, rgb, savePng } from up.image
 func main() {
     cv = Canvas(640, 360, rgb(14, 16, 20))
     cv.setClip(16, 16, 608, 328)
@@ -102,8 +102,7 @@ Call `measureTextWidth(text, scale)` before `drawText` to center or right-align 
 Separable filters such as `gaussianBlur` split a 2D `k x k` pass into 2 sequential 1D passes (horizontal then vertical), cutting per-pixel work from `O(k^2)` to `O(2k)`. `cannyEdges` runs a 4 stage pipeline: Gaussian smoothing, Sobel gradients, non-maximum suppression, and hysteresis thresholding `(lowThresh, highThresh)`.
 
 ```up
-import up.image
-
+import { cannyEdges, ditherFloydSteinberg, gaussianBlur, genMandelbrot, savePng, unsharpMask } from up.image
 func main() {
     img = genMandelbrot(512, 384, 64)
     soft = gaussianBlur(img, 2.0)
@@ -135,8 +134,7 @@ For custom spatial filters (sharpen, emboss, edge enhance), pass a 9 element row
 `text.up` adds rich typographic styling on top of `Canvas`: anti-aliased strokes, underline, strikethrough, drop shadows, linear gradient text fills, texture-masked stencil text, pair kerning, word wrapping, and glyph contour extraction:
 
 ```up
-import up.image
-
+import { Canvas, glyphOutlinePoints, rgb, textStyle } from up.image
 func main() {
     cv = Canvas(240, 80, rgb(12, 14, 18))
     st = textStyle(3, rgb(255, 255, 255))
@@ -154,8 +152,7 @@ func main() {
 Use `freeTransform`, `quadWarp`, `meshWarp`, `remapUv`, and `Camera3D` (`projectCamera`) for Photoshop/ImageMagick-grade geometric distortion and 3D card projection:
 
 ```up
-import up.image
-
+import { camera3d, genCheckerboard, rgb } from up.image
 func main() {
     card = genCheckerboard(64, 48, 8, rgb(255, 255, 255), rgb(40, 120, 220))
     quad = card.freeTransform([4.0, 2.0, 58.0, 6.0, 62.0, 46.0, 2.0, 42.0])
@@ -170,8 +167,7 @@ func main() {
 Use `parallel.up` to run heavy blurs, resizes, composites, and batch image saves across multiple CPU cores. Internally, row strips execute in parallel `upflow` workers over scope-owned `CMem` buffers (verified with 0 leaked bytes), alongside non-blocking `asyncio` batch I/O:
 
 ```up
-import up.image
-
+import { detectAccelerator, genPlasma } from up.image
 func main() {
     info = detectAccelerator()
     src = genPlasma(128, 96, 3.0)
@@ -186,8 +182,8 @@ func main() {
 Call `.lazy()` to record crop, flip, rotate, scale, affine, color-space, exposure, contrast, gamma, vignette, and tiled convolution stages and execute them in 1 single pass with 0 intermediate full-frame `Image` allocations:
 
 ```up
-import up.image
-
+import pipe
+import { genPlasma } from up.image
 func main() {
     src = genPlasma(128, 96, 3.0)
     pipe = src.lazy()
@@ -209,8 +205,7 @@ func main() {
 Parallelize bicubic, Lanczos3, bilateral, arbitrary 2D convolution, Canny, affine, and perspective kernels across CPU cores via `upflow`, and process image lists or directories with `ImageBatch` and reactive `.stream()` progress events:
 
 ```up
-import up.image
-
+import { batchFromImages, genPlasma } from up.image
 func main() {
     src = genPlasma(64, 64, 3.0)
     resized = src.resizeLanczosParallel(48, 48, 4)
@@ -227,8 +222,7 @@ func main() {
 Bind reactive `watchFloat` and `watchImage` signals to `img.reactive()` so parameter updates automatically recompute the fused lazy preview and broadcast frames to subscribers or animated GIF recorders:
 
 ```up
-import up.image
-
+import { genPlasma, watchFloat } from up.image
 func main() {
     exposure = watchFloat(0.0)
     contrast = watchFloat(1.0)
@@ -246,8 +240,7 @@ func main() {
 Use `openImage(path)`, `decodeImage(bytes)`, and fluent `img.save(path, quality = 85)` across PNG, JPEG (Baseline DCT + EXIF APP1), WebP (VP8L lossless), GIF89a (single and animated `ImageFrames`), ICO, QOI, BMP, TGA, PPM, PGM, and SVG:
 
 ```up
-import up.image
-
+import { decodeImage, detectImageFormat, formatName, imgNew, parseExifFromBytes, rgba } from up.image
 func main() {
     src = imgNew(24, 16, rgba(56, 189, 248, 220)).withExifOrientation(6)
     jpg = src.encodeJpeg(90)

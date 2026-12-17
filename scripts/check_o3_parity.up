@@ -1,0 +1,104 @@
+# Strict IEEE-754 -O0 vs -O3 parity verifier for up.image under up v0.3.0
+# Verifies bit-exact / pixel-exact floating-point determinism across color spaces,
+# procedural synthesis, separable/bilateral/Canny filters, Bicubic/Lanczos3 resampling,
+# 3D camera projection, homography warps, cubic spline tone curves, SDF Canvas,
+# Baseline DCT JPEG, and lazy fused linear-light pipelines.
+
+import {
+    BlendMode, Canvas, FitMode, Image, ResampleFilter,
+    bilateralFilter, camera3d, cannyEdges, fromCmyk, fromHsl, fromHsv, fromLab,
+    fromLinearRgb, fromYCbCr, gaussianBlur, genMandelbrot, genPlasma, jpegDecode,
+    jpegEncode, linearToSrgb, rgb, rgba, srgbToLinear, unsharpMask
+} from mod
+
+func hashImage(img: Image) -> int {
+    h = 2166136261
+    h = ((h ^ img.width) * 16777619) & 0x7FFFFFFF
+    h = ((h ^ img.height) * 16777619) & 0x7FFFFFFF
+    n = len(img.data)
+    for i in range(n) {
+        h = ((h ^ img.data[i]) * 16777619) & 0x7FFFFFFF
+    }
+    return h
+}
+
+func main() {
+    # 1. Color space & IEEE-754 floating-point round-trip checksum
+    colorAcc = 0
+    for i in range(64) {
+        c = rgba((i * 19) & 255, (i * 43 + 17) & 255, (i * 71 + 91) & 255, 220)
+        lin = c.toLinearRgb()
+        cLin = fromLinearRgb(lin[0], lin[1], lin[2], c.a)
+        lab = c.toLab()
+        cLab = fromLab(lab[0], lab[1], lab[2], c.a)
+        hsl = c.toHsl()
+        cHsl = fromHsl(hsl[0], hsl[1], hsl[2], c.a)
+        hsv = c.toHsv()
+        cHsv = fromHsv(hsv[0], hsv[1], hsv[2], c.a)
+        ycb = c.toYCbCr()
+        cYcb = fromYCbCr(ycb[0], ycb[1], ycb[2], c.a)
+        cmyk = c.toCmyk()
+        cCmyk = fromCmyk(cmyk[0], cmyk[1], cmyk[2], cmyk[3], c.a)
+        de = int(round(c.deltaE(cLab) * 1000.0))
+        sr = int(round(srgbToLinear(float(c.r) / 255.0) * 100000.0))
+        ls = int(round(linearToSrgb(lin[0]) * 100000.0))
+        mix = cLin.r + cLab.g * 3 + cHsl.b * 5 + cHsv.r * 7 + cYcb.g * 11 + cCmyk.b * 13 + de + sr + ls
+        colorAcc = ((colorAcc ^ mix) * 16777619) & 0x7FFFFFFF
+    }
+    print("color_spaces:", colorAcc)
+
+    # 2. Procedural synthesis (trig + iterative escape-time float loops)
+    mb = genMandelbrot(96, 64, 48)
+    pl = genPlasma(96, 64, 3.25)
+    print("mandelbrot:", hashImage(mb))
+    print("plasma:", hashImage(pl))
+
+    # 3. Spatial filters (separable Gaussian, bilateral, unsharp, Canny, motion/radial blur)
+    print("gaussian:", hashImage(gaussianBlur(pl, 2.0)))
+    print("bilateral:", hashImage(bilateralFilter(mb, 2, 2.0, 28.0)))
+    print("unsharp:", hashImage(unsharpMask(mb, 1.5, 1.25)))
+    print("canny:", hashImage(cannyEdges(mb, 28.0, 88.0)))
+    print("motion_blur:", hashImage(pl.motionBlur(11, 27.5)))
+    print("radial_blur:", hashImage(pl.radialBlur(48.0, 32.0, 0.14, 10)))
+
+    # 4. Resampling, rotation, homography, mesh warp, lens distortion, 3D camera projection
+    print("bicubic:", hashImage(pl.resizeBicubic(64, 48)))
+    print("lanczos:", hashImage(pl.resizeLanczos(64, 48)))
+    print("rotate_expand:", hashImage(pl.rotateExpand(19.5, rgb(12, 14, 18))))
+    print("fit_cover:", hashImage(pl.fit(64, 64, mode = FitMode.Cover, filter = ResampleFilter.Lanczos)))
+    print("free_transform:", hashImage(pl.freeTransform([8.0, 4.0, 88.0, 10.0, 92.0, 60.0, 4.0, 56.0], outW = 64, outH = 48)))
+    print("barrel_distort:", hashImage(pl.barrelDistort(0.18, -0.04)))
+    cam = camera3d(48.0, 24.0, -14.0, 6.0, 2.2)
+    print("camera3d:", hashImage(pl.projectCamera(cam, outW = 64, outH = 48, bg = rgb(10, 12, 16))))
+
+    # 5. Cubic spline tone curves, levels, HSL, and lazy fused linear-light pipeline
+    sCurve = [0.0, 0.0, 64.0, 44.0, 128.0, 134.0, 192.0, 220.0, 255.0, 255.0]
+    print("curves:", hashImage(pl.adjustCurves(sCurve, [], [], [])))
+    print("levels:", hashImage(pl.adjustLevels(12, 244, 1.15, 4, 252)))
+    print("hsl:", hashImage(pl.adjustHsl(28.0, 0.12, -0.04)))
+    fused = pl.lazy()
+        .crop(8, 6, 80, 52)
+        .toLinearRgb()
+        .adjustExposure(0.25)
+        .adjustContrast(1.12)
+        .adjustGamma(1.1)
+        .toSrgb()
+        .vignette(0.35, 0.72)
+        .eval()
+    print("lazy_fused:", hashImage(fused))
+
+    # 6. Analytic SDF Canvas (gradients, circles, cubic Bezier, Catmull-Rom spline, star)
+    cv = Canvas(96, 64, rgb(12, 14, 18))
+    cv.fillLinearGradient(0, 0, 96, 64, rgb(20, 30, 60), rgb(120, 40, 140), true)
+    cv.fillRadialGradient(48.0, 32.0, 36.0, rgba(255, 255, 255, 96), rgba(0, 0, 0, 0))
+    cv.fillStar(32.0, 32.0, 18.0, 8.0, 5, -1.57, rgb(250, 204, 21))
+    cv.drawCubicBezier(8.0, 54.0, 30.0, 10.0, 66.0, 58.0, 88.0, 14.0, rgb(56, 189, 248), 2.2)
+    cv.drawSpline([12.0, 34.0, 62.0, 84.0], [42.0, 18.0, 48.0, 22.0], rgb(244, 114, 182), 1.8)
+    cv.img.compositeWithOpacity(pl.resizeBilinear(48, 32), 24, 16, BlendMode.Overlay, 0.65)
+    print("sdf_canvas:", hashImage(cv.img))
+
+    # 7. Baseline DCT JPEG encode/decode round-trip
+    jpg = jpegEncode(cv.img, 88)
+    dec = jpegDecode(jpg)
+    print("jpeg_bytes:", jpg.len(), "jpeg_decoded:", hashImage(dec))
+}

@@ -82,7 +82,7 @@ class ImageFrames {
 ## Construct an empty ImageFrames container with the requested GIF loop count (0 = infinite).
 ## @param loopCount Loop count (0 = loop forever, default 0).
 ## @return Empty ImageFrames container.
-## @example import up.image
+## @example import { imageFrames, imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     anim = imageFrames(0).addFrame(imgNew(8, 8, rgb(255, 0, 0)), 10)
 ## @example     print(anim.frameCount())
@@ -303,7 +303,7 @@ func gifLzwDecompress(lzwBytes: List<int>, minCodeSize: int, expectedCount: int)
 ## Encode an ImageFrames sequence into a standards-compliant animated GIF89a byte buffer.
 ## @param anim ImageFrames sequence containing 1 or more frames.
 ## @return Encoded GIF89a Bytes.
-## @example import up.image
+## @example import { gifEncodeAnimated, imageFrames, imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     anim = imageFrames(0).addFrame(imgNew(8, 8, rgb(255, 0, 0)), 10).addFrame(imgNew(8, 8, rgb(0, 0, 255)), 10)
 ## @example     raw = gifEncodeAnimated(anim)
@@ -379,7 +379,7 @@ func gifEncodeAnimated(anim: ImageFrames) -> Bytes {
 ## Encode a single Image into GIF89a bytes.
 ## @param img Source RGBA8 Image.
 ## @return Encoded GIF89a Bytes.
-## @example import up.image
+## @example import { gifEncode, imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     raw = gifEncode(imgNew(16, 16, rgb(56, 189, 248)))
 ## @example     print(raw.len() > 768)
@@ -391,7 +391,7 @@ func gifEncode(img: Image) -> Bytes {
 ## Decode all frames of a GIF87a or GIF89a byte buffer into an ImageFrames sequence.
 ## @param data Raw GIF Bytes.
 ## @return Decoded ImageFrames container with per-frame RGBA8 Images and delays.
-## @example import up.image
+## @example import { gifDecodeAnimated, gifEncodeAnimated, imageFrames, imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     anim = imageFrames(0).addFrame(imgNew(8, 8, rgb(255, 0, 0)), 12).addFrame(imgNew(8, 8, rgb(0, 255, 0)), 15)
 ## @example     dec = gifDecodeAnimated(gifEncodeAnimated(anim))
@@ -512,7 +512,7 @@ func gifDecodeAnimated(data: Bytes) -> ImageFrames {
 ## Decode the first frame of a GIF byte buffer into an RGBA8 Image.
 ## @param data Raw GIF Bytes.
 ## @return Decoded first frame RGBA8 Image.
-## @example import up.image
+## @example import { gifDecode, gifEncode, imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     dec = gifDecode(gifEncode(imgNew(12, 12, rgb(255, 102, 0))))
 ## @example     print(dec.width, dec.height)

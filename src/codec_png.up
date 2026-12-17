@@ -41,7 +41,7 @@ func pngAppendChunk(chunks: List<Bytes>, tag: str, data: Bytes) -> nil {
 ## Encode an RGBA8 Image into a standard RFC 2083 PNG byte stream using Sub scanline filtering and zlib level 6.
 ## @param img Source Image to encode.
 ## @return Encoded PNG file bytes.
-## @example import up.image
+## @example import { imgNew, pngEncode, rgb } from up.image
 ## @example func main() {
 ## @example     img = imgNew(32, 32, rgb(24, 24, 27))
 ## @example     raw = pngEncode(img)
@@ -107,7 +107,7 @@ func pngEncode(img: Image) -> Bytes {
 ## Decode an RFC 2083 PNG byte stream (grayscale, RGB, palette, grayscale+alpha, or RGBA) into an RGBA8 Image.
 ## @param data Raw PNG file bytes.
 ## @return Decoded RGBA8 Image. Throws Error on invalid signature, unsupported bit depth, or truncated data.
-## @example import up.image
+## @example import { imgNew, pngDecode, pngEncode, rgb } from up.image
 ## @example func main() {
 ## @example     raw = pngEncode(imgNew(32, 32, rgb(24, 24, 27)))
 ## @example     img = pngDecode(raw)
@@ -120,38 +120,46 @@ func pngDecode(data: Bytes) -> Image {
         throw Error("pngDecode: invalid PNG signature")
     }
     w = 0; h = 0; bitDepth = 8; colorType = 6
-    plte = bytes.alloc(0)
-    idatParts = List<Bytes>()
+    plteStart = -1
+    plteLen = 0
+    idatStarts = List<int>()
+    idatLens = List<int>()
     pos = 8
     while pos + 12 <= n {
         clen = data.readU32Be(pos)
         if pos + 12 + clen > n { throw Error("pngDecode: truncated chunk") }
-        tag = data.slice(pos + 4, pos + 8).toStr()
-        payload = data.slice(pos + 8, pos + 8 + clen)
-        if tag == "IHDR" {
-            w = payload.readU32Be(0)
-            h = payload.readU32Be(4)
-            bitDepth = payload.get(8)
-            colorType = payload.get(9)
+        tag = data.readU32Be(pos + 4)
+        pStart = pos + 8
+        if tag == 0x49484452 {
+            w = data.readU32Be(pStart)
+            h = data.readU32Be(pStart + 4)
+            bitDepth = data.get(pStart + 8)
+            colorType = data.get(pStart + 9)
             if bitDepth != 8 { throw Error("pngDecode: only 8-bit PNG supported") }
-        } else if tag == "PLTE" {
-            plte = payload
-        } else if tag == "IDAT" {
-            idatParts.push(payload)
-        } else if tag == "IEND" {
+        } else if tag == 0x504C5445 {
+            plteStart = pStart
+            plteLen = clen
+        } else if tag == 0x49444154 {
+            idatStarts.push(pStart)
+            idatLens.push(clen)
+        } else if tag == 0x49454E44 {
             break
         }
         pos += 12 + clen
     }
     if w <= 0 || h <= 0 { throw Error("pngDecode: missing IHDR") }
+    plte = bytes.alloc(0)
+    if plteStart >= 0 && plteLen > 0 {
+        plte = data.slice(plteStart, plteStart + plteLen)
+    }
     idatLen = 0
-    for i in range(len(idatParts)) { idatLen += idatParts[i].len() }
+    for i in range(len(idatLens)) { idatLen += idatLens[i] }
     idatAll = bytes.alloc(idatLen)
     off = 0
-    for i in range(len(idatParts)) {
-        p = idatParts[i]
-        _ = idatAll.copyFrom(off, p, 0, p.len())
-        off += p.len()
+    for i in range(len(idatStarts)) {
+        ln = idatLens[i]
+        _ = idatAll.copyFrom(off, data, idatStarts[i], ln)
+        off += ln
     }
     raw = compress.zlibDecompress(idatAll)
     bpp = 4
@@ -258,7 +266,7 @@ func pngDecode(data: Bytes) -> Image {
 ## @param path Destination file path.
 ## @param img Source Image.
 ## @return Number of bytes written.
-## @example import up.image
+## @example import { imgNew, rgb, savePng } from up.image
 ## @example func main() {
 ## @example     img = imgNew(32, 32, rgb(24, 24, 27))
 ## @example     written = savePng("out.png", img)
@@ -271,7 +279,7 @@ func savePng(path: str, img: Image) -> int {
 ## Read a PNG file from disk at path and decode it into an RGBA8 Image.
 ## @param path Source PNG file path.
 ## @return Decoded RGBA8 Image.
-## @example import up.image
+## @example import { imgNew, loadPng, rgb, savePng } from up.image
 ## @example func main() {
 ## @example     _ = savePng("input.png", imgNew(32, 32, rgb(24, 24, 27)))
 ## @example     img = loadPng("input.png")

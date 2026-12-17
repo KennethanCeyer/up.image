@@ -73,7 +73,7 @@ func hexDigitVal(b: int) -> int {
 }
 
 ## Immutable RGBA8 color value with channel range [0, 255] and color space conversion helpers.
-## @example import up.image
+## @example import { Color } from up.image
 ## @example func main() {
 ## @example     c = Color(24, 144, 255, 255)
 ## @example     print(c.toHex())
@@ -229,7 +229,7 @@ func linearToSrgb(c: float) -> float {
 ## @param b Linear blue intensity in [0.0, 1.0].
 ## @param a Alpha channel byte in [0, 255].
 ## @return Encoded sRGB Color.
-## @example import up.image
+## @example import { fromLinearRgb } from up.image
 ## @example func main() {
 ## @example     c = fromLinearRgb(0.5, 0.25, 0.1, 255)
 ## @example     print(c.toHex())
@@ -249,7 +249,7 @@ func fromLinearRgb(r: float, g: float, b: float, a: int = 255) -> Color {
 ## @param b Blue channel value in [0, 255].
 ## @param a Alpha channel value in [0, 255].
 ## @return New Color instance.
-## @example import up.image
+## @example import { rgba } from up.image
 ## @example func main() {
 ## @example     tint = rgba(255, 128, 0, 180)
 ## @example     print(tint.toHex())
@@ -263,7 +263,7 @@ func rgba(r: int, g: int, b: int, a: int) -> Color {
 ## @param g Green channel value in [0, 255].
 ## @param b Blue channel value in [0, 255].
 ## @return Opaque Color instance.
-## @example import up.image
+## @example import { rgb } from up.image
 ## @example func main() {
 ## @example     ink = rgb(16, 18, 22)
 ## @example     print(ink.toHex())
@@ -275,7 +275,7 @@ func rgb(r: int, g: int, b: int) -> Color {
 ## Parse a hexadecimal color string (#RGB, #RRGGBB, or #RRGGBBAA, with or without leading '#').
 ## @param s Hex string to parse.
 ## @return Parsed Color value. Throws Error on invalid length.
-## @example import up.image
+## @example import { hexColor } from up.image
 ## @example func main() {
 ## @example     accent = hexColor("#18181b")
 ## @example     print(accent.r, accent.g, accent.b)
@@ -336,7 +336,7 @@ func fmodPos(x: float, m: float) -> float {
 ## @param l Lightness in [0.0, 1.0].
 ## @param a Alpha channel in [0, 255].
 ## @return Converted Color value.
-## @example import up.image
+## @example import { fromHsl } from up.image
 ## @example func main() {
 ## @example     c = fromHsl(210.0, 0.8, 0.5, 255)
 ## @example     print(c.toHex())
@@ -362,7 +362,7 @@ func fromHsl(hDeg: float, s: float, l: float, a: int = 255) -> Color {
 ## @param v Value (brightness) in [0.0, 1.0].
 ## @param a Alpha channel in [0, 255].
 ## @return Converted Color value.
-## @example import up.image
+## @example import { fromHsv } from up.image
 ## @example func main() {
 ## @example     c = fromHsv(120.0, 0.6, 0.9, 255)
 ## @example     print(c.toHex())
@@ -409,7 +409,7 @@ func labInverseF(t: float) -> float {
 ## @param b Blue-yellow opponent axis b*.
 ## @param alpha Alpha channel in [0, 255].
 ## @return Converted sRGB Color.
-## @example import up.image
+## @example import { fromLab } from up.image
 ## @example func main() {
 ## @example     c = fromLab(53.24, 80.09, 67.20)
 ## @example     print(c.toHex())
@@ -434,7 +434,7 @@ func fromLab(l: float, a: float, b: float, alpha: int = 255) -> Color {
 ## @param cr Red-difference chroma centered at 128.0.
 ## @param alpha Alpha channel in [0, 255].
 ## @return Converted sRGB Color.
-## @example import up.image
+## @example import { fromYCbCr } from up.image
 ## @example func main() {
 ## @example     c = fromYCbCr(128.0, 128.0, 128.0)
 ## @example     print(c.r, c.g, c.b)
@@ -455,7 +455,7 @@ func fromYCbCr(y: float, cb: float, cr: float, alpha: int = 255) -> Color {
 ## @param k Key (black) component in [0.0, 1.0].
 ## @param alpha Alpha channel in [0, 255].
 ## @return Converted sRGB Color.
-## @example import up.image
+## @example import { fromCmyk } from up.image
 ## @example func main() {
 ## @example     c = fromCmyk(0.0, 0.5, 1.0, 0.0)
 ## @example     print(c.toHex())
@@ -524,7 +524,7 @@ func isPorterDuffMode(mode: int) -> bool {
 ## @param src Source (foreground) Color.
 ## @param mode Porter-Duff BlendMode (SourceOver, SourceIn, SourceOut, SourceAtop, DestOver, DestIn, DestOut, DestAtop, Xor, Clear).
 ## @return Composited RGBA8 Color.
-## @example import up.image
+## @example import { BlendMode, porterDuffBlend, rgba } from up.image
 ## @example func main() {
 ## @example     c = porterDuffBlend(rgba(200, 50, 50, 200), rgba(50, 100, 240, 180), BlendMode.Xor)
 ## @example     print(c.toHex())
@@ -558,7 +558,7 @@ func porterDuffBlend(dst: Color, src: Color, mode: int) -> Color {
 ## @param src Source (foreground) Color.
 ## @param mode BlendMode enum value.
 ## @return Composited RGBA8 Color.
-## @example import up.image
+## @example import { BlendMode, blendPixel, rgb, rgba } from up.image
 ## @example func main() {
 ## @example     out = blendPixel(rgb(200, 200, 200), rgba(40, 80, 220, 128), BlendMode.Multiply)
 ## @example     print(out.toHex())
@@ -587,7 +587,7 @@ func blendPixel(dst: Color, src: Color, mode: int) -> Color {
 ## @param src Source (foreground) sRGB Color.
 ## @param mode BlendMode enum value.
 ## @return Gamma-correct composited sRGB Color.
-## @example import up.image
+## @example import { BlendMode, blendPixelLinear, rgb, rgba } from up.image
 ## @example func main() {
 ## @example     out = blendPixelLinear(rgb(255, 0, 0), rgba(0, 255, 0, 128), BlendMode.Normal)
 ## @example     print(out.toHex())
@@ -614,7 +614,7 @@ func blendPixelLinear(dst: Color, src: Color, mode: int = BlendMode.Normal) -> C
 ## @param dst Backdrop Color.
 ## @param src Foreground Color.
 ## @return Composited RGBA8 Color.
-## @example import up.image
+## @example import { rgb, rgba, sourceOver } from up.image
 ## @example func main() {
 ## @example     c = sourceOver(rgb(255, 255, 255), rgba(16, 18, 22, 128))
 ## @example     print(c.toHex())
@@ -627,7 +627,7 @@ func sourceOver(dst: Color, src: Color) -> Color {
 
 ## Convert this sRGB Color to CIELAB (D65) [L*, a*, b*] values.
 ## @return 3 element list [L*, a*, b*] where L* is in [0, 100].
-## @example import up.image
+## @example import { rgb } from up.image
 ## @example func main() {
 ## @example     lab = rgb(255, 0, 0).toLab()
 ## @example     print(int(lab[0]))
@@ -651,7 +651,7 @@ func Color.toLab() -> List<float> {
 ## Compute the CIE76 perceptual color difference (Delta-E) between this Color and another Color in CIELAB space.
 ## @param other Comparison Color.
 ## @return Non-negative Delta-E distance where < 1.0 is virtually indistinguishable.
-## @example import up.image
+## @example import { rgb } from up.image
 ## @example func main() {
 ## @example     d = rgb(255, 0, 0).deltaE(rgb(250, 10, 10))
 ## @example     print(d > 0.0)
@@ -667,7 +667,7 @@ func Color.deltaE(other: Color) -> float {
 
 ## Convert this sRGB Color to ITU-R BT.601 YCbCr [Y, Cb, Cr] in [0.0, 255.0].
 ## @return 3 element list [Y, Cb, Cr].
-## @example import up.image
+## @example import { rgb } from up.image
 ## @example func main() {
 ## @example     ycc = rgb(120, 180, 240).toYCbCr()
 ## @example     print(int(ycc[0]))
@@ -684,7 +684,7 @@ func Color.toYCbCr() -> List<float> {
 
 ## Convert this sRGB Color to normalized CMYK [C, M, Y, K] in [0.0, 1.0].
 ## @return 4 element list [C, M, Y, K].
-## @example import up.image
+## @example import { rgb } from up.image
 ## @example func main() {
 ## @example     cmyk = rgb(255, 128, 0).toCmyk()
 ## @example     print(len(cmyk))
@@ -701,7 +701,7 @@ func Color.toCmyk() -> List<float> {
 
 ## Return the premultiplied-alpha representation of this RGBA8 Color.
 ## @return Premultiplied RGBA8 Color.
-## @example import up.image
+## @example import { rgba } from up.image
 ## @example func main() {
 ## @example     pm = rgba(200, 100, 50, 128).premultiply()
 ## @example     print(pm.r)
@@ -714,7 +714,7 @@ func Color.premultiply() -> Color {
 
 ## Recover straight (unpremultiplied) RGB channels from a premultiplied RGBA8 Color.
 ## @return Straight-alpha RGBA8 Color.
-## @example import up.image
+## @example import { rgba } from up.image
 ## @example func main() {
 ## @example     st = rgba(100, 50, 25, 128).unpremultiply()
 ## @example     print(st.r)
@@ -727,7 +727,7 @@ func Color.unpremultiply() -> Color {
 ## Increase HSL lightness by amount (clamped to [0.0, 1.0]).
 ## @param amount Lightness delta in [0.0, 1.0] (default 0.15).
 ## @return Lightened Color preserving alpha.
-## @example import up.image
+## @example import { rgb } from up.image
 ## @example func main() {
 ## @example     c = rgb(40, 80, 160).lighten(0.2)
 ## @example     print(c.toHex())
@@ -740,7 +740,7 @@ func Color.lighten(amount: float = 0.15) -> Color {
 ## Decrease HSL lightness by amount (clamped to [0.0, 1.0]).
 ## @param amount Lightness delta in [0.0, 1.0] (default 0.15).
 ## @return Darkened Color preserving alpha.
-## @example import up.image
+## @example import { rgb } from up.image
 ## @example func main() {
 ## @example     c = rgb(120, 180, 240).darken(0.2)
 ## @example     print(c.toHex())
@@ -753,7 +753,7 @@ func Color.darken(amount: float = 0.15) -> Color {
 ## Increase HSL saturation by amount (clamped to [0.0, 1.0]).
 ## @param amount Saturation delta in [0.0, 1.0] (default 0.15).
 ## @return More saturated Color preserving alpha.
-## @example import up.image
+## @example import { rgb } from up.image
 ## @example func main() {
 ## @example     c = rgb(120, 140, 160).saturate(0.25)
 ## @example     print(c.toHex())
@@ -766,7 +766,7 @@ func Color.saturate(amount: float = 0.15) -> Color {
 ## Decrease HSL saturation by amount (clamped to [0.0, 1.0]).
 ## @param amount Saturation delta in [0.0, 1.0] (default 0.15).
 ## @return Desaturated Color preserving alpha.
-## @example import up.image
+## @example import { rgb } from up.image
 ## @example func main() {
 ## @example     c = rgb(240, 60, 60).desaturate(0.3)
 ## @example     print(c.toHex())
@@ -779,7 +779,7 @@ func Color.desaturate(amount: float = 0.15) -> Color {
 ## Rotate this color's hue angle by the given number of degrees.
 ## @param degrees Hue shift in degrees.
 ## @return Hue-rotated Color preserving saturation, lightness, and alpha.
-## @example import up.image
+## @example import { rgb } from up.image
 ## @example func main() {
 ## @example     c = rgb(255, 60, 60).rotateHue(120.0)
 ## @example     print(c.toHex())
@@ -791,7 +791,7 @@ func Color.rotateHue(degrees: float) -> Color {
 
 ## Return the inverted RGB color (255 - r, 255 - g, 255 - b) preserving alpha.
 ## @return Inverted Color.
-## @example import up.image
+## @example import { rgb } from up.image
 ## @example func main() {
 ## @example     print(rgb(10, 20, 30).invertColor().toHex())
 ## @example }
@@ -803,7 +803,7 @@ func Color.invertColor() -> Color {
 ## @param other Target Color at t = 1.0.
 ## @param t Blend factor in [0.0, 1.0] (default 0.5).
 ## @return Gamma-correct interpolated Color.
-## @example import up.image
+## @example import { rgb } from up.image
 ## @example func main() {
 ## @example     mid = rgb(255, 0, 0).mixLinear(rgb(0, 255, 0), 0.5)
 ## @example     print(mid.toHex())
@@ -821,7 +821,7 @@ func Color.mixLinear(other: Color, t: float = 0.5) -> Color {
 ## @param src Foreground Color.
 ## @param mode BlendMode enum value (default BlendMode.Normal).
 ## @return Composited Color.
-## @example import up.image
+## @example import { BlendMode, rgb, rgba } from up.image
 ## @example func main() {
 ## @example     c = rgb(200, 200, 200).blend(rgba(40, 120, 255, 180), mode = BlendMode.SoftLight)
 ## @example     print(c.toHex())
@@ -834,7 +834,7 @@ func Color.blend(src: Color, mode: int = BlendMode.Normal) -> Color {
 ## @param src Foreground Color.
 ## @param mode BlendMode enum value (default BlendMode.Normal).
 ## @return Linear-composited sRGB Color.
-## @example import up.image
+## @example import { rgb, rgba } from up.image
 ## @example func main() {
 ## @example     c = rgb(255, 80, 40).blendLinear(rgba(40, 160, 255, 128))
 ## @example     print(c.toHex())
@@ -845,7 +845,7 @@ func Color.blendLinear(src: Color, mode: int = BlendMode.Normal) -> Color {
 
 ## Parse this hexadecimal color string into a Color via a receiver extension.
 ## @return Parsed Color instance.
-## @example import up.image
+## @example import { toColor } from up.image
 ## @example func main() {
 ## @example     c = "#38bdf8".toColor()
 ## @example     print(c.r, c.g, c.b)

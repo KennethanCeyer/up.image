@@ -28,7 +28,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "Package version string such as \"0.1.0\".",
         "examples": [
-          "import up.image",
+          "import { upImageVersion } from up.image",
           "func main() {",
           "    print(upImageVersion())",
           "}"
@@ -187,7 +187,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "",
         "examples": [
-          "import up.image",
+          "import { Color } from up.image",
           "func main() {",
           "    c = Color(24, 144, 255, 255)",
           "    print(c.toHex())",
@@ -432,7 +432,7 @@ export const API_MODULES = [
         ],
         "returns": "Encoded sRGB Color.",
         "examples": [
-          "import up.image",
+          "import { fromLinearRgb } from up.image",
           "func main() {",
           "    c = fromLinearRgb(0.5, 0.25, 0.1, 255)",
           "    print(c.toHex())",
@@ -471,7 +471,7 @@ export const API_MODULES = [
         ],
         "returns": "New Color instance.",
         "examples": [
-          "import up.image",
+          "import { rgba } from up.image",
           "func main() {",
           "    tint = rgba(255, 128, 0, 180)",
           "    print(tint.toHex())",
@@ -506,7 +506,7 @@ export const API_MODULES = [
         ],
         "returns": "Opaque Color instance.",
         "examples": [
-          "import up.image",
+          "import { rgb } from up.image",
           "func main() {",
           "    ink = rgb(16, 18, 22)",
           "    print(ink.toHex())",
@@ -533,7 +533,7 @@ export const API_MODULES = [
         ],
         "returns": "Parsed Color value. Throws Error on invalid length.",
         "examples": [
-          "import up.image",
+          "import { hexColor } from up.image",
           "func main() {",
           "    accent = hexColor(\"#18181b\")",
           "    print(accent.r, accent.g, accent.b)",
@@ -626,7 +626,7 @@ export const API_MODULES = [
         ],
         "returns": "Converted Color value.",
         "examples": [
-          "import up.image",
+          "import { fromHsl } from up.image",
           "func main() {",
           "    c = fromHsl(210.0, 0.8, 0.5, 255)",
           "    print(c.toHex())",
@@ -665,7 +665,7 @@ export const API_MODULES = [
         ],
         "returns": "Converted Color value.",
         "examples": [
-          "import up.image",
+          "import { fromHsv } from up.image",
           "func main() {",
           "    c = fromHsv(120.0, 0.6, 0.9, 255)",
           "    print(c.toHex())",
@@ -746,7 +746,7 @@ export const API_MODULES = [
         ],
         "returns": "Converted sRGB Color.",
         "examples": [
-          "import up.image",
+          "import { fromLab } from up.image",
           "func main() {",
           "    c = fromLab(53.24, 80.09, 67.20)",
           "    print(c.toHex())",
@@ -785,7 +785,7 @@ export const API_MODULES = [
         ],
         "returns": "Converted sRGB Color.",
         "examples": [
-          "import up.image",
+          "import { fromYCbCr } from up.image",
           "func main() {",
           "    c = fromYCbCr(128.0, 128.0, 128.0)",
           "    print(c.r, c.g, c.b)",
@@ -828,7 +828,7 @@ export const API_MODULES = [
         ],
         "returns": "Converted sRGB Color.",
         "examples": [
-          "import up.image",
+          "import { fromCmyk } from up.image",
           "func main() {",
           "    c = fromCmyk(0.0, 0.5, 1.0, 0.0)",
           "    print(c.toHex())",
@@ -913,7 +913,7 @@ export const API_MODULES = [
         ],
         "returns": "Composited RGBA8 Color.",
         "examples": [
-          "import up.image",
+          "import { BlendMode, porterDuffBlend, rgba } from up.image",
           "func main() {",
           "    c = porterDuffBlend(rgba(200, 50, 50, 200), rgba(50, 100, 240, 180), BlendMode.Xor)",
           "    print(c.toHex())",
@@ -948,7 +948,7 @@ export const API_MODULES = [
         ],
         "returns": "Composited RGBA8 Color.",
         "examples": [
-          "import up.image",
+          "import { BlendMode, blendPixel, rgb, rgba } from up.image",
           "func main() {",
           "    out = blendPixel(rgb(200, 200, 200), rgba(40, 80, 220, 128), BlendMode.Multiply)",
           "    print(out.toHex())",
@@ -983,7 +983,7 @@ export const API_MODULES = [
         ],
         "returns": "Gamma-correct composited sRGB Color.",
         "examples": [
-          "import up.image",
+          "import { BlendMode, blendPixelLinear, rgb, rgba } from up.image",
           "func main() {",
           "    out = blendPixelLinear(rgb(255, 0, 0), rgba(0, 255, 0, 128), BlendMode.Normal)",
           "    print(out.toHex())",
@@ -1014,7 +1014,7 @@ export const API_MODULES = [
         ],
         "returns": "Composited RGBA8 Color.",
         "examples": [
-          "import up.image",
+          "import { rgb, rgba, sourceOver } from up.image",
           "func main() {",
           "    c = sourceOver(rgb(255, 255, 255), rgba(16, 18, 22, 128))",
           "    print(c.toHex())",
@@ -1036,7 +1036,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "3 element list [L*, a*, b*] where L* is in [0, 100].",
         "examples": [
-          "import up.image",
+          "import { rgb } from up.image",
           "func main() {",
           "    lab = rgb(255, 0, 0).toLab()",
           "    print(int(lab[0]))",
@@ -1063,7 +1063,7 @@ export const API_MODULES = [
         ],
         "returns": "Non-negative Delta-E distance where < 1.0 is virtually indistinguishable.",
         "examples": [
-          "import up.image",
+          "import { rgb } from up.image",
           "func main() {",
           "    d = rgb(255, 0, 0).deltaE(rgb(250, 10, 10))",
           "    print(d > 0.0)",
@@ -1085,7 +1085,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "3 element list [Y, Cb, Cr].",
         "examples": [
-          "import up.image",
+          "import { rgb } from up.image",
           "func main() {",
           "    ycc = rgb(120, 180, 240).toYCbCr()",
           "    print(int(ycc[0]))",
@@ -1107,7 +1107,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "4 element list [C, M, Y, K].",
         "examples": [
-          "import up.image",
+          "import { rgb } from up.image",
           "func main() {",
           "    cmyk = rgb(255, 128, 0).toCmyk()",
           "    print(len(cmyk))",
@@ -1129,7 +1129,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "Premultiplied RGBA8 Color.",
         "examples": [
-          "import up.image",
+          "import { rgba } from up.image",
           "func main() {",
           "    pm = rgba(200, 100, 50, 128).premultiply()",
           "    print(pm.r)",
@@ -1151,7 +1151,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "Straight-alpha RGBA8 Color.",
         "examples": [
-          "import up.image",
+          "import { rgba } from up.image",
           "func main() {",
           "    st = rgba(100, 50, 25, 128).unpremultiply()",
           "    print(st.r)",
@@ -1178,7 +1178,7 @@ export const API_MODULES = [
         ],
         "returns": "Lightened Color preserving alpha.",
         "examples": [
-          "import up.image",
+          "import { rgb } from up.image",
           "func main() {",
           "    c = rgb(40, 80, 160).lighten(0.2)",
           "    print(c.toHex())",
@@ -1205,7 +1205,7 @@ export const API_MODULES = [
         ],
         "returns": "Darkened Color preserving alpha.",
         "examples": [
-          "import up.image",
+          "import { rgb } from up.image",
           "func main() {",
           "    c = rgb(120, 180, 240).darken(0.2)",
           "    print(c.toHex())",
@@ -1232,7 +1232,7 @@ export const API_MODULES = [
         ],
         "returns": "More saturated Color preserving alpha.",
         "examples": [
-          "import up.image",
+          "import { rgb } from up.image",
           "func main() {",
           "    c = rgb(120, 140, 160).saturate(0.25)",
           "    print(c.toHex())",
@@ -1259,7 +1259,7 @@ export const API_MODULES = [
         ],
         "returns": "Desaturated Color preserving alpha.",
         "examples": [
-          "import up.image",
+          "import { rgb } from up.image",
           "func main() {",
           "    c = rgb(240, 60, 60).desaturate(0.3)",
           "    print(c.toHex())",
@@ -1286,7 +1286,7 @@ export const API_MODULES = [
         ],
         "returns": "Hue-rotated Color preserving saturation, lightness, and alpha.",
         "examples": [
-          "import up.image",
+          "import { rgb } from up.image",
           "func main() {",
           "    c = rgb(255, 60, 60).rotateHue(120.0)",
           "    print(c.toHex())",
@@ -1308,7 +1308,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "Inverted Color.",
         "examples": [
-          "import up.image",
+          "import { rgb } from up.image",
           "func main() {",
           "    print(rgb(10, 20, 30).invertColor().toHex())",
           "}"
@@ -1338,7 +1338,7 @@ export const API_MODULES = [
         ],
         "returns": "Gamma-correct interpolated Color.",
         "examples": [
-          "import up.image",
+          "import { rgb } from up.image",
           "func main() {",
           "    mid = rgb(255, 0, 0).mixLinear(rgb(0, 255, 0), 0.5)",
           "    print(mid.toHex())",
@@ -1369,7 +1369,7 @@ export const API_MODULES = [
         ],
         "returns": "Composited Color.",
         "examples": [
-          "import up.image",
+          "import { BlendMode, rgb, rgba } from up.image",
           "func main() {",
           "    c = rgb(200, 200, 200).blend(rgba(40, 120, 255, 180), mode = BlendMode.SoftLight)",
           "    print(c.toHex())",
@@ -1400,7 +1400,7 @@ export const API_MODULES = [
         ],
         "returns": "Linear-composited sRGB Color.",
         "examples": [
-          "import up.image",
+          "import { rgb, rgba } from up.image",
           "func main() {",
           "    c = rgb(255, 80, 40).blendLinear(rgba(40, 160, 255, 128))",
           "    print(c.toHex())",
@@ -1422,7 +1422,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "Parsed Color instance.",
         "examples": [
-          "import up.image",
+          "import { toColor } from up.image",
           "func main() {",
           "    c = \"#38bdf8\".toColor()",
           "    print(c.r, c.g, c.b)",
@@ -1531,7 +1531,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    img = imgNew(64, 48, rgb(255, 255, 255))",
           "    print(img.width, img.height)",
@@ -1782,7 +1782,7 @@ export const API_MODULES = [
         ],
         "returns": "Padded Image of size (width + left + right) x (height + top + bottom).",
         "examples": [
-          "import mod",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    img = imgNew(64, 48, rgb(24, 24, 27))",
           "    framed = img.pad(16, 16, 16, 16, rgb(255, 255, 255))",
@@ -1994,7 +1994,7 @@ export const API_MODULES = [
         ],
         "returns": "Bicubically resampled Image of size nw x nh.",
         "examples": [
-          "import mod",
+          "import { genPlasma } from up.image",
           "func main() {",
           "    img = genPlasma(64, 48, 3.0)",
           "    sharp = img.resizeBicubic(96, 72)",
@@ -2026,7 +2026,7 @@ export const API_MODULES = [
         ],
         "returns": "High-quality Lanczos3 resampled Image of size nw x nh.",
         "examples": [
-          "import mod",
+          "import { genPlasma } from up.image",
           "func main() {",
           "    img = genPlasma(96, 72, 3.0)",
           "    thumb = img.resizeLanczos(48, 36)",
@@ -2199,7 +2199,7 @@ export const API_MODULES = [
         ],
         "returns": "Saturation-adjusted Image.",
         "examples": [
-          "import mod",
+          "import { genPlasma } from up.image",
           "func main() {",
           "    img = genPlasma(64, 48, 3.0)",
           "    vivid = img.adjustSaturation(1.35)",
@@ -2227,7 +2227,7 @@ export const API_MODULES = [
         ],
         "returns": "Hue-shifted Image.",
         "examples": [
-          "import mod",
+          "import { genPlasma } from up.image",
           "func main() {",
           "    img = genPlasma(64, 48, 3.0)",
           "    shifted = img.hueShift(90.0)",
@@ -2303,7 +2303,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "Histogram-equalized Image.",
         "examples": [
-          "import mod",
+          "import { genMandelbrot } from up.image",
           "func main() {",
           "    img = genMandelbrot(64, 48, 32)",
           "    eq = img.equalizeHistogram()",
@@ -2396,7 +2396,7 @@ export const API_MODULES = [
         ],
         "returns": "",
         "examples": [
-          "import mod",
+          "import { BlendMode, imgNew, rgb } from up.image",
           "func main() {",
           "    base = imgNew(64, 64, rgb(24, 24, 27))",
           "    badge = imgNew(32, 32, rgb(255, 255, 255))",
@@ -2462,7 +2462,7 @@ export const API_MODULES = [
         ],
         "returns": "Newly allocated Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    img = imgNew(64, 64, rgb(0, 0, 0))",
           "    print(img.width, img.height)",
@@ -2576,7 +2576,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "",
         "examples": [
-          "import up.image",
+          "import { camera3d } from up.image",
           "func main() {",
           "    cam = camera3d(45.0, 20.0, -10.0, 0.0, 2.2)",
           "    print(cam.fovDeg, cam.yawDeg)",
@@ -2677,7 +2677,7 @@ export const API_MODULES = [
         ],
         "returns": "Configured Camera3D instance.",
         "examples": [
-          "import up.image",
+          "import { camera3d } from up.image",
           "func main() {",
           "    cam = camera3d(50.0, 15.0, 10.0, 0.0, 2.0)",
           "    print(cam.distance)",
@@ -2699,7 +2699,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    img = imgNew(4, 4, rgb(128, 64, 32))",
           "    t = img.toNdArray()",
@@ -2797,7 +2797,7 @@ export const API_MODULES = [
         ],
         "returns": "Resized Image.",
         "examples": [
-          "import up.image",
+          "import { ResampleFilter, imgNew, rgb } from up.image",
           "func main() {",
           "    img = imgNew(32, 32, rgb(40, 120, 220)).resize(16, 16, filter = ResampleFilter.Bilinear)",
           "    print(img.width, img.height)",
@@ -2828,7 +2828,7 @@ export const API_MODULES = [
         ],
         "returns": "Gamma-correct resized Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    img = imgNew(16, 16, rgb(255, 128, 0)).resizeLinear(8, 8)",
           "    print(img.width, img.height)",
@@ -2871,7 +2871,7 @@ export const API_MODULES = [
         ],
         "returns": "Fitted Image.",
         "examples": [
-          "import up.image",
+          "import { FitMode, imgNew, rgb } from up.image",
           "func main() {",
           "    img = imgNew(40, 20, rgb(30, 144, 255)).fit(20, 20, mode = FitMode.Cover)",
           "    print(img.width, img.height)",
@@ -2906,7 +2906,7 @@ export const API_MODULES = [
         ],
         "returns": "Aspect-preserving thumbnail Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    thumb = imgNew(64, 32, rgb(100, 180, 255)).thumbnail(32, 32)",
           "    print(thumb.width, thumb.height)",
@@ -2928,7 +2928,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "Upright oriented Image with exifOrientation = 1.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    img = imgNew(12, 8, rgb(255, 0, 0))",
           "    img.exifOrientation = 6",
@@ -3010,7 +3010,7 @@ export const API_MODULES = [
         ],
         "returns": "Affine-transformed Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    img = imgNew(16, 16, rgb(40, 200, 120))",
           "    moved = img.affineTransform([1.0, 0.0, 2.0, 0.0, 1.0, 1.0])",
@@ -3050,7 +3050,7 @@ export const API_MODULES = [
         ],
         "returns": "Perspective-warped Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    img = imgNew(16, 16, rgb(255, 160, 40))",
           "    warped = img.perspectiveWarp([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.002, 0.0, 1.0])",
@@ -3086,7 +3086,7 @@ export const API_MODULES = [
         ],
         "returns": "Sheared Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    sheared = imgNew(16, 16, rgb(80, 120, 240)).shear(sx = 0.25)",
           "    print(sheared.width, sheared.height)",
@@ -3113,7 +3113,7 @@ export const API_MODULES = [
         ],
         "returns": "Grayscale Image containing the selected channel in R, G, B with alpha = 255.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgba } from up.image",
           "func main() {",
           "    red = imgNew(8, 8, rgba(200, 100, 50, 255)).extractChannel(0)",
           "    print(red.getPixel(0, 0).r)",
@@ -3135,7 +3135,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "4 element List<Image> for Red, Green, Blue, and Alpha planes.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgba } from up.image",
           "func main() {",
           "    planes = imgNew(4, 4, rgba(10, 20, 30, 40)).splitChannels()",
           "    print(planes[0].getPixel(0, 0).r, planes[3].getPixel(0, 0).r)",
@@ -3174,7 +3174,7 @@ export const API_MODULES = [
         ],
         "returns": "Combined RGBA8 Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, mergeChannels, rgba } from up.image",
           "func main() {",
           "    ch = imgNew(4, 4, rgba(10, 20, 30, 255)).splitChannels()",
           "    rebuilt = mergeChannels(ch[0], ch[1], ch[2], ch[3])",
@@ -3197,7 +3197,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "Premultiplied-alpha Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgba } from up.image",
           "func main() {",
           "    pm = imgNew(4, 4, rgba(200, 100, 50, 128)).premultiplyAlpha()",
           "    print(pm.getPixel(0, 0).r)",
@@ -3219,7 +3219,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "Straight-alpha Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgba } from up.image",
           "func main() {",
           "    st = imgNew(4, 4, rgba(100, 50, 25, 128)).unpremultiplyAlpha()",
           "    print(st.getPixel(0, 0).r)",
@@ -3246,7 +3246,7 @@ export const API_MODULES = [
         ],
         "returns": "Masked Image copy.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    img = imgNew(8, 8, rgb(255, 80, 40))",
           "    mask = imgNew(8, 8, rgb(128, 128, 128))",
@@ -3290,7 +3290,7 @@ export const API_MODULES = [
         ],
         "returns": "Newly composited Image.",
         "examples": [
-          "import up.image",
+          "import { BlendMode, imgNew, rgb } from up.image",
           "func main() {",
           "    out = imgNew(16, 16, rgb(30, 30, 40)).compositeOver(imgNew(8, 8, rgb(255, 120, 40)), ox = 4, oy = 4, mode = BlendMode.Screen)",
           "    print(out.width, out.height)",
@@ -3333,7 +3333,7 @@ export const API_MODULES = [
         ],
         "returns": "Newly composited Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    base = imgNew(12, 12, rgb(20, 20, 30))",
           "    fg = imgNew(12, 12, rgb(255, 200, 40))",
@@ -3363,7 +3363,7 @@ export const API_MODULES = [
         ],
         "returns": "4 element list [x, y, w, h] of the trimmed bounding box.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    img = imgNew(16, 16, rgb(0, 0, 0))",
           "    img.setPixel(5, 6, rgb(255, 255, 255))",
@@ -3392,7 +3392,7 @@ export const API_MODULES = [
         ],
         "returns": "Trimmed Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    img = imgNew(16, 16, rgb(0, 0, 0))",
           "    img.setPixel(4, 4, rgb(255, 0, 0))",
@@ -3422,7 +3422,7 @@ export const API_MODULES = [
         ],
         "returns": "Auto-cropped Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    img = imgNew(12, 12, rgb(0, 0, 0))",
           "    img.setPixel(3, 3, rgb(255, 255, 255))",
@@ -3445,7 +3445,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "Linear-light Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    lin = imgNew(4, 4, rgb(186, 186, 186)).toLinearRgbImage()",
           "    print(lin.getPixel(0, 0).r)",
@@ -3467,7 +3467,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "sRGB Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    srgb = imgNew(4, 4, rgb(128, 128, 128)).toSrgbImage()",
           "    print(srgb.getPixel(0, 0).r)",
@@ -3494,7 +3494,7 @@ export const API_MODULES = [
         ],
         "returns": "Converted Image.",
         "examples": [
-          "import up.image",
+          "import { ColorSpace, imgNew, rgb } from up.image",
           "func main() {",
           "    g = imgNew(4, 4, rgb(100, 150, 200)).convertColorSpace(ColorSpace.Gray)",
           "    print(g.getPixel(0, 0).r)",
@@ -3521,7 +3521,7 @@ export const API_MODULES = [
         ],
         "returns": "Exposure-adjusted Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    bright = imgNew(8, 8, rgb(100, 100, 100)).adjustExposure(0.5)",
           "    print(bright.getPixel(0, 0).r > 100)",
@@ -3556,7 +3556,7 @@ export const API_MODULES = [
         ],
         "returns": "Tone-mapped Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    lut = listFill(256, 0)",
           "    for i in range(256) { lut[i] = 255 - i }",
@@ -3585,7 +3585,7 @@ export const API_MODULES = [
         ],
         "returns": "Color-transformed Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    id = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]",
           "    out = imgNew(4, 4, rgb(100, 120, 140)).applyColorMatrix(id)",
@@ -3613,7 +3613,7 @@ export const API_MODULES = [
         ],
         "returns": "Sepia-toned Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    s = imgNew(8, 8, rgb(100, 140, 200)).sepia(0.8)",
           "    print(s.getPixel(0, 0).r >= s.getPixel(0, 0).b)",
@@ -3644,7 +3644,7 @@ export const API_MODULES = [
         ],
         "returns": "Vignetted Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    v = imgNew(16, 16, rgb(200, 200, 200)).vignette(strength = 0.6, radius = 0.5)",
           "    print(v.getPixel(8, 8).r > v.getPixel(0, 0).r)",
@@ -3679,7 +3679,7 @@ export const API_MODULES = [
         ],
         "returns": "Keyed Image with transparent background.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    img = imgNew(8, 8, rgb(0, 255, 0))",
           "    img.setPixel(4, 4, rgb(255, 40, 40))",
@@ -3703,7 +3703,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "Deeply cloned, frozen Image snapshot.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    snap = imgNew(8, 8, rgb(56, 189, 248)).frozen()",
           "    print(snap.width, snap.height)",
@@ -3730,7 +3730,7 @@ export const API_MODULES = [
         ],
         "returns": "Flat List<float> of length width * height * 4.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    arr = imgNew(2, 2, rgb(255, 0, 128)).toFloatList()",
           "    print(len(arr))",
@@ -3757,7 +3757,7 @@ export const API_MODULES = [
         ],
         "returns": "FloatTensor with shape [height, width, 4].",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    t = imgNew(4, 3, rgb(100, 150, 200)).toNdArray()",
           "    print(t.shape[0], t.shape[1], t.shape[2])",
@@ -3796,7 +3796,7 @@ export const API_MODULES = [
         ],
         "returns": "Reconstructed RGBA8 Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb, toImage } from up.image",
           "func main() {",
           "    raw = imgNew(4, 4, rgb(120, 180, 240)).toFloatList()",
           "    rebuilt = raw.toImage(4, 4)",
@@ -3824,7 +3824,7 @@ export const API_MODULES = [
         ],
         "returns": "Reconstructed RGBA8 Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb, toImage } from up.image",
           "func main() {",
           "    t = imgNew(4, 4, rgb(50, 100, 150)).toNdArray()",
           "    rebuilt = t.toImage()",
@@ -3860,7 +3860,7 @@ export const API_MODULES = [
         ],
         "returns": "Scaled Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    s = imgNew(20, 10, rgb(90, 180, 240)).scale(1.5, 2.0)",
           "    print(s.width, s.height)",
@@ -3891,7 +3891,7 @@ export const API_MODULES = [
         ],
         "returns": "Expanded rotated Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    rot = imgNew(24, 12, rgb(255, 140, 40)).rotateExpand(45.0)",
           "    print(rot.width > 24, rot.height > 12)",
@@ -3922,7 +3922,7 @@ export const API_MODULES = [
         ],
         "returns": "9 element row-major 3x3 homography matrix [h0..h7, 1.0].",
         "examples": [
-          "import up.image",
+          "import { solveHomography } from up.image",
           "func main() {",
           "    h = solveHomography([0.0, 0.0, 10.0, 0.0, 10.0, 10.0, 0.0, 10.0], [1.0, 0.0, 9.0, 1.0, 10.0, 10.0, 0.0, 9.0])",
           "    print(len(h))",
@@ -3965,7 +3965,7 @@ export const API_MODULES = [
         ],
         "returns": "Projectively warped Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    img = imgNew(20, 20, rgb(60, 180, 255))",
           "    sq = [0.0, 0.0, 19.0, 0.0, 19.0, 19.0, 0.0, 19.0]",
@@ -4007,7 +4007,7 @@ export const API_MODULES = [
         ],
         "returns": "Free-transformed Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    img = imgNew(24, 24, rgb(255, 90, 90))",
           "    ft = img.freeTransform([3.0, 2.0, 20.0, 0.0, 23.0, 22.0, 1.0, 20.0])",
@@ -4051,7 +4051,7 @@ export const API_MODULES = [
         ],
         "returns": "Mesh-warped Image.",
         "examples": [
-          "import up.image",
+          "import { genCheckerboard, rgb } from up.image",
           "func main() {",
           "    img = genCheckerboard(16, 16, 4, rgb(255, 255, 255), rgb(20, 20, 20))",
           "    dx = [0.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0]",
@@ -4089,7 +4089,7 @@ export const API_MODULES = [
         ],
         "returns": "Lens-distorted Image.",
         "examples": [
-          "import up.image",
+          "import { genCheckerboard, rgb } from up.image",
           "func main() {",
           "    d = genCheckerboard(16, 16, 4, rgb(255, 255, 255), rgb(30, 30, 40)).barrelDistort(0.25)",
           "    print(d.width, d.height)",
@@ -4149,7 +4149,7 @@ export const API_MODULES = [
         ],
         "returns": "Bilinearly sampled RGBA8 Color.",
         "examples": [
-          "import up.image",
+          "import { WrapMode, genCheckerboard, rgb } from up.image",
           "func main() {",
           "    tex = genCheckerboard(16, 16, 4, rgb(255, 255, 255), rgb(0, 0, 0))",
           "    c = tex.sampleUv(1.25, 0.5, wrap = WrapMode.Repeat)",
@@ -4181,7 +4181,7 @@ export const API_MODULES = [
         ],
         "returns": "UV-remapped Image matching uvMap dimensions.",
         "examples": [
-          "import up.image",
+          "import { genPlasma, imgNew, rgb } from up.image",
           "func main() {",
           "    tex = genPlasma(16, 16, 3.0)",
           "    uv = imgNew(16, 16, rgb(128, 128, 0))",
@@ -4218,7 +4218,7 @@ export const API_MODULES = [
         ],
         "returns": "9 element row-major 3x3 homography matrix suitable for Image.perspectiveWarp.",
         "examples": [
-          "import up.image",
+          "import { camera3d, cameraProjectionMatrix } from up.image",
           "func main() {",
           "    hMat = cameraProjectionMatrix(camera3d(45.0, 25.0, -10.0, 0.0, 2.2), 64, 64)",
           "    print(len(hMat))",
@@ -4265,7 +4265,7 @@ export const API_MODULES = [
         ],
         "returns": "3 element list [screenX, screenY, depthZ].",
         "examples": [
-          "import up.image",
+          "import { camera3d, projectPoint3D } from up.image",
           "func main() {",
           "    pt = projectPoint3D(0.5, -0.5, 0.0, camera3d(45.0, 20.0, 0.0, 0.0, 2.0), 100, 100)",
           "    print(len(pt), pt[2] > 0.0)",
@@ -4304,7 +4304,7 @@ export const API_MODULES = [
         ],
         "returns": "3D camera-projected Image.",
         "examples": [
-          "import up.image",
+          "import { camera3d, genCheckerboard, rgb } from up.image",
           "func main() {",
           "    card = genCheckerboard(32, 32, 8, rgb(255, 255, 255), rgb(40, 120, 220))",
           "    proj = card.projectCamera(camera3d(45.0, 25.0, -15.0, 5.0, 2.2))",
@@ -4332,7 +4332,7 @@ export const API_MODULES = [
         ],
         "returns": "Image with scaled alpha channel.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    semi = imgNew(8, 8, rgb(255, 100, 50)).setOpacity(0.5)",
           "    print(semi.getPixel(0, 0).a)",
@@ -4359,7 +4359,7 @@ export const API_MODULES = [
         ],
         "returns": "Image with uniform alpha channel.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    out = imgNew(4, 4, rgb(40, 180, 90)).withAlpha(180)",
           "    print(out.getPixel(0, 0).a)",
@@ -4394,7 +4394,7 @@ export const API_MODULES = [
         ],
         "returns": "Opacity-faded Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    faded = imgNew(16, 8, rgb(255, 255, 255)).fadeAlpha(1.0, 0.0, horizontal = true)",
           "    print(faded.getPixel(0, 0).a > faded.getPixel(15, 0).a)",
@@ -4437,7 +4437,7 @@ export const API_MODULES = [
         ],
         "returns": "Color-replaced Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    img = imgNew(8, 8, rgb(240, 30, 30))",
           "    recolored = img.replaceColor(rgb(240, 30, 30), rgb(30, 140, 255))",
@@ -4481,7 +4481,7 @@ export const API_MODULES = [
         ],
         "returns": "Selectively recolored Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    img = imgNew(8, 8, rgb(255, 40, 40))",
           "    blue = img.replaceHueRange(330.0, 30.0, 210.0)",
@@ -4517,7 +4517,7 @@ export const API_MODULES = [
         ],
         "returns": "HSL-adjusted Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    out = imgNew(8, 8, rgb(220, 80, 60)).adjustHsl(120.0, 0.1, 0.05)",
           "    print(out.getPixel(0, 0).g > out.getPixel(0, 0).r)",
@@ -4544,7 +4544,7 @@ export const API_MODULES = [
         ],
         "returns": "256 entry integer LUT clamped to [0, 255].",
         "examples": [
-          "import up.image",
+          "import { buildCurveLut } from up.image",
           "func main() {",
           "    lut = buildCurveLut([0.0, 0.0, 128.0, 165.0, 255.0, 255.0])",
           "    print(len(lut), lut[128])",
@@ -4583,7 +4583,7 @@ export const API_MODULES = [
         ],
         "returns": "Curve-graded Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    sCurve = [0.0, 0.0, 64.0, 48.0, 192.0, 212.0, 255.0, 255.0]",
           "    graded = imgNew(8, 8, rgb(128, 128, 128)).adjustCurves(sCurve)",
@@ -4627,7 +4627,7 @@ export const API_MODULES = [
         ],
         "returns": "Levels-adjusted Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    out = imgNew(8, 8, rgb(128, 128, 128)).adjustLevels(20, 235, 1.2)",
           "    print(out.getPixel(0, 0).r > 128)",
@@ -4759,7 +4759,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "",
         "examples": [
-          "import up.image",
+          "import { Path2D } from up.image",
           "func main() {",
           "    p = Path2D()",
           "    p.moveTo(4.0, 4.0).lineTo(28.0, 4.0).lineTo(16.0, 28.0).close()",
@@ -5033,7 +5033,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "",
         "examples": [
-          "import up.image",
+          "import { Canvas, rgb } from up.image",
           "func main() {",
           "    cv = Canvas(128, 96, rgb(12, 14, 18))",
           "    print(cv.img.width, cv.img.height)",
@@ -6364,7 +6364,7 @@ export const API_MODULES = [
         ],
         "returns": "",
         "examples": [
-          "import mod",
+          "import { Canvas, rgb } from up.image",
           "func main() {",
           "    cv = Canvas(240, 80, rgb(12, 14, 18))",
           "    cv.drawText(\"UP.IMAGE\", 24, 24, 3, rgb(255, 255, 255))",
@@ -6483,7 +6483,7 @@ export const API_MODULES = [
         ],
         "returns": "This Canvas for fluent chaining.",
         "examples": [
-          "import up.image",
+          "import { Canvas, rgb } from up.image",
           "func main() {",
           "    cv = Canvas(48, 48, rgb(12, 14, 18))",
           "    _ = cv.fillPath(rgb(56, 189, 248)) { p => p.moveTo(8.0, 8.0).lineTo(40.0, 8.0).lineTo(24.0, 40.0).close() }",
@@ -6519,7 +6519,7 @@ export const API_MODULES = [
         ],
         "returns": "This Canvas for fluent chaining.",
         "examples": [
-          "import up.image",
+          "import { Canvas, rgb } from up.image",
           "func main() {",
           "    cv = Canvas(48, 48, rgb(12, 14, 18))",
           "    _ = cv.strokePath(rgb(255, 255, 255), thickness = 2.0) { p => p.moveTo(4.0, 24.0).cubicTo(16.0, 4.0, 32.0, 44.0, 44.0, 24.0) }",
@@ -6547,7 +6547,7 @@ export const API_MODULES = [
         ],
         "returns": "This Canvas for fluent chaining.",
         "examples": [
-          "import up.image",
+          "import { Canvas, rgb } from up.image",
           "func main() {",
           "    cv = Canvas(32, 32, rgb(0, 0, 0))",
           "    _ = cv.clipPath { p => p.roundedRect(4.0, 4.0, 24.0, 24.0, 6.0) }",
@@ -6597,7 +6597,7 @@ export const API_MODULES = [
         ],
         "returns": "Newly rendered Image copy.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    out = imgNew(48, 32, rgb(12, 14, 18)).draw {",
           "        it.fillRoundedRect(4.0, 4.0, 40.0, 24.0, 6.0, rgb(56, 189, 248))",
@@ -6727,7 +6727,7 @@ export const API_MODULES = [
         ],
         "returns": "Rasterized RGBA8 Image.",
         "examples": [
-          "import up.image",
+          "import { rasterizeSvg } from up.image",
           "func main() {",
           "    img = rasterizeSvg(\"<svg width=\\\"48\\\" height=\\\"48\\\"><rect x=\\\"4\\\" y=\\\"4\\\" width=\\\"40\\\" height=\\\"40\\\" rx=\\\"6\\\" fill=\\\"#38bdf8\\\"/><circle cx=\\\"24\\\" cy=\\\"24\\\" r=\\\"10\\\" fill=\\\"#ffffff\\\"/></svg>\")",
           "    print(img.width, img.height)",
@@ -6777,7 +6777,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "",
         "examples": [
-          "import up.image",
+          "import { glyphForChar } from up.image",
           "func main() {",
           "    g = glyphForChar(65)",
           "    print(g.width, g.height, g.advance)",
@@ -6852,7 +6852,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "",
         "examples": [
-          "import up.image",
+          "import { rgb, textStyle } from up.image",
           "func main() {",
           "    st = textStyle(3, rgb(255, 255, 255))",
           "    st.strokeWidth = 2.0",
@@ -7068,7 +7068,7 @@ export const API_MODULES = [
         ],
         "returns": "Newly initialized TextStyle.",
         "examples": [
-          "import up.image",
+          "import { rgb, textStyle } from up.image",
           "func main() {",
           "    st = textStyle(2, rgb(255, 220, 80)).withStroke(1.5, rgb(20, 20, 20))",
           "    print(st.scale, st.strokeWidth)",
@@ -7116,7 +7116,7 @@ export const API_MODULES = [
         ],
         "returns": "Populated GlyphMetrics instance.",
         "examples": [
-          "import up.image",
+          "import { glyphForChar } from up.image",
           "func main() {",
           "    g = glyphForChar(73)",
           "    print(g.width, g.advance)",
@@ -7147,7 +7147,7 @@ export const API_MODULES = [
         ],
         "returns": "Signed kerning delta (e.g. -1 for AV, AW, TA, TO, LT, VA, WA).",
         "examples": [
-          "import up.image",
+          "import { glyphKerning } from up.image",
           "func main() {",
           "    print(glyphKerning(65, 86), glyphKerning(65, 66))",
           "}"
@@ -7189,7 +7189,7 @@ export const API_MODULES = [
         ],
         "returns": "Rendered glyph Image.",
         "examples": [
-          "import up.image",
+          "import { glyphBitmap, rgb } from up.image",
           "func main() {",
           "    gImg = glyphBitmap(65, scale = 3, color = rgb(255, 255, 255), strokeWidth = 1.5, strokeColor = rgb(255, 60, 60))",
           "    print(gImg.width, gImg.height)",
@@ -7220,7 +7220,7 @@ export const API_MODULES = [
         ],
         "returns": "List of 2 element [x, y] contour points along glyph edges.",
         "examples": [
-          "import up.image",
+          "import { glyphOutlinePoints } from up.image",
           "func main() {",
           "    pts = glyphOutlinePoints(79, scale = 2.0)",
           "    print(len(pts) > 0)",
@@ -7280,7 +7280,7 @@ export const API_MODULES = [
         ],
         "returns": "List of laid-out text lines.",
         "examples": [
-          "import up.image",
+          "import { layoutTextLines, textStyle } from up.image",
           "func main() {",
           "    lines = layoutTextLines(\"HELLO WORLD FROM UP IMAGE\", textStyle(2), 90)",
           "    print(len(lines) >= 2)",
@@ -7311,7 +7311,7 @@ export const API_MODULES = [
         ],
         "returns": "2 element list [width, height] in pixels.",
         "examples": [
-          "import up.image",
+          "import { measureStyledText, textStyle } from up.image",
           "func main() {",
           "    box = measureStyledText(\"UP\\nIMAGE\", textStyle(2))",
           "    print(box[0] > 0, box[1] > 14)",
@@ -7391,7 +7391,7 @@ export const API_MODULES = [
         ],
         "returns": "This Canvas for fluent chaining.",
         "examples": [
-          "import up.image",
+          "import { Canvas, rgb, textStyle } from up.image",
           "func main() {",
           "    cv = Canvas(200, 60, rgb(14, 16, 22))",
           "    st = textStyle(3, rgb(255, 255, 255)).withStroke(1.5, rgb(239, 68, 68)).withUnderline()",
@@ -7444,7 +7444,7 @@ export const API_MODULES = [
         ],
         "returns": "This Canvas for fluent chaining.",
         "examples": [
-          "import up.image",
+          "import { Canvas, rgb } from up.image",
           "func main() {",
           "    cv = Canvas(160, 48, rgb(12, 12, 16))",
           "    _ = cv.drawTextGradient(\"GRADIENT\", 12, 14, 2, rgb(56, 189, 248), rgb(244, 114, 182))",
@@ -7492,7 +7492,7 @@ export const API_MODULES = [
         ],
         "returns": "Grayscale alpha-matte Image (255 on ink, 0 elsewhere).",
         "examples": [
-          "import up.image",
+          "import { renderTextMask, textStyle } from up.image",
           "func main() {",
           "    m = renderTextMask(120, 40, \"MASK\", 10, 10, textStyle(2))",
           "    print(m.width, m.height)",
@@ -7531,7 +7531,7 @@ export const API_MODULES = [
         ],
         "returns": "Text-masked Image with transparent background outside glyphs.",
         "examples": [
-          "import up.image",
+          "import { genPlasma, textStyle } from up.image",
           "func main() {",
           "    tex = genPlasma(120, 48, 4.0)",
           "    stenciled = tex.maskWithText(\"UP\", 20, 12, textStyle(3))",
@@ -7575,7 +7575,7 @@ export const API_MODULES = [
         ],
         "returns": "This Canvas for fluent chaining.",
         "examples": [
-          "import up.image",
+          "import { Canvas, genPlasma, rgb, textStyle } from up.image",
           "func main() {",
           "    cv = Canvas(140, 48, rgb(12, 14, 20))",
           "    tex = genPlasma(140, 48, 3.5)",
@@ -7691,7 +7691,7 @@ export const API_MODULES = [
         ],
         "returns": "Blurred Image.",
         "examples": [
-          "import up.image",
+          "import { gaussianBlur, genPlasma } from up.image",
           "func main() {",
           "    img = genPlasma(64, 48, 3.0)",
           "    soft = gaussianBlur(img, 2.0)",
@@ -7819,7 +7819,7 @@ export const API_MODULES = [
         ],
         "returns": "Opaque grayscale edge magnitude Image.",
         "examples": [
-          "import up.image",
+          "import { genMandelbrot, sobelEdges } from up.image",
           "func main() {",
           "    img = genMandelbrot(64, 48, 32)",
           "    edges = sobelEdges(img)",
@@ -7876,7 +7876,7 @@ export const API_MODULES = [
         ],
         "returns": "Opaque binary grayscale edge map Image (0 or 255).",
         "examples": [
-          "import up.image",
+          "import { cannyEdges, genMandelbrot } from up.image",
           "func main() {",
           "    img = genMandelbrot(64, 48, 32)",
           "    edges = cannyEdges(img, 30.0, 90.0)",
@@ -7908,7 +7908,7 @@ export const API_MODULES = [
         ],
         "returns": "Median-filtered Image preserving alpha.",
         "examples": [
-          "import up.image",
+          "import { genPlasma, medianBlur } from up.image",
           "func main() {",
           "    noisy = genPlasma(64, 48, 3.0)",
           "    clean = medianBlur(noisy, 1)",
@@ -7973,7 +7973,7 @@ export const API_MODULES = [
         ],
         "returns": "Eroded Image preserving original alpha.",
         "examples": [
-          "import up.image",
+          "import { erode, genPlasma } from up.image",
           "func main() {",
           "    img = genPlasma(64, 48, 3.0)",
           "    shrunk = erode(img, 2)",
@@ -8005,7 +8005,7 @@ export const API_MODULES = [
         ],
         "returns": "Dilated Image preserving original alpha.",
         "examples": [
-          "import up.image",
+          "import { dilate, genPlasma } from up.image",
           "func main() {",
           "    img = genPlasma(64, 48, 3.0)",
           "    expanded = dilate(img, 2)",
@@ -8219,7 +8219,7 @@ export const API_MODULES = [
         ],
         "returns": "Convolved Image preserving alpha.",
         "examples": [
-          "import up.image",
+          "import { convolve2d, imgNew, rgb } from up.image",
           "func main() {",
           "    img = imgNew(16, 16, rgb(120, 120, 120))",
           "    out = convolve2d(img, [0.0, -1.0, 0.0, -1.0, 5.0, -1.0, 0.0, -1.0, 0.0], 3, 3)",
@@ -8247,7 +8247,7 @@ export const API_MODULES = [
         ],
         "returns": "Grayscale edge-magnitude Image.",
         "examples": [
-          "import up.image",
+          "import { genCheckerboard, rgb } from up.image",
           "func main() {",
           "    edges = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).scharr()",
           "    print(edges.width, edges.height)",
@@ -8274,7 +8274,7 @@ export const API_MODULES = [
         ],
         "returns": "Grayscale edge-magnitude Image.",
         "examples": [
-          "import up.image",
+          "import { genCheckerboard, rgb } from up.image",
           "func main() {",
           "    edges = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).prewitt()",
           "    print(edges.width, edges.height)",
@@ -8334,7 +8334,7 @@ export const API_MODULES = [
         ],
         "returns": "Eroded Image.",
         "examples": [
-          "import up.image",
+          "import { StructElem, genCheckerboard, rgb } from up.image",
           "func main() {",
           "    out = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).erode(1, StructElem.Cross)",
           "    print(out.width, out.height)",
@@ -8369,7 +8369,7 @@ export const API_MODULES = [
         ],
         "returns": "Dilated Image.",
         "examples": [
-          "import up.image",
+          "import { StructElem, genCheckerboard, rgb } from up.image",
           "func main() {",
           "    out = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).dilate(1, StructElem.Ellipse)",
           "    print(out.width, out.height)",
@@ -8491,7 +8491,7 @@ export const API_MODULES = [
         ],
         "returns": "Locally contrast-enhanced Image.",
         "examples": [
-          "import up.image",
+          "import { genPlasma } from up.image",
           "func main() {",
           "    eq = genPlasma(32, 32, 2.0).clahe(tileGrid = 4, clipLimit = 2.5)",
           "    print(eq.width, eq.height)",
@@ -8526,7 +8526,7 @@ export const API_MODULES = [
         ],
         "returns": "Binary black/white Image.",
         "examples": [
-          "import up.image",
+          "import { genPlasma } from up.image",
           "func main() {",
           "    bw = genPlasma(24, 24, 2.0).adaptiveThreshold(blockSize = 7, cOffset = 2.0)",
           "    print(bw.width, bw.height)",
@@ -8582,7 +8582,7 @@ export const API_MODULES = [
         ],
         "returns": "Row-major List<int> of length width * height where 0 is background and 1..K are contiguous component IDs.",
         "examples": [
-          "import up.image",
+          "import { connectedComponents, countConnectedComponents, imgNew, rgb } from up.image",
           "func main() {",
           "    img = imgNew(12, 12, rgb(0, 0, 0))",
           "    img.setPixel(2, 2, rgb(255, 255, 255))",
@@ -8662,7 +8662,7 @@ export const API_MODULES = [
         ],
         "returns": "Blurred Image.",
         "examples": [
-          "import up.image",
+          "import { genPlasma } from up.image",
           "func main() {",
           "    out = genPlasma(16, 16, 2.0).gaussianBlur(sigma = 1.2)",
           "    print(out.width, out.height)",
@@ -8785,7 +8785,7 @@ export const API_MODULES = [
         ],
         "returns": "Sharpened Image.",
         "examples": [
-          "import up.image",
+          "import { genPlasma } from up.image",
           "func main() {",
           "    out = genPlasma(16, 16, 2.0).unsharpMask(sigma = 1.0, amount = 0.6)",
           "    print(out.width, out.height)",
@@ -9195,7 +9195,7 @@ export const API_MODULES = [
         ],
         "returns": "Pixelated Image.",
         "examples": [
-          "import up.image",
+          "import { genPlasma, pixelate } from up.image",
           "func main() {",
           "    px = pixelate(genPlasma(32, 32, 3.0), 8)",
           "    print(px.width, px.height)",
@@ -9242,7 +9242,7 @@ export const API_MODULES = [
         ],
         "returns": "Image with only the specified region pixelated.",
         "examples": [
-          "import up.image",
+          "import { genPlasma, pixelateRegion } from up.image",
           "func main() {",
           "    censored = pixelateRegion(genPlasma(32, 32, 3.0), 8, 8, 16, 16, 4)",
           "    print(censored.width, censored.height)",
@@ -9277,7 +9277,7 @@ export const API_MODULES = [
         ],
         "returns": "Motion-blurred Image.",
         "examples": [
-          "import up.image",
+          "import { genCheckerboard, motionBlur, rgb } from up.image",
           "func main() {",
           "    mb = motionBlur(genCheckerboard(24, 24, 6, rgb(255, 255, 255), rgb(0, 0, 0)), 7, 30.0)",
           "    print(mb.width, mb.height)",
@@ -9320,7 +9320,7 @@ export const API_MODULES = [
         ],
         "returns": "Radial-blurred Image.",
         "examples": [
-          "import up.image",
+          "import { genCheckerboard, radialBlur, rgb } from up.image",
           "func main() {",
           "    rb = radialBlur(genCheckerboard(24, 24, 6, rgb(255, 255, 255), rgb(0, 0, 0)), 12.0, 12.0, 0.1, 8)",
           "    print(rb.width, rb.height)",
@@ -9351,7 +9351,7 @@ export const API_MODULES = [
         ],
         "returns": "Posterized Image.",
         "examples": [
-          "import up.image",
+          "import { genPlasma, posterize } from up.image",
           "func main() {",
           "    p = posterize(genPlasma(16, 16, 3.0), 4)",
           "    print(p.width, p.height)",
@@ -9382,7 +9382,7 @@ export const API_MODULES = [
         ],
         "returns": "Solarized Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb, solarize } from up.image",
           "func main() {",
           "    s = solarize(imgNew(8, 8, rgb(200, 100, 50)), 128)",
           "    print(s.getPixel(0, 0).r, s.getPixel(0, 0).g)",
@@ -10075,7 +10075,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    out = imgNew(32, 32, rgb(100, 140, 180)).lazy().crop(4, 4, 24, 24).adjustExposure(0.25).adjustContrast(1.1).eval()",
           "    print(out.width, out.height)",
@@ -10867,7 +10867,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "Initialized ImagePipeline ready for fluent chaining and .eval().",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    res = imgNew(24, 24, rgb(80, 120, 160)).lazy().toLinearRgb().adjustExposure(0.3).adjustContrast(1.1).toSrgb().eval()",
           "    print(res.width, res.height)",
@@ -10919,7 +10919,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "",
         "examples": [
-          "import up.image",
+          "import { detectAccelerator } from up.image",
           "func main() {",
           "    info = detectAccelerator()",
           "    print(info.swarWidthBits, info.defaultWorkers)",
@@ -10984,7 +10984,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "Populated AcceleratorInfo record.",
         "examples": [
-          "import up.image",
+          "import { detectAccelerator } from up.image",
           "func main() {",
           "    info = detectAccelerator()",
           "    print(info.backend >= 0, info.swarWidthBits)",
@@ -11289,7 +11289,7 @@ export const API_MODULES = [
         ],
         "returns": "Blurred Image.",
         "examples": [
-          "import up.image",
+          "import { gaussianBlurParallel, genPlasma } from up.image",
           "func main() {",
           "    b = gaussianBlurParallel(genPlasma(64, 64, 3.0), 2.0, 4)",
           "    print(b.width, b.height)",
@@ -11410,7 +11410,7 @@ export const API_MODULES = [
         ],
         "returns": "Box-blurred Image.",
         "examples": [
-          "import up.image",
+          "import { boxBlurParallel, genPlasma } from up.image",
           "func main() {",
           "    b = boxBlurParallel(genPlasma(64, 64, 3.0), 3, 4)",
           "    print(b.width, b.height)",
@@ -11502,7 +11502,7 @@ export const API_MODULES = [
         ],
         "returns": "Resized Image.",
         "examples": [
-          "import up.image",
+          "import { genPlasma, resizeBilinearParallel } from up.image",
           "func main() {",
           "    r = resizeBilinearParallel(genPlasma(64, 64, 3.0), 32, 32, 4)",
           "    print(r.width, r.height)",
@@ -11574,7 +11574,7 @@ export const API_MODULES = [
         ],
         "returns": "Grayscale edge magnitude Image.",
         "examples": [
-          "import up.image",
+          "import { genCheckerboard, rgb, sobelEdgesParallel } from up.image",
           "func main() {",
           "    e = sobelEdgesParallel(genCheckerboard(32, 32, 8, rgb(255, 255, 255), rgb(0, 0, 0)), 4)",
           "    print(e.width, e.height)",
@@ -11662,7 +11662,7 @@ export const API_MODULES = [
         ],
         "returns": "Composited Image.",
         "examples": [
-          "import up.image",
+          "import { BlendMode, compositeParallel, imgNew, rgb, rgba } from up.image",
           "func main() {",
           "    a = imgNew(32, 32, rgb(40, 60, 120))",
           "    b = imgNew(32, 32, rgba(255, 180, 40, 180))",
@@ -11728,7 +11728,7 @@ export const API_MODULES = [
         ],
         "returns": "Grayscale Image.",
         "examples": [
-          "import up.image",
+          "import { genPlasma, toGrayscaleParallel } from up.image",
           "func main() {",
           "    g = toGrayscaleParallel(genPlasma(32, 32, 3.0), 4)",
           "    print(g.width, g.height)",
@@ -11808,7 +11808,7 @@ export const API_MODULES = [
         ],
         "returns": "LUT-mapped Image.",
         "examples": [
-          "import up.image",
+          "import { applyLutParallel, imgNew, rgb } from up.image",
           "func main() {",
           "    lut = listFill(256, 0)",
           "    for i in range(256) { lut[i] = 255 - i }",
@@ -11890,7 +11890,7 @@ export const API_MODULES = [
         ],
         "returns": "Pixelated Image.",
         "examples": [
-          "import up.image",
+          "import { genPlasma, pixelateParallel } from up.image",
           "func main() {",
           "    px = pixelateParallel(genPlasma(32, 32, 3.0), 4, 4)",
           "    print(px.width, px.height)",
@@ -11912,7 +11912,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "True if asyncio.readFile/writeFile io_uring path should be used; false falls back to multi-threaded upflow file I/O.",
         "examples": [
-          "import up.image",
+          "import { canUseIoUring } from up.image",
           "func main() {",
           "    print(canUseIoUring() || !canUseIoUring())",
           "}"
@@ -11992,7 +11992,7 @@ export const API_MODULES = [
         ],
         "returns": "List of written byte counts per image.",
         "examples": [
-          "import up.image",
+          "import { asyncSaveImagesPpm, imgNew, rgb } from up.image",
           "import file",
           "import path",
           "func main() {",
@@ -12036,7 +12036,7 @@ export const API_MODULES = [
         ],
         "returns": "List of processed Images.",
         "examples": [
-          "import up.image",
+          "import { asyncBatchProcess, imgNew, rgb } from up.image",
           "func main() {",
           "    batch = [imgNew(16, 16, rgb(100, 150, 200)), imgNew(16, 16, rgb(200, 80, 40))]",
           "    res = asyncBatchProcess(batch, \"grayscale\", 1.0, 4)",
@@ -13648,7 +13648,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "",
         "examples": [
-          "import up.image",
+          "import { batchFromImages, imgNew, rgb } from up.image",
           "func main() {",
           "    imgs = [imgNew(32, 24, rgb(56, 189, 248)), imgNew(32, 24, rgb(244, 63, 94))]",
           "    res = batchFromImages(imgs).parallel(2).map { it.invert() }.collect()",
@@ -13879,7 +13879,7 @@ export const API_MODULES = [
         ],
         "returns": "Initialized ImageBatch over all supported images found in dir.",
         "examples": [
-          "import up.image",
+          "import { batchFromPaths } from up.image",
           "func main() {",
           "    b = batchFromPaths([])",
           "    print(b.count())",
@@ -14210,7 +14210,7 @@ export const API_MODULES = [
         ],
         "returns": "Initialized WatchFloat signal.",
         "examples": [
-          "import up.image",
+          "import { watchFloat } from up.image",
           "func main() {",
           "    exposure = watchFloat(0.0)",
           "    seen = exposure.stream().filter { it > 0.0 }.collect()",
@@ -14742,7 +14742,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb, watchFloat } from up.image",
           "func main() {",
           "    exposure = watchFloat(0.0)",
           "    graph = imgNew(24, 24, rgb(120, 140, 160)).reactive().bindExposure(exposure)",
@@ -15221,7 +15221,7 @@ export const API_MODULES = [
         ],
         "returns": "Initialized ReactiveFilterGraph.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb, watchFloat } from up.image",
           "func main() {",
           "    exposure = watchFloat(0.0)",
           "    g = imgNew(16, 16, rgb(100, 150, 200)).reactive().bindExposure(exposure)",
@@ -15316,7 +15316,7 @@ export const API_MODULES = [
         ],
         "returns": "Encoded PNG file bytes.",
         "examples": [
-          "import up.image",
+          "import { imgNew, pngEncode, rgb } from up.image",
           "func main() {",
           "    img = imgNew(32, 32, rgb(24, 24, 27))",
           "    raw = pngEncode(img)",
@@ -15344,7 +15344,7 @@ export const API_MODULES = [
         ],
         "returns": "Decoded RGBA8 Image. Throws Error on invalid signature, unsupported bit depth, or truncated data.",
         "examples": [
-          "import up.image",
+          "import { imgNew, pngDecode, pngEncode, rgb } from up.image",
           "func main() {",
           "    raw = pngEncode(imgNew(32, 32, rgb(24, 24, 27)))",
           "    img = pngDecode(raw)",
@@ -15360,7 +15360,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func savePng(path: str, img: Image) -> int",
-        "line": 267,
+        "line": 275,
         "file": "src/codec_png.up",
         "documented": true,
         "summary": "Encode an Image as PNG and write the resulting bytes to disk at path.",
@@ -15376,7 +15376,7 @@ export const API_MODULES = [
         ],
         "returns": "Number of bytes written.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb, savePng } from up.image",
           "func main() {",
           "    img = imgNew(32, 32, rgb(24, 24, 27))",
           "    written = savePng(\"out.png\", img)",
@@ -15392,7 +15392,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func loadPng(path: str) -> Image",
-        "line": 280,
+        "line": 288,
         "file": "src/codec_png.up",
         "documented": true,
         "summary": "Read a PNG file from disk at path and decode it into an RGBA8 Image.",
@@ -15404,7 +15404,7 @@ export const API_MODULES = [
         ],
         "returns": "Decoded RGBA8 Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, loadPng, rgb, savePng } from up.image",
           "func main() {",
           "    _ = savePng(\"input.png\", imgNew(32, 32, rgb(24, 24, 27)))",
           "    img = loadPng(\"input.png\")",
@@ -15566,7 +15566,7 @@ export const API_MODULES = [
         ],
         "returns": "Encoded QOI file bytes.",
         "examples": [
-          "import up.image",
+          "import { imgNew, qoiEncode, rgb } from up.image",
           "func main() {",
           "    img = imgNew(32, 32, rgb(24, 24, 27))",
           "    raw = qoiEncode(img)",
@@ -15594,7 +15594,7 @@ export const API_MODULES = [
         ],
         "returns": "Decoded RGBA8 Image. Throws Error on invalid QOI signature.",
         "examples": [
-          "import up.image",
+          "import { imgNew, qoiDecode, qoiEncode, rgb } from up.image",
           "func main() {",
           "    raw = qoiEncode(imgNew(32, 32, rgb(24, 24, 27)))",
           "    img = qoiDecode(raw)",
@@ -15617,7 +15617,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "",
         "examples": [
-          "import up.image",
+          "import { SvgDoc } from up.image",
           "func main() {",
           "    doc = SvgDoc(640, 360)",
           "    doc.addRect(0.0, 0.0, 640.0, 360.0, 0.0, \"#0a0a0a\")",
@@ -16059,7 +16059,7 @@ export const API_MODULES = [
         ],
         "returns": "Combined horizontal filmstrip Image.",
         "examples": [
-          "import up.image",
+          "import { createFilmstrip, gaussianBlur, genMandelbrot, rgb, sobelEdges } from up.image",
           "func main() {",
           "    orig = genMandelbrot(64, 48, 32)",
           "    strip = createFilmstrip([orig, gaussianBlur(orig, 1.5), sobelEdges(orig)], 8, rgb(16, 16, 16))",
@@ -16492,7 +16492,7 @@ export const API_MODULES = [
         ],
         "returns": "Encoded JPEG Bytes.",
         "examples": [
-          "import up.image",
+          "import { imgNew, jpegEncode, rgb } from up.image",
           "func main() {",
           "    img = imgNew(16, 16, rgb(56, 189, 248))",
           "    jpg = jpegEncode(img, 85)",
@@ -16685,7 +16685,7 @@ export const API_MODULES = [
         ],
         "returns": "Decoded RGBA8 Image with exifOrientation populated from APP1 when present.",
         "examples": [
-          "import up.image",
+          "import { imgNew, jpegDecode, jpegEncode, rgb } from up.image",
           "func main() {",
           "    src = imgNew(16, 16, rgb(120, 200, 90))",
           "    dec = jpegDecode(jpegEncode(src, 90))",
@@ -16721,7 +16721,7 @@ export const API_MODULES = [
         ],
         "returns": "Number of bytes written.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb, saveJpeg } from up.image",
           "func main() {",
           "    n = saveJpeg(\"sample.jpg\", imgNew(16, 16, rgb(200, 120, 60)), 85)",
           "    print(n > 100)",
@@ -16748,7 +16748,7 @@ export const API_MODULES = [
         ],
         "returns": "Decoded RGBA8 Image with exifOrientation preserved.",
         "examples": [
-          "import up.image",
+          "import { imgNew, loadJpeg, rgb, saveJpeg } from up.image",
           "func main() {",
           "    _ = saveJpeg(\"in.jpg\", imgNew(16, 16, rgb(90, 160, 220)), 90)",
           "    img = loadJpeg(\"in.jpg\")",
@@ -16996,7 +16996,7 @@ export const API_MODULES = [
         ],
         "returns": "Empty ImageFrames container.",
         "examples": [
-          "import up.image",
+          "import { imageFrames, imgNew, rgb } from up.image",
           "func main() {",
           "    anim = imageFrames(0).addFrame(imgNew(8, 8, rgb(255, 0, 0)), 10)",
           "    print(anim.frameCount())",
@@ -17143,7 +17143,7 @@ export const API_MODULES = [
         ],
         "returns": "Encoded GIF89a Bytes.",
         "examples": [
-          "import up.image",
+          "import { gifEncodeAnimated, imageFrames, imgNew, rgb } from up.image",
           "func main() {",
           "    anim = imageFrames(0).addFrame(imgNew(8, 8, rgb(255, 0, 0)), 10).addFrame(imgNew(8, 8, rgb(0, 0, 255)), 10)",
           "    raw = gifEncodeAnimated(anim)",
@@ -17171,7 +17171,7 @@ export const API_MODULES = [
         ],
         "returns": "Encoded GIF89a Bytes.",
         "examples": [
-          "import up.image",
+          "import { gifEncode, imgNew, rgb } from up.image",
           "func main() {",
           "    raw = gifEncode(imgNew(16, 16, rgb(56, 189, 248)))",
           "    print(raw.len() > 768)",
@@ -17198,7 +17198,7 @@ export const API_MODULES = [
         ],
         "returns": "Decoded ImageFrames container with per-frame RGBA8 Images and delays.",
         "examples": [
-          "import up.image",
+          "import { gifDecodeAnimated, gifEncodeAnimated, imageFrames, imgNew, rgb } from up.image",
           "func main() {",
           "    anim = imageFrames(0).addFrame(imgNew(8, 8, rgb(255, 0, 0)), 12).addFrame(imgNew(8, 8, rgb(0, 255, 0)), 15)",
           "    dec = gifDecodeAnimated(gifEncodeAnimated(anim))",
@@ -17226,7 +17226,7 @@ export const API_MODULES = [
         ],
         "returns": "Decoded first frame RGBA8 Image.",
         "examples": [
-          "import up.image",
+          "import { gifDecode, gifEncode, imgNew, rgb } from up.image",
           "func main() {",
           "    dec = gifDecode(gifEncode(imgNew(12, 12, rgb(255, 102, 0))))",
           "    print(dec.width, dec.height)",
@@ -17498,7 +17498,7 @@ export const API_MODULES = [
         ],
         "returns": "Standards-compliant RIFF WEBP VP8L Bytes.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb, webpEncode } from up.image",
           "func main() {",
           "    raw = webpEncode(imgNew(16, 16, rgb(56, 189, 248)), 100)",
           "    print(raw.len() > 20)",
@@ -17620,7 +17620,7 @@ export const API_MODULES = [
         ],
         "returns": "Decoded RGBA8 Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgba, webpDecode, webpEncode } from up.image",
           "func main() {",
           "    src = imgNew(16, 16, rgba(56, 189, 248, 220))",
           "    dec = webpDecode(webpEncode(src, 100))",
@@ -17698,7 +17698,7 @@ export const API_MODULES = [
         ],
         "returns": "Encoded Windows ICO Bytes.",
         "examples": [
-          "import up.image",
+          "import { icoEncodeMulti, imgNew, rgb } from up.image",
           "func main() {",
           "    raw = icoEncodeMulti([imgNew(16, 16, rgb(56, 189, 248)), imgNew(32, 32, rgb(56, 189, 248))])",
           "    print(raw.len() > 40)",
@@ -17725,7 +17725,7 @@ export const API_MODULES = [
         ],
         "returns": "Encoded Windows ICO Bytes.",
         "examples": [
-          "import up.image",
+          "import { icoEncode, imgNew, rgb } from up.image",
           "func main() {",
           "    raw = icoEncode(imgNew(32, 32, rgb(16, 185, 129)))",
           "    print(raw.len() > 22)",
@@ -17752,7 +17752,7 @@ export const API_MODULES = [
         ],
         "returns": "List of decoded RGBA8 Images (PNG-wrapped and 32 bit DIB frames supported).",
         "examples": [
-          "import up.image",
+          "import { icoDecodeAll, icoEncodeMulti, imgNew, rgb } from up.image",
           "func main() {",
           "    imgs = icoDecodeAll(icoEncodeMulti([imgNew(16, 16, rgb(255, 0, 0)), imgNew(32, 32, rgb(0, 0, 255))]))",
           "    print(len(imgs), imgs[1].width)",
@@ -17963,7 +17963,7 @@ export const API_MODULES = [
         ],
         "returns": "Detected ImageFormat enum value (or ImageFormat.Unknown).",
         "examples": [
-          "import up.image",
+          "import { detectImageFormat, formatName, imgNew, rgb } from up.image",
           "func main() {",
           "    raw = imgNew(8, 8, rgb(56, 189, 248)).encodeWebp()",
           "    print(formatName(detectImageFormat(raw)))",
@@ -18011,7 +18011,7 @@ export const API_MODULES = [
         ],
         "returns": "ExifMetadata record with orientation and format populated.",
         "examples": [
-          "import up.image",
+          "import { formatName, imgNew, parseExifFromBytes, rgb } from up.image",
           "func main() {",
           "    raw = imgNew(16, 12, rgb(255, 0, 0)).withExifOrientation(6).encodeJpeg(90)",
           "    meta = parseExifFromBytes(raw)",
@@ -18039,7 +18039,7 @@ export const API_MODULES = [
         ],
         "returns": "Decoded RGBA8 Image with EXIF orientation preserved when present.",
         "examples": [
-          "import up.image",
+          "import { decodeImage, imgNew, rgb } from up.image",
           "func main() {",
           "    raw = imgNew(12, 10, rgb(34, 197, 94)).encodePng()",
           "    img = decodeImage(raw)",
@@ -18067,7 +18067,7 @@ export const API_MODULES = [
         ],
         "returns": "Decoded RGBA8 Image.",
         "examples": [
-          "import up.image",
+          "import { imgNew, openImage, rgb } from up.image",
           "func main() {",
           "    _ = imgNew(12, 12, rgb(56, 189, 248)).save(\"auto_test.webp\")",
           "    img = openImage(\"auto_test.webp\")",
@@ -18164,7 +18164,7 @@ export const API_MODULES = [
         "params": [],
         "returns": "Decoded RGBA8 Image.",
         "examples": [
-          "import up.image",
+          "import { decodeImage, imgNew, rgb } from up.image",
           "func main() {",
           "    img = imgNew(10, 10, rgb(244, 63, 94)).encodeQoi().decodeImage()",
           "    print(img.width, img.height)",
@@ -18397,7 +18397,7 @@ export const API_MODULES = [
         ],
         "returns": "Number of bytes written.",
         "examples": [
-          "import up.image",
+          "import { imgNew, rgb } from up.image",
           "func main() {",
           "    n = imgNew(16, 16, rgb(56, 189, 248)).adjustContrast(1.1).save(\"fluent_out.png\")",
           "    print(n > 50)",
@@ -18461,7 +18461,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "Package version string such as \"0.1.0\".",
     "examples": [
-      "import up.image",
+      "import { upImageVersion } from up.image",
       "func main() {",
       "    print(upImageVersion())",
       "}"
@@ -18612,7 +18612,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "",
     "examples": [
-      "import up.image",
+      "import { Color } from up.image",
       "func main() {",
       "    c = Color(24, 144, 255, 255)",
       "    print(c.toHex())",
@@ -18857,7 +18857,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Encoded sRGB Color.",
     "examples": [
-      "import up.image",
+      "import { fromLinearRgb } from up.image",
       "func main() {",
       "    c = fromLinearRgb(0.5, 0.25, 0.1, 255)",
       "    print(c.toHex())",
@@ -18896,7 +18896,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "New Color instance.",
     "examples": [
-      "import up.image",
+      "import { rgba } from up.image",
       "func main() {",
       "    tint = rgba(255, 128, 0, 180)",
       "    print(tint.toHex())",
@@ -18931,7 +18931,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Opaque Color instance.",
     "examples": [
-      "import up.image",
+      "import { rgb } from up.image",
       "func main() {",
       "    ink = rgb(16, 18, 22)",
       "    print(ink.toHex())",
@@ -18958,7 +18958,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Parsed Color value. Throws Error on invalid length.",
     "examples": [
-      "import up.image",
+      "import { hexColor } from up.image",
       "func main() {",
       "    accent = hexColor(\"#18181b\")",
       "    print(accent.r, accent.g, accent.b)",
@@ -19051,7 +19051,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Converted Color value.",
     "examples": [
-      "import up.image",
+      "import { fromHsl } from up.image",
       "func main() {",
       "    c = fromHsl(210.0, 0.8, 0.5, 255)",
       "    print(c.toHex())",
@@ -19090,7 +19090,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Converted Color value.",
     "examples": [
-      "import up.image",
+      "import { fromHsv } from up.image",
       "func main() {",
       "    c = fromHsv(120.0, 0.6, 0.9, 255)",
       "    print(c.toHex())",
@@ -19171,7 +19171,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Converted sRGB Color.",
     "examples": [
-      "import up.image",
+      "import { fromLab } from up.image",
       "func main() {",
       "    c = fromLab(53.24, 80.09, 67.20)",
       "    print(c.toHex())",
@@ -19210,7 +19210,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Converted sRGB Color.",
     "examples": [
-      "import up.image",
+      "import { fromYCbCr } from up.image",
       "func main() {",
       "    c = fromYCbCr(128.0, 128.0, 128.0)",
       "    print(c.r, c.g, c.b)",
@@ -19253,7 +19253,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Converted sRGB Color.",
     "examples": [
-      "import up.image",
+      "import { fromCmyk } from up.image",
       "func main() {",
       "    c = fromCmyk(0.0, 0.5, 1.0, 0.0)",
       "    print(c.toHex())",
@@ -19338,7 +19338,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Composited RGBA8 Color.",
     "examples": [
-      "import up.image",
+      "import { BlendMode, porterDuffBlend, rgba } from up.image",
       "func main() {",
       "    c = porterDuffBlend(rgba(200, 50, 50, 200), rgba(50, 100, 240, 180), BlendMode.Xor)",
       "    print(c.toHex())",
@@ -19373,7 +19373,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Composited RGBA8 Color.",
     "examples": [
-      "import up.image",
+      "import { BlendMode, blendPixel, rgb, rgba } from up.image",
       "func main() {",
       "    out = blendPixel(rgb(200, 200, 200), rgba(40, 80, 220, 128), BlendMode.Multiply)",
       "    print(out.toHex())",
@@ -19408,7 +19408,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Gamma-correct composited sRGB Color.",
     "examples": [
-      "import up.image",
+      "import { BlendMode, blendPixelLinear, rgb, rgba } from up.image",
       "func main() {",
       "    out = blendPixelLinear(rgb(255, 0, 0), rgba(0, 255, 0, 128), BlendMode.Normal)",
       "    print(out.toHex())",
@@ -19439,7 +19439,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Composited RGBA8 Color.",
     "examples": [
-      "import up.image",
+      "import { rgb, rgba, sourceOver } from up.image",
       "func main() {",
       "    c = sourceOver(rgb(255, 255, 255), rgba(16, 18, 22, 128))",
       "    print(c.toHex())",
@@ -19461,7 +19461,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "3 element list [L*, a*, b*] where L* is in [0, 100].",
     "examples": [
-      "import up.image",
+      "import { rgb } from up.image",
       "func main() {",
       "    lab = rgb(255, 0, 0).toLab()",
       "    print(int(lab[0]))",
@@ -19488,7 +19488,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Non-negative Delta-E distance where < 1.0 is virtually indistinguishable.",
     "examples": [
-      "import up.image",
+      "import { rgb } from up.image",
       "func main() {",
       "    d = rgb(255, 0, 0).deltaE(rgb(250, 10, 10))",
       "    print(d > 0.0)",
@@ -19510,7 +19510,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "3 element list [Y, Cb, Cr].",
     "examples": [
-      "import up.image",
+      "import { rgb } from up.image",
       "func main() {",
       "    ycc = rgb(120, 180, 240).toYCbCr()",
       "    print(int(ycc[0]))",
@@ -19532,7 +19532,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "4 element list [C, M, Y, K].",
     "examples": [
-      "import up.image",
+      "import { rgb } from up.image",
       "func main() {",
       "    cmyk = rgb(255, 128, 0).toCmyk()",
       "    print(len(cmyk))",
@@ -19554,7 +19554,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "Premultiplied RGBA8 Color.",
     "examples": [
-      "import up.image",
+      "import { rgba } from up.image",
       "func main() {",
       "    pm = rgba(200, 100, 50, 128).premultiply()",
       "    print(pm.r)",
@@ -19576,7 +19576,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "Straight-alpha RGBA8 Color.",
     "examples": [
-      "import up.image",
+      "import { rgba } from up.image",
       "func main() {",
       "    st = rgba(100, 50, 25, 128).unpremultiply()",
       "    print(st.r)",
@@ -19603,7 +19603,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Lightened Color preserving alpha.",
     "examples": [
-      "import up.image",
+      "import { rgb } from up.image",
       "func main() {",
       "    c = rgb(40, 80, 160).lighten(0.2)",
       "    print(c.toHex())",
@@ -19630,7 +19630,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Darkened Color preserving alpha.",
     "examples": [
-      "import up.image",
+      "import { rgb } from up.image",
       "func main() {",
       "    c = rgb(120, 180, 240).darken(0.2)",
       "    print(c.toHex())",
@@ -19657,7 +19657,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "More saturated Color preserving alpha.",
     "examples": [
-      "import up.image",
+      "import { rgb } from up.image",
       "func main() {",
       "    c = rgb(120, 140, 160).saturate(0.25)",
       "    print(c.toHex())",
@@ -19684,7 +19684,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Desaturated Color preserving alpha.",
     "examples": [
-      "import up.image",
+      "import { rgb } from up.image",
       "func main() {",
       "    c = rgb(240, 60, 60).desaturate(0.3)",
       "    print(c.toHex())",
@@ -19711,7 +19711,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Hue-rotated Color preserving saturation, lightness, and alpha.",
     "examples": [
-      "import up.image",
+      "import { rgb } from up.image",
       "func main() {",
       "    c = rgb(255, 60, 60).rotateHue(120.0)",
       "    print(c.toHex())",
@@ -19733,7 +19733,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "Inverted Color.",
     "examples": [
-      "import up.image",
+      "import { rgb } from up.image",
       "func main() {",
       "    print(rgb(10, 20, 30).invertColor().toHex())",
       "}"
@@ -19763,7 +19763,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Gamma-correct interpolated Color.",
     "examples": [
-      "import up.image",
+      "import { rgb } from up.image",
       "func main() {",
       "    mid = rgb(255, 0, 0).mixLinear(rgb(0, 255, 0), 0.5)",
       "    print(mid.toHex())",
@@ -19794,7 +19794,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Composited Color.",
     "examples": [
-      "import up.image",
+      "import { BlendMode, rgb, rgba } from up.image",
       "func main() {",
       "    c = rgb(200, 200, 200).blend(rgba(40, 120, 255, 180), mode = BlendMode.SoftLight)",
       "    print(c.toHex())",
@@ -19825,7 +19825,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Linear-composited sRGB Color.",
     "examples": [
-      "import up.image",
+      "import { rgb, rgba } from up.image",
       "func main() {",
       "    c = rgb(255, 80, 40).blendLinear(rgba(40, 160, 255, 128))",
       "    print(c.toHex())",
@@ -19847,7 +19847,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "Parsed Color instance.",
     "examples": [
-      "import up.image",
+      "import { toColor } from up.image",
       "func main() {",
       "    c = \"#38bdf8\".toColor()",
       "    print(c.r, c.g, c.b)",
@@ -19948,7 +19948,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    img = imgNew(64, 48, rgb(255, 255, 255))",
       "    print(img.width, img.height)",
@@ -20199,7 +20199,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Padded Image of size (width + left + right) x (height + top + bottom).",
     "examples": [
-      "import mod",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    img = imgNew(64, 48, rgb(24, 24, 27))",
       "    framed = img.pad(16, 16, 16, 16, rgb(255, 255, 255))",
@@ -20411,7 +20411,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Bicubically resampled Image of size nw x nh.",
     "examples": [
-      "import mod",
+      "import { genPlasma } from up.image",
       "func main() {",
       "    img = genPlasma(64, 48, 3.0)",
       "    sharp = img.resizeBicubic(96, 72)",
@@ -20443,7 +20443,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "High-quality Lanczos3 resampled Image of size nw x nh.",
     "examples": [
-      "import mod",
+      "import { genPlasma } from up.image",
       "func main() {",
       "    img = genPlasma(96, 72, 3.0)",
       "    thumb = img.resizeLanczos(48, 36)",
@@ -20616,7 +20616,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Saturation-adjusted Image.",
     "examples": [
-      "import mod",
+      "import { genPlasma } from up.image",
       "func main() {",
       "    img = genPlasma(64, 48, 3.0)",
       "    vivid = img.adjustSaturation(1.35)",
@@ -20644,7 +20644,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Hue-shifted Image.",
     "examples": [
-      "import mod",
+      "import { genPlasma } from up.image",
       "func main() {",
       "    img = genPlasma(64, 48, 3.0)",
       "    shifted = img.hueShift(90.0)",
@@ -20720,7 +20720,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "Histogram-equalized Image.",
     "examples": [
-      "import mod",
+      "import { genMandelbrot } from up.image",
       "func main() {",
       "    img = genMandelbrot(64, 48, 32)",
       "    eq = img.equalizeHistogram()",
@@ -20813,7 +20813,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "",
     "examples": [
-      "import mod",
+      "import { BlendMode, imgNew, rgb } from up.image",
       "func main() {",
       "    base = imgNew(64, 64, rgb(24, 24, 27))",
       "    badge = imgNew(32, 32, rgb(255, 255, 255))",
@@ -20879,7 +20879,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Newly allocated Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    img = imgNew(64, 64, rgb(0, 0, 0))",
       "    print(img.width, img.height)",
@@ -20985,7 +20985,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "",
     "examples": [
-      "import up.image",
+      "import { camera3d } from up.image",
       "func main() {",
       "    cam = camera3d(45.0, 20.0, -10.0, 0.0, 2.2)",
       "    print(cam.fovDeg, cam.yawDeg)",
@@ -21086,7 +21086,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Configured Camera3D instance.",
     "examples": [
-      "import up.image",
+      "import { camera3d } from up.image",
       "func main() {",
       "    cam = camera3d(50.0, 15.0, 10.0, 0.0, 2.0)",
       "    print(cam.distance)",
@@ -21108,7 +21108,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    img = imgNew(4, 4, rgb(128, 64, 32))",
       "    t = img.toNdArray()",
@@ -21206,7 +21206,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Resized Image.",
     "examples": [
-      "import up.image",
+      "import { ResampleFilter, imgNew, rgb } from up.image",
       "func main() {",
       "    img = imgNew(32, 32, rgb(40, 120, 220)).resize(16, 16, filter = ResampleFilter.Bilinear)",
       "    print(img.width, img.height)",
@@ -21237,7 +21237,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Gamma-correct resized Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    img = imgNew(16, 16, rgb(255, 128, 0)).resizeLinear(8, 8)",
       "    print(img.width, img.height)",
@@ -21280,7 +21280,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Fitted Image.",
     "examples": [
-      "import up.image",
+      "import { FitMode, imgNew, rgb } from up.image",
       "func main() {",
       "    img = imgNew(40, 20, rgb(30, 144, 255)).fit(20, 20, mode = FitMode.Cover)",
       "    print(img.width, img.height)",
@@ -21315,7 +21315,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Aspect-preserving thumbnail Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    thumb = imgNew(64, 32, rgb(100, 180, 255)).thumbnail(32, 32)",
       "    print(thumb.width, thumb.height)",
@@ -21337,7 +21337,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "Upright oriented Image with exifOrientation = 1.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    img = imgNew(12, 8, rgb(255, 0, 0))",
       "    img.exifOrientation = 6",
@@ -21419,7 +21419,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Affine-transformed Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    img = imgNew(16, 16, rgb(40, 200, 120))",
       "    moved = img.affineTransform([1.0, 0.0, 2.0, 0.0, 1.0, 1.0])",
@@ -21459,7 +21459,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Perspective-warped Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    img = imgNew(16, 16, rgb(255, 160, 40))",
       "    warped = img.perspectiveWarp([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.002, 0.0, 1.0])",
@@ -21495,7 +21495,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Sheared Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    sheared = imgNew(16, 16, rgb(80, 120, 240)).shear(sx = 0.25)",
       "    print(sheared.width, sheared.height)",
@@ -21522,7 +21522,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Grayscale Image containing the selected channel in R, G, B with alpha = 255.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgba } from up.image",
       "func main() {",
       "    red = imgNew(8, 8, rgba(200, 100, 50, 255)).extractChannel(0)",
       "    print(red.getPixel(0, 0).r)",
@@ -21544,7 +21544,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "4 element List<Image> for Red, Green, Blue, and Alpha planes.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgba } from up.image",
       "func main() {",
       "    planes = imgNew(4, 4, rgba(10, 20, 30, 40)).splitChannels()",
       "    print(planes[0].getPixel(0, 0).r, planes[3].getPixel(0, 0).r)",
@@ -21583,7 +21583,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Combined RGBA8 Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, mergeChannels, rgba } from up.image",
       "func main() {",
       "    ch = imgNew(4, 4, rgba(10, 20, 30, 255)).splitChannels()",
       "    rebuilt = mergeChannels(ch[0], ch[1], ch[2], ch[3])",
@@ -21606,7 +21606,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "Premultiplied-alpha Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgba } from up.image",
       "func main() {",
       "    pm = imgNew(4, 4, rgba(200, 100, 50, 128)).premultiplyAlpha()",
       "    print(pm.getPixel(0, 0).r)",
@@ -21628,7 +21628,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "Straight-alpha Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgba } from up.image",
       "func main() {",
       "    st = imgNew(4, 4, rgba(100, 50, 25, 128)).unpremultiplyAlpha()",
       "    print(st.getPixel(0, 0).r)",
@@ -21655,7 +21655,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Masked Image copy.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    img = imgNew(8, 8, rgb(255, 80, 40))",
       "    mask = imgNew(8, 8, rgb(128, 128, 128))",
@@ -21699,7 +21699,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Newly composited Image.",
     "examples": [
-      "import up.image",
+      "import { BlendMode, imgNew, rgb } from up.image",
       "func main() {",
       "    out = imgNew(16, 16, rgb(30, 30, 40)).compositeOver(imgNew(8, 8, rgb(255, 120, 40)), ox = 4, oy = 4, mode = BlendMode.Screen)",
       "    print(out.width, out.height)",
@@ -21742,7 +21742,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Newly composited Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    base = imgNew(12, 12, rgb(20, 20, 30))",
       "    fg = imgNew(12, 12, rgb(255, 200, 40))",
@@ -21772,7 +21772,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "4 element list [x, y, w, h] of the trimmed bounding box.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    img = imgNew(16, 16, rgb(0, 0, 0))",
       "    img.setPixel(5, 6, rgb(255, 255, 255))",
@@ -21801,7 +21801,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Trimmed Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    img = imgNew(16, 16, rgb(0, 0, 0))",
       "    img.setPixel(4, 4, rgb(255, 0, 0))",
@@ -21831,7 +21831,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Auto-cropped Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    img = imgNew(12, 12, rgb(0, 0, 0))",
       "    img.setPixel(3, 3, rgb(255, 255, 255))",
@@ -21854,7 +21854,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "Linear-light Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    lin = imgNew(4, 4, rgb(186, 186, 186)).toLinearRgbImage()",
       "    print(lin.getPixel(0, 0).r)",
@@ -21876,7 +21876,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "sRGB Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    srgb = imgNew(4, 4, rgb(128, 128, 128)).toSrgbImage()",
       "    print(srgb.getPixel(0, 0).r)",
@@ -21903,7 +21903,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Converted Image.",
     "examples": [
-      "import up.image",
+      "import { ColorSpace, imgNew, rgb } from up.image",
       "func main() {",
       "    g = imgNew(4, 4, rgb(100, 150, 200)).convertColorSpace(ColorSpace.Gray)",
       "    print(g.getPixel(0, 0).r)",
@@ -21930,7 +21930,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Exposure-adjusted Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    bright = imgNew(8, 8, rgb(100, 100, 100)).adjustExposure(0.5)",
       "    print(bright.getPixel(0, 0).r > 100)",
@@ -21965,7 +21965,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Tone-mapped Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    lut = listFill(256, 0)",
       "    for i in range(256) { lut[i] = 255 - i }",
@@ -21994,7 +21994,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Color-transformed Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    id = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]",
       "    out = imgNew(4, 4, rgb(100, 120, 140)).applyColorMatrix(id)",
@@ -22022,7 +22022,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Sepia-toned Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    s = imgNew(8, 8, rgb(100, 140, 200)).sepia(0.8)",
       "    print(s.getPixel(0, 0).r >= s.getPixel(0, 0).b)",
@@ -22053,7 +22053,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Vignetted Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    v = imgNew(16, 16, rgb(200, 200, 200)).vignette(strength = 0.6, radius = 0.5)",
       "    print(v.getPixel(8, 8).r > v.getPixel(0, 0).r)",
@@ -22088,7 +22088,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Keyed Image with transparent background.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    img = imgNew(8, 8, rgb(0, 255, 0))",
       "    img.setPixel(4, 4, rgb(255, 40, 40))",
@@ -22112,7 +22112,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "Deeply cloned, frozen Image snapshot.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    snap = imgNew(8, 8, rgb(56, 189, 248)).frozen()",
       "    print(snap.width, snap.height)",
@@ -22139,7 +22139,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Flat List<float> of length width * height * 4.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    arr = imgNew(2, 2, rgb(255, 0, 128)).toFloatList()",
       "    print(len(arr))",
@@ -22166,7 +22166,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "FloatTensor with shape [height, width, 4].",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    t = imgNew(4, 3, rgb(100, 150, 200)).toNdArray()",
       "    print(t.shape[0], t.shape[1], t.shape[2])",
@@ -22205,7 +22205,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Reconstructed RGBA8 Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb, toImage } from up.image",
       "func main() {",
       "    raw = imgNew(4, 4, rgb(120, 180, 240)).toFloatList()",
       "    rebuilt = raw.toImage(4, 4)",
@@ -22233,7 +22233,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Reconstructed RGBA8 Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb, toImage } from up.image",
       "func main() {",
       "    t = imgNew(4, 4, rgb(50, 100, 150)).toNdArray()",
       "    rebuilt = t.toImage()",
@@ -22269,7 +22269,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Scaled Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    s = imgNew(20, 10, rgb(90, 180, 240)).scale(1.5, 2.0)",
       "    print(s.width, s.height)",
@@ -22300,7 +22300,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Expanded rotated Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    rot = imgNew(24, 12, rgb(255, 140, 40)).rotateExpand(45.0)",
       "    print(rot.width > 24, rot.height > 12)",
@@ -22331,7 +22331,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "9 element row-major 3x3 homography matrix [h0..h7, 1.0].",
     "examples": [
-      "import up.image",
+      "import { solveHomography } from up.image",
       "func main() {",
       "    h = solveHomography([0.0, 0.0, 10.0, 0.0, 10.0, 10.0, 0.0, 10.0], [1.0, 0.0, 9.0, 1.0, 10.0, 10.0, 0.0, 9.0])",
       "    print(len(h))",
@@ -22374,7 +22374,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Projectively warped Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    img = imgNew(20, 20, rgb(60, 180, 255))",
       "    sq = [0.0, 0.0, 19.0, 0.0, 19.0, 19.0, 0.0, 19.0]",
@@ -22416,7 +22416,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Free-transformed Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    img = imgNew(24, 24, rgb(255, 90, 90))",
       "    ft = img.freeTransform([3.0, 2.0, 20.0, 0.0, 23.0, 22.0, 1.0, 20.0])",
@@ -22460,7 +22460,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Mesh-warped Image.",
     "examples": [
-      "import up.image",
+      "import { genCheckerboard, rgb } from up.image",
       "func main() {",
       "    img = genCheckerboard(16, 16, 4, rgb(255, 255, 255), rgb(20, 20, 20))",
       "    dx = [0.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0]",
@@ -22498,7 +22498,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Lens-distorted Image.",
     "examples": [
-      "import up.image",
+      "import { genCheckerboard, rgb } from up.image",
       "func main() {",
       "    d = genCheckerboard(16, 16, 4, rgb(255, 255, 255), rgb(30, 30, 40)).barrelDistort(0.25)",
       "    print(d.width, d.height)",
@@ -22558,7 +22558,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Bilinearly sampled RGBA8 Color.",
     "examples": [
-      "import up.image",
+      "import { WrapMode, genCheckerboard, rgb } from up.image",
       "func main() {",
       "    tex = genCheckerboard(16, 16, 4, rgb(255, 255, 255), rgb(0, 0, 0))",
       "    c = tex.sampleUv(1.25, 0.5, wrap = WrapMode.Repeat)",
@@ -22590,7 +22590,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "UV-remapped Image matching uvMap dimensions.",
     "examples": [
-      "import up.image",
+      "import { genPlasma, imgNew, rgb } from up.image",
       "func main() {",
       "    tex = genPlasma(16, 16, 3.0)",
       "    uv = imgNew(16, 16, rgb(128, 128, 0))",
@@ -22627,7 +22627,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "9 element row-major 3x3 homography matrix suitable for Image.perspectiveWarp.",
     "examples": [
-      "import up.image",
+      "import { camera3d, cameraProjectionMatrix } from up.image",
       "func main() {",
       "    hMat = cameraProjectionMatrix(camera3d(45.0, 25.0, -10.0, 0.0, 2.2), 64, 64)",
       "    print(len(hMat))",
@@ -22674,7 +22674,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "3 element list [screenX, screenY, depthZ].",
     "examples": [
-      "import up.image",
+      "import { camera3d, projectPoint3D } from up.image",
       "func main() {",
       "    pt = projectPoint3D(0.5, -0.5, 0.0, camera3d(45.0, 20.0, 0.0, 0.0, 2.0), 100, 100)",
       "    print(len(pt), pt[2] > 0.0)",
@@ -22713,7 +22713,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "3D camera-projected Image.",
     "examples": [
-      "import up.image",
+      "import { camera3d, genCheckerboard, rgb } from up.image",
       "func main() {",
       "    card = genCheckerboard(32, 32, 8, rgb(255, 255, 255), rgb(40, 120, 220))",
       "    proj = card.projectCamera(camera3d(45.0, 25.0, -15.0, 5.0, 2.2))",
@@ -22741,7 +22741,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Image with scaled alpha channel.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    semi = imgNew(8, 8, rgb(255, 100, 50)).setOpacity(0.5)",
       "    print(semi.getPixel(0, 0).a)",
@@ -22768,7 +22768,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Image with uniform alpha channel.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    out = imgNew(4, 4, rgb(40, 180, 90)).withAlpha(180)",
       "    print(out.getPixel(0, 0).a)",
@@ -22803,7 +22803,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Opacity-faded Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    faded = imgNew(16, 8, rgb(255, 255, 255)).fadeAlpha(1.0, 0.0, horizontal = true)",
       "    print(faded.getPixel(0, 0).a > faded.getPixel(15, 0).a)",
@@ -22846,7 +22846,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Color-replaced Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    img = imgNew(8, 8, rgb(240, 30, 30))",
       "    recolored = img.replaceColor(rgb(240, 30, 30), rgb(30, 140, 255))",
@@ -22890,7 +22890,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Selectively recolored Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    img = imgNew(8, 8, rgb(255, 40, 40))",
       "    blue = img.replaceHueRange(330.0, 30.0, 210.0)",
@@ -22926,7 +22926,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "HSL-adjusted Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    out = imgNew(8, 8, rgb(220, 80, 60)).adjustHsl(120.0, 0.1, 0.05)",
       "    print(out.getPixel(0, 0).g > out.getPixel(0, 0).r)",
@@ -22953,7 +22953,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "256 entry integer LUT clamped to [0, 255].",
     "examples": [
-      "import up.image",
+      "import { buildCurveLut } from up.image",
       "func main() {",
       "    lut = buildCurveLut([0.0, 0.0, 128.0, 165.0, 255.0, 255.0])",
       "    print(len(lut), lut[128])",
@@ -22992,7 +22992,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Curve-graded Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    sCurve = [0.0, 0.0, 64.0, 48.0, 192.0, 212.0, 255.0, 255.0]",
       "    graded = imgNew(8, 8, rgb(128, 128, 128)).adjustCurves(sCurve)",
@@ -23036,7 +23036,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Levels-adjusted Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    out = imgNew(8, 8, rgb(128, 128, 128)).adjustLevels(20, 235, 1.2)",
       "    print(out.getPixel(0, 0).r > 128)",
@@ -23160,7 +23160,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "",
     "examples": [
-      "import up.image",
+      "import { Path2D } from up.image",
       "func main() {",
       "    p = Path2D()",
       "    p.moveTo(4.0, 4.0).lineTo(28.0, 4.0).lineTo(16.0, 28.0).close()",
@@ -23434,7 +23434,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "",
     "examples": [
-      "import up.image",
+      "import { Canvas, rgb } from up.image",
       "func main() {",
       "    cv = Canvas(128, 96, rgb(12, 14, 18))",
       "    print(cv.img.width, cv.img.height)",
@@ -24765,7 +24765,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "",
     "examples": [
-      "import mod",
+      "import { Canvas, rgb } from up.image",
       "func main() {",
       "    cv = Canvas(240, 80, rgb(12, 14, 18))",
       "    cv.drawText(\"UP.IMAGE\", 24, 24, 3, rgb(255, 255, 255))",
@@ -24884,7 +24884,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "This Canvas for fluent chaining.",
     "examples": [
-      "import up.image",
+      "import { Canvas, rgb } from up.image",
       "func main() {",
       "    cv = Canvas(48, 48, rgb(12, 14, 18))",
       "    _ = cv.fillPath(rgb(56, 189, 248)) { p => p.moveTo(8.0, 8.0).lineTo(40.0, 8.0).lineTo(24.0, 40.0).close() }",
@@ -24920,7 +24920,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "This Canvas for fluent chaining.",
     "examples": [
-      "import up.image",
+      "import { Canvas, rgb } from up.image",
       "func main() {",
       "    cv = Canvas(48, 48, rgb(12, 14, 18))",
       "    _ = cv.strokePath(rgb(255, 255, 255), thickness = 2.0) { p => p.moveTo(4.0, 24.0).cubicTo(16.0, 4.0, 32.0, 44.0, 44.0, 24.0) }",
@@ -24948,7 +24948,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "This Canvas for fluent chaining.",
     "examples": [
-      "import up.image",
+      "import { Canvas, rgb } from up.image",
       "func main() {",
       "    cv = Canvas(32, 32, rgb(0, 0, 0))",
       "    _ = cv.clipPath { p => p.roundedRect(4.0, 4.0, 24.0, 24.0, 6.0) }",
@@ -24998,7 +24998,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Newly rendered Image copy.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    out = imgNew(48, 32, rgb(12, 14, 18)).draw {",
       "        it.fillRoundedRect(4.0, 4.0, 40.0, 24.0, 6.0, rgb(56, 189, 248))",
@@ -25128,7 +25128,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Rasterized RGBA8 Image.",
     "examples": [
-      "import up.image",
+      "import { rasterizeSvg } from up.image",
       "func main() {",
       "    img = rasterizeSvg(\"<svg width=\\\"48\\\" height=\\\"48\\\"><rect x=\\\"4\\\" y=\\\"4\\\" width=\\\"40\\\" height=\\\"40\\\" rx=\\\"6\\\" fill=\\\"#38bdf8\\\"/><circle cx=\\\"24\\\" cy=\\\"24\\\" r=\\\"10\\\" fill=\\\"#ffffff\\\"/></svg>\")",
       "    print(img.width, img.height)",
@@ -25170,7 +25170,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "",
     "examples": [
-      "import up.image",
+      "import { glyphForChar } from up.image",
       "func main() {",
       "    g = glyphForChar(65)",
       "    print(g.width, g.height, g.advance)",
@@ -25245,7 +25245,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "",
     "examples": [
-      "import up.image",
+      "import { rgb, textStyle } from up.image",
       "func main() {",
       "    st = textStyle(3, rgb(255, 255, 255))",
       "    st.strokeWidth = 2.0",
@@ -25461,7 +25461,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Newly initialized TextStyle.",
     "examples": [
-      "import up.image",
+      "import { rgb, textStyle } from up.image",
       "func main() {",
       "    st = textStyle(2, rgb(255, 220, 80)).withStroke(1.5, rgb(20, 20, 20))",
       "    print(st.scale, st.strokeWidth)",
@@ -25509,7 +25509,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Populated GlyphMetrics instance.",
     "examples": [
-      "import up.image",
+      "import { glyphForChar } from up.image",
       "func main() {",
       "    g = glyphForChar(73)",
       "    print(g.width, g.advance)",
@@ -25540,7 +25540,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Signed kerning delta (e.g. -1 for AV, AW, TA, TO, LT, VA, WA).",
     "examples": [
-      "import up.image",
+      "import { glyphKerning } from up.image",
       "func main() {",
       "    print(glyphKerning(65, 86), glyphKerning(65, 66))",
       "}"
@@ -25582,7 +25582,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Rendered glyph Image.",
     "examples": [
-      "import up.image",
+      "import { glyphBitmap, rgb } from up.image",
       "func main() {",
       "    gImg = glyphBitmap(65, scale = 3, color = rgb(255, 255, 255), strokeWidth = 1.5, strokeColor = rgb(255, 60, 60))",
       "    print(gImg.width, gImg.height)",
@@ -25613,7 +25613,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "List of 2 element [x, y] contour points along glyph edges.",
     "examples": [
-      "import up.image",
+      "import { glyphOutlinePoints } from up.image",
       "func main() {",
       "    pts = glyphOutlinePoints(79, scale = 2.0)",
       "    print(len(pts) > 0)",
@@ -25673,7 +25673,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "List of laid-out text lines.",
     "examples": [
-      "import up.image",
+      "import { layoutTextLines, textStyle } from up.image",
       "func main() {",
       "    lines = layoutTextLines(\"HELLO WORLD FROM UP IMAGE\", textStyle(2), 90)",
       "    print(len(lines) >= 2)",
@@ -25704,7 +25704,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "2 element list [width, height] in pixels.",
     "examples": [
-      "import up.image",
+      "import { measureStyledText, textStyle } from up.image",
       "func main() {",
       "    box = measureStyledText(\"UP\\nIMAGE\", textStyle(2))",
       "    print(box[0] > 0, box[1] > 14)",
@@ -25784,7 +25784,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "This Canvas for fluent chaining.",
     "examples": [
-      "import up.image",
+      "import { Canvas, rgb, textStyle } from up.image",
       "func main() {",
       "    cv = Canvas(200, 60, rgb(14, 16, 22))",
       "    st = textStyle(3, rgb(255, 255, 255)).withStroke(1.5, rgb(239, 68, 68)).withUnderline()",
@@ -25837,7 +25837,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "This Canvas for fluent chaining.",
     "examples": [
-      "import up.image",
+      "import { Canvas, rgb } from up.image",
       "func main() {",
       "    cv = Canvas(160, 48, rgb(12, 12, 16))",
       "    _ = cv.drawTextGradient(\"GRADIENT\", 12, 14, 2, rgb(56, 189, 248), rgb(244, 114, 182))",
@@ -25885,7 +25885,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Grayscale alpha-matte Image (255 on ink, 0 elsewhere).",
     "examples": [
-      "import up.image",
+      "import { renderTextMask, textStyle } from up.image",
       "func main() {",
       "    m = renderTextMask(120, 40, \"MASK\", 10, 10, textStyle(2))",
       "    print(m.width, m.height)",
@@ -25924,7 +25924,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Text-masked Image with transparent background outside glyphs.",
     "examples": [
-      "import up.image",
+      "import { genPlasma, textStyle } from up.image",
       "func main() {",
       "    tex = genPlasma(120, 48, 4.0)",
       "    stenciled = tex.maskWithText(\"UP\", 20, 12, textStyle(3))",
@@ -25968,7 +25968,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "This Canvas for fluent chaining.",
     "examples": [
-      "import up.image",
+      "import { Canvas, genPlasma, rgb, textStyle } from up.image",
       "func main() {",
       "    cv = Canvas(140, 48, rgb(12, 14, 20))",
       "    tex = genPlasma(140, 48, 3.5)",
@@ -26076,7 +26076,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Blurred Image.",
     "examples": [
-      "import up.image",
+      "import { gaussianBlur, genPlasma } from up.image",
       "func main() {",
       "    img = genPlasma(64, 48, 3.0)",
       "    soft = gaussianBlur(img, 2.0)",
@@ -26204,7 +26204,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Opaque grayscale edge magnitude Image.",
     "examples": [
-      "import up.image",
+      "import { genMandelbrot, sobelEdges } from up.image",
       "func main() {",
       "    img = genMandelbrot(64, 48, 32)",
       "    edges = sobelEdges(img)",
@@ -26261,7 +26261,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Opaque binary grayscale edge map Image (0 or 255).",
     "examples": [
-      "import up.image",
+      "import { cannyEdges, genMandelbrot } from up.image",
       "func main() {",
       "    img = genMandelbrot(64, 48, 32)",
       "    edges = cannyEdges(img, 30.0, 90.0)",
@@ -26293,7 +26293,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Median-filtered Image preserving alpha.",
     "examples": [
-      "import up.image",
+      "import { genPlasma, medianBlur } from up.image",
       "func main() {",
       "    noisy = genPlasma(64, 48, 3.0)",
       "    clean = medianBlur(noisy, 1)",
@@ -26358,7 +26358,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Eroded Image preserving original alpha.",
     "examples": [
-      "import up.image",
+      "import { erode, genPlasma } from up.image",
       "func main() {",
       "    img = genPlasma(64, 48, 3.0)",
       "    shrunk = erode(img, 2)",
@@ -26390,7 +26390,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Dilated Image preserving original alpha.",
     "examples": [
-      "import up.image",
+      "import { dilate, genPlasma } from up.image",
       "func main() {",
       "    img = genPlasma(64, 48, 3.0)",
       "    expanded = dilate(img, 2)",
@@ -26604,7 +26604,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Convolved Image preserving alpha.",
     "examples": [
-      "import up.image",
+      "import { convolve2d, imgNew, rgb } from up.image",
       "func main() {",
       "    img = imgNew(16, 16, rgb(120, 120, 120))",
       "    out = convolve2d(img, [0.0, -1.0, 0.0, -1.0, 5.0, -1.0, 0.0, -1.0, 0.0], 3, 3)",
@@ -26632,7 +26632,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Grayscale edge-magnitude Image.",
     "examples": [
-      "import up.image",
+      "import { genCheckerboard, rgb } from up.image",
       "func main() {",
       "    edges = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).scharr()",
       "    print(edges.width, edges.height)",
@@ -26659,7 +26659,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Grayscale edge-magnitude Image.",
     "examples": [
-      "import up.image",
+      "import { genCheckerboard, rgb } from up.image",
       "func main() {",
       "    edges = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).prewitt()",
       "    print(edges.width, edges.height)",
@@ -26719,7 +26719,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Eroded Image.",
     "examples": [
-      "import up.image",
+      "import { StructElem, genCheckerboard, rgb } from up.image",
       "func main() {",
       "    out = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).erode(1, StructElem.Cross)",
       "    print(out.width, out.height)",
@@ -26754,7 +26754,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Dilated Image.",
     "examples": [
-      "import up.image",
+      "import { StructElem, genCheckerboard, rgb } from up.image",
       "func main() {",
       "    out = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).dilate(1, StructElem.Ellipse)",
       "    print(out.width, out.height)",
@@ -26876,7 +26876,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Locally contrast-enhanced Image.",
     "examples": [
-      "import up.image",
+      "import { genPlasma } from up.image",
       "func main() {",
       "    eq = genPlasma(32, 32, 2.0).clahe(tileGrid = 4, clipLimit = 2.5)",
       "    print(eq.width, eq.height)",
@@ -26911,7 +26911,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Binary black/white Image.",
     "examples": [
-      "import up.image",
+      "import { genPlasma } from up.image",
       "func main() {",
       "    bw = genPlasma(24, 24, 2.0).adaptiveThreshold(blockSize = 7, cOffset = 2.0)",
       "    print(bw.width, bw.height)",
@@ -26967,7 +26967,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Row-major List<int> of length width * height where 0 is background and 1..K are contiguous component IDs.",
     "examples": [
-      "import up.image",
+      "import { connectedComponents, countConnectedComponents, imgNew, rgb } from up.image",
       "func main() {",
       "    img = imgNew(12, 12, rgb(0, 0, 0))",
       "    img.setPixel(2, 2, rgb(255, 255, 255))",
@@ -27047,7 +27047,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Blurred Image.",
     "examples": [
-      "import up.image",
+      "import { genPlasma } from up.image",
       "func main() {",
       "    out = genPlasma(16, 16, 2.0).gaussianBlur(sigma = 1.2)",
       "    print(out.width, out.height)",
@@ -27170,7 +27170,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Sharpened Image.",
     "examples": [
-      "import up.image",
+      "import { genPlasma } from up.image",
       "func main() {",
       "    out = genPlasma(16, 16, 2.0).unsharpMask(sigma = 1.0, amount = 0.6)",
       "    print(out.width, out.height)",
@@ -27580,7 +27580,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Pixelated Image.",
     "examples": [
-      "import up.image",
+      "import { genPlasma, pixelate } from up.image",
       "func main() {",
       "    px = pixelate(genPlasma(32, 32, 3.0), 8)",
       "    print(px.width, px.height)",
@@ -27627,7 +27627,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Image with only the specified region pixelated.",
     "examples": [
-      "import up.image",
+      "import { genPlasma, pixelateRegion } from up.image",
       "func main() {",
       "    censored = pixelateRegion(genPlasma(32, 32, 3.0), 8, 8, 16, 16, 4)",
       "    print(censored.width, censored.height)",
@@ -27662,7 +27662,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Motion-blurred Image.",
     "examples": [
-      "import up.image",
+      "import { genCheckerboard, motionBlur, rgb } from up.image",
       "func main() {",
       "    mb = motionBlur(genCheckerboard(24, 24, 6, rgb(255, 255, 255), rgb(0, 0, 0)), 7, 30.0)",
       "    print(mb.width, mb.height)",
@@ -27705,7 +27705,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Radial-blurred Image.",
     "examples": [
-      "import up.image",
+      "import { genCheckerboard, radialBlur, rgb } from up.image",
       "func main() {",
       "    rb = radialBlur(genCheckerboard(24, 24, 6, rgb(255, 255, 255), rgb(0, 0, 0)), 12.0, 12.0, 0.1, 8)",
       "    print(rb.width, rb.height)",
@@ -27736,7 +27736,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Posterized Image.",
     "examples": [
-      "import up.image",
+      "import { genPlasma, posterize } from up.image",
       "func main() {",
       "    p = posterize(genPlasma(16, 16, 3.0), 4)",
       "    print(p.width, p.height)",
@@ -27767,7 +27767,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Solarized Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb, solarize } from up.image",
       "func main() {",
       "    s = solarize(imgNew(8, 8, rgb(200, 100, 50)), 128)",
       "    print(s.getPixel(0, 0).r, s.getPixel(0, 0).g)",
@@ -28452,7 +28452,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    out = imgNew(32, 32, rgb(100, 140, 180)).lazy().crop(4, 4, 24, 24).adjustExposure(0.25).adjustContrast(1.1).eval()",
       "    print(out.width, out.height)",
@@ -29244,7 +29244,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "Initialized ImagePipeline ready for fluent chaining and .eval().",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    res = imgNew(24, 24, rgb(80, 120, 160)).lazy().toLinearRgb().adjustExposure(0.3).adjustContrast(1.1).toSrgb().eval()",
       "    print(res.width, res.height)",
@@ -29288,7 +29288,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "",
     "examples": [
-      "import up.image",
+      "import { detectAccelerator } from up.image",
       "func main() {",
       "    info = detectAccelerator()",
       "    print(info.swarWidthBits, info.defaultWorkers)",
@@ -29353,7 +29353,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "Populated AcceleratorInfo record.",
     "examples": [
-      "import up.image",
+      "import { detectAccelerator } from up.image",
       "func main() {",
       "    info = detectAccelerator()",
       "    print(info.backend >= 0, info.swarWidthBits)",
@@ -29658,7 +29658,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Blurred Image.",
     "examples": [
-      "import up.image",
+      "import { gaussianBlurParallel, genPlasma } from up.image",
       "func main() {",
       "    b = gaussianBlurParallel(genPlasma(64, 64, 3.0), 2.0, 4)",
       "    print(b.width, b.height)",
@@ -29779,7 +29779,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Box-blurred Image.",
     "examples": [
-      "import up.image",
+      "import { boxBlurParallel, genPlasma } from up.image",
       "func main() {",
       "    b = boxBlurParallel(genPlasma(64, 64, 3.0), 3, 4)",
       "    print(b.width, b.height)",
@@ -29871,7 +29871,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Resized Image.",
     "examples": [
-      "import up.image",
+      "import { genPlasma, resizeBilinearParallel } from up.image",
       "func main() {",
       "    r = resizeBilinearParallel(genPlasma(64, 64, 3.0), 32, 32, 4)",
       "    print(r.width, r.height)",
@@ -29943,7 +29943,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Grayscale edge magnitude Image.",
     "examples": [
-      "import up.image",
+      "import { genCheckerboard, rgb, sobelEdgesParallel } from up.image",
       "func main() {",
       "    e = sobelEdgesParallel(genCheckerboard(32, 32, 8, rgb(255, 255, 255), rgb(0, 0, 0)), 4)",
       "    print(e.width, e.height)",
@@ -30031,7 +30031,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Composited Image.",
     "examples": [
-      "import up.image",
+      "import { BlendMode, compositeParallel, imgNew, rgb, rgba } from up.image",
       "func main() {",
       "    a = imgNew(32, 32, rgb(40, 60, 120))",
       "    b = imgNew(32, 32, rgba(255, 180, 40, 180))",
@@ -30097,7 +30097,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Grayscale Image.",
     "examples": [
-      "import up.image",
+      "import { genPlasma, toGrayscaleParallel } from up.image",
       "func main() {",
       "    g = toGrayscaleParallel(genPlasma(32, 32, 3.0), 4)",
       "    print(g.width, g.height)",
@@ -30177,7 +30177,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "LUT-mapped Image.",
     "examples": [
-      "import up.image",
+      "import { applyLutParallel, imgNew, rgb } from up.image",
       "func main() {",
       "    lut = listFill(256, 0)",
       "    for i in range(256) { lut[i] = 255 - i }",
@@ -30259,7 +30259,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Pixelated Image.",
     "examples": [
-      "import up.image",
+      "import { genPlasma, pixelateParallel } from up.image",
       "func main() {",
       "    px = pixelateParallel(genPlasma(32, 32, 3.0), 4, 4)",
       "    print(px.width, px.height)",
@@ -30281,7 +30281,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "True if asyncio.readFile/writeFile io_uring path should be used; false falls back to multi-threaded upflow file I/O.",
     "examples": [
-      "import up.image",
+      "import { canUseIoUring } from up.image",
       "func main() {",
       "    print(canUseIoUring() || !canUseIoUring())",
       "}"
@@ -30361,7 +30361,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "List of written byte counts per image.",
     "examples": [
-      "import up.image",
+      "import { asyncSaveImagesPpm, imgNew, rgb } from up.image",
       "import file",
       "import path",
       "func main() {",
@@ -30405,7 +30405,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "List of processed Images.",
     "examples": [
-      "import up.image",
+      "import { asyncBatchProcess, imgNew, rgb } from up.image",
       "func main() {",
       "    batch = [imgNew(16, 16, rgb(100, 150, 200)), imgNew(16, 16, rgb(200, 80, 40))]",
       "    res = asyncBatchProcess(batch, \"grayscale\", 1.0, 4)",
@@ -32001,7 +32001,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "",
     "examples": [
-      "import up.image",
+      "import { batchFromImages, imgNew, rgb } from up.image",
       "func main() {",
       "    imgs = [imgNew(32, 24, rgb(56, 189, 248)), imgNew(32, 24, rgb(244, 63, 94))]",
       "    res = batchFromImages(imgs).parallel(2).map { it.invert() }.collect()",
@@ -32232,7 +32232,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Initialized ImageBatch over all supported images found in dir.",
     "examples": [
-      "import up.image",
+      "import { batchFromPaths } from up.image",
       "func main() {",
       "    b = batchFromPaths([])",
       "    print(b.count())",
@@ -32555,7 +32555,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Initialized WatchFloat signal.",
     "examples": [
-      "import up.image",
+      "import { watchFloat } from up.image",
       "func main() {",
       "    exposure = watchFloat(0.0)",
       "    seen = exposure.stream().filter { it > 0.0 }.collect()",
@@ -33087,7 +33087,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb, watchFloat } from up.image",
       "func main() {",
       "    exposure = watchFloat(0.0)",
       "    graph = imgNew(24, 24, rgb(120, 140, 160)).reactive().bindExposure(exposure)",
@@ -33566,7 +33566,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Initialized ReactiveFilterGraph.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb, watchFloat } from up.image",
       "func main() {",
       "    exposure = watchFloat(0.0)",
       "    g = imgNew(16, 16, rgb(100, 150, 200)).reactive().bindExposure(exposure)",
@@ -33653,7 +33653,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Encoded PNG file bytes.",
     "examples": [
-      "import up.image",
+      "import { imgNew, pngEncode, rgb } from up.image",
       "func main() {",
       "    img = imgNew(32, 32, rgb(24, 24, 27))",
       "    raw = pngEncode(img)",
@@ -33681,7 +33681,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Decoded RGBA8 Image. Throws Error on invalid signature, unsupported bit depth, or truncated data.",
     "examples": [
-      "import up.image",
+      "import { imgNew, pngDecode, pngEncode, rgb } from up.image",
       "func main() {",
       "    raw = pngEncode(imgNew(32, 32, rgb(24, 24, 27)))",
       "    img = pngDecode(raw)",
@@ -33697,7 +33697,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func savePng(path: str, img: Image) -> int",
-    "line": 267,
+    "line": 275,
     "file": "src/codec_png.up",
     "documented": true,
     "summary": "Encode an Image as PNG and write the resulting bytes to disk at path.",
@@ -33713,7 +33713,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Number of bytes written.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb, savePng } from up.image",
       "func main() {",
       "    img = imgNew(32, 32, rgb(24, 24, 27))",
       "    written = savePng(\"out.png\", img)",
@@ -33729,7 +33729,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func loadPng(path: str) -> Image",
-    "line": 280,
+    "line": 288,
     "file": "src/codec_png.up",
     "documented": true,
     "summary": "Read a PNG file from disk at path and decode it into an RGBA8 Image.",
@@ -33741,7 +33741,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Decoded RGBA8 Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, loadPng, rgb, savePng } from up.image",
       "func main() {",
       "    _ = savePng(\"input.png\", imgNew(32, 32, rgb(24, 24, 27)))",
       "    img = loadPng(\"input.png\")",
@@ -33895,7 +33895,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Encoded QOI file bytes.",
     "examples": [
-      "import up.image",
+      "import { imgNew, qoiEncode, rgb } from up.image",
       "func main() {",
       "    img = imgNew(32, 32, rgb(24, 24, 27))",
       "    raw = qoiEncode(img)",
@@ -33923,7 +33923,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Decoded RGBA8 Image. Throws Error on invalid QOI signature.",
     "examples": [
-      "import up.image",
+      "import { imgNew, qoiDecode, qoiEncode, rgb } from up.image",
       "func main() {",
       "    raw = qoiEncode(imgNew(32, 32, rgb(24, 24, 27)))",
       "    img = qoiDecode(raw)",
@@ -33946,7 +33946,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "",
     "examples": [
-      "import up.image",
+      "import { SvgDoc } from up.image",
       "func main() {",
       "    doc = SvgDoc(640, 360)",
       "    doc.addRect(0.0, 0.0, 640.0, 360.0, 0.0, \"#0a0a0a\")",
@@ -34388,7 +34388,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Combined horizontal filmstrip Image.",
     "examples": [
-      "import up.image",
+      "import { createFilmstrip, gaussianBlur, genMandelbrot, rgb, sobelEdges } from up.image",
       "func main() {",
       "    orig = genMandelbrot(64, 48, 32)",
       "    strip = createFilmstrip([orig, gaussianBlur(orig, 1.5), sobelEdges(orig)], 8, rgb(16, 16, 16))",
@@ -34813,7 +34813,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Encoded JPEG Bytes.",
     "examples": [
-      "import up.image",
+      "import { imgNew, jpegEncode, rgb } from up.image",
       "func main() {",
       "    img = imgNew(16, 16, rgb(56, 189, 248))",
       "    jpg = jpegEncode(img, 85)",
@@ -35006,7 +35006,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Decoded RGBA8 Image with exifOrientation populated from APP1 when present.",
     "examples": [
-      "import up.image",
+      "import { imgNew, jpegDecode, jpegEncode, rgb } from up.image",
       "func main() {",
       "    src = imgNew(16, 16, rgb(120, 200, 90))",
       "    dec = jpegDecode(jpegEncode(src, 90))",
@@ -35042,7 +35042,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Number of bytes written.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb, saveJpeg } from up.image",
       "func main() {",
       "    n = saveJpeg(\"sample.jpg\", imgNew(16, 16, rgb(200, 120, 60)), 85)",
       "    print(n > 100)",
@@ -35069,7 +35069,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Decoded RGBA8 Image with exifOrientation preserved.",
     "examples": [
-      "import up.image",
+      "import { imgNew, loadJpeg, rgb, saveJpeg } from up.image",
       "func main() {",
       "    _ = saveJpeg(\"in.jpg\", imgNew(16, 16, rgb(90, 160, 220)), 90)",
       "    img = loadJpeg(\"in.jpg\")",
@@ -35309,7 +35309,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Empty ImageFrames container.",
     "examples": [
-      "import up.image",
+      "import { imageFrames, imgNew, rgb } from up.image",
       "func main() {",
       "    anim = imageFrames(0).addFrame(imgNew(8, 8, rgb(255, 0, 0)), 10)",
       "    print(anim.frameCount())",
@@ -35456,7 +35456,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Encoded GIF89a Bytes.",
     "examples": [
-      "import up.image",
+      "import { gifEncodeAnimated, imageFrames, imgNew, rgb } from up.image",
       "func main() {",
       "    anim = imageFrames(0).addFrame(imgNew(8, 8, rgb(255, 0, 0)), 10).addFrame(imgNew(8, 8, rgb(0, 0, 255)), 10)",
       "    raw = gifEncodeAnimated(anim)",
@@ -35484,7 +35484,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Encoded GIF89a Bytes.",
     "examples": [
-      "import up.image",
+      "import { gifEncode, imgNew, rgb } from up.image",
       "func main() {",
       "    raw = gifEncode(imgNew(16, 16, rgb(56, 189, 248)))",
       "    print(raw.len() > 768)",
@@ -35511,7 +35511,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Decoded ImageFrames container with per-frame RGBA8 Images and delays.",
     "examples": [
-      "import up.image",
+      "import { gifDecodeAnimated, gifEncodeAnimated, imageFrames, imgNew, rgb } from up.image",
       "func main() {",
       "    anim = imageFrames(0).addFrame(imgNew(8, 8, rgb(255, 0, 0)), 12).addFrame(imgNew(8, 8, rgb(0, 255, 0)), 15)",
       "    dec = gifDecodeAnimated(gifEncodeAnimated(anim))",
@@ -35539,7 +35539,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Decoded first frame RGBA8 Image.",
     "examples": [
-      "import up.image",
+      "import { gifDecode, gifEncode, imgNew, rgb } from up.image",
       "func main() {",
       "    dec = gifDecode(gifEncode(imgNew(12, 12, rgb(255, 102, 0))))",
       "    print(dec.width, dec.height)",
@@ -35803,7 +35803,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Standards-compliant RIFF WEBP VP8L Bytes.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb, webpEncode } from up.image",
       "func main() {",
       "    raw = webpEncode(imgNew(16, 16, rgb(56, 189, 248)), 100)",
       "    print(raw.len() > 20)",
@@ -35925,7 +35925,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Decoded RGBA8 Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgba, webpDecode, webpEncode } from up.image",
       "func main() {",
       "    src = imgNew(16, 16, rgba(56, 189, 248, 220))",
       "    dec = webpDecode(webpEncode(src, 100))",
@@ -36003,7 +36003,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Encoded Windows ICO Bytes.",
     "examples": [
-      "import up.image",
+      "import { icoEncodeMulti, imgNew, rgb } from up.image",
       "func main() {",
       "    raw = icoEncodeMulti([imgNew(16, 16, rgb(56, 189, 248)), imgNew(32, 32, rgb(56, 189, 248))])",
       "    print(raw.len() > 40)",
@@ -36030,7 +36030,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Encoded Windows ICO Bytes.",
     "examples": [
-      "import up.image",
+      "import { icoEncode, imgNew, rgb } from up.image",
       "func main() {",
       "    raw = icoEncode(imgNew(32, 32, rgb(16, 185, 129)))",
       "    print(raw.len() > 22)",
@@ -36057,7 +36057,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "List of decoded RGBA8 Images (PNG-wrapped and 32 bit DIB frames supported).",
     "examples": [
-      "import up.image",
+      "import { icoDecodeAll, icoEncodeMulti, imgNew, rgb } from up.image",
       "func main() {",
       "    imgs = icoDecodeAll(icoEncodeMulti([imgNew(16, 16, rgb(255, 0, 0)), imgNew(32, 32, rgb(0, 0, 255))]))",
       "    print(len(imgs), imgs[1].width)",
@@ -36260,7 +36260,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Detected ImageFormat enum value (or ImageFormat.Unknown).",
     "examples": [
-      "import up.image",
+      "import { detectImageFormat, formatName, imgNew, rgb } from up.image",
       "func main() {",
       "    raw = imgNew(8, 8, rgb(56, 189, 248)).encodeWebp()",
       "    print(formatName(detectImageFormat(raw)))",
@@ -36308,7 +36308,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "ExifMetadata record with orientation and format populated.",
     "examples": [
-      "import up.image",
+      "import { formatName, imgNew, parseExifFromBytes, rgb } from up.image",
       "func main() {",
       "    raw = imgNew(16, 12, rgb(255, 0, 0)).withExifOrientation(6).encodeJpeg(90)",
       "    meta = parseExifFromBytes(raw)",
@@ -36336,7 +36336,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Decoded RGBA8 Image with EXIF orientation preserved when present.",
     "examples": [
-      "import up.image",
+      "import { decodeImage, imgNew, rgb } from up.image",
       "func main() {",
       "    raw = imgNew(12, 10, rgb(34, 197, 94)).encodePng()",
       "    img = decodeImage(raw)",
@@ -36364,7 +36364,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Decoded RGBA8 Image.",
     "examples": [
-      "import up.image",
+      "import { imgNew, openImage, rgb } from up.image",
       "func main() {",
       "    _ = imgNew(12, 12, rgb(56, 189, 248)).save(\"auto_test.webp\")",
       "    img = openImage(\"auto_test.webp\")",
@@ -36461,7 +36461,7 @@ export const API_SYMBOLS = [
     "params": [],
     "returns": "Decoded RGBA8 Image.",
     "examples": [
-      "import up.image",
+      "import { decodeImage, imgNew, rgb } from up.image",
       "func main() {",
       "    img = imgNew(10, 10, rgb(244, 63, 94)).encodeQoi().decodeImage()",
       "    print(img.width, img.height)",
@@ -36694,7 +36694,7 @@ export const API_SYMBOLS = [
     ],
     "returns": "Number of bytes written.",
     "examples": [
-      "import up.image",
+      "import { imgNew, rgb } from up.image",
       "func main() {",
       "    n = imgNew(16, 16, rgb(56, 189, 248)).adjustContrast(1.1).save(\"fluent_out.png\")",
       "    print(n > 50)",

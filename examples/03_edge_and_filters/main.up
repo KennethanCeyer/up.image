@@ -1,7 +1,7 @@
 # Edge and Spatial Filters: Gaussian, Sobel, Canny, and Unsharp Mask
 # Run from repo root: up run -O3 examples/03_edge_and_filters/main.up
 
-import up.image
+import { Canvas, cannyEdges, createFilmstrip, gaussianBlur, genMandelbrot, rgb, savePng, sobelEdges, unsharpMask } from up.image
 
 func main() {
     src = genMandelbrot(308, 188, 64)

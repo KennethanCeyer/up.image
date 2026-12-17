@@ -25,7 +25,7 @@
 
 ## Installation
 
-Install `up.image` with [upkg](https://upkg.uplang.dev):
+Requires **`up v0.3.0`** or newer from [uplang.dev](https://uplang.dev). Install `up.image` with [upkg](https://upkg.uplang.dev):
 
 ```bash
 up pkg add up.image
@@ -36,6 +36,9 @@ Or declare it in `upkg.toml` and run `up pkg install`:
 ```toml
 [dependencies]
 "up.image" = "0.1.0"
+
+[toolchain]
+up = "0.3.0"
 ```
 
 ## Quick Start
@@ -43,8 +46,7 @@ Or declare it in `upkg.toml` and run `up pkg install`:
 Render vector shapes and styled typography with a trailing-block `Canvas`, run a zero-intermediate-allocation `.lazy()` fused grading chain, and save WebP, JPEG, or PNG with a single fluent `.save()` call:
 
 ```up
-import up.image
-
+import { imgNew, rgb, textStyle } from up.image
 func main() {
     card = imgNew(320, 180, rgb(12, 14, 18)).draw {
         it.fillLinearGradient(0, 0, 320, 180, rgb(16, 18, 24), rgb(44, 48, 58), false)

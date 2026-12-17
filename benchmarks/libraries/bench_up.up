@@ -1,7 +1,7 @@
 # up.image Image Library Benchmark Harness
 # Compares up.image (-O3, SWAR + multi-core parallel) against Pillow, ImageMagick, Rust image crate, and Go imaging.
 
-import mod
+import { BlendMode, Image, gaussianBlur, gaussianBlurParallel, imgFromData, pngDecode, pngEncode } from mod
 
 func medianMs(times: List<float>) -> float {
     n = len(times)

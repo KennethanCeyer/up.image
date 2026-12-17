@@ -110,7 +110,7 @@ class WatchFloat {
 ## Construct a reactive watched float64 parameter.
 ## @param initVal Initial value (default 0.0).
 ## @return Initialized WatchFloat signal.
-## @example import up.image
+## @example import { watchFloat } from up.image
 ## @example func main() {
 ## @example     exposure = watchFloat(0.0)
 ## @example     seen = exposure.stream().filter { it > 0.0 }.collect()
@@ -305,7 +305,7 @@ class WatchImage {
 func watchImage(initImg: Image) -> WatchImage => WatchImage(initImg)
 
 ## Acyclic reactive live-preview filter graph combining watched scalar parameters with a fused .lazy() evaluator and reactive .stream() output.
-## @example import up.image
+## @example import { imgNew, rgb, watchFloat } from up.image
 ## @example func main() {
 ## @example     exposure = watchFloat(0.0)
 ## @example     graph = imgNew(24, 24, rgb(120, 140, 160)).reactive().bindExposure(exposure)
@@ -504,7 +504,7 @@ class ReactiveFilterGraph {
 ## Wrap this Image in a live ReactiveFilterGraph driven by watched parameters and .stream() notifications.
 ## @param workers Parallel upflow worker count (default 1).
 ## @return Initialized ReactiveFilterGraph.
-## @example import up.image
+## @example import { imgNew, rgb, watchFloat } from up.image
 ## @example func main() {
 ## @example     exposure = watchFloat(0.0)
 ## @example     g = imgNew(16, 16, rgb(100, 150, 200)).reactive().bindExposure(exposure)

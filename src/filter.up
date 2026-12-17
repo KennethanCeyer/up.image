@@ -72,7 +72,7 @@ func gaussianKernel1D(sigma: float) -> List<float> {
 ## @param img Source Image.
 ## @param sigma Standard deviation in pixels.
 ## @return Blurred Image.
-## @example import up.image
+## @example import { gaussianBlur, genPlasma } from up.image
 ## @example func main() {
 ## @example     img = genPlasma(64, 48, 3.0)
 ## @example     soft = gaussianBlur(img, 2.0)
@@ -382,7 +382,7 @@ func emboss(img: Image) -> Image {
 ## Detect edges by computing the 3x3 Sobel gradient magnitude on Rec. 709 pixel luminance.
 ## @param img Source Image.
 ## @return Opaque grayscale edge magnitude Image.
-## @example import up.image
+## @example import { genMandelbrot, sobelEdges } from up.image
 ## @example func main() {
 ## @example     img = genMandelbrot(64, 48, 32)
 ## @example     edges = sobelEdges(img)
@@ -480,7 +480,7 @@ func laplacianEdges(img: Image) -> Image {
 ## @param lowThresh Weak edge gradient threshold (typically 25.0 to 50.0).
 ## @param highThresh Strong edge gradient threshold (typically 70.0 to 140.0).
 ## @return Opaque binary grayscale edge map Image (0 or 255).
-## @example import up.image
+## @example import { cannyEdges, genMandelbrot } from up.image
 ## @example func main() {
 ## @example     img = genMandelbrot(64, 48, 32)
 ## @example     edges = cannyEdges(img, 30.0, 90.0)
@@ -563,7 +563,7 @@ func cannyEdges(img: Image, lowThresh: float, highThresh: float) -> Image {
 ## @param img Source Image.
 ## @param radius Neighborhood half-width in pixels (radius 1 uses a 3x3 window).
 ## @return Median-filtered Image preserving alpha.
-## @example import up.image
+## @example import { genPlasma, medianBlur } from up.image
 ## @example func main() {
 ## @example     noisy = genPlasma(64, 48, 3.0)
 ## @example     clean = medianBlur(noisy, 1)
@@ -659,7 +659,7 @@ func bilateralFilter(img: Image, radius: int, sigmaSpace: float, sigmaColor: flo
 ## @param img Source Image.
 ## @param radius Neighborhood half-width in pixels (minimum 1).
 ## @return Eroded Image preserving original alpha.
-## @example import up.image
+## @example import { erode, genPlasma } from up.image
 ## @example func main() {
 ## @example     img = genPlasma(64, 48, 3.0)
 ## @example     shrunk = erode(img, 2)
@@ -708,7 +708,7 @@ func erode(img: Image, radius: int) -> Image {
 ## @param img Source Image.
 ## @param radius Neighborhood half-width in pixels (minimum 1).
 ## @return Dilated Image preserving original alpha.
-## @example import up.image
+## @example import { dilate, genPlasma } from up.image
 ## @example func main() {
 ## @example     img = genPlasma(64, 48, 3.0)
 ## @example     expanded = dilate(img, 2)
@@ -898,7 +898,7 @@ func genPlasma(w: int, h: int, freq: float) -> Image {
 ## @param bias Additive bias applied after division (default 0.0).
 ## @param border BorderMode enum value (default BorderMode.Clamp).
 ## @return Convolved Image preserving alpha.
-## @example import up.image
+## @example import { convolve2d, imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     img = imgNew(16, 16, rgb(120, 120, 120))
 ## @example     out = convolve2d(img, [0.0, -1.0, 0.0, -1.0, 5.0, -1.0, 0.0, -1.0, 0.0], 3, 3)
@@ -946,7 +946,7 @@ func convolve2d(img: Image, kernel: List<float>, kw: int, kh: int, divisor: floa
 ## Compute Scharr gradient edge magnitude using the 3x3 rotationally symmetric Scharr kernels.
 ## @param img Source Image.
 ## @return Grayscale edge-magnitude Image.
-## @example import up.image
+## @example import { genCheckerboard, rgb } from up.image
 ## @example func main() {
 ## @example     edges = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).scharr()
 ## @example     print(edges.width, edges.height)
@@ -978,7 +978,7 @@ func scharrEdges(img: Image) -> Image {
 ## Compute Prewitt 3x3 gradient edge magnitude.
 ## @param img Source Image.
 ## @return Grayscale edge-magnitude Image.
-## @example import up.image
+## @example import { genCheckerboard, rgb } from up.image
 ## @example func main() {
 ## @example     edges = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).prewitt()
 ## @example     print(edges.width, edges.height)
@@ -1037,7 +1037,7 @@ func structElemOffsets(radius: int, shape: int) -> List<int> {
 ## @param radius Structuring element radius (default 1).
 ## @param shape StructElem enum value (default StructElem.Rect).
 ## @return Eroded Image.
-## @example import up.image
+## @example import { StructElem, genCheckerboard, rgb } from up.image
 ## @example func main() {
 ## @example     out = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).erode(1, StructElem.Cross)
 ## @example     print(out.width, out.height)
@@ -1074,7 +1074,7 @@ func morphErode(img: Image, radius: int = 1, shape: int = StructElem.Rect) -> Im
 ## @param radius Structuring element radius (default 1).
 ## @param shape StructElem enum value (default StructElem.Rect).
 ## @return Dilated Image.
-## @example import up.image
+## @example import { StructElem, genCheckerboard, rgb } from up.image
 ## @example func main() {
 ## @example     out = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).dilate(1, StructElem.Ellipse)
 ## @example     print(out.width, out.height)
@@ -1150,7 +1150,7 @@ func morphGradient(img: Image, radius: int = 1, shape: int = StructElem.Rect) ->
 ## @param tileGrid Number of tiles along each axis (default 4).
 ## @param clipLimit Histogram bin clip multiplier relative to uniform average (default 2.5).
 ## @return Locally contrast-enhanced Image.
-## @example import up.image
+## @example import { genPlasma } from up.image
 ## @example func main() {
 ## @example     eq = genPlasma(32, 32, 2.0).clahe(tileGrid = 4, clipLimit = 2.5)
 ## @example     print(eq.width, eq.height)
@@ -1245,7 +1245,7 @@ func clahe(img: Image, tileGrid: int = 4, clipLimit: float = 2.5) -> Image {
 ## @param blockSize Odd window size (rounded up to odd >= 3, default 11).
 ## @param cOffset Constant subtracted from the local mean threshold (default 4.0).
 ## @return Binary black/white Image.
-## @example import up.image
+## @example import { genPlasma } from up.image
 ## @example func main() {
 ## @example     bw = genPlasma(24, 24, 2.0).adaptiveThreshold(blockSize = 7, cOffset = 2.0)
 ## @example     print(bw.width, bw.height)
@@ -1313,7 +1313,7 @@ func ufFind(parent: List<int>, x: int) -> int {
 ## @param img Source Image.
 ## @param thresholdVal Luminance threshold separating foreground from background (default 128).
 ## @return Row-major List<int> of length width * height where 0 is background and 1..K are contiguous component IDs.
-## @example import up.image
+## @example import { connectedComponents, countConnectedComponents, imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     img = imgNew(12, 12, rgb(0, 0, 0))
 ## @example     img.setPixel(2, 2, rgb(255, 255, 255))
@@ -1423,7 +1423,7 @@ func componentBoundingBoxes(labels: List<int>, w: int, h: int) -> List<List<int>
 ## Apply a separable Gaussian blur to this Image via a fluent receiver extension.
 ## @param sigma Standard deviation in pixels (default 1.5).
 ## @return Blurred Image.
-## @example import up.image
+## @example import { genPlasma } from up.image
 ## @example func main() {
 ## @example     out = genPlasma(16, 16, 2.0).gaussianBlur(sigma = 1.2)
 ## @example     print(out.width, out.height)
@@ -1456,7 +1456,7 @@ func Image.sharpen(amount: float = 0.8) -> Image => sharpen(this, amount)
 ## @param sigma Gaussian blur radius (default 1.2).
 ## @param amount High-frequency boost multiplier (default 0.6).
 ## @return Sharpened Image.
-## @example import up.image
+## @example import { genPlasma } from up.image
 ## @example func main() {
 ## @example     out = genPlasma(16, 16, 2.0).unsharpMask(sigma = 1.0, amount = 0.6)
 ## @example     print(out.width, out.height)
@@ -1559,7 +1559,7 @@ func Image.connectedComponents(thresholdVal: int = 128) -> List<int> => connecte
 ## @param img Source Image.
 ## @param blockSize Block dimension in pixels (>= 2, default 8).
 ## @return Pixelated Image.
-## @example import up.image
+## @example import { genPlasma, pixelate } from up.image
 ## @example func main() {
 ## @example     px = pixelate(genPlasma(32, 32, 3.0), 8)
 ## @example     print(px.width, px.height)
@@ -1613,7 +1613,7 @@ func pixelate(img: Image, blockSize: int = 8) -> Image {
 ## @param rh Height of region in pixels.
 ## @param blockSize Mosaic block dimension in pixels (default 8).
 ## @return Image with only the specified region pixelated.
-## @example import up.image
+## @example import { genPlasma, pixelateRegion } from up.image
 ## @example func main() {
 ## @example     censored = pixelateRegion(genPlasma(32, 32, 3.0), 8, 8, 16, 16, 4)
 ## @example     print(censored.width, censored.height)
@@ -1636,7 +1636,7 @@ func pixelateRegion(img: Image, rx: int, ry: int, rw: int, rh: int, blockSize: i
 ## @param distance Number of samples along the motion blur line (>= 1, default 9).
 ## @param angleDeg Motion direction in degrees (0 = horizontal, 90 = vertical, default 0.0).
 ## @return Motion-blurred Image.
-## @example import up.image
+## @example import { genCheckerboard, motionBlur, rgb } from up.image
 ## @example func main() {
 ## @example     mb = motionBlur(genCheckerboard(24, 24, 6, rgb(255, 255, 255), rgb(0, 0, 0)), 7, 30.0)
 ## @example     print(mb.width, mb.height)
@@ -1690,7 +1690,7 @@ func motionBlur(img: Image, distance: int = 9, angleDeg: float = 0.0) -> Image {
 ## @param strength Radial zoom blur strength in [0.0, 1.0] (default 0.08).
 ## @param samples Number of radial samples per pixel (>= 2, default 12).
 ## @return Radial-blurred Image.
-## @example import up.image
+## @example import { genCheckerboard, radialBlur, rgb } from up.image
 ## @example func main() {
 ## @example     rb = radialBlur(genCheckerboard(24, 24, 6, rgb(255, 255, 255), rgb(0, 0, 0)), 12.0, 12.0, 0.1, 8)
 ## @example     print(rb.width, rb.height)
@@ -1733,7 +1733,7 @@ func radialBlur(img: Image, cx: float, cy: float, strength: float = 0.08, sample
 ## @param img Source Image.
 ## @param levels Number of discrete tone levels per channel (>= 2, default 4).
 ## @return Posterized Image.
-## @example import up.image
+## @example import { genPlasma, posterize } from up.image
 ## @example func main() {
 ## @example     p = posterize(genPlasma(16, 16, 3.0), 4)
 ## @example     print(p.width, p.height)
@@ -1753,7 +1753,7 @@ func posterize(img: Image, levels: int = 4) -> Image {
 ## @param img Source Image.
 ## @param thresholdVal Inversion threshold in [0, 255] (default 128).
 ## @return Solarized Image.
-## @example import up.image
+## @example import { imgNew, rgb, solarize } from up.image
 ## @example func main() {
 ## @example     s = solarize(imgNew(8, 8, rgb(200, 100, 50)), 128)
 ## @example     print(s.getPixel(0, 0).r, s.getPixel(0, 0).g)

@@ -102,7 +102,7 @@ enum LineJoin {
 }
 
 ## Vector 2D path builder supporting lines, quadratic/cubic Beziers, arcs, rounded rectangles, and subpaths.
-## @example import up.image
+## @example import { Path2D } from up.image
 ## @example func main() {
 ## @example     p = Path2D()
 ## @example     p.moveTo(4.0, 4.0).lineTo(28.0, 4.0).lineTo(16.0, 28.0).close()
@@ -257,7 +257,7 @@ class Path2D {
 }
 
 ## 2D anti-aliased vector and raster drawing surface backed by an RGBA8 Image with transform stack, stroke styles, and path clipping.
-## @example import up.image
+## @example import { Canvas, rgb } from up.image
 ## @example func main() {
 ## @example     cv = Canvas(128, 96, rgb(12, 14, 18))
 ## @example     print(cv.img.width, cv.img.height)
@@ -960,7 +960,7 @@ class Canvas {
     ## @param y Top coordinate in pixels.
     ## @param scale Integer pixel scale factor (minimum 1).
     ## @param c Text Color.
-    ## @example import mod
+    ## @example import { Canvas, rgb } from up.image
     ## @example func main() {
     ## @example     cv = Canvas(240, 80, rgb(12, 14, 18))
     ## @example     cv.drawText("UP.IMAGE", 24, 24, 3, rgb(255, 255, 255))
@@ -1038,7 +1038,7 @@ class Canvas {
     ## @param c Fill Color.
     ## @param build Trailing-block path builder (Path2D) -> nil.
     ## @return This Canvas for fluent chaining.
-    ## @example import up.image
+    ## @example import { Canvas, rgb } from up.image
     ## @example func main() {
     ## @example     cv = Canvas(48, 48, rgb(12, 14, 18))
     ## @example     _ = cv.fillPath(rgb(56, 189, 248)) { p => p.moveTo(8.0, 8.0).lineTo(40.0, 8.0).lineTo(24.0, 40.0).close() }
@@ -1064,7 +1064,7 @@ class Canvas {
     ## @param thickness Stroke width in pixels (default 1.5).
     ## @param build Trailing-block path builder (Path2D) -> nil.
     ## @return This Canvas for fluent chaining.
-    ## @example import up.image
+    ## @example import { Canvas, rgb } from up.image
     ## @example func main() {
     ## @example     cv = Canvas(48, 48, rgb(12, 14, 18))
     ## @example     _ = cv.strokePath(rgb(255, 255, 255), thickness = 2.0) { p => p.moveTo(4.0, 24.0).cubicTo(16.0, 4.0, 32.0, 44.0, 44.0, 24.0) }
@@ -1123,7 +1123,7 @@ class Canvas {
     ## Activate an anti-aliased clipping mask from a vector Path2D constructed via a trailing block.
     ## @param build Trailing-block path builder (Path2D) -> nil.
     ## @return This Canvas for fluent chaining.
-    ## @example import up.image
+    ## @example import { Canvas, rgb } from up.image
     ## @example func main() {
     ## @example     cv = Canvas(32, 32, rgb(0, 0, 0))
     ## @example     _ = cv.clipPath { p => p.roundedRect(4.0, 4.0, 24.0, 24.0, 6.0) }
@@ -1164,7 +1164,7 @@ func canvasFromImage(img: Image) -> Canvas {
 ## Declaratively draw onto a cloned copy of this Image using a trailing Canvas block and return the rendered Image.
 ## @param fn Trailing drawing block receiving the Canvas (Canvas) -> nil.
 ## @return Newly rendered Image copy.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     out = imgNew(48, 32, rgb(12, 14, 18)).draw {
 ## @example         it.fillRoundedRect(4.0, 4.0, 40.0, 24.0, 6.0, rgb(56, 189, 248))
@@ -1267,7 +1267,7 @@ func svgParseNums(s: str) -> List<float> {
 ## Rasterize an SVG vector document supporting <svg>, <rect>, <circle>, <ellipse>, <line>, <polygon>, <polyline>, <path d="M L H V Q C Z">, and <text>.
 ## @param svg Raw SVG XML string.
 ## @return Rasterized RGBA8 Image.
-## @example import up.image
+## @example import { rasterizeSvg } from up.image
 ## @example func main() {
 ## @example     img = rasterizeSvg("<svg width=\"48\" height=\"48\"><rect x=\"4\" y=\"4\" width=\"40\" height=\"40\" rx=\"6\" fill=\"#38bdf8\"/><circle cx=\"24\" cy=\"24\" r=\"10\" fill=\"#ffffff\"/></svg>")
 ## @example     print(img.width, img.height)
@@ -1289,13 +1289,13 @@ func rasterizeSvg(svg: str) -> Image {
     pos = 0
     n = len(svg)
     while pos < n {
-        lt = svg.slice(pos, n).indexOf("<")
+        lt = svg.readN(pos, n - pos).toStr().indexOf("<")
         if lt < 0 { break }
         tagStart = pos + lt
-        gtRel = svg.slice(tagStart, n).indexOf(">")
+        gtRel = svg.readN(tagStart, n - tagStart).toStr().indexOf(">")
         if gtRel < 0 { break }
         tagEnd = tagStart + gtRel
-        tag = svg.slice(tagStart + 1, tagEnd).trim()
+        tag = svg.readN(tagStart + 1, tagEnd - (tagStart + 1)).toStr().trim()
         pos = tagEnd + 1
         if len(tag) == 0 || tag.startsWith("/") || tag.startsWith("?") || tag.startsWith("!") { continue }
         op = svgAttrFloat(tag, "opacity", 1.0)
@@ -1378,7 +1378,7 @@ func rasterizeSvg(svg: str) -> Image {
                         if (c2 >= 65 && c2 <= 90) || (c2 >= 97 && c2 <= 122) { break }
                         i += 1
                     }
-                    nums = svgParseNums(dStr.slice(segStart, i))
+                    nums = svgParseNums(dStr.readN(segStart, i - segStart).toStr())
                     if cmd == 77 && len(nums) >= 2 { _ = p.moveTo(nums[0], nums[1]) }
                     else if cmd == 76 && len(nums) >= 2 { _ = p.lineTo(nums[0], nums[1]) }
                     else if cmd == 72 && len(nums) >= 1 { _ = p.lineTo(nums[0], p.curY) }
@@ -1395,9 +1395,9 @@ func rasterizeSvg(svg: str) -> Image {
             y = int(round(svgAttrFloat(tag, "y", 12.0)))
             fsz = int(round(svgAttrFloat(tag, "font-size", 14.0)))
             scale = max(1, fsz / 7)
-            closeIdx = svg.slice(pos, n).indexOf("</text>")
+            closeIdx = svg.readN(pos, n - pos).toStr().indexOf("</text>")
             if closeIdx >= 0 {
-                body = svg.slice(pos, pos + closeIdx).trim()
+                body = svg.readN(pos, closeIdx).toStr().trim()
                 fc = svgParseColor(fillStr, op)
                 if fc.a == 0 { fc = rgb(255, 255, 255) }
                 cv.drawText(body, x, max(0, y - 7 * scale), scale, fc)

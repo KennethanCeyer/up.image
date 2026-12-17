@@ -4,7 +4,15 @@ import bytes
 import file
 import os
 import path
-import mod
+import {
+    BorderMode, Color, FitMode, Image, ImageFlowPool, ImageFormat, SvgDoc,
+    batchFromDir, batchFromImages, batchFromPaths, decodeImage, formatFromPath,
+    formatName, gifDecode, gifDecodeAnimated, icoDecodeAll, icoEncodeMulti,
+    imageFrames, imgFromData, imgNew, jpegDecode, jpegEncode, loadGif,
+    loadGifAnimated, loadIco, loadJpeg, loadWebp, openImage, rgb, rgba,
+    saveGif, saveGifAnimated, saveIco, saveJpeg, saveWebp, watchColor,
+    watchFloat, watchImage, watchInt, webpDecode, webpEncode
+} from mod
 
 func makeTestPattern(w: int, h: int) -> Image {
     buf = listFill(w * h, 0)

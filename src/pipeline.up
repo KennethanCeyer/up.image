@@ -527,7 +527,7 @@ func fusedPixelStripWorker(srcPtr: Ptr, dstPtr: Ptr, sw: int, sh: int, ow: int, 
 }
 
 ## Lazy fused image transformation pipeline executing chained geometric, pixelwise, and tiled convolution stages in a single pass with zero intermediate full-frame Image allocations.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     out = imgNew(32, 32, rgb(100, 140, 180)).lazy().crop(4, 4, 24, 24).adjustExposure(0.25).adjustContrast(1.1).eval()
 ## @example     print(out.width, out.height)
@@ -1133,7 +1133,7 @@ class ImagePipeline {
 
 ## Begin a lazy, zero-intermediate-allocation fused ImagePipeline from this Image.
 ## @return Initialized ImagePipeline ready for fluent chaining and .eval().
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     res = imgNew(24, 24, rgb(80, 120, 160)).lazy().toLinearRgb().adjustExposure(0.3).adjustContrast(1.1).toSrgb().eval()
 ## @example     print(res.width, res.height)

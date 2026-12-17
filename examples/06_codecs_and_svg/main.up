@@ -3,7 +3,7 @@
 
 import bytes
 import file
-import up.image
+import { SvgDoc, bmpEncode, genMandelbrot, pgmEncode, pngDecode, pngEncode, ppmEncode, qoiDecode, qoiEncode, tgaEncode } from up.image
 
 func main() {
     img = genMandelbrot(320, 200, 64)

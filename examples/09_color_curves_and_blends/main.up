@@ -1,7 +1,7 @@
 # Color Curves, Color Replacement, Opacity Fade, and Blend Mode Matrix
 # Run from repo root: up run -O3 examples/09_color_curves_and_blends/main.up
 
-import up.image
+import { BlendMode, Canvas, genPlasma, rgb, savePng } from up.image
 
 func main() {
     base = genPlasma(140, 140, 3.2)

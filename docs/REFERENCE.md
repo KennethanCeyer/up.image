@@ -40,7 +40,7 @@ Return the semantic version string of the up.image package.
 **Returns**: Package version string such as "0.1.0".
 
 ```up
-import up.image
+import { upImageVersion } from up.image
 func main() {
     print(upImageVersion())
 }
@@ -125,7 +125,7 @@ Immutable RGBA8 color value with channel range [0, 255] and color space conversi
 **Fields**: `r: int`, `g: int`, `b: int`, `a: int`
 
 ```up
-import up.image
+import { Color } from up.image
 func main() {
     c = Color(24, 144, 255, 255)
     print(c.toHex())
@@ -272,7 +272,7 @@ Construct an RGBA8 sRGB Color from linear-light RGB floats in [0.0, 1.0] and an 
 **Returns**: Encoded sRGB Color.
 
 ```up
-import up.image
+import { fromLinearRgb } from up.image
 func main() {
     c = fromLinearRgb(0.5, 0.25, 0.1, 255)
     print(c.toHex())
@@ -297,7 +297,7 @@ Create an RGBA8 Color with explicit red, green, blue, and alpha channels.
 **Returns**: New Color instance.
 
 ```up
-import up.image
+import { rgba } from up.image
 func main() {
     tint = rgba(255, 128, 0, 180)
     print(tint.toHex())
@@ -321,7 +321,7 @@ Create an opaque RGBA8 Color with alpha set to 255.
 **Returns**: Opaque Color instance.
 
 ```up
-import up.image
+import { rgb } from up.image
 func main() {
     ink = rgb(16, 18, 22)
     print(ink.toHex())
@@ -343,7 +343,7 @@ Parse a hexadecimal color string (#RGB, #RRGGBB, or #RRGGBBAA, with or without l
 **Returns**: Parsed Color value. Throws Error on invalid length.
 
 ```up
-import up.image
+import { hexColor } from up.image
 func main() {
     accent = hexColor("#18181b")
     print(accent.r, accent.g, accent.b)
@@ -399,7 +399,7 @@ Construct an RGBA8 Color from HSL components and an alpha byte.
 **Returns**: Converted Color value.
 
 ```up
-import up.image
+import { fromHsl } from up.image
 func main() {
     c = fromHsl(210.0, 0.8, 0.5, 255)
     print(c.toHex())
@@ -424,7 +424,7 @@ Construct an RGBA8 Color from HSV components and an alpha byte.
 **Returns**: Converted Color value.
 
 ```up
-import up.image
+import { fromHsv } from up.image
 func main() {
     c = fromHsv(120.0, 0.6, 0.9, 255)
     print(c.toHex())
@@ -477,7 +477,7 @@ Construct an RGBA8 sRGB Color from CIELAB (D65) [L*, a*, b*] components.
 **Returns**: Converted sRGB Color.
 
 ```up
-import up.image
+import { fromLab } from up.image
 func main() {
     c = fromLab(53.24, 80.09, 67.20)
     print(c.toHex())
@@ -502,7 +502,7 @@ Construct an RGBA8 sRGB Color from ITU-R BT.601 YCbCr channels (Y in [0, 255], C
 **Returns**: Converted sRGB Color.
 
 ```up
-import up.image
+import { fromYCbCr } from up.image
 func main() {
     c = fromYCbCr(128.0, 128.0, 128.0)
     print(c.r, c.g, c.b)
@@ -528,7 +528,7 @@ Construct an RGBA8 sRGB Color from normalized CMYK components in [0.0, 1.0].
 **Returns**: Converted sRGB Color.
 
 ```up
-import up.image
+import { fromCmyk } from up.image
 func main() {
     c = fromCmyk(0.0, 0.5, 1.0, 0.0)
     print(c.toHex())
@@ -582,7 +582,7 @@ Composite 2 colors using an exact Porter-Duff alpha compositing operator.
 **Returns**: Composited RGBA8 Color.
 
 ```up
-import up.image
+import { BlendMode, porterDuffBlend, rgba } from up.image
 func main() {
     c = porterDuffBlend(rgba(200, 50, 50, 200), rgba(50, 100, 240, 180), BlendMode.Xor)
     print(c.toHex())
@@ -606,7 +606,7 @@ Composite a source color over a destination color using Porter-Duff or Photoshop
 **Returns**: Composited RGBA8 Color.
 
 ```up
-import up.image
+import { BlendMode, blendPixel, rgb, rgba } from up.image
 func main() {
     out = blendPixel(rgb(200, 200, 200), rgba(40, 80, 220, 128), BlendMode.Multiply)
     print(out.toHex())
@@ -630,7 +630,7 @@ Composite a source color over a destination color in gamma-correct linear-light 
 **Returns**: Gamma-correct composited sRGB Color.
 
 ```up
-import up.image
+import { BlendMode, blendPixelLinear, rgb, rgba } from up.image
 func main() {
     out = blendPixelLinear(rgb(255, 0, 0), rgba(0, 255, 0, 128), BlendMode.Normal)
     print(out.toHex())
@@ -653,7 +653,7 @@ Composite a foreground color over a backdrop color using standard Porter-Duff so
 **Returns**: Composited RGBA8 Color.
 
 ```up
-import up.image
+import { rgb, rgba, sourceOver } from up.image
 func main() {
     c = sourceOver(rgb(255, 255, 255), rgba(16, 18, 22, 128))
     print(c.toHex())
@@ -671,7 +671,7 @@ Convert this sRGB Color to CIELAB (D65) [L*, a*, b*] values.
 **Returns**: 3 element list [L*, a*, b*] where L* is in [0, 100].
 
 ```up
-import up.image
+import { rgb } from up.image
 func main() {
     lab = rgb(255, 0, 0).toLab()
     print(int(lab[0]))
@@ -693,7 +693,7 @@ Compute the CIE76 perceptual color difference (Delta-E) between this Color and a
 **Returns**: Non-negative Delta-E distance where < 1.0 is virtually indistinguishable.
 
 ```up
-import up.image
+import { rgb } from up.image
 func main() {
     d = rgb(255, 0, 0).deltaE(rgb(250, 10, 10))
     print(d > 0.0)
@@ -711,7 +711,7 @@ Convert this sRGB Color to ITU-R BT.601 YCbCr [Y, Cb, Cr] in [0.0, 255.0].
 **Returns**: 3 element list [Y, Cb, Cr].
 
 ```up
-import up.image
+import { rgb } from up.image
 func main() {
     ycc = rgb(120, 180, 240).toYCbCr()
     print(int(ycc[0]))
@@ -729,7 +729,7 @@ Convert this sRGB Color to normalized CMYK [C, M, Y, K] in [0.0, 1.0].
 **Returns**: 4 element list [C, M, Y, K].
 
 ```up
-import up.image
+import { rgb } from up.image
 func main() {
     cmyk = rgb(255, 128, 0).toCmyk()
     print(len(cmyk))
@@ -747,7 +747,7 @@ Return the premultiplied-alpha representation of this RGBA8 Color.
 **Returns**: Premultiplied RGBA8 Color.
 
 ```up
-import up.image
+import { rgba } from up.image
 func main() {
     pm = rgba(200, 100, 50, 128).premultiply()
     print(pm.r)
@@ -765,7 +765,7 @@ Recover straight (unpremultiplied) RGB channels from a premultiplied RGBA8 Color
 **Returns**: Straight-alpha RGBA8 Color.
 
 ```up
-import up.image
+import { rgba } from up.image
 func main() {
     st = rgba(100, 50, 25, 128).unpremultiply()
     print(st.r)
@@ -787,7 +787,7 @@ Increase HSL lightness by amount (clamped to [0.0, 1.0]).
 **Returns**: Lightened Color preserving alpha.
 
 ```up
-import up.image
+import { rgb } from up.image
 func main() {
     c = rgb(40, 80, 160).lighten(0.2)
     print(c.toHex())
@@ -809,7 +809,7 @@ Decrease HSL lightness by amount (clamped to [0.0, 1.0]).
 **Returns**: Darkened Color preserving alpha.
 
 ```up
-import up.image
+import { rgb } from up.image
 func main() {
     c = rgb(120, 180, 240).darken(0.2)
     print(c.toHex())
@@ -831,7 +831,7 @@ Increase HSL saturation by amount (clamped to [0.0, 1.0]).
 **Returns**: More saturated Color preserving alpha.
 
 ```up
-import up.image
+import { rgb } from up.image
 func main() {
     c = rgb(120, 140, 160).saturate(0.25)
     print(c.toHex())
@@ -853,7 +853,7 @@ Decrease HSL saturation by amount (clamped to [0.0, 1.0]).
 **Returns**: Desaturated Color preserving alpha.
 
 ```up
-import up.image
+import { rgb } from up.image
 func main() {
     c = rgb(240, 60, 60).desaturate(0.3)
     print(c.toHex())
@@ -875,7 +875,7 @@ Rotate this color's hue angle by the given number of degrees.
 **Returns**: Hue-rotated Color preserving saturation, lightness, and alpha.
 
 ```up
-import up.image
+import { rgb } from up.image
 func main() {
     c = rgb(255, 60, 60).rotateHue(120.0)
     print(c.toHex())
@@ -893,7 +893,7 @@ Return the inverted RGB color (255 - r, 255 - g, 255 - b) preserving alpha.
 **Returns**: Inverted Color.
 
 ```up
-import up.image
+import { rgb } from up.image
 func main() {
     print(rgb(10, 20, 30).invertColor().toHex())
 }
@@ -915,7 +915,7 @@ Linearly interpolate between this color and another color in gamma-correct linea
 **Returns**: Gamma-correct interpolated Color.
 
 ```up
-import up.image
+import { rgb } from up.image
 func main() {
     mid = rgb(255, 0, 0).mixLinear(rgb(0, 255, 0), 0.5)
     print(mid.toHex())
@@ -938,7 +938,7 @@ Composite a foreground Color over this backdrop Color using any BlendMode (Porte
 **Returns**: Composited Color.
 
 ```up
-import up.image
+import { BlendMode, rgb, rgba } from up.image
 func main() {
     c = rgb(200, 200, 200).blend(rgba(40, 120, 255, 180), mode = BlendMode.SoftLight)
     print(c.toHex())
@@ -961,7 +961,7 @@ Composite a foreground Color over this backdrop Color in gamma-correct linear-li
 **Returns**: Linear-composited sRGB Color.
 
 ```up
-import up.image
+import { rgb, rgba } from up.image
 func main() {
     c = rgb(255, 80, 40).blendLinear(rgba(40, 160, 255, 128))
     print(c.toHex())
@@ -979,7 +979,7 @@ Parse this hexadecimal color string into a Color via a receiver extension.
 **Returns**: Parsed Color instance.
 
 ```up
-import up.image
+import { toColor } from up.image
 func main() {
     c = "#38bdf8".toColor()
     print(c.r, c.g, c.b)
@@ -1049,7 +1049,7 @@ Contiguous RGBA8 raster pixel buffer backed by packed 32 bit pixels for cache-fr
 **Fields**: `width: int`, `height: int`, `data: List<int>`, `pixels: Bytes`, `exifOrientation: int`
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     img = imgNew(64, 48, rgb(255, 255, 255))
     print(img.width, img.height)
@@ -1182,7 +1182,7 @@ Expand the image canvas by adding solid-color border padding around all 4 edges.
 **Returns**: Padded Image of size (width + left + right) x (height + top + bottom).
 
 ```up
-import mod
+import { imgNew, rgb } from up.image
 func main() {
     img = imgNew(64, 48, rgb(24, 24, 27))
     framed = img.pad(16, 16, 16, 16, rgb(255, 255, 255))
@@ -1316,7 +1316,7 @@ Resize the image to (nw, nh) using 2 pass separable Catmull-Rom bicubic interpol
 **Returns**: Bicubically resampled Image of size nw x nh.
 
 ```up
-import mod
+import { genPlasma } from up.image
 func main() {
     img = genPlasma(64, 48, 3.0)
     sharp = img.resizeBicubic(96, 72)
@@ -1340,7 +1340,7 @@ Resize the image to (nw, nh) using 2 pass separable Lanczos3 windowed sinc resam
 **Returns**: High-quality Lanczos3 resampled Image of size nw x nh.
 
 ```up
-import mod
+import { genPlasma } from up.image
 func main() {
     img = genPlasma(96, 72, 3.0)
     thumb = img.resizeLanczos(48, 36)
@@ -1455,7 +1455,7 @@ Scale HSL color saturation across all pixels while preserving hue, lightness, an
 **Returns**: Saturation-adjusted Image.
 
 ```up
-import mod
+import { genPlasma } from up.image
 func main() {
     img = genPlasma(64, 48, 3.0)
     vivid = img.adjustSaturation(1.35)
@@ -1478,7 +1478,7 @@ Rotate the HSL hue of every pixel by degrees while preserving saturation, lightn
 **Returns**: Hue-shifted Image.
 
 ```up
-import mod
+import { genPlasma } from up.image
 func main() {
     img = genPlasma(64, 48, 3.0)
     shifted = img.hueShift(90.0)
@@ -1531,7 +1531,7 @@ Stretch global contrast using cumulative luminance histogram equalization while 
 **Returns**: Histogram-equalized Image.
 
 ```up
-import mod
+import { genMandelbrot } from up.image
 func main() {
     img = genMandelbrot(64, 48, 32)
     eq = img.equalizeHistogram()
@@ -1581,7 +1581,7 @@ Composite an overlay Image onto this image at offset (ox, oy) with a global opac
 - `opacity`: Global opacity multiplier clamped to [0.0, 1.0].
 
 ```up
-import mod
+import { BlendMode, imgNew, rgb } from up.image
 func main() {
     base = imgNew(64, 64, rgb(24, 24, 27))
     badge = imgNew(32, 32, rgb(255, 255, 255))
@@ -1623,7 +1623,7 @@ Allocate a new RGBA8 Image of size (w, h) initialized to background color bg.
 **Returns**: Newly allocated Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     img = imgNew(64, 64, rgb(0, 0, 0))
     print(img.width, img.height)
@@ -1687,7 +1687,7 @@ Pinhole 3D perspective camera parameters for projecting 2D image planes and 3D p
 **Fields**: `fovDeg: float`, `yawDeg: float`, `pitchDeg: float`, `rollDeg: float`, `distance: float`, `tx: float`, `ty: float`, `tz: float`
 
 ```up
-import up.image
+import { camera3d } from up.image
 func main() {
     cam = camera3d(45.0, 20.0, -10.0, 0.0, 2.2)
     print(cam.fovDeg, cam.yawDeg)
@@ -1732,7 +1732,7 @@ Construct a Camera3D with convenient defaults for 3D perspective card/plane proj
 **Returns**: Configured Camera3D instance.
 
 ```up
-import up.image
+import { camera3d } from up.image
 func main() {
     cam = camera3d(50.0, 15.0, 10.0, 0.0, 2.0)
     print(cam.distance)
@@ -1750,7 +1750,7 @@ Lightweight H x W x C float64 tensor compatible with up.num NdArray memory layou
 **Fields**: `shape: List<int>`, `data: List<float>`, `size: int`
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     img = imgNew(4, 4, rgb(128, 64, 32))
     t = img.toNdArray()
@@ -1805,7 +1805,7 @@ Resize this Image to (w, h) using the chosen ResampleFilter, optionally in gamma
 **Returns**: Resized Image.
 
 ```up
-import up.image
+import { ResampleFilter, imgNew, rgb } from up.image
 func main() {
     img = imgNew(32, 32, rgb(40, 120, 220)).resize(16, 16, filter = ResampleFilter.Bilinear)
     print(img.width, img.height)
@@ -1828,7 +1828,7 @@ Resize this Image using bilinear resampling in gamma-correct premultiplied linea
 **Returns**: Gamma-correct resized Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     img = imgNew(16, 16, rgb(255, 128, 0)).resizeLinear(8, 8)
     print(img.width, img.height)
@@ -1854,7 +1854,7 @@ Resize and frame this Image to (w, h) using Sharp-style FitMode semantics (Cover
 **Returns**: Fitted Image.
 
 ```up
-import up.image
+import { FitMode, imgNew, rgb } from up.image
 func main() {
     img = imgNew(40, 20, rgb(30, 144, 255)).fit(20, 20, mode = FitMode.Cover)
     print(img.width, img.height)
@@ -1878,7 +1878,7 @@ Aspect-preserving downscale thumbnail (never upscales beyond the source dimensio
 **Returns**: Aspect-preserving thumbnail Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     thumb = imgNew(64, 32, rgb(100, 180, 255)).thumbnail(32, 32)
     print(thumb.width, thumb.height)
@@ -1896,7 +1896,7 @@ Apply the stored EXIF Orientation tag (1..8) to normalize pixel orientation and 
 **Returns**: Upright oriented Image with exifOrientation = 1.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     img = imgNew(12, 8, rgb(255, 0, 0))
     img.exifOrientation = 6
@@ -1942,7 +1942,7 @@ Apply a 2x3 forward affine transformation matrix [a, b, tx, c, d, ty] using bili
 **Returns**: Affine-transformed Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     img = imgNew(16, 16, rgb(40, 200, 120))
     moved = img.affineTransform([1.0, 0.0, 2.0, 0.0, 1.0, 1.0])
@@ -1968,7 +1968,7 @@ Apply a 3x3 projective homography warp [h0..h8] mapping source coordinates to de
 **Returns**: Perspective-warped Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     img = imgNew(16, 16, rgb(255, 160, 40))
     warped = img.perspectiveWarp([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.002, 0.0, 1.0])
@@ -1993,7 +1993,7 @@ Shear this Image horizontally by sx and vertically by sy around the image center
 **Returns**: Sheared Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     sheared = imgNew(16, 16, rgb(80, 120, 240)).shear(sx = 0.25)
     print(sheared.width, sheared.height)
@@ -2015,7 +2015,7 @@ Extract a single RGBA channel (0=R, 1=G, 2=B, 3=A) as an opaque grayscale Image.
 **Returns**: Grayscale Image containing the selected channel in R, G, B with alpha = 255.
 
 ```up
-import up.image
+import { imgNew, rgba } from up.image
 func main() {
     red = imgNew(8, 8, rgba(200, 100, 50, 255)).extractChannel(0)
     print(red.getPixel(0, 0).r)
@@ -2033,7 +2033,7 @@ Split this Image into 4 single-channel grayscale Images [R, G, B, A].
 **Returns**: 4 element List<Image> for Red, Green, Blue, and Alpha planes.
 
 ```up
-import up.image
+import { imgNew, rgba } from up.image
 func main() {
     planes = imgNew(4, 4, rgba(10, 20, 30, 40)).splitChannels()
     print(planes[0].getPixel(0, 0).r, planes[3].getPixel(0, 0).r)
@@ -2058,7 +2058,7 @@ Merge 4 same-sized channel Images (reading the red byte of each) into a single R
 **Returns**: Combined RGBA8 Image.
 
 ```up
-import up.image
+import { imgNew, mergeChannels, rgba } from up.image
 func main() {
     ch = imgNew(4, 4, rgba(10, 20, 30, 255)).splitChannels()
     rebuilt = mergeChannels(ch[0], ch[1], ch[2], ch[3])
@@ -2077,7 +2077,7 @@ Premultiply RGB channels by alpha across the entire Image.
 **Returns**: Premultiplied-alpha Image.
 
 ```up
-import up.image
+import { imgNew, rgba } from up.image
 func main() {
     pm = imgNew(4, 4, rgba(200, 100, 50, 128)).premultiplyAlpha()
     print(pm.getPixel(0, 0).r)
@@ -2095,7 +2095,7 @@ Unpremultiply RGB channels by alpha across the entire Image.
 **Returns**: Straight-alpha Image.
 
 ```up
-import up.image
+import { imgNew, rgba } from up.image
 func main() {
     st = imgNew(4, 4, rgba(100, 50, 25, 128)).unpremultiplyAlpha()
     print(st.getPixel(0, 0).r)
@@ -2117,7 +2117,7 @@ Multiply this Image's alpha channel by the luminance of a grayscale mask Image.
 **Returns**: Masked Image copy.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     img = imgNew(8, 8, rgb(255, 80, 40))
     mask = imgNew(8, 8, rgb(128, 128, 128))
@@ -2144,7 +2144,7 @@ Return a new Image with overlay composited over this Image at (ox, oy) using any
 **Returns**: Newly composited Image.
 
 ```up
-import up.image
+import { BlendMode, imgNew, rgb } from up.image
 func main() {
     out = imgNew(16, 16, rgb(30, 30, 40)).compositeOver(imgNew(8, 8, rgb(255, 120, 40)), ox = 4, oy = 4, mode = BlendMode.Screen)
     print(out.width, out.height)
@@ -2170,7 +2170,7 @@ Composite overlay onto a copy of this Image modulated by a grayscale matte mask 
 **Returns**: Newly composited Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     base = imgNew(12, 12, rgb(20, 20, 30))
     fg = imgNew(12, 12, rgb(255, 200, 40))
@@ -2195,7 +2195,7 @@ Compute the tight content bounding box [x, y, w, h] ignoring border pixels withi
 **Returns**: 4 element list [x, y, w, h] of the trimmed bounding box.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     img = imgNew(16, 16, rgb(0, 0, 0))
     img.setPixel(5, 6, rgb(255, 255, 255))
@@ -2219,7 +2219,7 @@ Trim uniform border margins matching the top-left corner within tolerance (Sharp
 **Returns**: Trimmed Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     img = imgNew(16, 16, rgb(0, 0, 0))
     img.setPixel(4, 4, rgb(255, 0, 0))
@@ -2244,7 +2244,7 @@ Alias for Image.trim(tolerance) removing uniform margins automatically.
 **Returns**: Auto-cropped Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     img = imgNew(12, 12, rgb(0, 0, 0))
     img.setPixel(3, 3, rgb(255, 255, 255))
@@ -2263,7 +2263,7 @@ Convert every pixel of this sRGB Image into linear-light RGB stored in 8 bit cha
 **Returns**: Linear-light Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     lin = imgNew(4, 4, rgb(186, 186, 186)).toLinearRgbImage()
     print(lin.getPixel(0, 0).r)
@@ -2281,7 +2281,7 @@ Convert every pixel of a linear-light RGB Image back into gamma-encoded sRGB.
 **Returns**: sRGB Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     srgb = imgNew(4, 4, rgb(128, 128, 128)).toSrgbImage()
     print(srgb.getPixel(0, 0).r)
@@ -2303,7 +2303,7 @@ Convert this Image into a target ColorSpace representation encoded in RGBA8 chan
 **Returns**: Converted Image.
 
 ```up
-import up.image
+import { ColorSpace, imgNew, rgb } from up.image
 func main() {
     g = imgNew(4, 4, rgb(100, 150, 200)).convertColorSpace(ColorSpace.Gray)
     print(g.getPixel(0, 0).r)
@@ -2325,7 +2325,7 @@ Adjust photographic exposure in EV stops (multiplying intensity by 2^ev).
 **Returns**: Exposure-adjusted Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     bright = imgNew(8, 8, rgb(100, 100, 100)).adjustExposure(0.5)
     print(bright.getPixel(0, 0).r > 100)
@@ -2349,7 +2349,7 @@ Apply separate 256 entry 1D lookup tables to the R, G, and B channels while pres
 **Returns**: Tone-mapped Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     lut = listFill(256, 0)
     for i in range(256) { lut[i] = 255 - i }
@@ -2373,7 +2373,7 @@ Apply a 4x5 RGBA color matrix (20 floats, SVG/Skia ColorMatrix convention: rows 
 **Returns**: Color-transformed Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     id = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]
     out = imgNew(4, 4, rgb(100, 120, 140)).applyColorMatrix(id)
@@ -2396,7 +2396,7 @@ Apply a warm photographic sepia tone blend with strength in [0.0, 1.0].
 **Returns**: Sepia-toned Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     s = imgNew(8, 8, rgb(100, 140, 200)).sepia(0.8)
     print(s.getPixel(0, 0).r >= s.getPixel(0, 0).b)
@@ -2419,7 +2419,7 @@ Apply a smooth radial edge-darkening vignette filter.
 **Returns**: Vignetted Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     v = imgNew(16, 16, rgb(200, 200, 200)).vignette(strength = 0.6, radius = 0.5)
     print(v.getPixel(8, 8).r > v.getPixel(0, 0).r)
@@ -2443,7 +2443,7 @@ Perform green/blue-screen chroma keying in RGB distance space with smooth alpha 
 **Returns**: Keyed Image with transparent background.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     img = imgNew(8, 8, rgb(0, 255, 0))
     img.setPixel(4, 4, rgb(255, 40, 40))
@@ -2463,7 +2463,7 @@ Return an immutable frozen snapshot of this Image using up's native freeze() bar
 **Returns**: Deeply cloned, frozen Image snapshot.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     snap = imgNew(8, 8, rgb(56, 189, 248)).frozen()
     print(snap.width, snap.height)
@@ -2485,7 +2485,7 @@ Export this Image to a flat row-major List<float> in H x W x 4 RGBA order.
 **Returns**: Flat List<float> of length width * height * 4.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     arr = imgNew(2, 2, rgb(255, 0, 128)).toFloatList()
     print(len(arr))
@@ -2507,7 +2507,7 @@ Export this Image to a FloatTensor with shape [height, width, 4] matching up.num
 **Returns**: FloatTensor with shape [height, width, 4].
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     t = imgNew(4, 3, rgb(100, 150, 200)).toNdArray()
     print(t.shape[0], t.shape[1], t.shape[2])
@@ -2532,7 +2532,7 @@ Convert a flat List<float> with layout [H, W, channels] (1, 3, or 4 channels) ba
 **Returns**: Reconstructed RGBA8 Image.
 
 ```up
-import up.image
+import { imgNew, rgb, toImage } from up.image
 func main() {
     raw = imgNew(4, 4, rgb(120, 180, 240)).toFloatList()
     rebuilt = raw.toImage(4, 4)
@@ -2555,7 +2555,7 @@ Convert a [H, W, C] FloatTensor back into an RGBA8 Image.
 **Returns**: Reconstructed RGBA8 Image.
 
 ```up
-import up.image
+import { imgNew, rgb, toImage } from up.image
 func main() {
     t = imgNew(4, 4, rgb(50, 100, 150)).toNdArray()
     rebuilt = t.toImage()
@@ -2580,7 +2580,7 @@ Scale this Image by floating-point factors (sx, sy) using the chosen ResampleFil
 **Returns**: Scaled Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     s = imgNew(20, 10, rgb(90, 180, 240)).scale(1.5, 2.0)
     print(s.width, s.height)
@@ -2603,7 +2603,7 @@ Rotate this Image around its center by an arbitrary angle in degrees, expanding 
 **Returns**: Expanded rotated Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     rot = imgNew(24, 12, rgb(255, 140, 40)).rotateExpand(45.0)
     print(rot.width > 24, rot.height > 12)
@@ -2626,7 +2626,7 @@ Solve an exact 3x3 projective homography matrix mapping 4 source 2D points to 4 
 **Returns**: 9 element row-major 3x3 homography matrix [h0..h7, 1.0].
 
 ```up
-import up.image
+import { solveHomography } from up.image
 func main() {
     h = solveHomography([0.0, 0.0, 10.0, 0.0, 10.0, 10.0, 0.0, 10.0], [1.0, 0.0, 9.0, 1.0, 10.0, 10.0, 0.0, 9.0])
     print(len(h))
@@ -2652,7 +2652,7 @@ Warp a quadrilateral region srcQuad of this Image onto dstQuad using an exact pr
 **Returns**: Projectively warped Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     img = imgNew(20, 20, rgb(60, 180, 255))
     sq = [0.0, 0.0, 19.0, 0.0, 19.0, 19.0, 0.0, 19.0]
@@ -2680,7 +2680,7 @@ Free-form 4 corner perspective transform mapping the entire Image onto arbitrary
 **Returns**: Free-transformed Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     img = imgNew(24, 24, rgb(255, 90, 90))
     ft = img.freeTransform([3.0, 2.0, 20.0, 0.0, 23.0, 22.0, 1.0, 20.0])
@@ -2707,7 +2707,7 @@ Apply a free-form grid/cage mesh deformation defined by displacement offsets (dx
 **Returns**: Mesh-warped Image.
 
 ```up
-import up.image
+import { genCheckerboard, rgb } from up.image
 func main() {
     img = genCheckerboard(16, 16, 4, rgb(255, 255, 255), rgb(20, 20, 20))
     dx = [0.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0]
@@ -2734,7 +2734,7 @@ Apply Brown-Conrady radial barrel (k1 > 0) or pincushion (k1 < 0) lens distortio
 **Returns**: Lens-distorted Image.
 
 ```up
-import up.image
+import { genCheckerboard, rgb } from up.image
 func main() {
     d = genCheckerboard(16, 16, 4, rgb(255, 255, 255), rgb(30, 30, 40)).barrelDistort(0.25)
     print(d.width, d.height)
@@ -2773,7 +2773,7 @@ Sample this Image as a normalized 2D texture at coordinates (u, v) in [0.0, 1.0]
 **Returns**: Bilinearly sampled RGBA8 Color.
 
 ```up
-import up.image
+import { WrapMode, genCheckerboard, rgb } from up.image
 func main() {
     tex = genCheckerboard(16, 16, 4, rgb(255, 255, 255), rgb(0, 0, 0))
     c = tex.sampleUv(1.25, 0.5, wrap = WrapMode.Repeat)
@@ -2797,7 +2797,7 @@ Remap this texture Image using a UV pass Image where Red encodes U in [0, 255] a
 **Returns**: UV-remapped Image matching uvMap dimensions.
 
 ```up
-import up.image
+import { genPlasma, imgNew, rgb } from up.image
 func main() {
     tex = genPlasma(16, 16, 3.0)
     uv = imgNew(16, 16, rgb(128, 128, 0))
@@ -2823,7 +2823,7 @@ Compute the 3x3 planar perspective projection homography for a 2D image plane vi
 **Returns**: 9 element row-major 3x3 homography matrix suitable for Image.perspectiveWarp.
 
 ```up
-import up.image
+import { camera3d, cameraProjectionMatrix } from up.image
 func main() {
     hMat = cameraProjectionMatrix(camera3d(45.0, 25.0, -10.0, 0.0, 2.2), 64, 64)
     print(len(hMat))
@@ -2850,7 +2850,7 @@ Project a 3D world point (x, y, z) through Camera3D onto a (w, h) viewport, retu
 **Returns**: 3 element list [screenX, screenY, depthZ].
 
 ```up
-import up.image
+import { camera3d, projectPoint3D } from up.image
 func main() {
     pt = projectPoint3D(0.5, -0.5, 0.0, camera3d(45.0, 20.0, 0.0, 0.0, 2.0), 100, 100)
     print(len(pt), pt[2] > 0.0)
@@ -2875,7 +2875,7 @@ Project this 2D Image in 3D space through a pinhole Camera3D (yaw/pitch/roll/FOV
 **Returns**: 3D camera-projected Image.
 
 ```up
-import up.image
+import { camera3d, genCheckerboard, rgb } from up.image
 func main() {
     card = genCheckerboard(32, 32, 8, rgb(255, 255, 255), rgb(40, 120, 220))
     proj = card.projectCamera(camera3d(45.0, 25.0, -15.0, 5.0, 2.2))
@@ -2898,7 +2898,7 @@ Scale the alpha channel of every pixel by a global opacity factor in [0.0, 1.0].
 **Returns**: Image with scaled alpha channel.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     semi = imgNew(8, 8, rgb(255, 100, 50)).setOpacity(0.5)
     print(semi.getPixel(0, 0).a)
@@ -2920,7 +2920,7 @@ Set every pixel's alpha channel to a uniform byte value in [0, 255].
 **Returns**: Image with uniform alpha channel.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     out = imgNew(4, 4, rgb(40, 180, 90)).withAlpha(180)
     print(out.getPixel(0, 0).a)
@@ -2944,7 +2944,7 @@ Multiply this Image's alpha channel by a smooth linear opacity gradient from sta
 **Returns**: Opacity-faded Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     faded = imgNew(16, 8, rgb(255, 255, 255)).fadeAlpha(1.0, 0.0, horizontal = true)
     print(faded.getPixel(0, 0).a > faded.getPixel(15, 0).a)
@@ -2970,7 +2970,7 @@ Replace pixels matching target Color within RGB Euclidean distance tolerance wit
 **Returns**: Color-replaced Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     img = imgNew(8, 8, rgb(240, 30, 30))
     recolored = img.replaceColor(rgb(240, 30, 30), rgb(30, 140, 255))
@@ -2997,7 +2997,7 @@ Selectively shift hue, saturation, and lightness only for pixels whose HSL hue f
 **Returns**: Selectively recolored Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     img = imgNew(8, 8, rgb(255, 40, 40))
     blue = img.replaceHueRange(330.0, 30.0, 210.0)
@@ -3022,7 +3022,7 @@ Adjust hue (degrees), saturation delta [-1, 1], and lightness delta [-1, 1] in a
 **Returns**: HSL-adjusted Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     out = imgNew(8, 8, rgb(220, 80, 60)).adjustHsl(120.0, 0.1, 0.05)
     print(out.getPixel(0, 0).g > out.getPixel(0, 0).r)
@@ -3044,7 +3044,7 @@ Build a smooth 256 entry tone curve lookup table from control points [x0, y0, x1
 **Returns**: 256 entry integer LUT clamped to [0, 255].
 
 ```up
-import up.image
+import { buildCurveLut } from up.image
 func main() {
     lut = buildCurveLut([0.0, 0.0, 128.0, 165.0, 255.0, 255.0])
     print(len(lut), lut[128])
@@ -3069,7 +3069,7 @@ Apply Photoshop/GIMP-style smooth tone curves using master RGB control points an
 **Returns**: Curve-graded Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     sCurve = [0.0, 0.0, 64.0, 48.0, 192.0, 212.0, 255.0, 255.0]
     graded = imgNew(8, 8, rgb(128, 128, 128)).adjustCurves(sCurve)
@@ -3096,7 +3096,7 @@ Adjust black point, white point, midtone gamma, and output range (Photoshop Leve
 **Returns**: Levels-adjusted Image.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     out = imgNew(8, 8, rgb(128, 128, 128)).adjustLevels(20, 235, 1.2)
     print(out.getPixel(0, 0).r > 128)
@@ -3173,7 +3173,7 @@ Vector 2D path builder supporting lines, quadratic/cubic Beziers, arcs, rounded 
 **Fields**: `xs: List<float>`, `ys: List<float>`, `closed: bool`, `curX: float`, `curY: float`, `startX: float`, `startY: float`, `hasCur: bool`
 
 ```up
-import up.image
+import { Path2D } from up.image
 func main() {
     p = Path2D()
     p.moveTo(4.0, 4.0).lineTo(28.0, 4.0).lineTo(16.0, 28.0).close()
@@ -3315,7 +3315,7 @@ class Canvas
 **Fields**: `img: Image`, `clipX: int`, `clipY: int`, `clipW: int`, `clipH: int`, `txA: float`, `txB: float`, `txC: float`, `txD: float`, `txE: float`, `txF: float`, `txStack: List<float>`, `lineCap: int`, `lineJoin: int`, `lineDash: List<float>`, `hasClipMask: bool`, `clipMask: List<int>`
 
 ```up
-import up.image
+import { Canvas, rgb } from up.image
 func main() {
     cv = Canvas(128, 96, rgb(12, 14, 18))
     print(cv.img.width, cv.img.height)
@@ -3908,7 +3908,7 @@ Render ASCII text at top-left coordinate (x, y) using the built-in 5x7 bitmap fo
 - `c`: Text Color.
 
 ```up
-import mod
+import { Canvas, rgb } from up.image
 func main() {
     cv = Canvas(240, 80, rgb(12, 14, 18))
     cv.drawText("UP.IMAGE", 24, 24, 3, rgb(255, 255, 255))
@@ -3978,7 +3978,7 @@ Fill a vector Path2D constructed via a trailing block, respecting the active 2D 
 **Returns**: This Canvas for fluent chaining.
 
 ```up
-import up.image
+import { Canvas, rgb } from up.image
 func main() {
     cv = Canvas(48, 48, rgb(12, 14, 18))
     _ = cv.fillPath(rgb(56, 189, 248)) { p => p.moveTo(8.0, 8.0).lineTo(40.0, 8.0).lineTo(24.0, 40.0).close() }
@@ -4003,7 +4003,7 @@ Stroke a vector Path2D constructed via a trailing block, honoring the active tra
 **Returns**: This Canvas for fluent chaining.
 
 ```up
-import up.image
+import { Canvas, rgb } from up.image
 func main() {
     cv = Canvas(48, 48, rgb(12, 14, 18))
     _ = cv.strokePath(rgb(255, 255, 255), thickness = 2.0) { p => p.moveTo(4.0, 24.0).cubicTo(16.0, 4.0, 32.0, 44.0, 44.0, 24.0) }
@@ -4026,7 +4026,7 @@ Activate an anti-aliased clipping mask from a vector Path2D constructed via a tr
 **Returns**: This Canvas for fluent chaining.
 
 ```up
-import up.image
+import { Canvas, rgb } from up.image
 func main() {
     cv = Canvas(32, 32, rgb(0, 0, 0))
     _ = cv.clipPath { p => p.roundedRect(4.0, 4.0, 24.0, 24.0, 6.0) }
@@ -4064,7 +4064,7 @@ Declaratively draw onto a cloned copy of this Image using a trailing Canvas bloc
 **Returns**: Newly rendered Image copy.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     out = imgNew(48, 32, rgb(12, 14, 18)).draw {
         it.fillRoundedRect(4.0, 4.0, 40.0, 24.0, 6.0, rgb(56, 189, 248))
@@ -4149,7 +4149,7 @@ Rasterize an SVG vector document supporting <svg>, <rect>, <circle>, <ellipse>, 
 **Returns**: Rasterized RGBA8 Image.
 
 ```up
-import up.image
+import { rasterizeSvg } from up.image
 func main() {
     img = rasterizeSvg("<svg width=\"48\" height=\"48\"><rect x=\"4\" y=\"4\" width=\"40\" height=\"40\" rx=\"6\" fill=\"#38bdf8\"/><circle cx=\"24\" cy=\"24\" r=\"10\" fill=\"#ffffff\"/></svg>")
     print(img.width, img.height)
@@ -4183,7 +4183,7 @@ Glyph metric record describing ink bounds, horizontal advance, bearings, and 5x7
 **Fields**: `code: int`, `width: int`, `height: int`, `advance: int`, `bearingX: int`, `bearingY: int`, `rows: List<int>`
 
 ```up
-import up.image
+import { glyphForChar } from up.image
 func main() {
     g = glyphForChar(65)
     print(g.width, g.height, g.advance)
@@ -4219,7 +4219,7 @@ Rich typographic styling configuration supporting strokes, underline, strikethro
 **Fields**: `scale: int`, `color: Color`, `strokeColor: Color`, `strokeWidth: float`, `underline: bool`, `underlineOffset: int`, `underlineThickness: int`, `strikethrough: bool`, `strikethroughThickness: int`, `letterSpacing: int`, `lineHeight: float`, `useKerning: bool`, `align: int`, `gradientEnabled: bool`, `gradientStart: Color`, `gradientEnd: Color`, `gradientHorizontal: bool`, `shadowColor: Color`, `shadowOffsetX: int`, `shadowOffsetY: int`
 
 ```up
-import up.image
+import { rgb, textStyle } from up.image
 func main() {
     st = textStyle(3, rgb(255, 255, 255))
     st.strokeWidth = 2.0
@@ -4335,7 +4335,7 @@ Construct a TextStyle with default typographic settings.
 **Returns**: Newly initialized TextStyle.
 
 ```up
-import up.image
+import { rgb, textStyle } from up.image
 func main() {
     st = textStyle(2, rgb(255, 220, 80)).withStroke(1.5, rgb(20, 20, 20))
     print(st.scale, st.strokeWidth)
@@ -4371,7 +4371,7 @@ Compute full GlyphMetrics (ink bounds, bearings, advance, and bitmap rows) for a
 **Returns**: Populated GlyphMetrics instance.
 
 ```up
-import up.image
+import { glyphForChar } from up.image
 func main() {
     g = glyphForChar(73)
     print(g.width, g.advance)
@@ -4394,7 +4394,7 @@ Return the horizontal typographic kerning adjustment (in font units) between 2 a
 **Returns**: Signed kerning delta (e.g. -1 for AV, AW, TA, TO, LT, VA, WA).
 
 ```up
-import up.image
+import { glyphKerning } from up.image
 func main() {
     print(glyphKerning(65, 86), glyphKerning(65, 66))
 }
@@ -4419,7 +4419,7 @@ Rasterize a single character glyph into a tight RGBA8 Image with optional anti-a
 **Returns**: Rendered glyph Image.
 
 ```up
-import up.image
+import { glyphBitmap, rgb } from up.image
 func main() {
     gImg = glyphBitmap(65, scale = 3, color = rgb(255, 255, 255), strokeWidth = 1.5, strokeColor = rgb(255, 60, 60))
     print(gImg.width, gImg.height)
@@ -4442,7 +4442,7 @@ Extract vector boundary contour points [x, y] around the ink pixels of a glyph f
 **Returns**: List of 2 element [x, y] contour points along glyph edges.
 
 ```up
-import up.image
+import { glyphOutlinePoints } from up.image
 func main() {
     pts = glyphOutlinePoints(79, scale = 2.0)
     print(len(pts) > 0)
@@ -4481,7 +4481,7 @@ Split text into wrapped lines respecting explicit newlines and optional maxWidth
 **Returns**: List of laid-out text lines.
 
 ```up
-import up.image
+import { layoutTextLines, textStyle } from up.image
 func main() {
     lines = layoutTextLines("HELLO WORLD FROM UP IMAGE", textStyle(2), 90)
     print(len(lines) >= 2)
@@ -4504,7 +4504,7 @@ Measure the bounding box [width, height] in pixels of single-line or multi-line 
 **Returns**: 2 element list [width, height] in pixels.
 
 ```up
-import up.image
+import { measureStyledText, textStyle } from up.image
 func main() {
     box = measureStyledText("UP\nIMAGE", textStyle(2))
     print(box[0] > 0, box[1] > 14)
@@ -4548,7 +4548,7 @@ Render styled text onto this Canvas with full support for strokes/outlines, unde
 **Returns**: This Canvas for fluent chaining.
 
 ```up
-import up.image
+import { Canvas, rgb, textStyle } from up.image
 func main() {
     cv = Canvas(200, 60, rgb(14, 16, 22))
     st = textStyle(3, rgb(255, 255, 255)).withStroke(1.5, rgb(239, 68, 68)).withUnderline()
@@ -4578,7 +4578,7 @@ Convenience helper to render linear-gradient filled text directly onto this Canv
 **Returns**: This Canvas for fluent chaining.
 
 ```up
-import up.image
+import { Canvas, rgb } from up.image
 func main() {
     cv = Canvas(160, 48, rgb(12, 12, 16))
     _ = cv.drawTextGradient("GRADIENT", 12, 14, 2, rgb(56, 189, 248), rgb(244, 114, 182))
@@ -4606,7 +4606,7 @@ Render a white-on-black grayscale alpha mask Image of styled text suitable for c
 **Returns**: Grayscale alpha-matte Image (255 on ink, 0 elsewhere).
 
 ```up
-import up.image
+import { renderTextMask, textStyle } from up.image
 func main() {
     m = renderTextMask(120, 40, "MASK", 10, 10, textStyle(2))
     print(m.width, m.height)
@@ -4631,7 +4631,7 @@ Mask/stencil this Image through styled text glyphs so only pixels inside the tex
 **Returns**: Text-masked Image with transparent background outside glyphs.
 
 ```up
-import up.image
+import { genPlasma, textStyle } from up.image
 func main() {
     tex = genPlasma(120, 48, 4.0)
     stenciled = tex.maskWithText("UP", 20, 12, textStyle(3))
@@ -4658,7 +4658,7 @@ Draw text filled with an arbitrary texture Image onto this Canvas, preserving op
 **Returns**: This Canvas for fluent chaining.
 
 ```up
-import up.image
+import { Canvas, genPlasma, rgb, textStyle } from up.image
 func main() {
     cv = Canvas(140, 48, rgb(12, 14, 20))
     tex = genPlasma(140, 48, 3.5)
@@ -4731,7 +4731,7 @@ Apply a 2 pass separable Gaussian blur across all RGBA channels using 64 bit SWA
 **Returns**: Blurred Image.
 
 ```up
-import up.image
+import { gaussianBlur, genPlasma } from up.image
 func main() {
     img = genPlasma(64, 48, 3.0)
     soft = gaussianBlur(img, 2.0)
@@ -4814,7 +4814,7 @@ Detect edges by computing the 3x3 Sobel gradient magnitude on Rec. 709 pixel lum
 **Returns**: Opaque grayscale edge magnitude Image.
 
 ```up
-import up.image
+import { genMandelbrot, sobelEdges } from up.image
 func main() {
     img = genMandelbrot(64, 48, 32)
     edges = sobelEdges(img)
@@ -4853,7 +4853,7 @@ Detect crisp 1 pixel wide edges using the 4 stage Canny edge detector (Gaussian 
 **Returns**: Opaque binary grayscale edge map Image (0 or 255).
 
 ```up
-import up.image
+import { cannyEdges, genMandelbrot } from up.image
 func main() {
     img = genMandelbrot(64, 48, 32)
     edges = cannyEdges(img, 30.0, 90.0)
@@ -4877,7 +4877,7 @@ Remove impulse and salt-and-pepper noise using a per-channel square neighborhood
 **Returns**: Median-filtered Image preserving alpha.
 
 ```up
-import up.image
+import { genPlasma, medianBlur } from up.image
 func main() {
     noisy = genPlasma(64, 48, 3.0)
     clean = medianBlur(noisy, 1)
@@ -4918,7 +4918,7 @@ Perform morphological erosion with a square kernel of half-width radius, shrinki
 **Returns**: Eroded Image preserving original alpha.
 
 ```up
-import up.image
+import { erode, genPlasma } from up.image
 func main() {
     img = genPlasma(64, 48, 3.0)
     shrunk = erode(img, 2)
@@ -4942,7 +4942,7 @@ Perform morphological dilation with a square kernel of half-width radius, expand
 **Returns**: Dilated Image preserving original alpha.
 
 ```up
-import up.image
+import { dilate, genPlasma } from up.image
 func main() {
     img = genPlasma(64, 48, 3.0)
     expanded = dilate(img, 2)
@@ -5064,7 +5064,7 @@ Apply an arbitrary kw x kh 2D spatial convolution kernel to RGB channels with co
 **Returns**: Convolved Image preserving alpha.
 
 ```up
-import up.image
+import { convolve2d, imgNew, rgb } from up.image
 func main() {
     img = imgNew(16, 16, rgb(120, 120, 120))
     out = convolve2d(img, [0.0, -1.0, 0.0, -1.0, 5.0, -1.0, 0.0, -1.0, 0.0], 3, 3)
@@ -5087,7 +5087,7 @@ Compute Scharr gradient edge magnitude using the 3x3 rotationally symmetric Scha
 **Returns**: Grayscale edge-magnitude Image.
 
 ```up
-import up.image
+import { genCheckerboard, rgb } from up.image
 func main() {
     edges = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).scharr()
     print(edges.width, edges.height)
@@ -5109,7 +5109,7 @@ Compute Prewitt 3x3 gradient edge magnitude.
 **Returns**: Grayscale edge-magnitude Image.
 
 ```up
-import up.image
+import { genCheckerboard, rgb } from up.image
 func main() {
     edges = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).prewitt()
     print(edges.width, edges.height)
@@ -5148,7 +5148,7 @@ Apply morphological erosion (local minimum) with configurable StructElem shape (
 **Returns**: Eroded Image.
 
 ```up
-import up.image
+import { StructElem, genCheckerboard, rgb } from up.image
 func main() {
     out = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).erode(1, StructElem.Cross)
     print(out.width, out.height)
@@ -5172,7 +5172,7 @@ Apply morphological dilation (local maximum) with configurable StructElem shape 
 **Returns**: Dilated Image.
 
 ```up
-import up.image
+import { StructElem, genCheckerboard, rgb } from up.image
 func main() {
     out = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).dilate(1, StructElem.Ellipse)
     print(out.width, out.height)
@@ -5244,7 +5244,7 @@ Apply Contrast Limited Adaptive Histogram Equalization (CLAHE) on luminance with
 **Returns**: Locally contrast-enhanced Image.
 
 ```up
-import up.image
+import { genPlasma } from up.image
 func main() {
     eq = genPlasma(32, 32, 2.0).clahe(tileGrid = 4, clipLimit = 2.5)
     print(eq.width, eq.height)
@@ -5268,7 +5268,7 @@ Apply local-mean adaptive thresholding using an O(1)-per-pixel integral image.
 **Returns**: Binary black/white Image.
 
 ```up
-import up.image
+import { genPlasma } from up.image
 func main() {
     bw = genPlasma(24, 24, 2.0).adaptiveThreshold(blockSize = 7, cOffset = 2.0)
     print(bw.width, bw.height)
@@ -5306,7 +5306,7 @@ Label 4 connected foreground components (pixels with luminance >= thresholdVal) 
 **Returns**: Row-major List<int> of length width * height where 0 is background and 1..K are contiguous component IDs.
 
 ```up
-import up.image
+import { connectedComponents, countConnectedComponents, imgNew, rgb } from up.image
 func main() {
     img = imgNew(12, 12, rgb(0, 0, 0))
     img.setPixel(2, 2, rgb(255, 255, 255))
@@ -5361,7 +5361,7 @@ Apply a separable Gaussian blur to this Image via a fluent receiver extension.
 **Returns**: Blurred Image.
 
 ```up
-import up.image
+import { genPlasma } from up.image
 func main() {
     out = genPlasma(16, 16, 2.0).gaussianBlur(sigma = 1.2)
     print(out.width, out.height)
@@ -5442,7 +5442,7 @@ Apply an unsharp mask filter to this Image via a fluent receiver extension.
 **Returns**: Sharpened Image.
 
 ```up
-import up.image
+import { genPlasma } from up.image
 func main() {
     out = genPlasma(16, 16, 2.0).unsharpMask(sigma = 1.0, amount = 0.6)
     print(out.width, out.height)
@@ -5692,7 +5692,7 @@ Apply a box-averaged mosaic pixelation filter dividing the image into square blo
 **Returns**: Pixelated Image.
 
 ```up
-import up.image
+import { genPlasma, pixelate } from up.image
 func main() {
     px = pixelate(genPlasma(32, 32, 3.0), 8)
     print(px.width, px.height)
@@ -5719,7 +5719,7 @@ Apply mosaic pixelation selectively inside a rectangular region (rx, ry, rw, rh)
 **Returns**: Image with only the specified region pixelated.
 
 ```up
-import up.image
+import { genPlasma, pixelateRegion } from up.image
 func main() {
     censored = pixelateRegion(genPlasma(32, 32, 3.0), 8, 8, 16, 16, 4)
     print(censored.width, censored.height)
@@ -5743,7 +5743,7 @@ Apply a directional linear motion blur of length distance along angleDeg degrees
 **Returns**: Motion-blurred Image.
 
 ```up
-import up.image
+import { genCheckerboard, motionBlur, rgb } from up.image
 func main() {
     mb = motionBlur(genCheckerboard(24, 24, 6, rgb(255, 255, 255), rgb(0, 0, 0)), 7, 30.0)
     print(mb.width, mb.height)
@@ -5769,7 +5769,7 @@ Apply a zoom/radial blur radiating outward from focal center (cx, cy).
 **Returns**: Radial-blurred Image.
 
 ```up
-import up.image
+import { genCheckerboard, radialBlur, rgb } from up.image
 func main() {
     rb = radialBlur(genCheckerboard(24, 24, 6, rgb(255, 255, 255), rgb(0, 0, 0)), 12.0, 12.0, 0.1, 8)
     print(rb.width, rb.height)
@@ -5792,7 +5792,7 @@ Quantize each RGB channel into a fixed number of evenly spaced discrete levels (
 **Returns**: Posterized Image.
 
 ```up
-import up.image
+import { genPlasma, posterize } from up.image
 func main() {
     p = posterize(genPlasma(16, 16, 3.0), 4)
     print(p.width, p.height)
@@ -5815,7 +5815,7 @@ Invert RGB channels whose intensity is greater than or equal to thresholdVal (Im
 **Returns**: Solarized Image.
 
 ```up
-import up.image
+import { imgNew, rgb, solarize } from up.image
 func main() {
     s = solarize(imgNew(8, 8, rgb(200, 100, 50)), 128)
     print(s.getPixel(0, 0).r, s.getPixel(0, 0).g)
@@ -6144,7 +6144,7 @@ Lazy fused image transformation pipeline executing chained geometric, pixelwise,
 **Fields**: `source: Image`, `stages: List<PipelineStage>`, `tileHeight: int`, `workers: int`
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     out = imgNew(32, 32, rgb(100, 140, 180)).lazy().crop(4, 4, 24, 24).adjustExposure(0.25).adjustContrast(1.1).eval()
     print(out.width, out.height)
@@ -6642,7 +6642,7 @@ Begin a lazy, zero-intermediate-allocation fused ImagePipeline from this Image.
 **Returns**: Initialized ImagePipeline ready for fluent chaining and .eval().
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     res = imgNew(24, 24, rgb(80, 120, 160)).lazy().toLinearRgb().adjustExposure(0.3).adjustContrast(1.1).toSrgb().eval()
     print(res.width, res.height)
@@ -6676,7 +6676,7 @@ Runtime hardware capability descriptor reporting SIMD/SWAR width, GPU driver ava
 **Fields**: `backend: int`, `hasOpenCL: bool`, `hasVulkan: bool`, `defaultWorkers: int`, `swarWidthBits: int`
 
 ```up
-import up.image
+import { detectAccelerator } from up.image
 func main() {
     info = detectAccelerator()
     print(info.swarWidthBits, info.defaultWorkers)
@@ -6710,7 +6710,7 @@ Probe the host environment for GPU compute runtimes (OpenCL/Vulkan) and select t
 **Returns**: Populated AcceleratorInfo record.
 
 ```up
-import up.image
+import { detectAccelerator } from up.image
 func main() {
     info = detectAccelerator()
     print(info.backend >= 0, info.swarWidthBits)
@@ -6854,7 +6854,7 @@ Apply a multi-core parallel separable Gaussian blur across horizontal row strips
 **Returns**: Blurred Image.
 
 ```up
-import up.image
+import { gaussianBlurParallel, genPlasma } from up.image
 func main() {
     b = gaussianBlurParallel(genPlasma(64, 64, 3.0), 2.0, 4)
     print(b.width, b.height)
@@ -6917,7 +6917,7 @@ Apply an O(1)-per-pixel multi-core parallel separable box blur.
 **Returns**: Box-blurred Image.
 
 ```up
-import up.image
+import { boxBlurParallel, genPlasma } from up.image
 func main() {
     b = boxBlurParallel(genPlasma(64, 64, 3.0), 3, 4)
     print(b.width, b.height)
@@ -6964,7 +6964,7 @@ Resize an Image to (nw, nh) in parallel across worker flows using SWAR fixed-poi
 **Returns**: Resized Image.
 
 ```up
-import up.image
+import { genPlasma, resizeBilinearParallel } from up.image
 func main() {
     r = resizeBilinearParallel(genPlasma(64, 64, 3.0), 32, 32, 4)
     print(r.width, r.height)
@@ -7006,7 +7006,7 @@ Run Sobel 3x3 edge detection in parallel across worker flows.
 **Returns**: Grayscale edge magnitude Image.
 
 ```up
-import up.image
+import { genCheckerboard, rgb, sobelEdgesParallel } from up.image
 func main() {
     e = sobelEdgesParallel(genCheckerboard(32, 32, 8, rgb(255, 255, 255), rgb(0, 0, 0)), 4)
     print(e.width, e.height)
@@ -7052,7 +7052,7 @@ Composite 2 same-sized Images in parallel across worker flows with SWAR blending
 **Returns**: Composited Image.
 
 ```up
-import up.image
+import { BlendMode, compositeParallel, imgNew, rgb, rgba } from up.image
 func main() {
     a = imgNew(32, 32, rgb(40, 60, 120))
     b = imgNew(32, 32, rgba(255, 180, 40, 180))
@@ -7094,7 +7094,7 @@ Convert an Image to grayscale in parallel across worker flows.
 **Returns**: Grayscale Image.
 
 ```up
-import up.image
+import { genPlasma, toGrayscaleParallel } from up.image
 func main() {
     g = toGrayscaleParallel(genPlasma(32, 32, 3.0), 4)
     print(g.width, g.height)
@@ -7138,7 +7138,7 @@ Apply separate 256 entry RGB lookup tables in parallel across worker flows.
 **Returns**: LUT-mapped Image.
 
 ```up
-import up.image
+import { applyLutParallel, imgNew, rgb } from up.image
 func main() {
     lut = listFill(256, 0)
     for i in range(256) { lut[i] = 255 - i }
@@ -7184,7 +7184,7 @@ Apply mosaic pixelation in parallel across worker flows.
 **Returns**: Pixelated Image.
 
 ```up
-import up.image
+import { genPlasma, pixelateParallel } from up.image
 func main() {
     px = pixelateParallel(genPlasma(32, 32, 3.0), 4, 4)
     print(px.width, px.height)
@@ -7202,7 +7202,7 @@ Return true when native Linux io_uring asyncio is available (native Linux outsid
 **Returns**: True if asyncio.readFile/writeFile io_uring path should be used; false falls back to multi-threaded upflow file I/O.
 
 ```up
-import up.image
+import { canUseIoUring } from up.image
 func main() {
     print(canUseIoUring() || !canUseIoUring())
 }
@@ -7254,7 +7254,7 @@ Encode and save a batch of Images concurrently as PPM files using non-blocking a
 **Returns**: List of written byte counts per image.
 
 ```up
-import up.image
+import { asyncSaveImagesPpm, imgNew, rgb } from up.image
 import file
 import path
 func main() {
@@ -7284,7 +7284,7 @@ Process a batch of Images using the multi-core parallel engine for a named opera
 **Returns**: List of processed Images.
 
 ```up
-import up.image
+import { asyncBatchProcess, imgNew, rgb } from up.image
 func main() {
     batch = [imgNew(16, 16, rgb(100, 150, 200)), imgNew(16, 16, rgb(200, 80, 40))]
     res = asyncBatchProcess(batch, "grayscale", 1.0, 4)
@@ -8077,7 +8077,7 @@ Parallel upflow + pipe batch image processor supporting directory ingestion, flu
 **Fields**: `paths: List<str>`, `images: List<Image>`, `names: List<str>`, `fromDisk: bool`, `workers: int`, `transforms: List<(Image) -> Image>`, `predicates: List<(Image) -> bool>`, `progressStream: BatchProgressStream`
 
 ```up
-import up.image
+import { batchFromImages, imgNew, rgb } from up.image
 func main() {
     imgs = [imgNew(32, 24, rgb(56, 189, 248)), imgNew(32, 24, rgb(244, 63, 94))]
     res = batchFromImages(imgs).parallel(2).map { it.invert() }.collect()
@@ -8217,7 +8217,7 @@ Scan a directory for supported image files and return an ImageBatch ready for pa
 **Returns**: Initialized ImageBatch over all supported images found in dir.
 
 ```up
-import up.image
+import { batchFromPaths } from up.image
 func main() {
     b = batchFromPaths([])
     print(b.count())
@@ -8424,7 +8424,7 @@ Construct a reactive watched float64 parameter.
 **Returns**: Initialized WatchFloat signal.
 
 ```up
-import up.image
+import { watchFloat } from up.image
 func main() {
     exposure = watchFloat(0.0)
     seen = exposure.stream().filter { it > 0.0 }.collect()
@@ -8752,7 +8752,7 @@ Acyclic reactive live-preview filter graph combining watched scalar parameters w
 **Fields**: `sourceImg: Image`, `exposureVal: float`, `contrastVal: float`, `gammaVal: float`, `saturationVal: float`, `blurSigmaVal: float`, `vignetteVal: float`, `sepiaVal: float`, `opacityVal: float`, `workers: int`, `paused: bool`, `dirty: bool`, `recomputes: int`, `latestFrame: Image`, `extraStages: List<(Image) -> Image>`, `outStream: ImageStream`
 
 ```up
-import up.image
+import { imgNew, rgb, watchFloat } from up.image
 func main() {
     exposure = watchFloat(0.0)
     graph = imgNew(24, 24, rgb(120, 140, 160)).reactive().bindExposure(exposure)
@@ -9037,7 +9037,7 @@ Wrap this Image in a live ReactiveFilterGraph driven by watched parameters and .
 **Returns**: Initialized ReactiveFilterGraph.
 
 ```up
-import up.image
+import { imgNew, rgb, watchFloat } from up.image
 func main() {
     exposure = watchFloat(0.0)
     g = imgNew(16, 16, rgb(100, 150, 200)).reactive().bindExposure(exposure)
@@ -9097,7 +9097,7 @@ Encode an RGBA8 Image into a standard RFC 2083 PNG byte stream using Sub scanlin
 **Returns**: Encoded PNG file bytes.
 
 ```up
-import up.image
+import { imgNew, pngEncode, rgb } from up.image
 func main() {
     img = imgNew(32, 32, rgb(24, 24, 27))
     raw = pngEncode(img)
@@ -9120,7 +9120,7 @@ Decode an RFC 2083 PNG byte stream (grayscale, RGB, palette, grayscale+alpha, or
 **Returns**: Decoded RGBA8 Image. Throws Error on invalid signature, unsupported bit depth, or truncated data.
 
 ```up
-import up.image
+import { imgNew, pngDecode, pngEncode, rgb } from up.image
 func main() {
     raw = pngEncode(imgNew(32, 32, rgb(24, 24, 27)))
     img = pngDecode(raw)
@@ -9144,7 +9144,7 @@ Encode an Image as PNG and write the resulting bytes to disk at path.
 **Returns**: Number of bytes written.
 
 ```up
-import up.image
+import { imgNew, rgb, savePng } from up.image
 func main() {
     img = imgNew(32, 32, rgb(24, 24, 27))
     written = savePng("out.png", img)
@@ -9167,7 +9167,7 @@ Read a PNG file from disk at path and decode it into an RGBA8 Image.
 **Returns**: Decoded RGBA8 Image.
 
 ```up
-import up.image
+import { imgNew, loadPng, rgb, savePng } from up.image
 func main() {
     _ = savePng("input.png", imgNew(32, 32, rgb(24, 24, 27)))
     img = loadPng("input.png")
@@ -9280,7 +9280,7 @@ Encode an RGBA8 Image into a lossless QOI (Quite OK Image) byte stream with full
 **Returns**: Encoded QOI file bytes.
 
 ```up
-import up.image
+import { imgNew, qoiEncode, rgb } from up.image
 func main() {
     img = imgNew(32, 32, rgb(24, 24, 27))
     raw = qoiEncode(img)
@@ -9303,7 +9303,7 @@ Decode a QOI (Quite OK Image) byte stream into an RGBA8 Image.
 **Returns**: Decoded RGBA8 Image. Throws Error on invalid QOI signature.
 
 ```up
-import up.image
+import { imgNew, qoiDecode, qoiEncode, rgb } from up.image
 func main() {
     raw = qoiEncode(imgNew(32, 32, rgb(24, 24, 27)))
     img = qoiDecode(raw)
@@ -9322,7 +9322,7 @@ Lightweight vector SVG document builder for emitting resolution-independent shap
 **Fields**: `width: int`, `height: int`, `body: StrBuf`
 
 ```up
-import up.image
+import { SvgDoc } from up.image
 func main() {
     doc = SvgDoc(640, 360)
     doc.addRect(0.0, 0.0, 640.0, 360.0, 0.0, "#0a0a0a")
@@ -9566,7 +9566,7 @@ Compose a list of Image frames side by side into a single horizontal filmstrip i
 **Returns**: Combined horizontal filmstrip Image.
 
 ```up
-import up.image
+import { createFilmstrip, gaussianBlur, genMandelbrot, rgb, sobelEdges } from up.image
 func main() {
     orig = genMandelbrot(64, 48, 32)
     strip = createFilmstrip([orig, gaussianBlur(orig, 1.5), sobelEdges(orig)], 8, rgb(16, 16, 16))
@@ -9830,7 +9830,7 @@ Encode an Image into Baseline DCT JPEG bytes (YCbCr 4:4:4) with optional EXIF Or
 **Returns**: Encoded JPEG Bytes.
 
 ```up
-import up.image
+import { imgNew, jpegEncode, rgb } from up.image
 func main() {
     img = imgNew(16, 16, rgb(56, 189, 248))
     jpg = jpegEncode(img, 85)
@@ -9938,7 +9938,7 @@ Decode Baseline DCT JPEG bytes (grayscale, YCbCr 4:4:4, 4:2:2, or 4:2:0) into an
 **Returns**: Decoded RGBA8 Image with exifOrientation populated from APP1 when present.
 
 ```up
-import up.image
+import { imgNew, jpegDecode, jpegEncode, rgb } from up.image
 func main() {
     src = imgNew(16, 16, rgb(120, 200, 90))
     dec = jpegDecode(jpegEncode(src, 90))
@@ -9963,7 +9963,7 @@ Encode an Image as JPEG and write it to disk at path.
 **Returns**: Number of bytes written.
 
 ```up
-import up.image
+import { imgNew, rgb, saveJpeg } from up.image
 func main() {
     n = saveJpeg("sample.jpg", imgNew(16, 16, rgb(200, 120, 60)), 85)
     print(n > 100)
@@ -9985,7 +9985,7 @@ Read a JPEG file from disk and decode it into an RGBA8 Image.
 **Returns**: Decoded RGBA8 Image with exifOrientation preserved.
 
 ```up
-import up.image
+import { imgNew, loadJpeg, rgb, saveJpeg } from up.image
 func main() {
     _ = saveJpeg("in.jpg", imgNew(16, 16, rgb(90, 160, 220)), 90)
     img = loadJpeg("in.jpg")
@@ -10138,7 +10138,7 @@ Construct an empty ImageFrames container with the requested GIF loop count (0 = 
 **Returns**: Empty ImageFrames container.
 
 ```up
-import up.image
+import { imageFrames, imgNew, rgb } from up.image
 func main() {
     anim = imageFrames(0).addFrame(imgNew(8, 8, rgb(255, 0, 0)), 10)
     print(anim.frameCount())
@@ -10229,7 +10229,7 @@ Encode an ImageFrames sequence into a standards-compliant animated GIF89a byte b
 **Returns**: Encoded GIF89a Bytes.
 
 ```up
-import up.image
+import { gifEncodeAnimated, imageFrames, imgNew, rgb } from up.image
 func main() {
     anim = imageFrames(0).addFrame(imgNew(8, 8, rgb(255, 0, 0)), 10).addFrame(imgNew(8, 8, rgb(0, 0, 255)), 10)
     raw = gifEncodeAnimated(anim)
@@ -10252,7 +10252,7 @@ Encode a single Image into GIF89a bytes.
 **Returns**: Encoded GIF89a Bytes.
 
 ```up
-import up.image
+import { gifEncode, imgNew, rgb } from up.image
 func main() {
     raw = gifEncode(imgNew(16, 16, rgb(56, 189, 248)))
     print(raw.len() > 768)
@@ -10274,7 +10274,7 @@ Decode all frames of a GIF87a or GIF89a byte buffer into an ImageFrames sequence
 **Returns**: Decoded ImageFrames container with per-frame RGBA8 Images and delays.
 
 ```up
-import up.image
+import { gifDecodeAnimated, gifEncodeAnimated, imageFrames, imgNew, rgb } from up.image
 func main() {
     anim = imageFrames(0).addFrame(imgNew(8, 8, rgb(255, 0, 0)), 12).addFrame(imgNew(8, 8, rgb(0, 255, 0)), 15)
     dec = gifDecodeAnimated(gifEncodeAnimated(anim))
@@ -10297,7 +10297,7 @@ Decode the first frame of a GIF byte buffer into an RGBA8 Image.
 **Returns**: Decoded first frame RGBA8 Image.
 
 ```up
-import up.image
+import { gifDecode, gifEncode, imgNew, rgb } from up.image
 func main() {
     dec = gifDecode(gifEncode(imgNew(12, 12, rgb(255, 102, 0))))
     print(dec.width, dec.height)
@@ -10457,7 +10457,7 @@ Encode an RGBA8 Image into RFC 9649 RIFF WebP (VP8L) bytes.
 **Returns**: Standards-compliant RIFF WEBP VP8L Bytes.
 
 ```up
-import up.image
+import { imgNew, rgb, webpEncode } from up.image
 func main() {
     raw = webpEncode(imgNew(16, 16, rgb(56, 189, 248)), 100)
     print(raw.len() > 20)
@@ -10532,7 +10532,7 @@ Decode an RFC 9649 RIFF WebP (VP8L lossless) byte buffer into an RGBA8 Image.
 **Returns**: Decoded RGBA8 Image.
 
 ```up
-import up.image
+import { imgNew, rgba, webpDecode, webpEncode } from up.image
 func main() {
     src = imgNew(16, 16, rgba(56, 189, 248, 220))
     dec = webpDecode(webpEncode(src, 100))
@@ -10585,7 +10585,7 @@ Encode multiple Images into a single Windows ICO container using PNG-encoded ico
 **Returns**: Encoded Windows ICO Bytes.
 
 ```up
-import up.image
+import { icoEncodeMulti, imgNew, rgb } from up.image
 func main() {
     raw = icoEncodeMulti([imgNew(16, 16, rgb(56, 189, 248)), imgNew(32, 32, rgb(56, 189, 248))])
     print(raw.len() > 40)
@@ -10607,7 +10607,7 @@ Encode a single Image into a Windows ICO byte buffer.
 **Returns**: Encoded Windows ICO Bytes.
 
 ```up
-import up.image
+import { icoEncode, imgNew, rgb } from up.image
 func main() {
     raw = icoEncode(imgNew(32, 32, rgb(16, 185, 129)))
     print(raw.len() > 22)
@@ -10629,7 +10629,7 @@ Decode all icon frames stored inside a Windows ICO byte buffer.
 **Returns**: List of decoded RGBA8 Images (PNG-wrapped and 32 bit DIB frames supported).
 
 ```up
-import up.image
+import { icoDecodeAll, icoEncodeMulti, imgNew, rgb } from up.image
 func main() {
     imgs = icoDecodeAll(icoEncodeMulti([imgNew(16, 16, rgb(255, 0, 0)), imgNew(32, 32, rgb(0, 0, 255))]))
     print(len(imgs), imgs[1].width)
@@ -10750,7 +10750,7 @@ Detect the ImageFormat of an encoded byte buffer by inspecting magic header byte
 **Returns**: Detected ImageFormat enum value (or ImageFormat.Unknown).
 
 ```up
-import up.image
+import { detectImageFormat, formatName, imgNew, rgb } from up.image
 func main() {
     raw = imgNew(8, 8, rgb(56, 189, 248)).encodeWebp()
     print(formatName(detectImageFormat(raw)))
@@ -10786,7 +10786,7 @@ Parse EXIF Orientation and container format metadata from raw encoded image byte
 **Returns**: ExifMetadata record with orientation and format populated.
 
 ```up
-import up.image
+import { formatName, imgNew, parseExifFromBytes, rgb } from up.image
 func main() {
     raw = imgNew(16, 12, rgb(255, 0, 0)).withExifOrientation(6).encodeJpeg(90)
     meta = parseExifFromBytes(raw)
@@ -10809,7 +10809,7 @@ Decode any supported image format from raw bytes using magic-byte auto-detection
 **Returns**: Decoded RGBA8 Image with EXIF orientation preserved when present.
 
 ```up
-import up.image
+import { decodeImage, imgNew, rgb } from up.image
 func main() {
     raw = imgNew(12, 10, rgb(34, 197, 94)).encodePng()
     img = decodeImage(raw)
@@ -10832,7 +10832,7 @@ Read an image file from disk and decode it automatically via magic-byte detectio
 **Returns**: Decoded RGBA8 Image.
 
 ```up
-import up.image
+import { imgNew, openImage, rgb } from up.image
 func main() {
     _ = imgNew(12, 12, rgb(56, 189, 248)).save("auto_test.webp")
     img = openImage("auto_test.webp")
@@ -10893,7 +10893,7 @@ Decode this Bytes buffer into an RGBA8 Image using magic-byte auto-detection.
 **Returns**: Decoded RGBA8 Image.
 
 ```up
-import up.image
+import { decodeImage, imgNew, rgb } from up.image
 func main() {
     img = imgNew(10, 10, rgb(244, 63, 94)).encodeQoi().decodeImage()
     print(img.width, img.height)
@@ -11044,7 +11044,7 @@ Save this Image to disk, auto-selecting the codec from the file extension (.png,
 **Returns**: Number of bytes written.
 
 ```up
-import up.image
+import { imgNew, rgb } from up.image
 func main() {
     n = imgNew(16, 16, rgb(56, 189, 248)).adjustContrast(1.1).save("fluent_out.png")
     print(n > 50)

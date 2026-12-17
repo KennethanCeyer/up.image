@@ -14,7 +14,7 @@ enum TextAlign {
 }
 
 ## Glyph metric record describing ink bounds, horizontal advance, bearings, and 5x7 bitmap rows.
-## @example import up.image
+## @example import { glyphForChar } from up.image
 ## @example func main() {
 ## @example     g = glyphForChar(65)
 ## @example     print(g.width, g.height, g.advance)
@@ -48,7 +48,7 @@ class GlyphMetrics {
 }
 
 ## Rich typographic styling configuration supporting strokes, underline, strikethrough, gradients, shadows, kerning, and alignment.
-## @example import up.image
+## @example import { rgb, textStyle } from up.image
 ## @example func main() {
 ## @example     st = textStyle(3, rgb(255, 255, 255))
 ## @example     st.strokeWidth = 2.0
@@ -165,7 +165,7 @@ class TextStyle {
 ## @param scale Integer pixel scale factor (default 2).
 ## @param color Foreground fill Color (default white).
 ## @return Newly initialized TextStyle.
-## @example import up.image
+## @example import { rgb, textStyle } from up.image
 ## @example func main() {
 ## @example     st = textStyle(2, rgb(255, 220, 80)).withStroke(1.5, rgb(20, 20, 20))
 ## @example     print(st.scale, st.strokeWidth)
@@ -205,7 +205,7 @@ func extendedGlyphRows(ch: int) -> List<int> {
 ## Compute full GlyphMetrics (ink bounds, bearings, advance, and bitmap rows) for an ASCII character code.
 ## @param code ASCII character code.
 ## @return Populated GlyphMetrics instance.
-## @example import up.image
+## @example import { glyphForChar } from up.image
 ## @example func main() {
 ## @example     g = glyphForChar(73)
 ## @example     print(g.width, g.advance)
@@ -241,7 +241,7 @@ func glyphForChar(code: int) -> GlyphMetrics {
 ## @param leftCode Left ASCII character code.
 ## @param rightCode Right ASCII character code.
 ## @return Signed kerning delta (e.g. -1 for AV, AW, TA, TO, LT, VA, WA).
-## @example import up.image
+## @example import { glyphKerning } from up.image
 ## @example func main() {
 ## @example     print(glyphKerning(65, 86), glyphKerning(65, 66))
 ## @example }
@@ -267,7 +267,7 @@ func glyphKerning(leftCode: int, rightCode: int) -> int {
 ## @param strokeWidth Optional outline width in pixels (default 0.0).
 ## @param strokeColor Outline Color (default transparent black).
 ## @return Rendered glyph Image.
-## @example import up.image
+## @example import { glyphBitmap, rgb } from up.image
 ## @example func main() {
 ## @example     gImg = glyphBitmap(65, scale = 3, color = rgb(255, 255, 255), strokeWidth = 1.5, strokeColor = rgb(255, 60, 60))
 ## @example     print(gImg.width, gImg.height)
@@ -337,7 +337,7 @@ func glyphBitmap(code: int, scale: int = 2, color: Color = Color(255, 255, 255, 
 ## @param code ASCII character code.
 ## @param scale Coordinate scale multiplier (default 2.0).
 ## @return List of 2 element [x, y] contour points along glyph edges.
-## @example import up.image
+## @example import { glyphOutlinePoints } from up.image
 ## @example func main() {
 ## @example     pts = glyphOutlinePoints(79, scale = 2.0)
 ## @example     print(len(pts) > 0)
@@ -394,7 +394,7 @@ func measureStyledLineWidth(line: str, style: TextStyle) -> int {
 ## @param style TextStyle configuration.
 ## @param maxWidth Maximum line width in pixels (<= 0 disables word wrapping and splits only on '\n').
 ## @return List of laid-out text lines.
-## @example import up.image
+## @example import { layoutTextLines, textStyle } from up.image
 ## @example func main() {
 ## @example     lines = layoutTextLines("HELLO WORLD FROM UP IMAGE", textStyle(2), 90)
 ## @example     print(len(lines) >= 2)
@@ -428,7 +428,7 @@ func layoutTextLines(text: str, style: TextStyle, maxWidth: int = 0) -> List<str
 ## @param text Input text string.
 ## @param style TextStyle configuration.
 ## @return 2 element list [width, height] in pixels.
-## @example import up.image
+## @example import { measureStyledText, textStyle } from up.image
 ## @example func main() {
 ## @example     box = measureStyledText("UP\nIMAGE", textStyle(2))
 ## @example     print(box[0] > 0, box[1] > 14)
@@ -537,7 +537,7 @@ func rasterizeTextInkMask(w: int, h: int, text: str, x: int, y: int, style: Text
 ## @param y Top Y coordinate in pixels.
 ## @param style TextStyle configuration.
 ## @return This Canvas for fluent chaining.
-## @example import up.image
+## @example import { Canvas, rgb, textStyle } from up.image
 ## @example func main() {
 ## @example     cv = Canvas(200, 60, rgb(14, 16, 22))
 ## @example     st = textStyle(3, rgb(255, 255, 255)).withStroke(1.5, rgb(239, 68, 68)).withUnderline()
@@ -639,7 +639,7 @@ func Canvas.drawStyledText(text: str, x: int, y: int, style: TextStyle) -> Canva
 ## @param c1 Gradient end Color.
 ## @param horizontal Interpolate horizontally when true, vertically when false (default true).
 ## @return This Canvas for fluent chaining.
-## @example import up.image
+## @example import { Canvas, rgb } from up.image
 ## @example func main() {
 ## @example     cv = Canvas(160, 48, rgb(12, 12, 16))
 ## @example     _ = cv.drawTextGradient("GRADIENT", 12, 14, 2, rgb(56, 189, 248), rgb(244, 114, 182))
@@ -658,7 +658,7 @@ func Canvas.drawTextGradient(text: str, x: int, y: int, scale: int, c0: Color, c
 ## @param y Top Y coordinate.
 ## @param style TextStyle configuration.
 ## @return Grayscale alpha-matte Image (255 on ink, 0 elsewhere).
-## @example import up.image
+## @example import { renderTextMask, textStyle } from up.image
 ## @example func main() {
 ## @example     m = renderTextMask(120, 40, "MASK", 10, 10, textStyle(2))
 ## @example     print(m.width, m.height)
@@ -679,7 +679,7 @@ func renderTextMask(w: int, h: int, text: str, x: int, y: int, style: TextStyle)
 ## @param y Top Y coordinate of text.
 ## @param style TextStyle configuration.
 ## @return Text-masked Image with transparent background outside glyphs.
-## @example import up.image
+## @example import { genPlasma, textStyle } from up.image
 ## @example func main() {
 ## @example     tex = genPlasma(120, 48, 4.0)
 ## @example     stenciled = tex.maskWithText("UP", 20, 12, textStyle(3))
@@ -697,7 +697,7 @@ func Image.maskWithText(text: str, x: int, y: int, style: TextStyle) -> Image {
 ## @param texture Texture Image sampled through the glyph stencil.
 ## @param style TextStyle configuration.
 ## @return This Canvas for fluent chaining.
-## @example import up.image
+## @example import { Canvas, genPlasma, rgb, textStyle } from up.image
 ## @example func main() {
 ## @example     cv = Canvas(140, 48, rgb(12, 14, 20))
 ## @example     tex = genPlasma(140, 48, 3.5)

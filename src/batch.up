@@ -192,7 +192,7 @@ func batchFileStem(name: str) -> str {
 }
 
 ## Parallel upflow + pipe batch image processor supporting directory ingestion, fluent .map/.filter transforms, live .stream() progress, and .saveTo() export.
-## @example import up.image
+## @example import { batchFromImages, imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     imgs = [imgNew(32, 24, rgb(56, 189, 248)), imgNew(32, 24, rgb(244, 63, 94))]
 ## @example     res = batchFromImages(imgs).parallel(2).map { it.invert() }.collect()
@@ -401,7 +401,7 @@ class ImageBatch {
 ## Scan a directory for supported image files and return an ImageBatch ready for parallel processing.
 ## @param dir Source directory path.
 ## @return Initialized ImageBatch over all supported images found in dir.
-## @example import up.image
+## @example import { batchFromPaths } from up.image
 ## @example func main() {
 ## @example     b = batchFromPaths([])
 ## @example     print(b.count())

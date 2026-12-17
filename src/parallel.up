@@ -21,7 +21,7 @@ enum AcceleratorBackend {
 }
 
 ## Runtime hardware capability descriptor reporting SIMD/SWAR width, GPU driver availability, and default worker threads.
-## @example import up.image
+## @example import { detectAccelerator } from up.image
 ## @example func main() {
 ## @example     info = detectAccelerator()
 ## @example     print(info.swarWidthBits, info.defaultWorkers)
@@ -50,7 +50,7 @@ class AcceleratorInfo {
 
 ## Probe the host environment for GPU compute runtimes (OpenCL/Vulkan) and select the optimal up.image execution backend.
 ## @return Populated AcceleratorInfo record.
-## @example import up.image
+## @example import { detectAccelerator } from up.image
 ## @example func main() {
 ## @example     info = detectAccelerator()
 ## @example     print(info.backend >= 0, info.swarWidthBits)
@@ -280,7 +280,7 @@ func gaussVert5Strip(tp: Ptr, dp: Ptr, w: int, h: int, w0: int, w1: int, w2: int
 ## @param sigma Gaussian standard deviation (> 0.0, default 2.0).
 ## @param workers Number of parallel worker flows (1, 2, 4, or 8; default 4).
 ## @return Blurred Image.
-## @example import up.image
+## @example import { gaussianBlurParallel, genPlasma } from up.image
 ## @example func main() {
 ## @example     b = gaussianBlurParallel(genPlasma(64, 64, 3.0), 2.0, 4)
 ## @example     print(b.width, b.height)
@@ -479,7 +479,7 @@ func boxVertStrip(srcPtr: Ptr, dstPtr: Ptr, w: int, h: int, rad: int, x0: int, x
 ## @param radius Box radius in pixels (>= 1, default 2).
 ## @param workers Number of parallel worker flows (default 4).
 ## @return Box-blurred Image.
-## @example import up.image
+## @example import { boxBlurParallel, genPlasma } from up.image
 ## @example func main() {
 ## @example     b = boxBlurParallel(genPlasma(64, 64, 3.0), 3, 4)
 ## @example     print(b.width, b.height)
@@ -574,7 +574,7 @@ func resizeBilinearStrip(srcPtr: Ptr, dstPtr: Ptr, xTabPtr: Ptr, sw: int, sh: in
 ## @param nh Target height in pixels.
 ## @param workers Parallel worker count (default 4).
 ## @return Resized Image.
-## @example import up.image
+## @example import { genPlasma, resizeBilinearParallel } from up.image
 ## @example func main() {
 ## @example     r = resizeBilinearParallel(genPlasma(64, 64, 3.0), 32, 32, 4)
 ## @example     print(r.width, r.height)
@@ -655,7 +655,7 @@ func sobelStrip(lumaPtr: Ptr, dstPtr: Ptr, w: int, h: int, y0: int, y1: int) -> 
 ## @param img Source Image.
 ## @param workers Parallel worker count (default 4).
 ## @return Grayscale edge magnitude Image.
-## @example import up.image
+## @example import { genCheckerboard, rgb, sobelEdgesParallel } from up.image
 ## @example func main() {
 ## @example     e = sobelEdgesParallel(genCheckerboard(32, 32, 8, rgb(255, 255, 255), rgb(0, 0, 0)), 4)
 ## @example     print(e.width, e.height)
@@ -778,7 +778,7 @@ func compositeStrip(dstPtr: Ptr, srcPtr: Ptr, outPtr: Ptr, mode: int, opFixed: i
 ## @param opacity Global opacity in [0.0, 1.0] (default 1.0).
 ## @param workers Parallel worker count (default 4).
 ## @return Composited Image.
-## @example import up.image
+## @example import { BlendMode, compositeParallel, imgNew, rgb, rgba } from up.image
 ## @example func main() {
 ## @example     a = imgNew(32, 32, rgb(40, 60, 120))
 ## @example     b = imgNew(32, 32, rgba(255, 180, 40, 180))
@@ -836,7 +836,7 @@ func grayscaleStrip(srcPtr: Ptr, dstPtr: Ptr, start: int, end: int) -> int {
 ## @param img Source Image.
 ## @param workers Parallel worker count (default 4).
 ## @return Grayscale Image.
-## @example import up.image
+## @example import { genPlasma, toGrayscaleParallel } from up.image
 ## @example func main() {
 ## @example     g = toGrayscaleParallel(genPlasma(32, 32, 3.0), 4)
 ## @example     print(g.width, g.height)
@@ -892,7 +892,7 @@ func lutStrip(srcPtr: Ptr, dstPtr: Ptr, lutPtr: Ptr, start: int, end: int) -> in
 ## @param lutB 256 entry blue LUT.
 ## @param workers Parallel worker count (default 4).
 ## @return LUT-mapped Image.
-## @example import up.image
+## @example import { applyLutParallel, imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     lut = listFill(256, 0)
 ## @example     for i in range(256) { lut[i] = 255 - i }
@@ -990,7 +990,7 @@ func pixelateStrip(srcPtr: Ptr, dstPtr: Ptr, w: int, h: int, bs: int, by0: int, 
 ## @param blockSize Block dimension in pixels (default 8).
 ## @param workers Parallel worker count (default 4).
 ## @return Pixelated Image.
-## @example import up.image
+## @example import { genPlasma, pixelateParallel } from up.image
 ## @example func main() {
 ## @example     px = pixelateParallel(genPlasma(32, 32, 3.0), 4, 4)
 ## @example     print(px.width, px.height)
@@ -1023,7 +1023,7 @@ func pixelateParallel(img: Image, blockSize: int = 8, workers: int = 4) -> Image
 
 ## Return true when native Linux io_uring asyncio is available (native Linux outside seccomp-restricted containers).
 ## @return True if asyncio.readFile/writeFile io_uring path should be used; false falls back to multi-threaded upflow file I/O.
-## @example import up.image
+## @example import { canUseIoUring } from up.image
 ## @example func main() {
 ## @example     print(canUseIoUring() || !canUseIoUring())
 ## @example }
@@ -1060,7 +1060,7 @@ func asyncWriteFile(path: str, content: str) -> int {
 ## @param paths Destination file paths matching len(imgs).
 ## @param imgs List of Images to encode and write concurrently.
 ## @return List of written byte counts per image.
-## @example import up.image
+## @example import { asyncSaveImagesPpm, imgNew, rgb } from up.image
 ## @example import file
 ## @example import path
 ## @example func main() {
@@ -1114,7 +1114,7 @@ func asyncSaveImagesPpm(paths: List<str>, imgs: List<Image>) -> List<int> {
 ## @param param Optional numeric parameter (sigma for gaussian, radius for box, blockSize for pixelate; default 2.0).
 ## @param workers Parallel worker count per image (default 4).
 ## @return List of processed Images.
-## @example import up.image
+## @example import { asyncBatchProcess, imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     batch = [imgNew(16, 16, rgb(100, 150, 200)), imgNew(16, 16, rgb(200, 80, 40))]
 ## @example     res = asyncBatchProcess(batch, "grayscale", 1.0, 4)

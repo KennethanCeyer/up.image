@@ -3,7 +3,23 @@
 import file
 import os
 import bytes
-import mod
+import compress
+import {
+    BlendMode, BorderMode, Canvas, ColorSpace, FitMode, Image, LineCap, LineJoin,
+    ResampleFilter, StructElem, SvgDoc, TextAlign, WrapMode, asyncBatchProcess,
+    asyncReadFile, asyncSaveImagesPpm, bilateralFilter, blendPixel, blendPixelLinear,
+    borderCoord, boxBlur, buildCurveLut, camera3d, cannyEdges, componentBoundingBoxes,
+    countConnectedComponents, createFilmstrip, detectAccelerator, dilate, dilate3x3,
+    ditherFloydSteinberg, emboss, erode, erode3x3, fromCmyk, fromHsl, fromHsv, fromLab,
+    fromLinearRgb, fromYCbCr, gaussianBlur, genCheckerboard, genMandelbrot, genPlasma,
+    glyphBitmap, glyphForChar, glyphKerning, glyphOutlinePoints, hexColor, imgNew,
+    isPorterDuffMode, laplacianEdges, layoutTextLines, linearToSrgb, loadBmp, loadPgm,
+    loadPng, loadPpm, loadQoi, loadTga, measureStyledText, medianBlur, mergeChannels,
+    packRgba, paethPredictor, pngAppendChunk, pngDecode, pngEncode, projectPoint3D,
+    qoiDecode, qoiEncode, rasterizeSvg, renderTextMask, rgb, rgba, saveBmp, savePgm,
+    savePng, savePpm, saveQoi, saveTga, sharpen, sobelEdges, sourceOver, srgbToLinear,
+    svgParseColor, textStyle, toColor, toImage, unsharpMask, upImageVersion, wrapUvCoord
+} from mod
 
 test "up.image: colors, HSL/HSV conversions, hex, and blend modes" {
     assertEq(upImageVersion(), "0.1.0")

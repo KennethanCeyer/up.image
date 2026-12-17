@@ -121,7 +121,7 @@ func webpWriteSingleZeroCode(out: List<int>, state: List<int>) -> nil {
 ## @param img Source RGBA8 Image.
 ## @param quality Quality hint in [1, 100]; 100 encodes exact lossless pixels, lower values apply gentle channel quantization before VP8L coding (default 95).
 ## @return Standards-compliant RIFF WEBP VP8L Bytes.
-## @example import up.image
+## @example import { imgNew, rgb, webpEncode } from up.image
 ## @example func main() {
 ## @example     raw = webpEncode(imgNew(16, 16, rgb(56, 189, 248)), 100)
 ## @example     print(raw.len() > 20)
@@ -345,7 +345,7 @@ func webpReadPrefixCode(data: Bytes, rState: List<int>, alphabetSize: int) -> Vp
 ## Decode an RFC 9649 RIFF WebP (VP8L lossless) byte buffer into an RGBA8 Image.
 ## @param data Raw WebP Bytes.
 ## @return Decoded RGBA8 Image.
-## @example import up.image
+## @example import { imgNew, rgba, webpDecode, webpEncode } from up.image
 ## @example func main() {
 ## @example     src = imgNew(16, 16, rgba(56, 189, 248, 220))
 ## @example     dec = webpDecode(webpEncode(src, 100))
@@ -439,7 +439,7 @@ func loadWebp(path: str) -> Image {
 ## Encode multiple Images into a single Windows ICO container using PNG-encoded icon frames.
 ## @param imgs List of 1 or more RGBA8 Images (typically 16x16, 32x32, 64x64, or 256x256).
 ## @return Encoded Windows ICO Bytes.
-## @example import up.image
+## @example import { icoEncodeMulti, imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     raw = icoEncodeMulti([imgNew(16, 16, rgb(56, 189, 248)), imgNew(32, 32, rgb(56, 189, 248))])
 ## @example     print(raw.len() > 40)
@@ -494,7 +494,7 @@ func icoEncodeMulti(imgs: List<Image>) -> Bytes {
 ## Encode a single Image into a Windows ICO byte buffer.
 ## @param img Source RGBA8 Image.
 ## @return Encoded Windows ICO Bytes.
-## @example import up.image
+## @example import { icoEncode, imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     raw = icoEncode(imgNew(32, 32, rgb(16, 185, 129)))
 ## @example     print(raw.len() > 22)
@@ -506,7 +506,7 @@ func icoEncode(img: Image) -> Bytes {
 ## Decode all icon frames stored inside a Windows ICO byte buffer.
 ## @param data Raw ICO Bytes.
 ## @return List of decoded RGBA8 Images (PNG-wrapped and 32 bit DIB frames supported).
-## @example import up.image
+## @example import { icoDecodeAll, icoEncodeMulti, imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     imgs = icoDecodeAll(icoEncodeMulti([imgNew(16, 16, rgb(255, 0, 0)), imgNew(32, 32, rgb(0, 0, 255))]))
 ## @example     print(len(imgs), imgs[1].width)

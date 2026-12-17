@@ -308,7 +308,7 @@ func jpegBuildExifApp1(orientation: int) -> List<int> {
 ## @param img Source RGBA8 Image.
 ## @param quality Quality factor in [1, 100] (default 85).
 ## @return Encoded JPEG Bytes.
-## @example import up.image
+## @example import { imgNew, jpegEncode, rgb } from up.image
 ## @example func main() {
 ## @example     img = imgNew(16, 16, rgb(56, 189, 248))
 ## @example     jpg = jpegEncode(img, 85)
@@ -598,7 +598,7 @@ func jpegDecodeBlock(data: Bytes, rState: List<int>, dcCounts: List<int>, dcSyms
 ## Decode Baseline DCT JPEG bytes (grayscale, YCbCr 4:4:4, 4:2:2, or 4:2:0) into an RGBA8 Image with EXIF orientation preserved.
 ## @param data Raw JPEG Bytes.
 ## @return Decoded RGBA8 Image with exifOrientation populated from APP1 when present.
-## @example import up.image
+## @example import { imgNew, jpegDecode, jpegEncode, rgb } from up.image
 ## @example func main() {
 ## @example     src = imgNew(16, 16, rgb(120, 200, 90))
 ## @example     dec = jpegDecode(jpegEncode(src, 90))
@@ -800,7 +800,7 @@ func jpegDecode(data: Bytes) -> Image {
 ## @param img Source Image.
 ## @param quality Quality factor in [1, 100] (default 85).
 ## @return Number of bytes written.
-## @example import up.image
+## @example import { imgNew, rgb, saveJpeg } from up.image
 ## @example func main() {
 ## @example     n = saveJpeg("sample.jpg", imgNew(16, 16, rgb(200, 120, 60)), 85)
 ## @example     print(n > 100)
@@ -812,7 +812,7 @@ func saveJpeg(path: str, img: Image, quality: int = 85) -> int {
 ## Read a JPEG file from disk and decode it into an RGBA8 Image.
 ## @param path Source JPEG file path.
 ## @return Decoded RGBA8 Image with exifOrientation preserved.
-## @example import up.image
+## @example import { imgNew, loadJpeg, rgb, saveJpeg } from up.image
 ## @example func main() {
 ## @example     _ = saveJpeg("in.jpg", imgNew(16, 16, rgb(90, 160, 220)), 90)
 ## @example     img = loadJpeg("in.jpg")

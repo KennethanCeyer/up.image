@@ -2,7 +2,7 @@
 
 import time
 import os
-import mod
+import { Canvas, Image, bmpDecode, bmpEncode, cannyEdges, gaussianBlur, genPlasma, pngDecode, pngEncode, qoiDecode, qoiEncode, rgb, rgba, sobelEdges, tgaDecode, tgaEncode } from mod
 
 func renderVectorScene(w: int, h: int) -> Image {
     cv = Canvas(w, h, rgb(14, 16, 20))

@@ -1,7 +1,7 @@
 # Cross-language benchmark suite: up.image (compiled with up build -O3)
 
 import time
-import mod
+import { BlendMode, Image, gaussianBlur, imgFromData, pngDecode, pngEncode, qoiDecode, qoiEncode, sobelEdges } from mod
 
 func makePattern(w: int, h: int) -> Image {
     buf = listFill(w * h, 0)

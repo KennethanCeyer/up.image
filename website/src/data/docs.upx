@@ -21,7 +21,7 @@ export const DOC_CHAPTERS = [
                 body: "Create a new file named hello_image.up that generates a 640x360 Mandelbrot fractal, applies Canny edge detection, saves a side-by-side comparison filmstrip as PNG, and prints the exact encoded byte count.",
                 codeTitle: "hello_image.up",
                 codeLang: "up",
-                code: "import up.image\n\nfunc main() {\n    orig = genMandelbrot(320, 240, 64)\n    edges = cannyEdges(orig, 30.0, 90.0)\n    eq = orig.equalizeHistogram()\n    strip = createFilmstrip([orig, eq, edges], 8, rgb(16, 18, 22))\n    written = savePng(\"preview.png\", strip)\n    print(\"Saved preview.png:\", strip.width, \"x\", strip.height, \"bytes=\", written)\n}",
+                code: "import { cannyEdges, createFilmstrip, genMandelbrot, rgb, savePng } from up.image\nfunc main() {\n    orig = genMandelbrot(320, 240, 64)\n    edges = cannyEdges(orig, 30.0, 90.0)\n    eq = orig.equalizeHistogram()\n    strip = createFilmstrip([orig, eq, edges], 8, rgb(16, 18, 22))\n    written = savePng(\"preview.png\", strip)\n    print(\"Saved preview.png:\", strip.width, \"x\", strip.height, \"bytes=\", written)\n}",
                 callout: {
                     type: "info",
                     title: "Expected output",
@@ -34,7 +34,7 @@ export const DOC_CHAPTERS = [
                 body: "Real services combine high-quality downscaling, tone normalization, and alpha compositing. This intermediate pipeline loads a PNG, resizes it with Lanczos3, adds a 12 pixel border, and composites a semi-transparent vector badge with 75 percent opacity.",
                 codeTitle: "thumbnail_badge.up",
                 codeLang: "up",
-                code: "import up.image\n\nfunc main() {\n    src = loadPng(\"docs/assets/mandelbrot.png\")\n    thumb = src.resizeLanczos(320, 180).adjustSaturation(1.15).pad(12, 12, 12, 12, rgb(16, 18, 22))\n\n    badge = Canvas(128, 32, rgba(0, 0, 0, 0))\n    badge.fillRoundedRect(0.0, 0.0, 128.0, 32.0, 6.0, rgb(16, 18, 22))\n    badge.strokeRoundedRect(0.0, 0.0, 128.0, 32.0, 6.0, rgb(228, 228, 231), 1.5)\n    badge.drawText(\"UP.IMAGE\", 18, 9, 2, rgb(255, 255, 255))\n\n    thumb.compositeWithOpacity(badge.img, 200, 152, BlendMode.Normal, 0.85)\n    qoiBytes = saveQoi(\"thumb.qoi\", thumb)\n    pngBytes = savePng(\"thumb.png\", thumb)\n    print(\"thumb:\", thumb.width, \"x\", thumb.height, \"png=\", pngBytes, \"qoi=\", qoiBytes)\n}"
+                code: "import { BlendMode, Canvas, loadPng, rgb, rgba, savePng, saveQoi } from up.image\nfunc main() {\n    src = loadPng(\"docs/assets/mandelbrot.png\")\n    thumb = src.resizeLanczos(320, 180).adjustSaturation(1.15).pad(12, 12, 12, 12, rgb(16, 18, 22))\n\n    badge = Canvas(128, 32, rgba(0, 0, 0, 0))\n    badge.fillRoundedRect(0.0, 0.0, 128.0, 32.0, 6.0, rgb(16, 18, 22))\n    badge.strokeRoundedRect(0.0, 0.0, 128.0, 32.0, 6.0, rgb(228, 228, 231), 1.5)\n    badge.drawText(\"UP.IMAGE\", 18, 9, 2, rgb(255, 255, 255))\n\n    thumb.compositeWithOpacity(badge.img, 200, 152, BlendMode.Normal, 0.85)\n    qoiBytes = saveQoi(\"thumb.qoi\", thumb)\n    pngBytes = savePng(\"thumb.png\", thumb)\n    print(\"thumb:\", thumb.width, \"x\", thumb.height, \"png=\", pngBytes, \"qoi=\", qoiBytes)\n}"
             },
             {
                 id: "peer-parity",
@@ -73,16 +73,16 @@ export const DOC_CHAPTERS = [
                 callout: {
                     type: "info",
                     title: "Requirements",
-                    body: "up.image compiles as pure up with no external C dependencies. Requires the up toolchain from uplang.dev."
+                    body: "up.image compiles as pure up with no external C dependencies. Requires up v0.3.0 or newer from uplang.dev."
                 }
             },
             {
                 id: "manifest-config",
                 heading: "Declare in upkg.toml",
-                body: "You can also declare up.image directly under [dependencies] in your project's upkg.toml manifest.",
+                body: "You can also declare up.image directly under [dependencies] and pin up v0.3.0 under [toolchain] in your project's upkg.toml manifest.",
                 codeTitle: "upkg.toml",
                 codeLang: "toml",
-                code: "[package]\nname = \"my-graphics-app\"\nversion = \"0.1.0\"\n\n[dependencies]\nup.image = \"0.1.0\""
+                code: "[package]\nname = \"my-graphics-app\"\nversion = \"0.1.0\"\n\n[dependencies]\n\"up.image\" = \"0.1.0\"\n\n[toolchain]\nup = \"0.3.0\""
             },
             {
                 id: "verify-install",
@@ -90,7 +90,7 @@ export const DOC_CHAPTERS = [
                 body: "Create a minimal program to confirm up.image imports and encodes a PNG image cleanly.",
                 codeTitle: "main.up",
                 codeLang: "up",
-                code: "import up.image\n\nfunc main() {\n    img = genMandelbrot(320, 240, 64)\n    written = savePng(\"check.png\", img)\n    print(\"Wrote check.png:\", written, \"bytes\")\n}"
+                code: "import { genMandelbrot, savePng } from up.image\nfunc main() {\n    img = genMandelbrot(320, 240, 64)\n    written = savePng(\"check.png\", img)\n    print(\"Wrote check.png:\", written, \"bytes\")\n}"
             },
             {
                 id: "troubleshooting",
@@ -120,7 +120,7 @@ export const DOC_CHAPTERS = [
                 body: "Every Image wraps a contiguous Bytes buffer of length width * height * 4 in row-major RGBA order. Out-of-bounds reads return transparent black and out-of-bounds writes are safely ignored.",
                 codeTitle: "Allocate and inspect pixels",
                 codeLang: "up",
-                code: "import up.image\n\nfunc main() {\n    img = imgNew(320, 240, rgb(18, 20, 26))\n    img.setPixel(16, 16, rgb(255, 255, 255))\n    c = img.getPixel(16, 16)\n    print(c.toHex(), img.width, img.height)\n}"
+                code: "import { imgNew, rgb } from up.image\nfunc main() {\n    img = imgNew(320, 240, rgb(18, 20, 26))\n    img.setPixel(16, 16, rgb(255, 255, 255))\n    c = img.getPixel(16, 16)\n    print(c.toHex(), img.width, img.height)\n}"
             },
             {
                 id: "transforms",
@@ -128,7 +128,7 @@ export const DOC_CHAPTERS = [
                 body: "Transforms return new Image instances without mutating the source buffer. Choose resizeNearest for pixel art, resizeBilinear for fast previews, resizeBicubic for sharp edges, or resizeLanczos for publication-grade downscaling.",
                 codeTitle: "Crop, pad, resample, and rotate",
                 codeLang: "up",
-                code: "import up.image\n\nfunc main() {\n    src = genPlasma(256, 256, 4.0)\n    cropped = src.crop(32, 32, 192, 192)\n    sharp = cropped.resizeLanczos(128, 128)\n    framed = sharp.pad(16, 16, 16, 16, rgb(12, 14, 18))\n    tilted = framed.rotate(15.0, rgb(12, 14, 18))\n    written = savePng(\"transformed.png\", tilted)\n    print(\"transformed:\", tilted.width, \"x\", tilted.height, \"bytes=\", written)\n}",
+                code: "import { genPlasma, rgb, savePng } from up.image\nfunc main() {\n    src = genPlasma(256, 256, 4.0)\n    cropped = src.crop(32, 32, 192, 192)\n    sharp = cropped.resizeLanczos(128, 128)\n    framed = sharp.pad(16, 16, 16, 16, rgb(12, 14, 18))\n    tilted = framed.rotate(15.0, rgb(12, 14, 18))\n    written = savePng(\"transformed.png\", tilted)\n    print(\"transformed:\", tilted.width, \"x\", tilted.height, \"bytes=\", written)\n}",
                 table: {
                     headers: ["Method", "Output Size", "Use Case"],
                     rows: [
@@ -150,7 +150,7 @@ export const DOC_CHAPTERS = [
                 body: "Adjust brightness, contrast, gamma, saturation, and hue, compute per-channel RGB or luminance histograms, equalize global contrast with equalizeHistogram, or compute automatic binarization thresholds with otsuThreshold.",
                 codeTitle: "Tone pipeline and histogram equalization",
                 codeLang: "up",
-                code: "import up.image\n\nfunc main() {\n    img = genMandelbrot(160, 120, 48)\n    eq = img.equalizeHistogram().adjustSaturation(1.2).hueShift(15.0)\n    rgbHist = eq.histogramRgb()\n    cutoff = eq.otsuThreshold()\n    binary = eq.threshold(cutoff)\n    print(\"Otsu cutoff:\", cutoff, \"red[255]:\", rgbHist[0][255], \"size:\", binary.width, \"x\", binary.height)\n}"
+                code: "import { genMandelbrot } from up.image\nfunc main() {\n    img = genMandelbrot(160, 120, 48)\n    eq = img.equalizeHistogram().adjustSaturation(1.2).hueShift(15.0)\n    rgbHist = eq.histogramRgb()\n    cutoff = eq.otsuThreshold()\n    binary = eq.threshold(cutoff)\n    print(\"Otsu cutoff:\", cutoff, \"red[255]:\", rgbHist[0][255], \"size:\", binary.width, \"x\", binary.height)\n}"
             }
         ]
     },
@@ -167,7 +167,7 @@ export const DOC_CHAPTERS = [
                 body: "Construct colors with rgb, rgba, or hexColor. Every channel is clamped to [0, 255] on initialization, and toHex outputs #rrggbb for opaque colors or #rrggbbaa when alpha is below 255.",
                 codeTitle: "Construct and format colors",
                 codeLang: "up",
-                code: "import up.image\n\nfunc main() {\n    ink = rgb(16, 18, 22)\n    veil = rgba(255, 255, 255, 160)\n    parsed = hexColor(\"#38bdf8cc\")\n    print(ink.toHex(), veil.toHex(), parsed.r, parsed.g, parsed.b, parsed.a)\n}"
+                code: "import { hexColor, rgb, rgba } from up.image\nfunc main() {\n    ink = rgb(16, 18, 22)\n    veil = rgba(255, 255, 255, 160)\n    parsed = hexColor(\"#38bdf8cc\")\n    print(ink.toHex(), veil.toHex(), parsed.r, parsed.g, parsed.b, parsed.a)\n}"
             },
             {
                 id: "hsl-hsv-linear",
@@ -175,7 +175,7 @@ export const DOC_CHAPTERS = [
                 body: "Convert directly between sRGB, cylindrical HSL/HSV, and IEC 61966-2-1 linear light space for physically accurate blending and procedural palettes.",
                 codeTitle: "Color space conversions",
                 codeLang: "up",
-                code: "import up.image\n\nfunc main() {\n    c = fromHsl(210.0, 0.80, 0.52, 255)\n    hsl = c.toHsl()\n    hsv = c.toHsv()\n    lin = c.toLinearRgb()\n    back = fromLinearRgb(lin[0], lin[1], lin[2], 255)\n    print(back.toHex(), hsl[0], hsv[2], c.luminance())\n}"
+                code: "import { fromHsl, fromLinearRgb } from up.image\nfunc main() {\n    c = fromHsl(210.0, 0.80, 0.52, 255)\n    hsl = c.toHsl()\n    hsv = c.toHsv()\n    lin = c.toLinearRgb()\n    back = fromLinearRgb(lin[0], lin[1], lin[2], 255)\n    print(back.toHex(), hsl[0], hsv[2], c.luminance())\n}"
             },
             {
                 id: "blend-modes",
@@ -183,7 +183,7 @@ export const DOC_CHAPTERS = [
                 body: "sourceOver, blendPixel, Image.blendAt, Image.composite, and Image.compositeWithOpacity evaluate Porter-Duff alpha compositing across 23 blend modes.",
                 codeTitle: "Composite an overlay with opacity",
                 codeLang: "up",
-                code: "import up.image\n\nfunc main() {\n    backdrop = genPlasma(256, 256, 3.0)\n    overlay = imgNew(128, 128, rgb(255, 255, 255))\n    backdrop.compositeWithOpacity(overlay, 64, 64, BlendMode.Overlay, 0.65)\n    written = savePng(\"composited.png\", backdrop)\n    print(\"composited bytes=\", written)\n}",
+                code: "import { BlendMode, genPlasma, imgNew, rgb, savePng } from up.image\nfunc main() {\n    backdrop = genPlasma(256, 256, 3.0)\n    overlay = imgNew(128, 128, rgb(255, 255, 255))\n    backdrop.compositeWithOpacity(overlay, 64, 64, BlendMode.Overlay, 0.65)\n    written = savePng(\"composited.png\", backdrop)\n    print(\"composited bytes=\", written)\n}",
                 table: {
                     headers: ["BlendMode", "Equation (normalized 0..1)", "Visual Effect"],
                     rows: [
@@ -213,7 +213,7 @@ export const DOC_CHAPTERS = [
                 body: "Canvas owns an RGBA8 Image (canvas.img) and maintains an active clip rectangle. Restrict rendering to a safe viewport with setClip and restore full bounds with resetClip.",
                 codeTitle: "Clipped canvas drawing",
                 codeLang: "up",
-                code: "import up.image\n\nfunc main() {\n    cv = Canvas(640, 360, rgb(14, 16, 20))\n    cv.setClip(24, 24, 592, 312)\n    cv.fillRoundedRect(32.0, 32.0, 576.0, 296.0, 16.0, rgb(28, 30, 36))\n    cv.strokeRoundedRect(32.0, 32.0, 576.0, 296.0, 16.0, rgb(228, 228, 231), 2.0)\n    cv.resetClip()\n    print(\"canvas:\", cv.img.width, \"x\", cv.img.height)\n}"
+                code: "import { Canvas, rgb } from up.image\nfunc main() {\n    cv = Canvas(640, 360, rgb(14, 16, 20))\n    cv.setClip(24, 24, 592, 312)\n    cv.fillRoundedRect(32.0, 32.0, 576.0, 296.0, 16.0, rgb(28, 30, 36))\n    cv.strokeRoundedRect(32.0, 32.0, 576.0, 296.0, 16.0, rgb(228, 228, 231), 2.0)\n    cv.resetClip()\n    print(\"canvas:\", cv.img.width, \"x\", cv.img.height)\n}"
             },
             {
                 id: "shapes-curves",
@@ -221,7 +221,7 @@ export const DOC_CHAPTERS = [
                 body: "Circles, rounded rectangles, and line segments evaluate exact signed distance fields for sub-pixel coverage. Polygons support both 2x2 supersampled fills (fillPolygon) and anti-aliased closed outlines (strokePolygon).",
                 codeTitle: "Vector primitives and Bezier curves",
                 codeLang: "up",
-                code: "import up.image\n\nfunc main() {\n    cv = Canvas(640, 360, rgb(14, 16, 20))\n    cv.fillCircle(180.0, 180.0, 64.0, rgba(240, 240, 240, 220))\n    cv.strokeCircle(180.0, 180.0, 72.0, rgb(128, 128, 128), 2.5)\n    cv.drawCubicBezier(40.0, 280.0, 180.0, 80.0, 460.0, 320.0, 600.0, 140.0, rgb(255, 255, 255), 3.0)\n    xs = [420.0, 520.0, 470.0]\n    ys = [260.0, 260.0, 140.0]\n    cv.fillPolygon(xs, ys, rgba(200, 200, 200, 180))\n    cv.strokePolygon(xs, ys, rgb(255, 255, 255), 2.0)\n    written = savePng(\"shapes.png\", cv.img)\n    print(\"shapes bytes=\", written)\n}"
+                code: "import { Canvas, rgb, rgba, savePng } from up.image\nfunc main() {\n    cv = Canvas(640, 360, rgb(14, 16, 20))\n    cv.fillCircle(180.0, 180.0, 64.0, rgba(240, 240, 240, 220))\n    cv.strokeCircle(180.0, 180.0, 72.0, rgb(128, 128, 128), 2.5)\n    cv.drawCubicBezier(40.0, 280.0, 180.0, 80.0, 460.0, 320.0, 600.0, 140.0, rgb(255, 255, 255), 3.0)\n    xs = [420.0, 520.0, 470.0]\n    ys = [260.0, 260.0, 140.0]\n    cv.fillPolygon(xs, ys, rgba(200, 200, 200, 180))\n    cv.strokePolygon(xs, ys, rgb(255, 255, 255), 2.0)\n    written = savePng(\"shapes.png\", cv.img)\n    print(\"shapes bytes=\", written)\n}"
             },
             {
                 id: "gradients-text",
@@ -229,7 +229,7 @@ export const DOC_CHAPTERS = [
                 body: "Fill regions with linear or radial gradients and measure text widths ahead of time with measureTextWidth before drawing scaled ASCII strings.",
                 codeTitle: "Centered label on gradient",
                 codeLang: "up",
-                code: "import up.image\n\nfunc main() {\n    cv = Canvas(640, 360, rgb(12, 12, 14))\n    cv.fillLinearGradient(0, 0, 640, 360, rgb(12, 12, 14), rgb(38, 40, 46), false)\n    cv.fillRadialGradient(320.0, 180.0, 180.0, rgba(255, 255, 255, 48), rgba(255, 255, 255, 0))\n    label = \"UP.IMAGE 0.1\"\n    w = cv.measureTextWidth(label, 3)\n    cv.drawText(label, (640 - w) / 2, 160, 3, rgb(255, 255, 255))\n    written = savePng(\"banner.png\", cv.img)\n    print(\"banner bytes=\", written)\n}"
+                code: "import { Canvas, rgb, rgba, savePng } from up.image\nfunc main() {\n    cv = Canvas(640, 360, rgb(12, 12, 14))\n    cv.fillLinearGradient(0, 0, 640, 360, rgb(12, 12, 14), rgb(38, 40, 46), false)\n    cv.fillRadialGradient(320.0, 180.0, 180.0, rgba(255, 255, 255, 48), rgba(255, 255, 255, 0))\n    label = \"UP.IMAGE 0.1\"\n    w = cv.measureTextWidth(label, 3)\n    cv.drawText(label, (640 - w) / 2, 160, 3, rgb(255, 255, 255))\n    written = savePng(\"banner.png\", cv.img)\n    print(\"banner bytes=\", written)\n}"
             }
         ]
     },
@@ -246,7 +246,7 @@ export const DOC_CHAPTERS = [
                 body: "gaussianBlur decomposes a 2D Gaussian into horizontal and vertical 1D passes. Use medianBlur to strip salt-and-pepper impulse noise without blurring edges, or unsharpMask to amplify fine detail.",
                 codeTitle: "Blur, median denoise, and unsharp mask",
                 codeLang: "up",
-                code: "import up.image\n\nfunc main() {\n    src = genMandelbrot(256, 192, 48)\n    soft = gaussianBlur(src, 2.0)\n    clean = medianBlur(src, 1)\n    crisp = unsharpMask(src, 1.5, 1.25)\n    print(soft.width, clean.width, crisp.width)\n}"
+                code: "import { gaussianBlur, genMandelbrot, medianBlur, unsharpMask } from up.image\nfunc main() {\n    src = genMandelbrot(256, 192, 48)\n    soft = gaussianBlur(src, 2.0)\n    clean = medianBlur(src, 1)\n    crisp = unsharpMask(src, 1.5, 1.25)\n    print(soft.width, clean.width, crisp.width)\n}"
             },
             {
                 id: "edges-canny",
@@ -254,7 +254,7 @@ export const DOC_CHAPTERS = [
                 body: "Extract gradient magnitudes with sobelEdges, compute 4 neighbor second derivatives with laplacianEdges, or run cannyEdges for 1 pixel wide edges using Gaussian smoothing, non-maximum suppression, and hysteresis thresholding.",
                 codeTitle: "Canny and Sobel edge detection",
                 codeLang: "up",
-                code: "import up.image\n\nfunc main() {\n    src = genMandelbrot(256, 192, 48)\n    sobel = sobelEdges(src)\n    canny = cannyEdges(src, 30.0, 90.0)\n    strip = createFilmstrip([src, sobel, canny], 8, rgb(16, 16, 18))\n    written = savePng(\"edges_strip.png\", strip)\n    print(\"edges strip bytes=\", written)\n}"
+                code: "import { cannyEdges, createFilmstrip, genMandelbrot, rgb, savePng, sobelEdges } from up.image\nfunc main() {\n    src = genMandelbrot(256, 192, 48)\n    sobel = sobelEdges(src)\n    canny = cannyEdges(src, 30.0, 90.0)\n    strip = createFilmstrip([src, sobel, canny], 8, rgb(16, 16, 18))\n    written = savePng(\"edges_strip.png\", strip)\n    print(\"edges strip bytes=\", written)\n}"
             },
             {
                 id: "denoise-morph-dither",
@@ -262,7 +262,7 @@ export const DOC_CHAPTERS = [
                 body: "Smooth flat surfaces while preserving edges with bilateralFilter, shrink or expand bright structures at any radius with erode and dilate, or quantize grayscale output with Floyd-Steinberg error diffusion.",
                 codeTitle: "Morphology and dithering",
                 codeLang: "up",
-                code: "import up.image\n\nfunc main() {\n    src = genMandelbrot(128, 96, 32)\n    denoised = bilateralFilter(src, 2, 2.0, 28.0)\n    opened = dilate(erode(denoised, 2), 2)\n    dithered = ditherFloydSteinberg(opened, 4)\n    written = savePng(\"dithered.png\", dithered)\n    print(\"dithered bytes=\", written)\n}",
+                code: "import { bilateralFilter, dilate, ditherFloydSteinberg, erode, genMandelbrot, savePng } from up.image\nfunc main() {\n    src = genMandelbrot(128, 96, 32)\n    denoised = bilateralFilter(src, 2, 2.0, 28.0)\n    opened = dilate(erode(denoised, 2), 2)\n    dithered = ditherFloydSteinberg(opened, 4)\n    written = savePng(\"dithered.png\", dithered)\n    print(\"dithered bytes=\", written)\n}",
                 table: {
                     headers: ["Filter", "Complexity", "Primary Purpose"],
                     rows: [
@@ -291,7 +291,7 @@ export const DOC_CHAPTERS = [
                 body: "Calling img.lazy() records geometric transforms, color-space conversions, tone adjustments, and tiled spatial filters without allocating intermediate full-frame Image buffers. Channel-independent 1D stages compose into 1 precomputed 256 entry LUT, cutting a 6 stage 720p chain from 109 ms (6 allocs) to 60 ms (1 alloc).",
                 codeTitle: "Fused linear-light grading chain",
                 codeLang: "up",
-                code: "import up.image\n\nfunc main() {\n    src = genPlasma(128, 96, 3.0)\n    pipe = src.lazy().crop(8, 8, 112, 80).flipH().toLinearRgb().adjustExposure(0.25).adjustContrast(1.12).adjustGamma(1.1).toSrgb().parallel(4)\n    out = pipe.eval()\n    print(\"fused:\", out.width, \"x\", out.height, \"saved_allocs:\", pipe.allocationsSaved())\n}"
+                code: "import pipe\nimport { genPlasma } from up.image\nfunc main() {\n    src = genPlasma(128, 96, 3.0)\n    pipe = src.lazy().crop(8, 8, 112, 80).flipH().toLinearRgb().adjustExposure(0.25).adjustContrast(1.12).adjustGamma(1.1).toSrgb().parallel(4)\n    out = pipe.eval()\n    print(\"fused:\", out.width, \"x\", out.height, \"saved_allocs:\", pipe.allocationsSaved())\n}"
             },
             {
                 id: "upflow-parallel-batch",
@@ -299,7 +299,7 @@ export const DOC_CHAPTERS = [
                 body: "Run bicubic, Lanczos3, bilateral, arbitrary 2D convolution, Canny, affine, and perspective warps across CPU cores, and process image lists or directories with ImageBatch and live BatchProgressStream notifications.",
                 codeTitle: "Parallel kernels and reactive batch",
                 codeLang: "up",
-                code: "import up.image\n\nfunc main() {\n    src = genPlasma(64, 64, 3.0)\n    lz = src.resizeLanczosParallel(48, 48, 4)\n    edges = src.cannyParallel(25.0, 75.0, 4)\n    batch = batchFromImages([src, lz]).parallel(2).map { it.thumbnail(32, 32) }\n    evs = batch.stream().collect()\n    out = batch.collect()\n    print(\"edges:\", edges.width, \"batch:\", len(out), \"events:\", len(evs))\n}"
+                code: "import { batchFromImages, genPlasma } from up.image\nfunc main() {\n    src = genPlasma(64, 64, 3.0)\n    lz = src.resizeLanczosParallel(48, 48, 4)\n    edges = src.cannyParallel(25.0, 75.0, 4)\n    batch = batchFromImages([src, lz]).parallel(2).map { it.thumbnail(32, 32) }\n    evs = batch.stream().collect()\n    out = batch.collect()\n    print(\"edges:\", edges.width, \"batch:\", len(out), \"events:\", len(evs))\n}"
             }
         ]
     },
@@ -316,7 +316,7 @@ export const DOC_CHAPTERS = [
                 body: "Bind external watchFloat and watchImage signals to img.reactive(). Every parameter update automatically re-evaluates the fused .lazy() pipeline and emits the new frame to subscribers or animated GIF recorders with 0 leaked bytes.",
                 codeTitle: "Reactive preview with animated GIF capture",
                 codeLang: "up",
-                code: "import up.image\n\nfunc main() {\n    exposure = watchFloat(0.0)\n    contrast = watchFloat(1.0)\n    graph = genPlasma(48, 32, 2.5).reactive(2).bindExposure(exposure).bindContrast(contrast)\n    anim = graph.stream().recordFrames(10)\n    exposure.set(0.35)\n    contrast.set(1.15)\n    print(\"recomputes:\", graph.recomputeCount(), \"frames:\", anim.frameCount(), \"gif_bytes:\", anim.encodeGif().len())\n}"
+                code: "import { genPlasma, watchFloat } from up.image\nfunc main() {\n    exposure = watchFloat(0.0)\n    contrast = watchFloat(1.0)\n    graph = genPlasma(48, 32, 2.5).reactive(2).bindExposure(exposure).bindContrast(contrast)\n    anim = graph.stream().recordFrames(10)\n    exposure.set(0.35)\n    contrast.set(1.15)\n    print(\"recomputes:\", graph.recomputeCount(), \"frames:\", anim.frameCount(), \"gif_bytes:\", anim.encodeGif().len())\n}"
             }
         ]
     },
@@ -333,7 +333,7 @@ export const DOC_CHAPTERS = [
                 body: "Call img.encodePng(), img.encodeJpeg(90), img.encodeWebp(100), img.encodeGif(), img.encodeIco(), img.encodeQoi(), or img.save(path). Reading back with openImage(path) or decodeImage(bytes) automatically detects magic bytes and preserves EXIF APP1 orientation.",
                 codeTitle: "Roundtrip JPEG (EXIF), WebP (VP8L), GIF, and ICO",
                 codeLang: "up",
-                code: "import up.image\n\nfunc main() {\n    img = imgNew(24, 16, rgba(56, 189, 248, 220)).withExifOrientation(6)\n    jpg = img.encodeJpeg(90)\n    meta = parseExifFromBytes(jpg)\n    upright = decodeImage(jpg).exifAutoOrient()\n    wp = upright.encodeWebp(100)\n    ico = upright.encodeIco()\n    print(\"exif:\", meta.orientation, \"webp:\", formatName(detectImageFormat(wp)), \"ico:\", ico.len())\n}",
+                code: "import { decodeImage, detectImageFormat, formatName, imgNew, parseExifFromBytes, rgba } from up.image\nfunc main() {\n    img = imgNew(24, 16, rgba(56, 189, 248, 220)).withExifOrientation(6)\n    jpg = img.encodeJpeg(90)\n    meta = parseExifFromBytes(jpg)\n    upright = decodeImage(jpg).exifAutoOrient()\n    wp = upright.encodeWebp(100)\n    ico = upright.encodeIco()\n    print(\"exif:\", meta.orientation, \"webp:\", formatName(detectImageFormat(wp)), \"ico:\", ico.len())\n}",
                 table: {
                     headers: ["Format", "Alpha", "Compression / Features", "API"],
                     rows: [
@@ -354,7 +354,7 @@ export const DOC_CHAPTERS = [
                 body: "Build animated multi-frame GIF89a streams with ImageFrames, stitch frames horizontally with toFilmstrip() or createFilmstrip(), or emit resolution-independent vector XML with SvgDoc.",
                 codeTitle: "Animated GIF, filmstrip, and SVG export",
                 codeLang: "up",
-                code: "import up.image\n\nfunc main() {\n    f1 = genMandelbrot(32, 24, 24)\n    f2 = f1.gaussianBlur(1.5)\n    anim = imageFrames(0).addFrame(f1, 10).addFrame(f2, 12)\n    strip = anim.toFilmstrip(4, rgb(16, 16, 18))\n    doc = SvgDoc(240, 120)\n    doc.addRect(0.0, 0.0, 240.0, 120.0, 8.0, \"#0a0a0a\")\n    doc.addText(\"UP.IMAGE\", 64.0, 68.0, 18, \"#ffffff\")\n    print(\"gif:\", anim.encodeGif().len(), \"strip:\", strip.width, \"svg:\", len(doc.toSvg()))\n}"
+                code: "import { SvgDoc, genMandelbrot, imageFrames, rgb } from up.image\nfunc main() {\n    f1 = genMandelbrot(32, 24, 24)\n    f2 = f1.gaussianBlur(1.5)\n    anim = imageFrames(0).addFrame(f1, 10).addFrame(f2, 12)\n    strip = anim.toFilmstrip(4, rgb(16, 16, 18))\n    doc = SvgDoc(240, 120)\n    doc.addRect(0.0, 0.0, 240.0, 120.0, 8.0, \"#0a0a0a\")\n    doc.addText(\"UP.IMAGE\", 64.0, 68.0, 18, \"#ffffff\")\n    print(\"gif:\", anim.encodeGif().len(), \"strip:\", strip.width, \"svg:\", len(doc.toSvg()))\n}"
             }
         ]
     },

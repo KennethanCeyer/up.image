@@ -1,7 +1,7 @@
 # Compositing and Resampling: Porter-Duff Blend Modes and Lanczos3 Resize
 # Run from repo root: up run -O3 examples/05_compositing_and_resize/main.up
 
-import up.image
+import { Canvas, createFilmstrip, genCheckerboard, genMandelbrot, rgb, rgba, savePng } from up.image
 
 func main() {
     bg = genCheckerboard(308, 188, 16, rgb(24, 24, 27), rgb(44, 44, 50))

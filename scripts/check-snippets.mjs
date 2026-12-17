@@ -142,8 +142,16 @@ function extractReferenceExamples() {
   return blocks;
 }
 
+function rewriteSnippetImport(line) {
+  return line
+    .replace(/\bfrom\s+up\.image\b/, "from mod")
+    .replace(/^import\s+up\.image\b/, "import mod");
+}
+
 function buildBatchFile(batch, tmpDir, batchIdx) {
-  const imports = new Set(["import mod"]);
+  const otherImports = new Set();
+  const modSyms = new Set();
+  let hasBareMod = false;
   const bodies = [];
   const calls = [];
   for (let i = 0; i < batch.length; i++) {
@@ -154,8 +162,18 @@ function buildBatchFile(batch, tmpDir, batchIdx) {
     for (const line of lines) {
       const trimmed = line.trim();
       if (/^import\s+/.test(trimmed)) {
-        const rewritten = trimmed.replace(/^import\s+up\.image\b/, "import mod");
-        if (rewritten !== "import mod") imports.add(rewritten);
+        const rewritten = rewriteSnippetImport(trimmed);
+        const selMatch = rewritten.match(/^import\s+\{([^}]+)\}\s+from\s+mod\s*$/);
+        if (selMatch) {
+          for (const part of selMatch[1].split(",")) {
+            const sym = part.trim();
+            if (sym) modSyms.add(sym);
+          }
+        } else if (rewritten === "import mod") {
+          hasBareMod = true;
+        } else {
+          otherImports.add(rewritten);
+        }
       } else {
         bodyLines.push(line);
       }
@@ -173,7 +191,13 @@ function buildBatchFile(batch, tmpDir, batchIdx) {
     bodies.push(`# --- ${s.id} (${s.source}) ---\n${renamed}`);
     calls.push(`    ${fnName}()`);
   }
-  const src = `${Array.from(imports).join("\n")}\n\n${bodies.join("\n\n")}\n\nfunc main() {\n${calls.join("\n")}\n}\n`;
+  const impLines = Array.from(otherImports);
+  if (modSyms.size > 0) {
+    impLines.push(`import { ${Array.from(modSyms).sort().join(", ")} } from mod`);
+  } else if (hasBareMod) {
+    impLines.push("import mod");
+  }
+  const src = `${impLines.join("\n")}\n\n${bodies.join("\n\n")}\n\nfunc main() {\n${calls.join("\n")}\n}\n`;
   const filePath = path.join(tmpDir, `batch_${batchIdx}.up`);
   fs.writeFileSync(filePath, src, "utf8");
   return filePath;
@@ -203,7 +227,10 @@ function runFile(filePath, tmpDir, timeoutMs = 60000) {
 async function runSnippet(snippet, tmpDir) {
   const safeName = snippet.id.replace(/[^A-Za-z0-9_]+/g, "_") + ".up";
   const filePath = path.join(tmpDir, safeName);
-  const rewritten = snippet.code.replace(/^import\s+up\.image\b/gm, "import mod");
+  const rewritten = snippet.code
+    .split(/\r?\n/)
+    .map((line) => (/^\s*import\s+/.test(line) ? rewriteSnippetImport(line) : line))
+    .join("\n");
   fs.writeFileSync(filePath, rewritten + "\n", "utf8");
   const r = await runFile(filePath, tmpDir, 30000);
   if (!r.ok) {

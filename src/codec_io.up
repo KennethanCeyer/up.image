@@ -70,7 +70,7 @@ func formatName(fmt: int) -> str {
 ## Detect the ImageFormat of an encoded byte buffer by inspecting magic header bytes.
 ## @param data Raw encoded image Bytes.
 ## @return Detected ImageFormat enum value (or ImageFormat.Unknown).
-## @example import up.image
+## @example import { detectImageFormat, formatName, imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     raw = imgNew(8, 8, rgb(56, 189, 248)).encodeWebp()
 ## @example     print(formatName(detectImageFormat(raw)))
@@ -157,7 +157,7 @@ func formatFromPath(path: str) -> int {
 ## Parse EXIF Orientation and container format metadata from raw encoded image bytes.
 ## @param data Raw encoded image Bytes.
 ## @return ExifMetadata record with orientation and format populated.
-## @example import up.image
+## @example import { formatName, imgNew, parseExifFromBytes, rgb } from up.image
 ## @example func main() {
 ## @example     raw = imgNew(16, 12, rgb(255, 0, 0)).withExifOrientation(6).encodeJpeg(90)
 ## @example     meta = parseExifFromBytes(raw)
@@ -175,7 +175,7 @@ func parseExifFromBytes(data: Bytes) -> ExifMetadata {
 ## Decode any supported image format from raw bytes using magic-byte auto-detection.
 ## @param data Encoded PNG, JPEG, WebP, GIF, BMP, TGA, QOI, PPM, PGM, ICO, or SVG Bytes.
 ## @return Decoded RGBA8 Image with EXIF orientation preserved when present.
-## @example import up.image
+## @example import { decodeImage, imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     raw = imgNew(12, 10, rgb(34, 197, 94)).encodePng()
 ## @example     img = decodeImage(raw)
@@ -200,7 +200,7 @@ func decodeImage(data: Bytes) -> Image {
 ## Read an image file from disk and decode it automatically via magic-byte detection.
 ## @param path Source file path (PNG, JPEG, WebP, GIF, BMP, TGA, QOI, PPM, PGM, ICO, or SVG).
 ## @return Decoded RGBA8 Image.
-## @example import up.image
+## @example import { imgNew, openImage, rgb } from up.image
 ## @example func main() {
 ## @example     _ = imgNew(12, 12, rgb(56, 189, 248)).save("auto_test.webp")
 ## @example     img = openImage("auto_test.webp")
@@ -255,7 +255,7 @@ func Bytes.detectImageFormat() -> int => detectImageFormat(this)
 
 ## Decode this Bytes buffer into an RGBA8 Image using magic-byte auto-detection.
 ## @return Decoded RGBA8 Image.
-## @example import up.image
+## @example import { decodeImage, imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     img = imgNew(10, 10, rgb(244, 63, 94)).encodeQoi().decodeImage()
 ## @example     print(img.width, img.height)
@@ -316,7 +316,7 @@ func Image.encodeIco() -> Bytes => icoEncode(this)
 ## @param path Destination file path.
 ## @param quality Quality factor in [1, 100] for JPEG/WebP (default 85).
 ## @return Number of bytes written.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     n = imgNew(16, 16, rgb(56, 189, 248)).adjustContrast(1.1).save("fluent_out.png")
 ## @example     print(n > 50)

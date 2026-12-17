@@ -3,8 +3,8 @@
 # color matrices, 1D LUTs, chroma key, freeze snapshots, and NdArray / FloatTensor interop.
 
 import math
-import color
-import image
+import Color, ColorSpace, BlendMode, clamp01, clampByte, fmodPos, fromHsl, fromLinearRgb, linearToSrgb, srgbToLinear from color
+import Image, imgFromData, imgNew, packRgba from image
 
 ## Aspect-ratio sizing modes modeled after Sharp's resize fit semantics.
 enum FitMode {
@@ -39,7 +39,7 @@ enum WrapMode {
 }
 
 ## Pinhole 3D perspective camera parameters for projecting 2D image planes and 3D points.
-## @example import up.image
+## @example import { camera3d } from up.image
 ## @example func main() {
 ## @example     cam = camera3d(45.0, 20.0, -10.0, 0.0, 2.2)
 ## @example     print(cam.fovDeg, cam.yawDeg)
@@ -82,7 +82,7 @@ class Camera3D {
 ## @param rollDeg Z-axis roll rotation in degrees (default 0.0).
 ## @param distance Camera distance from the plane (default 2.0).
 ## @return Configured Camera3D instance.
-## @example import up.image
+## @example import { camera3d } from up.image
 ## @example func main() {
 ## @example     cam = camera3d(50.0, 15.0, 10.0, 0.0, 2.0)
 ## @example     print(cam.distance)
@@ -92,7 +92,7 @@ func camera3d(fovDeg: float = 45.0, yawDeg: float = 0.0, pitchDeg: float = 0.0, 
 }
 
 ## Lightweight H x W x C float64 tensor compatible with up.num NdArray memory layout.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     img = imgNew(4, 4, rgb(128, 64, 32))
 ## @example     t = img.toNdArray()
@@ -146,7 +146,7 @@ func borderCoord(i: int, limit: int, border: int) -> int {
 ## @param filter ResampleFilter enum value (default ResampleFilter.Lanczos).
 ## @param linear Perform resampling in linear-light RGB space when true (default false).
 ## @return Resized Image.
-## @example import up.image
+## @example import { ResampleFilter, imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     img = imgNew(32, 32, rgb(40, 120, 220)).resize(16, 16, filter = ResampleFilter.Bilinear)
 ## @example     print(img.width, img.height)
@@ -164,7 +164,7 @@ func Image.resize(w: int, h: int, filter: int = ResampleFilter.Lanczos, linear: 
 ## @param nw Target width in pixels.
 ## @param nh Target height in pixels.
 ## @return Gamma-correct resized Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     img = imgNew(16, 16, rgb(255, 128, 0)).resizeLinear(8, 8)
 ## @example     print(img.width, img.height)
@@ -228,7 +228,7 @@ func Image.resizeLinear(nw: int, nh: int) -> Image {
 ## @param bg Letterbox background Color used by FitMode.Contain (default transparent black).
 ## @param filter ResampleFilter enum value (default ResampleFilter.Lanczos).
 ## @return Fitted Image.
-## @example import up.image
+## @example import { FitMode, imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     img = imgNew(40, 20, rgb(30, 144, 255)).fit(20, 20, mode = FitMode.Cover)
 ## @example     print(img.width, img.height)
@@ -278,7 +278,7 @@ func Image.fit(w: int, h: int, mode: int = FitMode.Cover, bg: Color = Color(0, 0
 ## @param maxH Maximum output height in pixels.
 ## @param filter ResampleFilter enum value (default ResampleFilter.Lanczos).
 ## @return Aspect-preserving thumbnail Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     thumb = imgNew(64, 32, rgb(100, 180, 255)).thumbnail(32, 32)
 ## @example     print(thumb.width, thumb.height)
@@ -292,7 +292,7 @@ func Image.thumbnail(maxW: int, maxH: int, filter: int = ResampleFilter.Lanczos)
 
 ## Apply the stored EXIF Orientation tag (1..8) to normalize pixel orientation and reset exifOrientation to 1.
 ## @return Upright oriented Image with exifOrientation = 1.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     img = imgNew(12, 8, rgb(255, 0, 0))
 ## @example     img.exifOrientation = 6
@@ -364,7 +364,7 @@ func sampleBilinearBorder(img: Image, fx: float, fy: float, bg: Color, border: i
 ## @param bg Fill Color for BorderMode.Constant pixels outside source bounds.
 ## @param border BorderMode enum value (default BorderMode.Constant).
 ## @return Affine-transformed Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     img = imgNew(16, 16, rgb(40, 200, 120))
 ## @example     moved = img.affineTransform([1.0, 0.0, 2.0, 0.0, 1.0, 1.0])
@@ -405,7 +405,7 @@ func Image.affineTransform(m: List<float>, outW: int = 0, outH: int = 0, bg: Col
 ## @param outH Output height in pixels (0 keeps source height).
 ## @param bg Fill Color for out-of-bounds pixels.
 ## @return Perspective-warped Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     img = imgNew(16, 16, rgb(255, 160, 40))
 ## @example     warped = img.perspectiveWarp([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.002, 0.0, 1.0])
@@ -455,7 +455,7 @@ func Image.perspectiveWarp(hMat: List<float>, outW: int = 0, outH: int = 0, bg: 
 ## @param sy Vertical shear factor (default 0.0).
 ## @param bg Fill Color for exposed regions.
 ## @return Sheared Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     sheared = imgNew(16, 16, rgb(80, 120, 240)).shear(sx = 0.25)
 ## @example     print(sheared.width, sheared.height)
@@ -471,7 +471,7 @@ func Image.shear(sx: float = 0.0, sy: float = 0.0, bg: Color = Color(0, 0, 0, 0)
 ## Extract a single RGBA channel (0=R, 1=G, 2=B, 3=A) as an opaque grayscale Image.
 ## @param ch Channel index in 0..3.
 ## @return Grayscale Image containing the selected channel in R, G, B with alpha = 255.
-## @example import up.image
+## @example import { imgNew, rgba } from up.image
 ## @example func main() {
 ## @example     red = imgNew(8, 8, rgba(200, 100, 50, 255)).extractChannel(0)
 ## @example     print(red.getPixel(0, 0).r)
@@ -491,7 +491,7 @@ func Image.extractChannel(ch: int) -> Image {
 
 ## Split this Image into 4 single-channel grayscale Images [R, G, B, A].
 ## @return 4 element List<Image> for Red, Green, Blue, and Alpha planes.
-## @example import up.image
+## @example import { imgNew, rgba } from up.image
 ## @example func main() {
 ## @example     planes = imgNew(4, 4, rgba(10, 20, 30, 40)).splitChannels()
 ## @example     print(planes[0].getPixel(0, 0).r, planes[3].getPixel(0, 0).r)
@@ -506,7 +506,7 @@ func Image.splitChannels() -> List<Image> {
 ## @param b Blue channel Image.
 ## @param a Alpha channel Image.
 ## @return Combined RGBA8 Image.
-## @example import up.image
+## @example import { imgNew, mergeChannels, rgba } from up.image
 ## @example func main() {
 ## @example     ch = imgNew(4, 4, rgba(10, 20, 30, 255)).splitChannels()
 ## @example     rebuilt = mergeChannels(ch[0], ch[1], ch[2], ch[3])
@@ -529,7 +529,7 @@ func mergeChannels(r: Image, g: Image, b: Image, a: Image) -> Image {
 
 ## Premultiply RGB channels by alpha across the entire Image.
 ## @return Premultiplied-alpha Image.
-## @example import up.image
+## @example import { imgNew, rgba } from up.image
 ## @example func main() {
 ## @example     pm = imgNew(4, 4, rgba(200, 100, 50, 128)).premultiplyAlpha()
 ## @example     print(pm.getPixel(0, 0).r)
@@ -557,7 +557,7 @@ func Image.premultiplyAlpha() -> Image {
 
 ## Unpremultiply RGB channels by alpha across the entire Image.
 ## @return Straight-alpha Image.
-## @example import up.image
+## @example import { imgNew, rgba } from up.image
 ## @example func main() {
 ## @example     st = imgNew(4, 4, rgba(100, 50, 25, 128)).unpremultiplyAlpha()
 ## @example     print(st.getPixel(0, 0).r)
@@ -584,7 +584,7 @@ func Image.unpremultiplyAlpha() -> Image {
 ## Multiply this Image's alpha channel by the luminance of a grayscale mask Image.
 ## @param mask Mask Image (same size or larger/smaller; out-of-bounds treated as 0).
 ## @return Masked Image copy.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     img = imgNew(8, 8, rgb(255, 80, 40))
 ## @example     mask = imgNew(8, 8, rgb(128, 128, 128))
@@ -621,7 +621,7 @@ func Image.applyMask(mask: Image) -> Image {
 ## @param mode BlendMode enum value (default BlendMode.Normal).
 ## @param opacity Global overlay opacity in [0.0, 1.0] (default 1.0).
 ## @return Newly composited Image.
-## @example import up.image
+## @example import { BlendMode, imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     out = imgNew(16, 16, rgb(30, 30, 40)).compositeOver(imgNew(8, 8, rgb(255, 120, 40)), ox = 4, oy = 4, mode = BlendMode.Screen)
 ## @example     print(out.width, out.height)
@@ -643,7 +643,7 @@ func Image.compositeOver(overlay: Image, ox: int = 0, oy: int = 0, mode: int = B
 ## @param oy Vertical offset (default 0).
 ## @param mode BlendMode enum value (default BlendMode.Normal).
 ## @return Newly composited Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     base = imgNew(12, 12, rgb(20, 20, 30))
 ## @example     fg = imgNew(12, 12, rgb(255, 200, 40))
@@ -659,7 +659,7 @@ func Image.compositeWithMask(overlay: Image, mask: Image, ox: int = 0, oy: int =
 ## Compute the tight content bounding box [x, y, w, h] ignoring border pixels within tolerance of the top-left pixel.
 ## @param tolerance Per-channel difference tolerance in [0, 255] (default 0).
 ## @return 4 element list [x, y, w, h] of the trimmed bounding box.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     img = imgNew(16, 16, rgb(0, 0, 0))
 ## @example     img.setPixel(5, 6, rgb(255, 255, 255))
@@ -697,7 +697,7 @@ func Image.boundingBox(tolerance: int = 0) -> List<int> {
 ## Trim uniform border margins matching the top-left corner within tolerance (Sharp.trim / Pillow.getbbox parity).
 ## @param tolerance Per-channel tolerance in [0, 255] (default 0).
 ## @return Trimmed Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     img = imgNew(16, 16, rgb(0, 0, 0))
 ## @example     img.setPixel(4, 4, rgb(255, 0, 0))
@@ -713,7 +713,7 @@ func Image.trim(tolerance: int = 0) -> Image {
 ## Alias for Image.trim(tolerance) removing uniform margins automatically.
 ## @param tolerance Per-channel tolerance in [0, 255] (default 0).
 ## @return Auto-cropped Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     img = imgNew(12, 12, rgb(0, 0, 0))
 ## @example     img.setPixel(3, 3, rgb(255, 255, 255))
@@ -726,7 +726,7 @@ func Image.autoCrop(tolerance: int = 0) -> Image {
 
 ## Convert every pixel of this sRGB Image into linear-light RGB stored in 8 bit channels.
 ## @return Linear-light Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     lin = imgNew(4, 4, rgb(186, 186, 186)).toLinearRgbImage()
 ## @example     print(lin.getPixel(0, 0).r)
@@ -739,7 +739,7 @@ func Image.toLinearRgbImage() -> Image {
 
 ## Convert every pixel of a linear-light RGB Image back into gamma-encoded sRGB.
 ## @return sRGB Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     srgb = imgNew(4, 4, rgb(128, 128, 128)).toSrgbImage()
 ## @example     print(srgb.getPixel(0, 0).r)
@@ -753,7 +753,7 @@ func Image.toSrgbImage() -> Image {
 ## Convert this Image into a target ColorSpace representation encoded in RGBA8 channels.
 ## @param space ColorSpace enum value (Gray, GrayA, Rgb, Rgba, LinearRgb, Hsv, Hsl, Lab, YCbCr, Cmyk).
 ## @return Converted Image.
-## @example import up.image
+## @example import { ColorSpace, imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     g = imgNew(4, 4, rgb(100, 150, 200)).convertColorSpace(ColorSpace.Gray)
 ## @example     print(g.getPixel(0, 0).r)
@@ -798,7 +798,7 @@ func Image.convertColorSpace(space: int) -> Image {
 ## Adjust photographic exposure in EV stops (multiplying intensity by 2^ev).
 ## @param ev Exposure compensation in stops (e.g. +0.5 brightens, -0.5 darkens).
 ## @return Exposure-adjusted Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     bright = imgNew(8, 8, rgb(100, 100, 100)).adjustExposure(0.5)
 ## @example     print(bright.getPixel(0, 0).r > 100)
@@ -817,7 +817,7 @@ func Image.adjustExposure(ev: float = 0.0) -> Image {
 ## @param lutG 256 entry green LUT.
 ## @param lutB 256 entry blue LUT.
 ## @return Tone-mapped Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     lut = listFill(256, 0)
 ## @example     for i in range(256) { lut[i] = 255 - i }
@@ -844,7 +844,7 @@ func Image.applyLut1d(lutR: List<int>, lutG: List<int>, lutB: List<int>) -> Imag
 ## Apply a 4x5 RGBA color matrix (20 floats, SVG/Skia ColorMatrix convention: rows for R, G, B, A with offset in column 4 scaled to [0, 255]).
 ## @param m 20 element color matrix [r0..r4, g0..g4, b0..b4, a0..a4].
 ## @return Color-transformed Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     id = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]
 ## @example     out = imgNew(4, 4, rgb(100, 120, 140)).applyColorMatrix(id)
@@ -873,7 +873,7 @@ func Image.applyColorMatrix(m: List<float>) -> Image {
 ## Apply a warm photographic sepia tone blend with strength in [0.0, 1.0].
 ## @param amount Sepia blend strength in [0.0, 1.0] (default 1.0).
 ## @return Sepia-toned Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     s = imgNew(8, 8, rgb(100, 140, 200)).sepia(0.8)
 ## @example     print(s.getPixel(0, 0).r >= s.getPixel(0, 0).b)
@@ -894,7 +894,7 @@ func Image.sepia(amount: float = 1.0) -> Image {
 ## @param strength Edge darkening intensity in [0.0, 1.0] (default 0.5).
 ## @param radius Normalized inner radius where darkening begins (default 0.75).
 ## @return Vignetted Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     v = imgNew(16, 16, rgb(200, 200, 200)).vignette(strength = 0.6, radius = 0.5)
 ## @example     print(v.getPixel(8, 8).r > v.getPixel(0, 0).r)
@@ -937,7 +937,7 @@ func Image.vignette(strength: float = 0.5, radius: float = 0.75) -> Image {
 ## @param threshold Euclidean RGB distance below which alpha becomes 0 (default 45.0).
 ## @param softness Feather transition width beyond threshold (default 15.0).
 ## @return Keyed Image with transparent background.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     img = imgNew(8, 8, rgb(0, 255, 0))
 ## @example     img.setPixel(4, 4, rgb(255, 40, 40))
@@ -969,7 +969,7 @@ func Image.chromaKey(key: Color, threshold: float = 45.0, softness: float = 15.0
 
 ## Return an immutable frozen snapshot of this Image using up's native freeze() barrier.
 ## @return Deeply cloned, frozen Image snapshot.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     snap = imgNew(8, 8, rgb(56, 189, 248)).frozen()
 ## @example     print(snap.width, snap.height)
@@ -981,7 +981,7 @@ func Image.frozen() -> Image {
 ## Export this Image to a flat row-major List<float> in H x W x 4 RGBA order.
 ## @param normalize Scale channel bytes into [0.0, 1.0] when true, or [0.0, 255.0] when false (default true).
 ## @return Flat List<float> of length width * height * 4.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     arr = imgNew(2, 2, rgb(255, 0, 128)).toFloatList()
 ## @example     print(len(arr))
@@ -1006,7 +1006,7 @@ func Image.toFloatList(normalize: bool = true) -> List<float> {
 ## Export this Image to a FloatTensor with shape [height, width, 4] matching up.num NdArray layout.
 ## @param normalize Scale channel values into [0.0, 1.0] when true (default true).
 ## @return FloatTensor with shape [height, width, 4].
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     t = imgNew(4, 3, rgb(100, 150, 200)).toNdArray()
 ## @example     print(t.shape[0], t.shape[1], t.shape[2])
@@ -1021,7 +1021,7 @@ func Image.toNdArray(normalize: bool = true) -> FloatTensor {
 ## @param channels Number of channels per pixel: 1 (Gray), 3 (RGB), or 4 (RGBA) (default 4).
 ## @param normalized Treat input floats as [0.0, 1.0] when true or [0.0, 255.0] when false (default true).
 ## @return Reconstructed RGBA8 Image.
-## @example import up.image
+## @example import { imgNew, rgb, toImage } from up.image
 ## @example func main() {
 ## @example     raw = imgNew(4, 4, rgb(120, 180, 240)).toFloatList()
 ## @example     rebuilt = raw.toImage(4, 4)
@@ -1060,7 +1060,7 @@ func List<float>.toImage(w: int, h: int, channels: int = 4, normalized: bool = t
 ## Convert a [H, W, C] FloatTensor back into an RGBA8 Image.
 ## @param normalized Treat tensor values as [0.0, 1.0] when true (default true).
 ## @return Reconstructed RGBA8 Image.
-## @example import up.image
+## @example import { imgNew, rgb, toImage } from up.image
 ## @example func main() {
 ## @example     t = imgNew(4, 4, rgb(50, 100, 150)).toNdArray()
 ## @example     rebuilt = t.toImage()
@@ -1080,7 +1080,7 @@ func FloatTensor.toImage(normalized: bool = true) -> Image {
 ## @param sy Vertical scale multiplier (> 0.0).
 ## @param filter ResampleFilter enum value (default ResampleFilter.Bilinear).
 ## @return Scaled Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     s = imgNew(20, 10, rgb(90, 180, 240)).scale(1.5, 2.0)
 ## @example     print(s.width, s.height)
@@ -1096,7 +1096,7 @@ func Image.scale(sx: float, sy: float, filter: int = ResampleFilter.Bilinear) ->
 ## @param deg Clockwise rotation angle in degrees.
 ## @param bg Background fill Color for exposed corner triangles (default transparent black).
 ## @return Expanded rotated Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     rot = imgNew(24, 12, rgb(255, 140, 40)).rotateExpand(45.0)
 ## @example     print(rot.width > 24, rot.height > 12)
@@ -1136,7 +1136,7 @@ func Image.rotateExpand(deg: float, bg: Color = Color(0, 0, 0, 0)) -> Image {
 ## @param srcPts 8 element list [x0, y0, x1, y1, x2, y2, x3, y3] of source quad corners.
 ## @param dstPts 8 element list [u0, v0, u1, v1, u2, v2, u3, v3] of destination quad corners.
 ## @return 9 element row-major 3x3 homography matrix [h0..h7, 1.0].
-## @example import up.image
+## @example import { solveHomography } from up.image
 ## @example func main() {
 ## @example     h = solveHomography([0.0, 0.0, 10.0, 0.0, 10.0, 10.0, 0.0, 10.0], [1.0, 0.0, 9.0, 1.0, 10.0, 10.0, 0.0, 9.0])
 ## @example     print(len(h))
@@ -1197,7 +1197,7 @@ func solveHomography(srcPts: List<float>, dstPts: List<float>) -> List<float> {
 ## @param outH Output height in pixels (0 keeps source height).
 ## @param bg Fill Color for pixels outside the warped quad.
 ## @return Projectively warped Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     img = imgNew(20, 20, rgb(60, 180, 255))
 ## @example     sq = [0.0, 0.0, 19.0, 0.0, 19.0, 19.0, 0.0, 19.0]
@@ -1216,7 +1216,7 @@ func Image.quadWarp(srcQuad: List<float>, dstQuad: List<float>, outW: int = 0, o
 ## @param outH Output height in pixels (0 keeps source height).
 ## @param bg Fill Color for background pixels outside the quad.
 ## @return Free-transformed Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     img = imgNew(24, 24, rgb(255, 90, 90))
 ## @example     ft = img.freeTransform([3.0, 2.0, 20.0, 0.0, 23.0, 22.0, 1.0, 20.0])
@@ -1236,7 +1236,7 @@ func Image.freeTransform(dstQuad: List<float>, outW: int = 0, outH: int = 0, bg:
 ## @param dyGrid Vertical displacement offsets (length (cols+1)*(rows+1)) in source pixels.
 ## @param bg Fill Color for pixels outside source bounds.
 ## @return Mesh-warped Image.
-## @example import up.image
+## @example import { genCheckerboard, rgb } from up.image
 ## @example func main() {
 ## @example     img = genCheckerboard(16, 16, 4, rgb(255, 255, 255), rgb(20, 20, 20))
 ## @example     dx = [0.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0]
@@ -1286,7 +1286,7 @@ func Image.meshWarp(cols: int, rows: int, dxGrid: List<float>, dyGrid: List<floa
 ## @param k2 Secondary quartic radial distortion coefficient (default 0.0).
 ## @param bg Fill Color for exposed edges.
 ## @return Lens-distorted Image.
-## @example import up.image
+## @example import { genCheckerboard, rgb } from up.image
 ## @example func main() {
 ## @example     d = genCheckerboard(16, 16, 4, rgb(255, 255, 255), rgb(30, 30, 40)).barrelDistort(0.25)
 ## @example     print(d.width, d.height)
@@ -1337,7 +1337,7 @@ func wrapUvCoord(t: float, wrap: int) -> float {
 ## @param v Normalized vertical UV coordinate.
 ## @param wrap WrapMode enum value (Clamp, Repeat, Mirror; default WrapMode.Clamp).
 ## @return Bilinearly sampled RGBA8 Color.
-## @example import up.image
+## @example import { WrapMode, genCheckerboard, rgb } from up.image
 ## @example func main() {
 ## @example     tex = genCheckerboard(16, 16, 4, rgb(255, 255, 255), rgb(0, 0, 0))
 ## @example     c = tex.sampleUv(1.25, 0.5, wrap = WrapMode.Repeat)
@@ -1355,7 +1355,7 @@ func Image.sampleUv(u: float, v: float, wrap: int = WrapMode.Clamp) -> Color {
 ## @param uvMap UV map Image whose R and G channels provide normalized (u, v) lookup coordinates.
 ## @param wrap WrapMode enum value (default WrapMode.Clamp).
 ## @return UV-remapped Image matching uvMap dimensions.
-## @example import up.image
+## @example import { genPlasma, imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     tex = genPlasma(16, 16, 3.0)
 ## @example     uv = imgNew(16, 16, rgb(128, 128, 0))
@@ -1388,7 +1388,7 @@ func Image.remapUv(uvMap: Image, wrap: int = WrapMode.Clamp) -> Image {
 ## @param w Viewport width in pixels.
 ## @param h Viewport height in pixels.
 ## @return 9 element row-major 3x3 homography matrix suitable for Image.perspectiveWarp.
-## @example import up.image
+## @example import { camera3d, cameraProjectionMatrix } from up.image
 ## @example func main() {
 ## @example     hMat = cameraProjectionMatrix(camera3d(45.0, 25.0, -10.0, 0.0, 2.2), 64, 64)
 ## @example     print(len(hMat))
@@ -1446,7 +1446,7 @@ func cameraProjectionMatrix(cam: Camera3D, w: int, h: int) -> List<float> {
 ## @param w Viewport width in pixels.
 ## @param h Viewport height in pixels.
 ## @return 3 element list [screenX, screenY, depthZ].
-## @example import up.image
+## @example import { camera3d, projectPoint3D } from up.image
 ## @example func main() {
 ## @example     pt = projectPoint3D(0.5, -0.5, 0.0, camera3d(45.0, 20.0, 0.0, 0.0, 2.0), 100, 100)
 ## @example     print(len(pt), pt[2] > 0.0)
@@ -1487,7 +1487,7 @@ func projectPoint3D(x: float, y: float, z: float, cam: Camera3D, w: int, h: int)
 ## @param outH Output height in pixels (0 keeps source height).
 ## @param bg Fill Color for empty background regions.
 ## @return 3D camera-projected Image.
-## @example import up.image
+## @example import { camera3d, genCheckerboard, rgb } from up.image
 ## @example func main() {
 ## @example     card = genCheckerboard(32, 32, 8, rgb(255, 255, 255), rgb(40, 120, 220))
 ## @example     proj = card.projectCamera(camera3d(45.0, 25.0, -15.0, 5.0, 2.2))
@@ -1505,7 +1505,7 @@ func Image.projectCamera(cam: Camera3D, outW: int = 0, outH: int = 0, bg: Color 
 ## Scale the alpha channel of every pixel by a global opacity factor in [0.0, 1.0].
 ## @param opacity Opacity multiplier in [0.0, 1.0].
 ## @return Image with scaled alpha channel.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     semi = imgNew(8, 8, rgb(255, 100, 50)).setOpacity(0.5)
 ## @example     print(semi.getPixel(0, 0).a)
@@ -1527,7 +1527,7 @@ func Image.setOpacity(opacity: float) -> Image {
 ## Set every pixel's alpha channel to a uniform byte value in [0, 255].
 ## @param alpha Constant alpha byte in [0, 255].
 ## @return Image with uniform alpha channel.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     out = imgNew(4, 4, rgb(40, 180, 90)).withAlpha(180)
 ## @example     print(out.getPixel(0, 0).a)
@@ -1548,7 +1548,7 @@ func Image.withAlpha(alpha: int) -> Image {
 ## @param endOpacity Ending opacity in [0.0, 1.0].
 ## @param horizontal Fade left-to-right when true, or top-to-bottom when false (default true).
 ## @return Opacity-faded Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     faded = imgNew(16, 8, rgb(255, 255, 255)).fadeAlpha(1.0, 0.0, horizontal = true)
 ## @example     print(faded.getPixel(0, 0).a > faded.getPixel(15, 0).a)
@@ -1583,7 +1583,7 @@ func Image.fadeAlpha(startOpacity: float, endOpacity: float, horizontal: bool = 
 ## @param softness Feather transition width beyond tolerance (default 12.0).
 ## @param preserveLuminance Preserve the original pixel luminance ratio when replacing (default false).
 ## @return Color-replaced Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     img = imgNew(8, 8, rgb(240, 30, 30))
 ## @example     recolored = img.replaceColor(rgb(240, 30, 30), rgb(30, 140, 255))
@@ -1631,7 +1631,7 @@ func Image.replaceColor(target: Color, replacement: Color, tolerance: float = 32
 ## @param satScale Saturation multiplier applied to matched pixels (default 1.0).
 ## @param lightDelta Lightness offset in [-1.0, 1.0] applied to matched pixels (default 0.0).
 ## @return Selectively recolored Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     img = imgNew(8, 8, rgb(255, 40, 40))
 ## @example     blue = img.replaceHueRange(330.0, 30.0, 210.0)
@@ -1669,7 +1669,7 @@ func Image.replaceHueRange(minHue: float, maxHue: float, hueShiftDeg: float, sat
 ## @param satDelta Additive saturation offset in [-1.0, 1.0] (default 0.0).
 ## @param lightDelta Additive lightness offset in [-1.0, 1.0] (default 0.0).
 ## @return HSL-adjusted Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     out = imgNew(8, 8, rgb(220, 80, 60)).adjustHsl(120.0, 0.1, 0.05)
 ## @example     print(out.getPixel(0, 0).g > out.getPixel(0, 0).r)
@@ -1691,7 +1691,7 @@ func Image.adjustHsl(hueDeg: float = 0.0, satDelta: float = 0.0, lightDelta: flo
 ## Build a smooth 256 entry tone curve lookup table from control points [x0, y0, x1, y1, ...] in [0, 255] using Fritsch-Carlson monotone cubic Hermite interpolation.
 ## @param points Flat list of (x, y) curve control points sorted by ascending x (minimum 2 points / 4 floats).
 ## @return 256 entry integer LUT clamped to [0, 255].
-## @example import up.image
+## @example import { buildCurveLut } from up.image
 ## @example func main() {
 ## @example     lut = buildCurveLut([0.0, 0.0, 128.0, 165.0, 255.0, 255.0])
 ## @example     print(len(lut), lut[128])
@@ -1783,7 +1783,7 @@ func buildCurveLut(points: List<float>) -> List<int> {
 ## @param gPts Optional Green channel curve points (default empty).
 ## @param bPts Optional Blue channel curve points (default empty).
 ## @return Curve-graded Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     sCurve = [0.0, 0.0, 64.0, 48.0, 192.0, 212.0, 255.0, 255.0]
 ## @example     graded = imgNew(8, 8, rgb(128, 128, 128)).adjustCurves(sCurve)
@@ -1812,7 +1812,7 @@ func Image.adjustCurves(masterPts: List<float>, rPts: List<float> = [], gPts: Li
 ## @param outBlack Output black floor in [0, 255] (default 0).
 ## @param outWhite Output white ceiling in [0, 255] (default 255).
 ## @return Levels-adjusted Image.
-## @example import up.image
+## @example import { imgNew, rgb } from up.image
 ## @example func main() {
 ## @example     out = imgNew(8, 8, rgb(128, 128, 128)).adjustLevels(20, 235, 1.2)
 ## @example     print(out.getPixel(0, 0).r > 128)

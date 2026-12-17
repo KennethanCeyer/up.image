@@ -1,7 +1,7 @@
 # Vector Canvas: SDF Primitives, Gradients, Cubic Bezier, SSAA Polygons, and Typography
 # Run from repo root: up run -O3 examples/01_vector_canvas/main.up
 
-import up.image
+import { Canvas, rgb, rgba, savePng } from up.image
 
 func main() {
     w = 640

@@ -1,7 +1,7 @@
 # Benchmark: Eager multi-buffer chains vs Lazy single-pass fused pipelines & single-threaded vs upflow parallel kernels
 
 import time
-import mod
+import { BorderMode, Color, Image, imgFromData } from mod
 
 func medianMs(times: List<int>) -> int {
     arr = times.clone()

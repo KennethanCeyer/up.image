@@ -223,7 +223,7 @@ export func LiveFilterCanvas({ compact }) {
         if SOURCES[i].value === source { sourceFile = SOURCES[i].file }
     }
 
-    let generatedCode = "import mod\n\nfunc main() {\n    img = loadPng(\"" + sourceFile + "\")\n"
+    let generatedCode = "import { BlendMode, Canvas, gaussianBlur, loadPng, rgb, rgba, savePng, sobelEdges } from up.image\n\nfunc main() {\n    img = loadPng(\"" + sourceFile + "\")\n"
     if mode === "blur" {
         generatedCode = generatedCode + "    out = gaussianBlur(img, " + blurRadius.toFixed(1) + ")\n"
     } else if mode === "sobel" {

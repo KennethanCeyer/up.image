@@ -2,7 +2,7 @@
 # Run with: up build -O3 -o /tmp/gen_gallery examples/generate_gallery.up && /tmp/gen_gallery
 
 import file
-import mod
+import { Canvas, Image, bmpEncode, cannyEdges, gaussianBlur, genMandelbrot, loadPng, pngEncode, qoiEncode, rgb, rgba, savePng, sobelEdges, tgaEncode, unsharpMask } from mod
 
 func buildVectorShowcase(w: int, h: int) -> Image {
     cv = Canvas(w, h, rgb(12, 14, 18))
