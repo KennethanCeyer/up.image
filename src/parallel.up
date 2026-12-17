@@ -95,7 +95,7 @@ func ptrToImage(ptr: Ptr, w: int, h: int) -> Image {
     return imgFromData(w, h, dst)
 }
 
-## Worker kernel: horizontal separable Gaussian blur over rows [y0, y1) using 64-bit SWAR fixed-point accumulation.
+## Worker kernel: horizontal separable Gaussian blur over rows [y0, y1) using 64 bit SWAR fixed-point accumulation.
 ## @param srcPtr Input raw RGBA32 pointer.
 ## @param dstPtr Output raw RGBA32 pointer.
 ## @param wPtr Fixed-point kernel weight pointer (int32[2*rad+1] scaled by 16384).
@@ -133,7 +133,7 @@ func gaussHorizStrip(srcPtr: Ptr, dstPtr: Ptr, wPtr: Ptr, w: int, rad: int, y0: 
     return y1 - y0
 }
 
-## Worker kernel: vertical separable Gaussian blur over rows [y0, y1) using 64-bit SWAR fixed-point accumulation.
+## Worker kernel: vertical separable Gaussian blur over rows [y0, y1) using 64 bit SWAR fixed-point accumulation.
 ## @param srcPtr Intermediate raw RGBA32 pointer.
 ## @param dstPtr Output raw RGBA32 pointer.
 ## @param wPtr Fixed-point kernel weight pointer (int32[2*rad+1] scaled by 16384).
@@ -172,16 +172,16 @@ func gaussVertStrip(srcPtr: Ptr, dstPtr: Ptr, wPtr: Ptr, w: int, h: int, rad: in
     return y1 - y0
 }
 
-## Specialized 11-tap (rad=5) sliding-window horizontal Gaussian blur worker using 1 pixel load per output pixel and 64-bit SWAR arithmetic.
+## Specialized 11 tap (rad=5) sliding-window horizontal Gaussian blur worker using 1 pixel load per output pixel and 64 bit SWAR arithmetic.
 ## @param sp Input raw RGBA32 pointer.
 ## @param tp Output raw RGBA32 pointer.
 ## @param w Image width (must be >= 6).
-## @param w0 Center 16-bit weight.
-## @param w1 Tap +/-1 16-bit weight.
-## @param w2 Tap +/-2 16-bit weight.
-## @param w3 Tap +/-3 16-bit weight.
-## @param w4 Tap +/-4 16-bit weight.
-## @param w5 Tap +/-5 16-bit weight.
+## @param w0 Center 16 bit weight.
+## @param w1 Tap +/-1 16 bit weight.
+## @param w2 Tap +/-2 16 bit weight.
+## @param w3 Tap +/-3 16 bit weight.
+## @param w4 Tap +/-4 16 bit weight.
+## @param w5 Tap +/-5 16 bit weight.
 ## @param y0 Inclusive start row.
 ## @param y1 Exclusive end row.
 ## @return Number of rows processed.
@@ -223,17 +223,17 @@ func gaussHoriz5Strip(sp: Ptr, tp: Ptr, w: int, w0: int, w1: int, w2: int, w3: i
     return y1 - y0
 }
 
-## Specialized 11-tap (rad=5) vertical Gaussian blur worker with precomputed row offsets and 64-bit SWAR arithmetic.
+## Specialized 11 tap (rad=5) vertical Gaussian blur worker with precomputed row offsets and 64 bit SWAR arithmetic.
 ## @param tp Intermediate raw RGBA32 pointer.
 ## @param dp Output raw RGBA32 pointer.
 ## @param w Image width.
 ## @param h Image height.
-## @param w0 Center 16-bit weight.
-## @param w1 Tap +/-1 16-bit weight.
-## @param w2 Tap +/-2 16-bit weight.
-## @param w3 Tap +/-3 16-bit weight.
-## @param w4 Tap +/-4 16-bit weight.
-## @param w5 Tap +/-5 16-bit weight.
+## @param w0 Center 16 bit weight.
+## @param w1 Tap +/-1 16 bit weight.
+## @param w2 Tap +/-2 16 bit weight.
+## @param w3 Tap +/-3 16 bit weight.
+## @param w4 Tap +/-4 16 bit weight.
+## @param w5 Tap +/-5 16 bit weight.
 ## @param y0 Inclusive start row.
 ## @param y1 Exclusive end row.
 ## @return Number of rows processed.
@@ -275,7 +275,7 @@ func gaussVert5Strip(tp: Ptr, dp: Ptr, w: int, h: int, w0: int, w1: int, w2: int
     return y1 - y0
 }
 
-## Apply a multi-core parallel separable Gaussian blur across horizontal row strips using upflow workers and 64-bit SWAR arithmetic.
+## Apply a multi-core parallel separable Gaussian blur across horizontal row strips using upflow workers and 64 bit SWAR arithmetic.
 ## @param img Source Image.
 ## @param sigma Gaussian standard deviation (> 0.0, default 2.0).
 ## @param workers Number of parallel worker flows (1, 2, 4, or 8; default 4).
@@ -771,7 +771,7 @@ func compositeStrip(dstPtr: Ptr, srcPtr: Ptr, outPtr: Ptr, mode: int, opFixed: i
     return end - start
 }
 
-## Composite two same-sized Images in parallel across worker flows with SWAR blending and global opacity.
+## Composite 2 same-sized Images in parallel across worker flows with SWAR blending and global opacity.
 ## @param base Base Image.
 ## @param overlay Foreground Image (must match base dimensions).
 ## @param mode BlendMode enum value (default BlendMode.Normal).
@@ -867,7 +867,7 @@ func toGrayscaleParallel(img: Image, workers: int = 4) -> Image {
 ## Worker kernel: parallel 1D RGB LUT tone-curve application over pixel range [start, end).
 ## @param srcPtr Input raw RGBA32 pointer.
 ## @param dstPtr Output raw RGBA32 pointer.
-## @param lutPtr Packed 768-byte LUT pointer (256 R + 256 G + 256 B).
+## @param lutPtr Packed 768 byte LUT pointer (256 R + 256 G + 256 B).
 ## @param start Inclusive pixel index.
 ## @param end Exclusive pixel index.
 ## @return Pixels transformed.
@@ -885,11 +885,11 @@ func lutStrip(srcPtr: Ptr, dstPtr: Ptr, lutPtr: Ptr, start: int, end: int) -> in
     return end - start
 }
 
-## Apply separate 256-entry RGB lookup tables in parallel across worker flows.
+## Apply separate 256 entry RGB lookup tables in parallel across worker flows.
 ## @param img Source Image.
-## @param lutR 256-entry red LUT.
-## @param lutG 256-entry green LUT.
-## @param lutB 256-entry blue LUT.
+## @param lutR 256 entry red LUT.
+## @param lutG 256 entry green LUT.
+## @param lutB 256 entry blue LUT.
 ## @param workers Parallel worker count (default 4).
 ## @return LUT-mapped Image.
 ## @example import up.image
@@ -1172,9 +1172,9 @@ func Image.compositeParallel(overlay: Image, mode: int = BlendMode.Normal, opaci
 func Image.toGrayscaleParallel(workers: int = 4) -> Image => toGrayscaleParallel(this, workers)
 
 ## Fluent parallel 1D LUT method on Image.
-## @param lutR 256-entry red LUT.
-## @param lutG 256-entry green LUT.
-## @param lutB 256-entry blue LUT.
+## @param lutR 256 entry red LUT.
+## @param lutG 256 entry green LUT.
+## @param lutB 256 entry blue LUT.
 ## @param workers Worker thread count (default 4).
 ## @return LUT-mapped Image.
 func Image.applyLutParallel(lutR: List<int>, lutG: List<int>, lutB: List<int>, workers: int = 4) -> Image => applyLutParallel(this, lutR, lutG, lutB, workers)

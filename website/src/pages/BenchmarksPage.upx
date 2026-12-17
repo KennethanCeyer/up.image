@@ -15,8 +15,8 @@ const FEATURE_PARITY = [
     { area: "Blend Modes", up: "23 modes (Photoshop + 10 Porter-Duff, sRGB & linear)", im: "30+ Compose ops", pil: "ImageChops subset", rust: "SourceOver", go: "Normal alpha" },
     { area: "Vector & Bezier Primitives", up: "SDF shapes, stars, arcs, Quad/Cubic Bezier, Catmull-Rom, Path2D, SVG", im: "MVG / SVG", pil: "ImageDraw basics", rust: "External crate", go: "External pkg" },
     { area: "Blur, Pixelate & Vision FX", up: "Gaussian, Box, Motion, Radial, Pixelate, Bilateral, Canny, CLAHE", im: "Full suite", pil: "Gaussian / Box / Kernel", rust: "Gaussian / Unsharp", go: "Blur / Sharpen" },
-    { area: "Parallel & Asyncio Accel", up: "SWAR 64-bit, upflow multi-core strips, asyncio batch I/O, OpenCL probe", im: "OpenMP / OpenCL", pil: "Single-thread C", rust: "Single-thread", go: "Goroutine strips" },
-    { area: "Zero External C Deps", up: "Yes (pure up + embedded LLVM 18)", im: "No (C/libpng/zlib)", pil: "No (C/zlib/jpeg)", rust: "Yes (pure Rust)", go: "Yes (pure Go)" }
+    { area: "Parallel & Asyncio Accel", up: "64 bit SWAR, upflow multi-core strips, asyncio batch I/O, OpenCL probe", im: "OpenMP / OpenCL", pil: "Single-thread C", rust: "Single-thread", go: "Goroutine strips" },
+    { area: "No External C Deps", up: "Yes (pure up + embedded LLVM 18)", im: "No (C/libpng/zlib)", pil: "No (C/zlib/jpeg)", rust: "Yes (pure Rust)", go: "Yes (pure Go)" }
 ]
 
 export func BenchmarksPage() {

@@ -6,7 +6,7 @@
 <h1 align="center">up.image</h1>
 
 <p align="center">
-  Full-featured native 2D/3D raster & vector imaging library for <a href="https://uplang.dev">up</a> — rich typography, free-form warps, UV & 3D camera projection, spline tone curves, 23 blend modes, spatial filters, multi-core SWAR & asyncio pipelines, and 7 codecs with zero external C dependencies.
+  Native 2D and 3D image processing, vector drawing, typography, and codecs for <a href="https://uplang.dev">up</a>, with no external C dependencies.
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
   <img src="./docs/assets/demo_light.svg#gh-light-mode-only" width="680" alt="up.image demo" />
 </p>
 
-`up.image` delivers ImageMagick/Pillow-class imaging capabilities in pure `up`: SWAR 64-bit packed RGBA32 buffers, multi-core `upflow` parallel row-strip workers, `asyncio` concurrent batch I/O, OpenCL/Vulkan accelerator probing, rich typography (strokes, underline, strikethrough, gradient fills, texture masking, kerning, glyph outlines), free-form homography/mesh warps, UV remapping, 3D pinhole camera projection, Fritsch-Carlson spline tone curves, color/hue replacement, 23 Photoshop & Porter-Duff blend modes, SDF vector shapes & Bezier/Catmull-Rom curves, blur/pixelate/motion/radial/CLAHE/Canny filters, and pure-`up` PNG, QOI, BMP, TGA, PPM, PGM, and SVG codecs. Browse live demos and API docs at [image.uplang.dev](https://image.uplang.dev).
+`up.image` lets you create, edit, filter, warp, composite, and encode images in pure `up` without installing ImageMagick, libpng, or zlib. Draw anti-aliased vector shapes and Bezier curves, style text with strokes, underlines, strikethroughs, gradients, and texture masks, apply free-form perspective, UV, and 3D camera projections, grade color with spline curves and 23 blend modes, run blur, pixelate, and edge filters, and save PNG, QOI, BMP, TGA, PPM, PGM, or SVG files. For high throughput on large frames, hot loops pack 4 channels into 32 bit words with 64 bit SWAR math, dispatch row strips across CPU cores via `upflow`, and batch file I/O with `asyncio`. Browse live demos and API docs at [image.uplang.dev](https://image.uplang.dev).
 
 ## Installation
 
@@ -71,23 +71,23 @@ up run -O3 main.up
 
 ## Feature Parity vs. Industry Image Libraries
 
-`up.image` is designed for feature completeness alongside **ImageMagick**, **Pillow**, **Rust `image`**, and **Go `imaging`** — all inside a single zero-dependency package:
+`up.image` covers the everyday image workflows developers expect from **ImageMagick**, **Pillow**, **Rust `image`**, and **Go `imaging`** in a single pure `up` package with no external C dependencies:
 
 | Capability | `up.image` | ImageMagick | Pillow | Rust `image` | Go `imaging` |
 | --- | --- | --- | --- | --- | --- |
 | **Typography & Glyphs** | Strokes, underline, strikethrough, gradient fill, text masking, kerning, glyph metrics & outline points, word-wrap | Full (FreeType) | Basic + stroke | External crate | External pkg |
 | **Rotation & Scaling** | `rotate`, `rotateExpand`, `scale`, `fit` (Cover/Contain/Fill/Inside/Outside), `thumbnail`, Nearest/Bilinear/Bicubic/Lanczos3/Linear | Full | Full | Full | Full |
-| **Free-Form / UV / 3D Camera** | 4-corner `freeTransform` / `quadWarp`, `meshWarp`, `barrelDistort`, `sampleUv` / `remapUv`, `Camera3D` (`projectCamera`, `projectPoint3D`) | Perspective / Distort | Affine / Quad | External crate | Rotate / Crop |
+| **Free-Form / UV / 3D Camera** | 4 corner `freeTransform` / `quadWarp`, `meshWarp`, `barrelDistort`, `sampleUv` / `remapUv`, `Camera3D` (`projectCamera`, `projectPoint3D`) | Perspective / Distort | Affine / Quad | External crate | Rotate / Crop |
 | **Color, Opacity & Curves** | `setOpacity`, `fadeAlpha`, `replaceColor`, `replaceHueRange`, `adjustHsl`, monotone spline `adjustCurves`, `adjustLevels`, `chromaKey`, 10 color spaces | `-level`, `-opaque`, curves | Point LUT / HSL | Hue / Contrast | Gamma / Saturation |
 | **Blend Modes** | 23 modes: Normal, Multiply, Screen, Overlay, Darken, Lighten, Add, Difference, ColorDodge, ColorBurn, HardLight, SoftLight, Exclusion + 10 Porter-Duff (sRGB & linear) | 30+ Compose ops | `ImageChops` subset | SourceOver | Normal alpha |
 | **Vector & Curves** | SDF rect/rounded/circle/ellipse/triangle/polygon/star/arc, Quad & Cubic Bezier, Catmull-Rom spline, `Path2D`, transforms, clip paths, SVG rasterizer | MVG / SVG | `ImageDraw` basics | External crate | External pkg |
 | **Blur, Pixelate & Vision FX** | Gaussian, Box, Motion, Radial, Pixelate, `pixelateRegion`, Median, Bilateral, Unsharp, Sobel, Scharr, Prewitt, Laplacian, Canny, Morphology, CLAHE, Connected Components, Dither | Full suite | Gaussian / Box / Kernel | Gaussian / Unsharp | Blur / Sharpen |
-| **Parallel, SWAR & Asyncio** | 64-bit SWAR, multi-core `upflow` row-strip workers (`gaussianBlurParallel`, `boxBlurParallel`, `resizeBilinearParallel`, `compositeParallel`, `pixelateParallel`), `asyncio` batch I/O, OpenCL/Vulkan probe | OpenMP / OpenCL | Single-thread C | Single-thread | Goroutine strips |
-| **Codecs & Zero C Deps** | Pure-`up` PNG, QOI, BMP, TGA, PPM, PGM, SVG (0 external C libs) | 100+ (C/libpng/zlib) | 30+ (C/zlib/jpeg) | Pure Rust | Pure Go |
+| **Parallel, SWAR & Asyncio** | 64 bit SWAR, multi-core `upflow` row-strip workers (`gaussianBlurParallel`, `boxBlurParallel`, `resizeBilinearParallel`, `compositeParallel`, `pixelateParallel`), `asyncio` batch I/O, OpenCL/Vulkan probe | OpenMP / OpenCL | Single-thread C | Single-thread | Goroutine strips |
+| **Codecs & C Dependencies** | Pure `up` PNG, QOI, BMP, TGA, PPM, PGM, SVG (0 external C libs) | 100+ (C/libpng/zlib) | 30+ (C/zlib/jpeg) | Pure Rust | Pure Go |
 
 ## Architecture
 
-Every stage operates over a contiguous packed RGBA32 pixel buffer with deterministic 0-byte leak memory safety and optional multi-core raw-pointer `upflow` dispatch:
+Every operation reads and writes a contiguous packed RGBA32 pixel buffer with deterministic memory cleanup (0 leaked bytes) and optional multi-core row-strip execution through `upflow`:
 
 ![up.image processing pipeline](./docs/assets/image_pipeline_dark.svg#gh-dark-mode-only)
 ![up.image processing pipeline](./docs/assets/image_pipeline_light.svg#gh-light-mode-only)
@@ -113,7 +113,7 @@ More examples: [Procedural Art](./examples/02_procedural_art/), [Color & Ditheri
 ## Benchmarks (vs. Industry Image Libraries)
 
 > [!NOTE]
-> **Benchmarking environment:** Collected via automated CI on **GitHub `ubuntu-latest` (AMD EPYC 9V45, 4 vCPU, 16 GiB RAM, Linux x64)** ([CI Run `49931301596`](https://github.com/KennethanCeyer/up.image/actions/runs/49931301596)) using **in-process library APIs** (zero CLI spawn overhead, warmup + median of timed iterations) comparing **`up.image` (`-O3`)** directly against **Pillow 13.0.0**, **ImageMagick 7.1.2-18 (MagickWand C API)**, **Rust `image` 0.25 (`--release LTO`)**, and **Go `disintegration/imaging` 1.6.2**. Reproduce locally with `node benchmarks/libraries/run_library_benchmarks.mjs --write`.
+> **Benchmarking environment:** Collected via automated CI on **GitHub `ubuntu-latest` (AMD EPYC 9V45, 4 vCPU, 16 GiB RAM, Linux x64)** ([CI Run `49931301596`](https://github.com/KennethanCeyer/up.image/actions/runs/49931301596)) using **in-process library APIs** (no CLI spawn overhead, warmup + median of timed iterations) comparing **`up.image` (`-O3`)** directly against **Pillow 13.0.0**, **ImageMagick 7.1.2-18 (MagickWand C API)**, **Rust `image` 0.25 (`--release LTO`)**, and **Go `disintegration/imaging` 1.6.2**. Reproduce locally with `node benchmarks/libraries/run_library_benchmarks.mjs --write`.
 
 ![up.image library benchmarks](./docs/assets/bench_n2_dark.svg#gh-dark-mode-only)
 ![up.image library benchmarks](./docs/assets/bench_n2_light.svg#gh-light-mode-only)
@@ -123,12 +123,12 @@ More examples: [Procedural Art](./examples/02_procedural_art/), [Color & Ditheri
 
 | Workload | `up.image` (`-O3`) | Pillow 13.0.0 | ImageMagick 7.1.2-18 | Rust `image` 0.25 | Go `imaging` 1.6.2 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Separable Gaussian Blur (1080p, σ=2.0) | **16.00 ms** | 48.97 ms *(3.06x)* | 364.32 ms *(22.77x)* | 28.68 ms *(1.79x)* | 37.72 ms *(2.36x)* |
-| Bilinear Resize (1024×1024 → 512×512) | **1.40 ms** | 5.97 ms *(4.26x)* | 19.33 ms *(13.81x)* | 4.67 ms *(3.34x)* | 3.91 ms *(2.79x)* |
-| Porter-Duff Alpha Composite (1024×1024) | **3.00 ms** | 3.83 ms *(1.28x)* | 9.11 ms *(3.04x)* | 7.94 ms *(2.65x)* | 3.64 ms *(1.21x)* |
+| Separable Gaussian Blur (1080p, sigma=2.0) | **16.00 ms** | 48.97 ms *(3.06x)* | 364.32 ms *(22.77x)* | 28.68 ms *(1.79x)* | 37.72 ms *(2.36x)* |
+| Bilinear Resize (1024x1024 to 512x512) | **1.40 ms** | 5.97 ms *(4.26x)* | 19.33 ms *(13.81x)* | 4.67 ms *(3.34x)* | 3.91 ms *(2.79x)* |
+| Porter-Duff Alpha Composite (1024x1024) | **3.00 ms** | 3.83 ms *(1.28x)* | 9.11 ms *(3.04x)* | 7.94 ms *(2.65x)* | 3.64 ms *(1.21x)* |
 | Rec. 709 Grayscale (1080p RGBA8) | **1.40 ms** | 0.85 ms *(L8)* | 5.73 ms *(4.09x)* | 3.15 ms *(2.25x)* | 1.66 ms *(1.19x)* |
-| PNG Encode (512×512 RGBA8, lossless) | **5.80 ms** | 6.83 ms *(1.18x)* | 11.76 ms *(2.03x)* | 0.93 ms *(fast)* | 7.73 ms *(1.33x)* |
-| PNG Decode (512×512 RGBA8, lossless) | **3.40 ms** | 2.42 ms | 2.44 ms | 2.28 ms | 2.11 ms |
+| PNG Encode (512x512 RGBA8, lossless) | **5.80 ms** | 6.83 ms *(1.18x)* | 11.76 ms *(2.03x)* | 0.93 ms *(fast)* | 7.73 ms *(1.33x)* |
+| PNG Decode (512x512 RGBA8, lossless) | **3.40 ms** | 2.42 ms | 2.44 ms | 2.28 ms | 2.11 ms |
 
 </details>
 
@@ -137,7 +137,7 @@ More examples: [Procedural Art](./examples/02_procedural_art/), [Color & Ditheri
 | Guide | What it covers |
 | --- | --- |
 | [User Guide](./docs/GUIDE.md) | Pixel buffers, geometry/warps/UV/Camera3D, typography/glyphs, color curves/blends, filters, parallel/asyncio engine, and all 7 codecs |
-| [API Reference](./docs/REFERENCE.md) | Complete 100%-documented signatures across all 10 `up.image` modules |
+| [API Reference](./docs/REFERENCE.md) | 100% documented public signatures across all 10 `up.image` modules |
 | [Examples Gallery](./examples/README.md) | 10 runnable programs producing PNG and SVG visual outputs |
 | [Interactive Website](https://image.uplang.dev) | Live filter playground, library benchmarks, and docs at [image.uplang.dev](https://image.uplang.dev) |
 

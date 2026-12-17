@@ -512,14 +512,14 @@ func blendChannel(d: float, s: float, mode: int) -> float {
     return s
 }
 
-## Return true if a BlendMode value is one of the Porter-Duff alpha compositing operators.
+## Return true if a BlendMode value is a Porter-Duff alpha compositing operator.
 ## @param mode BlendMode enum value.
 ## @return True when mode is Clear, Xor, SourceIn/Out/Atop, or DestOver/In/Out/Atop.
 func isPorterDuffMode(mode: int) -> bool {
     return mode >= BlendMode.SourceOver && mode <= BlendMode.Clear
 }
 
-## Composite two colors using an exact Porter-Duff alpha compositing operator.
+## Composite 2 colors using an exact Porter-Duff alpha compositing operator.
 ## @param dst Destination (backdrop) Color.
 ## @param src Source (foreground) Color.
 ## @param mode Porter-Duff BlendMode (SourceOver, SourceIn, SourceOut, SourceAtop, DestOver, DestIn, DestOut, DestAtop, Xor, Clear).

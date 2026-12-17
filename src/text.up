@@ -35,7 +35,7 @@ class GlyphMetrics {
     ## @param advance Horizontal advance width in font units.
     ## @param bearingX Left ink bearing offset in font units.
     ## @param bearingY Top ink bearing offset in font units.
-    ## @param rows 7-row 5-bit bitmap mask list.
+    ## @param rows 7 row, 5 bit bitmap mask list.
     func init(code: int, width: int, height: int, advance: int, bearingX: int, bearingY: int, rows: List<int>) {
         this.code = code
         this.width = width
@@ -176,7 +176,7 @@ func textStyle(scale: int = 2, color: Color = Color(255, 255, 255, 255)) -> Text
 
 ## Return extended 5x7 glyph row masks supporting A-Z, 0-9, and rich ASCII punctuation.
 ## @param ch ASCII byte code.
-## @return 7-element list of 5-bit row masks.
+## @return 7 element list of 5 bit row masks.
 func extendedGlyphRows(ch: int) -> List<int> {
     match ch {
         95 => return [0, 0, 0, 0, 0, 0, 31]        # _
@@ -237,7 +237,7 @@ func glyphForChar(code: int) -> GlyphMetrics {
     return GlyphMetrics(code, inkW, inkH, adv, minC, minR, rows)
 }
 
-## Return the horizontal typographic kerning adjustment (in font units) between two adjacent characters.
+## Return the horizontal typographic kerning adjustment (in font units) between 2 adjacent characters.
 ## @param leftCode Left ASCII character code.
 ## @param rightCode Right ASCII character code.
 ## @return Signed kerning delta (e.g. -1 for AV, AW, TA, TO, LT, VA, WA).
@@ -336,7 +336,7 @@ func glyphBitmap(code: int, scale: int = 2, color: Color = Color(255, 255, 255, 
 ## Extract vector boundary contour points [x, y] around the ink pixels of a glyph for outline processing or path tracing.
 ## @param code ASCII character code.
 ## @param scale Coordinate scale multiplier (default 2.0).
-## @return List of 2-element [x, y] contour points along glyph edges.
+## @return List of 2 element [x, y] contour points along glyph edges.
 ## @example import up.image
 ## @example func main() {
 ## @example     pts = glyphOutlinePoints(79, scale = 2.0)
@@ -427,7 +427,7 @@ func layoutTextLines(text: str, style: TextStyle, maxWidth: int = 0) -> List<str
 ## Measure the bounding box [width, height] in pixels of single-line or multi-line text under TextStyle.
 ## @param text Input text string.
 ## @param style TextStyle configuration.
-## @return 2-element list [width, height] in pixels.
+## @return 2 element list [width, height] in pixels.
 ## @example import up.image
 ## @example func main() {
 ## @example     box = measureStyledText("UP\nIMAGE", textStyle(2))

@@ -19,7 +19,7 @@ Complete API reference for `up.image` across 10 modules (396 public symbols).
 
 Source: `src/mod.up`
 
-Top-level package entry point and version metadata.
+Package entry point and version metadata for up.image.
 
 ### `upImageVersion`
 
@@ -42,7 +42,7 @@ func main() {
 
 Source: `src/color.up`
 
-RGBA8, HSL, HSV, CIE Lab, YCbCr, CMYK, and Linear RGB conversions, premultiplied alpha, and 23 Photoshop & Porter-Duff blend modes.
+Convert between RGBA8, HSL, HSV, CIE Lab, YCbCr, CMYK, and Linear RGB, work with premultiplied alpha, and blend pixels across 23 Photoshop and Porter-Duff modes.
 
 ### `BlendMode`
 
@@ -549,7 +549,7 @@ Evaluate a single normalized Photoshop color channel blend equation for a given 
 func isPorterDuffMode(mode: int) -> bool
 ```
 
-Return true if a BlendMode value is one of the Porter-Duff alpha compositing operators.
+Return true if a BlendMode value is a Porter-Duff alpha compositing operator.
 
 **Parameters**
 
@@ -563,7 +563,7 @@ Return true if a BlendMode value is one of the Porter-Duff alpha compositing ope
 func porterDuffBlend(dst: Color, src: Color, mode: int) -> Color
 ```
 
-Composite two colors using an exact Porter-Duff alpha compositing operator.
+Composite 2 colors using an exact Porter-Duff alpha compositing operator.
 
 **Parameters**
 
@@ -982,7 +982,7 @@ func main() {
 
 Source: `src/image.up`
 
-Contiguous SWAR packed RGBA32 raster buffers, basic geometric transforms, Bilinear/Bicubic/Lanczos3 resampling, histograms, and compositing.
+Create, crop, pad, rotate, resize (Nearest, Bilinear, Bicubic, Lanczos3), inspect histograms, and composite RGBA images backed by contiguous packed pixel buffers.
 
 ### `packRgba`
 
@@ -1626,7 +1626,7 @@ func main() {
 
 Source: `src/geometry.up`
 
-Sharp-style fit/cover/contain/thumbnail sizing, EXIF auto-orient, affine/perspective/quad/mesh warps, UV texture mapping, 3D pinhole camera projection, opacity, color replacement, monotone spline tone curves, levels, and FloatTensor interop.
+Resize with fit, cover, contain, and thumbnail modes, auto-orient from EXIF, apply affine, quad, mesh, UV, and 3D camera warps, adjust opacity, replace colors, grade tones with spline curves and levels, and convert to FloatTensor.
 
 ### `FitMode`
 
@@ -1925,7 +1925,7 @@ Apply a 2x3 forward affine transformation matrix [a, b, tx, c, d, ty] using bili
 
 **Parameters**
 
-- `m`: 6-element affine matrix [a, b, tx, c, d, ty] mapping source (x, y) to dst (a*x+b*y+tx, c*x+d*y+ty).
+- `m`: 6 element affine matrix [a, b, tx, c, d, ty] mapping source (x, y) to dst (a*x+b*y+tx, c*x+d*y+ty).
 - `outW`: Output width in pixels (0 keeps source width).
 - `outH`: Output height in pixels (0 keeps source height).
 - `bg`: Fill Color for BorderMode.Constant pixels outside source bounds.
@@ -1952,7 +1952,7 @@ Apply a 3x3 projective homography warp [h0..h8] mapping source coordinates to de
 
 **Parameters**
 
-- `hMat`: 9-element row-major 3x3 homography matrix.
+- `hMat`: 9 element row-major 3x3 homography matrix.
 - `outW`: Output width in pixels (0 keeps source width).
 - `outH`: Output height in pixels (0 keeps source height).
 - `bg`: Fill Color for out-of-bounds pixels.
@@ -2020,9 +2020,9 @@ func main() {
 func Image.splitChannels() -> List<Image>
 ```
 
-Split this Image into four single-channel grayscale Images [R, G, B, A].
+Split this Image into 4 single-channel grayscale Images [R, G, B, A].
 
-**Returns**: 4-element List<Image> for Red, Green, Blue, and Alpha planes.
+**Returns**: 4 element List<Image> for Red, Green, Blue, and Alpha planes.
 
 ```up
 import up.image
@@ -2038,7 +2038,7 @@ func main() {
 func mergeChannels(r: Image, g: Image, b: Image, a: Image) -> Image
 ```
 
-Merge four same-sized channel Images (reading the red byte of each) into a single RGBA8 Image.
+Merge 4 same-sized channel Images (reading the red byte of each) into a single RGBA8 Image.
 
 **Parameters**
 
@@ -2184,7 +2184,7 @@ Compute the tight content bounding box [x, y, w, h] ignoring border pixels withi
 
 - `tolerance`: Per-channel difference tolerance in [0, 255] (default 0).
 
-**Returns**: 4-element list [x, y, w, h] of the trimmed bounding box.
+**Returns**: 4 element list [x, y, w, h] of the trimmed bounding box.
 
 ```up
 import up.image
@@ -2250,7 +2250,7 @@ func main() {
 func Image.toLinearRgbImage() -> Image
 ```
 
-Convert every pixel of this sRGB Image into linear-light RGB stored in 8-bit channels.
+Convert every pixel of this sRGB Image into linear-light RGB stored in 8 bit channels.
 
 **Returns**: Linear-light Image.
 
@@ -2330,13 +2330,13 @@ func main() {
 func Image.applyLut1d(lutR: List<int>, lutG: List<int>, lutB: List<int>) -> Image
 ```
 
-Apply separate 256-entry 1D lookup tables to the R, G, and B channels while preserving alpha.
+Apply separate 256 entry 1D lookup tables to the R, G, and B channels while preserving alpha.
 
 **Parameters**
 
-- `lutR`: 256-entry red LUT.
-- `lutG`: 256-entry green LUT.
-- `lutB`: 256-entry blue LUT.
+- `lutR`: 256 entry red LUT.
+- `lutG`: 256 entry green LUT.
+- `lutB`: 256 entry blue LUT.
 
 **Returns**: Tone-mapped Image.
 
@@ -2360,7 +2360,7 @@ Apply a 4x5 RGBA color matrix (20 floats, SVG/Skia ColorMatrix convention: rows 
 
 **Parameters**
 
-- `m`: 20-element color matrix [r0..r4, g0..g4, b0..b4, a0..a4].
+- `m`: 20 element color matrix [r0..r4, g0..g4, b0..b4, a0..a4].
 
 **Returns**: Color-transformed Image.
 
@@ -2612,10 +2612,10 @@ Solve an exact 3x3 projective homography matrix mapping 4 source 2D points to 4 
 
 **Parameters**
 
-- `srcPts`: 8-element list [x0, y0, x1, y1, x2, y2, x3, y3] of source quad corners.
-- `dstPts`: 8-element list [u0, v0, u1, v1, u2, v2, u3, v3] of destination quad corners.
+- `srcPts`: 8 element list [x0, y0, x1, y1, x2, y2, x3, y3] of source quad corners.
+- `dstPts`: 8 element list [u0, v0, u1, v1, u2, v2, u3, v3] of destination quad corners.
 
-**Returns**: 9-element row-major 3x3 homography matrix [h0..h7, 1.0].
+**Returns**: 9 element row-major 3x3 homography matrix [h0..h7, 1.0].
 
 ```up
 import up.image
@@ -2635,8 +2635,8 @@ Warp a quadrilateral region srcQuad of this Image onto dstQuad using an exact pr
 
 **Parameters**
 
-- `srcQuad`: 8-element source corner list [x0, y0, x1, y1, x2, y2, x3, y3].
-- `dstQuad`: 8-element destination corner list [u0, v0, u1, v1, u2, v2, u3, v3].
+- `srcQuad`: 8 element source corner list [x0, y0, x1, y1, x2, y2, x3, y3].
+- `dstQuad`: 8 element destination corner list [u0, v0, u1, v1, u2, v2, u3, v3].
 - `outW`: Output width in pixels (0 keeps source width).
 - `outH`: Output height in pixels (0 keeps source height).
 - `bg`: Fill Color for pixels outside the warped quad.
@@ -2660,11 +2660,11 @@ func main() {
 func Image.freeTransform(dstQuad: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)
 ```
 
-Free-form 4-corner perspective transform mapping the entire Image onto arbitrary destination corners [tlX, tlY, trX, trY, brX, brY, blX, blY].
+Free-form 4 corner perspective transform mapping the entire Image onto arbitrary destination corners [tlX, tlY, trX, trY, brX, brY, blX, blY].
 
 **Parameters**
 
-- `dstQuad`: 8-element destination corner coordinates (top-left, top-right, bottom-right, bottom-left).
+- `dstQuad`: 8 element destination corner coordinates (top-left, top-right, bottom-right, bottom-left).
 - `outW`: Output width in pixels (0 keeps source width).
 - `outH`: Output height in pixels (0 keeps source height).
 - `bg`: Fill Color for background pixels outside the quad.
@@ -2812,7 +2812,7 @@ Compute the 3x3 planar perspective projection homography for a 2D image plane vi
 - `w`: Viewport width in pixels.
 - `h`: Viewport height in pixels.
 
-**Returns**: 9-element row-major 3x3 homography matrix suitable for Image.perspectiveWarp.
+**Returns**: 9 element row-major 3x3 homography matrix suitable for Image.perspectiveWarp.
 
 ```up
 import up.image
@@ -2839,7 +2839,7 @@ Project a 3D world point (x, y, z) through Camera3D onto a (w, h) viewport, retu
 - `w`: Viewport width in pixels.
 - `h`: Viewport height in pixels.
 
-**Returns**: 3-element list [screenX, screenY, depthZ].
+**Returns**: 3 element list [screenX, screenY, depthZ].
 
 ```up
 import up.image
@@ -3027,13 +3027,13 @@ func main() {
 func buildCurveLut(points: List<float>) -> List<int>
 ```
 
-Build a smooth 256-entry tone curve lookup table from control points [x0, y0, x1, y1, ...] in [0, 255] using Fritsch-Carlson monotone cubic Hermite interpolation.
+Build a smooth 256 entry tone curve lookup table from control points [x0, y0, x1, y1, ...] in [0, 255] using Fritsch-Carlson monotone cubic Hermite interpolation.
 
 **Parameters**
 
 - `points`: Flat list of (x, y) curve control points sorted by ascending x (minimum 2 points / 4 floats).
 
-**Returns**: 256-entry integer LUT clamped to [0, 255].
+**Returns**: 256 entry integer LUT clamped to [0, 255].
 
 ```up
 import up.image
@@ -3099,7 +3099,7 @@ func main() {
 
 Source: `src/canvas.up`
 
-Anti-aliased SDF primitives, triangles/stars/arcs/splines, quadratic and cubic Bezier curves, Path2D with transform stacks, clipping, gradients, and SVG rasterization.
+Draw anti-aliased shapes, triangles, stars, arcs, Bezier and Catmull-Rom curves, gradients, and SVG scenes with transform and clip stacks.
 
 ### `sdfSegmentDist`
 
@@ -3651,7 +3651,7 @@ Draw an anti-aliased quadratic Bezier curve from (x0, y0) through control point 
 Canvas.drawCubicBezier(x0: float, y0: float, c1x: float, c1y: float, c2x: float, c2y: float, x1: float, y1: float, c: Color, thickness: float) -> nil
 ```
 
-Draw an anti-aliased cubic Bezier curve from (x0, y0) to (x1, y1) using two control points.
+Draw an anti-aliased cubic Bezier curve from (x0, y0) to (x1, y1) using 2 control points.
 
 **Parameters**
 
@@ -3703,7 +3703,7 @@ Stroke the outline of an anti-aliased ellipse centered at (cx, cy) with semi-axe
 Canvas.fillTriangle(x0: float, y0: float, x1: float, y1: float, x2: float, y2: float, c: Color) -> nil
 ```
 
-Fill an anti-aliased triangle defined by three 2D vertices.
+Fill an anti-aliased triangle defined by 3 2D vertices.
 
 **Parameters**
 
@@ -3721,7 +3721,7 @@ Fill an anti-aliased triangle defined by three 2D vertices.
 Canvas.strokeTriangle(x0: float, y0: float, x1: float, y1: float, x2: float, y2: float, c: Color, thickness: float) -> nil
 ```
 
-Stroke the outline of an anti-aliased triangle defined by three 2D vertices.
+Stroke the outline of an anti-aliased triangle defined by 3 2D vertices.
 
 **Parameters**
 
@@ -3935,7 +3935,7 @@ Measure both width and height [w, h] of text rendered at the given integer scale
 - `text`: Input string.
 - `scale`: Integer pixel scale factor (default 1).
 
-**Returns**: 2-element list [widthPx, heightPx].
+**Returns**: 2 element list [widthPx, heightPx].
 
 ### `Canvas.drawStyledSegment`
 
@@ -4152,7 +4152,7 @@ func main() {
 
 Source: `src/text.up`
 
-Glyph metrics, pair kerning, outline contour extraction, anti-aliased strokes, underline, strikethrough, drop shadows, gradient text, word-wrap, and text masking/stenciling.
+Render styled text with strokes, underlines, strikethroughs, drop shadows, gradient fills, texture masking, pair kerning, word wrap, and glyph outline contours.
 
 ### `TextAlign`
 
@@ -4198,7 +4198,7 @@ Construct a GlyphMetrics descriptor for a single character code.
 - `advance`: Horizontal advance width in font units.
 - `bearingX`: Left ink bearing offset in font units.
 - `bearingY`: Top ink bearing offset in font units.
-- `rows`: 7-row 5-bit bitmap mask list.
+- `rows`: 7 row, 5 bit bitmap mask list.
 
 ### `TextStyle`
 
@@ -4346,7 +4346,7 @@ Return extended 5x7 glyph row masks supporting A-Z, 0-9, and rich ASCII punctuat
 
 - `ch`: ASCII byte code.
 
-**Returns**: 7-element list of 5-bit row masks.
+**Returns**: 7 element list of 5 bit row masks.
 
 ### `glyphForChar`
 
@@ -4376,7 +4376,7 @@ func main() {
 func glyphKerning(leftCode: int, rightCode: int) -> int
 ```
 
-Return the horizontal typographic kerning adjustment (in font units) between two adjacent characters.
+Return the horizontal typographic kerning adjustment (in font units) between 2 adjacent characters.
 
 **Parameters**
 
@@ -4431,7 +4431,7 @@ Extract vector boundary contour points [x, y] around the ink pixels of a glyph f
 - `code`: ASCII character code.
 - `scale`: Coordinate scale multiplier (default 2.0).
 
-**Returns**: List of 2-element [x, y] contour points along glyph edges.
+**Returns**: List of 2 element [x, y] contour points along glyph edges.
 
 ```up
 import up.image
@@ -4493,7 +4493,7 @@ Measure the bounding box [width, height] in pixels of single-line or multi-line 
 - `text`: Input text string.
 - `style`: TextStyle configuration.
 
-**Returns**: 2-element list [width, height] in pixels.
+**Returns**: 2 element list [width, height] in pixels.
 
 ```up
 import up.image
@@ -4664,7 +4664,7 @@ func main() {
 
 Source: `src/filter.up`
 
-Separable Gaussian/box blurs, motion/radial blur, pixelate/mosaic, posterize/solarize, 2D convolution, Sobel/Scharr/Prewitt/Laplacian/Canny edges, bilateral filtering, morphology, CLAHE, dithering, connected components, and procedural generators.
+Blur, pixelate, sharpen, detect edges (Sobel, Scharr, Prewitt, Laplacian, Canny), denoise, apply morphology, equalize local contrast with CLAHE, dither, label connected components, and generate procedural test images.
 
 ### `StructElem`
 
@@ -5288,7 +5288,7 @@ Internal disjoint-set root finder with path compression for connectedComponents.
 func connectedComponents(img: Image, thresholdVal: int = 128) -> List<int>
 ```
 
-Label 4-connected foreground components (pixels with luminance >= thresholdVal) using two-pass union-find.
+Label 4 connected foreground components (pixels with luminance >= thresholdVal) using a 2 pass union-find.
 
 **Parameters**
 
@@ -5660,7 +5660,7 @@ Apply Floyd-Steinberg error-diffusion dithering to this Image.
 func Image.connectedComponents(thresholdVal: int = 128) -> List<int>
 ```
 
-Label 4-connected foreground components of this Image above thresholdVal.
+Label 4 connected foreground components of this Image above thresholdVal.
 
 **Parameters**
 
@@ -5910,7 +5910,7 @@ Solarize this Image by inverting channel values at or above thresholdVal.
 
 Source: `src/parallel.up`
 
-Multi-core upflow SWAR pixel workers over scope-owned raw pointers, OpenCL/Vulkan accelerator probing, and non-blocking asyncio concurrent image batch I/O.
+Speed up blurs, resizing, compositing, and batch image saves across multiple CPU cores and async I/O pipelines, with OpenCL and Vulkan accelerator detection.
 
 ### `AcceleratorBackend`
 
@@ -6010,7 +6010,7 @@ Copy a contiguous raw u32 Ptr pixel buffer back into a newly constructed Image.
 func gaussHorizStrip(srcPtr: Ptr, dstPtr: Ptr, wPtr: Ptr, w: int, rad: int, y0: int, y1: int) -> int
 ```
 
-Worker kernel: horizontal separable Gaussian blur over rows [y0, y1) using 64-bit SWAR fixed-point accumulation.
+Worker kernel: horizontal separable Gaussian blur over rows [y0, y1) using 64 bit SWAR fixed-point accumulation.
 
 **Parameters**
 
@@ -6030,7 +6030,7 @@ Worker kernel: horizontal separable Gaussian blur over rows [y0, y1) using 64-bi
 func gaussVertStrip(srcPtr: Ptr, dstPtr: Ptr, wPtr: Ptr, w: int, h: int, rad: int, y0: int, y1: int) -> int
 ```
 
-Worker kernel: vertical separable Gaussian blur over rows [y0, y1) using 64-bit SWAR fixed-point accumulation.
+Worker kernel: vertical separable Gaussian blur over rows [y0, y1) using 64 bit SWAR fixed-point accumulation.
 
 **Parameters**
 
@@ -6051,19 +6051,19 @@ Worker kernel: vertical separable Gaussian blur over rows [y0, y1) using 64-bit 
 func gaussHoriz5Strip(sp: Ptr, tp: Ptr, w: int, w0: int, w1: int, w2: int, w3: int, w4: int, w5: int, y0: int, y1: int) -> int
 ```
 
-Specialized 11-tap (rad=5) sliding-window horizontal Gaussian blur worker using 1 pixel load per output pixel and 64-bit SWAR arithmetic.
+Specialized 11 tap (rad=5) sliding-window horizontal Gaussian blur worker using 1 pixel load per output pixel and 64 bit SWAR arithmetic.
 
 **Parameters**
 
 - `sp`: Input raw RGBA32 pointer.
 - `tp`: Output raw RGBA32 pointer.
 - `w`: Image width (must be >= 6).
-- `w0`: Center 16-bit weight.
-- `w1`: Tap +/-1 16-bit weight.
-- `w2`: Tap +/-2 16-bit weight.
-- `w3`: Tap +/-3 16-bit weight.
-- `w4`: Tap +/-4 16-bit weight.
-- `w5`: Tap +/-5 16-bit weight.
+- `w0`: Center 16 bit weight.
+- `w1`: Tap +/-1 16 bit weight.
+- `w2`: Tap +/-2 16 bit weight.
+- `w3`: Tap +/-3 16 bit weight.
+- `w4`: Tap +/-4 16 bit weight.
+- `w5`: Tap +/-5 16 bit weight.
 - `y0`: Inclusive start row.
 - `y1`: Exclusive end row.
 
@@ -6075,7 +6075,7 @@ Specialized 11-tap (rad=5) sliding-window horizontal Gaussian blur worker using 
 func gaussVert5Strip(tp: Ptr, dp: Ptr, w: int, h: int, w0: int, w1: int, w2: int, w3: int, w4: int, w5: int, y0: int, y1: int) -> int
 ```
 
-Specialized 11-tap (rad=5) vertical Gaussian blur worker with precomputed row offsets and 64-bit SWAR arithmetic.
+Specialized 11 tap (rad=5) vertical Gaussian blur worker with precomputed row offsets and 64 bit SWAR arithmetic.
 
 **Parameters**
 
@@ -6083,12 +6083,12 @@ Specialized 11-tap (rad=5) vertical Gaussian blur worker with precomputed row of
 - `dp`: Output raw RGBA32 pointer.
 - `w`: Image width.
 - `h`: Image height.
-- `w0`: Center 16-bit weight.
-- `w1`: Tap +/-1 16-bit weight.
-- `w2`: Tap +/-2 16-bit weight.
-- `w3`: Tap +/-3 16-bit weight.
-- `w4`: Tap +/-4 16-bit weight.
-- `w5`: Tap +/-5 16-bit weight.
+- `w0`: Center 16 bit weight.
+- `w1`: Tap +/-1 16 bit weight.
+- `w2`: Tap +/-2 16 bit weight.
+- `w3`: Tap +/-3 16 bit weight.
+- `w4`: Tap +/-4 16 bit weight.
+- `w5`: Tap +/-5 16 bit weight.
 - `y0`: Inclusive start row.
 - `y1`: Exclusive end row.
 
@@ -6100,7 +6100,7 @@ Specialized 11-tap (rad=5) vertical Gaussian blur worker with precomputed row of
 func gaussianBlurParallel(img: Image, sigma: float = 2.0, workers: int = 4) -> Image
 ```
 
-Apply a multi-core parallel separable Gaussian blur across horizontal row strips using upflow workers and 64-bit SWAR arithmetic.
+Apply a multi-core parallel separable Gaussian blur across horizontal row strips using upflow workers and 64 bit SWAR arithmetic.
 
 **Parameters**
 
@@ -6296,7 +6296,7 @@ Worker kernel: parallel SWAR Porter-Duff SourceOver / Multiply / Screen / Overla
 func compositeParallel(base: Image, overlay: Image, mode: int = BlendMode.Normal, opacity: float = 1.0, workers: int = 4) -> Image
 ```
 
-Composite two same-sized Images in parallel across worker flows with SWAR blending and global opacity.
+Composite 2 same-sized Images in parallel across worker flows with SWAR blending and global opacity.
 
 **Parameters**
 
@@ -6370,7 +6370,7 @@ Worker kernel: parallel 1D RGB LUT tone-curve application over pixel range [star
 
 - `srcPtr`: Input raw RGBA32 pointer.
 - `dstPtr`: Output raw RGBA32 pointer.
-- `lutPtr`: Packed 768-byte LUT pointer (256 R + 256 G + 256 B).
+- `lutPtr`: Packed 768 byte LUT pointer (256 R + 256 G + 256 B).
 - `start`: Inclusive pixel index.
 - `end`: Exclusive pixel index.
 
@@ -6382,14 +6382,14 @@ Worker kernel: parallel 1D RGB LUT tone-curve application over pixel range [star
 func applyLutParallel(img: Image, lutR: List<int>, lutG: List<int>, lutB: List<int>, workers: int = 4) -> Image
 ```
 
-Apply separate 256-entry RGB lookup tables in parallel across worker flows.
+Apply separate 256 entry RGB lookup tables in parallel across worker flows.
 
 **Parameters**
 
 - `img`: Source Image.
-- `lutR`: 256-entry red LUT.
-- `lutG`: 256-entry green LUT.
-- `lutB`: 256-entry blue LUT.
+- `lutR`: 256 entry red LUT.
+- `lutG`: 256 entry green LUT.
+- `lutB`: 256 entry blue LUT.
 - `workers`: Parallel worker count (default 4).
 
 **Returns**: LUT-mapped Image.
@@ -6650,9 +6650,9 @@ Fluent parallel 1D LUT method on Image.
 
 **Parameters**
 
-- `lutR`: 256-entry red LUT.
-- `lutG`: 256-entry green LUT.
-- `lutB`: 256-entry blue LUT.
+- `lutR`: 256 entry red LUT.
+- `lutG`: 256 entry green LUT.
+- `lutB`: 256 entry blue LUT.
 - `workers`: Worker thread count (default 4).
 
 **Returns**: LUT-mapped Image.
@@ -6676,7 +6676,7 @@ Fluent parallel pixelate method on Image.
 
 Source: `src/codec_png.up`
 
-RFC 2083 PNG encoder and decoder with Sub/Up/Average/Paeth scanline filters and zlib compression.
+Encode and decode lossless RFC 2083 PNG images in pure up with Sub, Up, Average, and Paeth scanline filters and built-in zlib compression.
 
 ### `paethPredictor`
 
@@ -6805,7 +6805,7 @@ func main() {
 
 Source: `src/codec_formats.up`
 
-Lossless raster encoders and decoders for BMP, Netpbm PPM/PGM, TGA, and QOI alongside an SVG vector document builder and filmstrip generator.
+Encode and decode lossless BMP, Netpbm PPM and PGM, TGA, and QOI images, compose filmstrips, and build SVG vector documents.
 
 ### `bmpEncode`
 

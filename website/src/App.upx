@@ -9,7 +9,8 @@ import { PlaygroundPage } from './pages/PlaygroundPage.upx'
 import { ReferencePage } from './pages/ReferencePage.upx'
 import { BenchmarksPage } from './pages/BenchmarksPage.upx'
 import { DOC_CHAPTERS } from './data/docs.upx'
-import { API_SYMBOLS } from './data/reference.upx'
+import { SHOWCASE_EXAMPLES } from './data/examples.upx'
+import { API_STATS, API_SYMBOLS } from './data/reference.upx'
 
 func normalizePath(p) {
     if !p || p === "" { return "/" }
@@ -25,7 +26,7 @@ export func getRouteMeta(route) {
     if p === "/examples" {
         return {
             title: "Examples | up.image",
-            description: "Six rendered graphics, filter, color, and codec examples with source code and outputs."
+            description: String(SHOWCASE_EXAMPLES.length) + " rendered graphics, typography, warp, filter, color, and codec examples with source code and outputs."
         }
     }
     if p === "/playground" {
@@ -37,13 +38,13 @@ export func getRouteMeta(route) {
     if p === "/reference" {
         return {
             title: "API Reference | up.image",
-            description: "Complete API reference for all 7 modules and 147 public symbols in up.image."
+            description: "Complete API reference for all " + String(API_STATS.moduleCount) + " modules and " + String(API_STATS.total) + " public symbols in up.image."
         }
     }
     if p === "/benchmarks" {
         return {
             title: "Benchmarks | up.image",
-            description: "Reproducible cross-language throughput and latency benchmarks comparing up.image (-O3) against C++20, Rust, Go, and Java 21."
+            description: "Head-to-head image library benchmarks comparing up.image (-O3) against Pillow, ImageMagick, Rust image, and Go imaging."
         }
     }
     if p === "/docs" || p.startsWith("/docs/") {
@@ -58,12 +59,12 @@ export func getRouteMeta(route) {
         }
         return {
             title: "Documentation | up.image",
-            description: "User guides covering RGBA8 pixel buffers, color spaces, 2D vector canvas, spatial filters, and native image codecs."
+            description: "User guides covering pixel buffers, color spaces, 2D vector canvas, typography, warps, filters, parallel execution, and native image codecs."
         }
     }
     return {
         title: "up.image | 2D Vector and Raster Graphics for up",
-        description: "Pure 2D vector and raster graphics library for up with RGBA8 pixel buffers, color spaces, anti-aliased canvas rendering, spatial filters, and native PNG, QOI, BMP, TGA, PPM, and SVG codecs."
+        description: "Draw vector graphics, style text, warp and filter images, and encode PNG, QOI, BMP, TGA, PPM, PGM, and SVG in pure up with no external C dependencies."
     }
 }
 
@@ -97,7 +98,7 @@ export func App({ initialPath }) {
                 },
                 {
                     title: "API Reference",
-                    subtitle: "147 public symbols across 7 modules",
+                    subtitle: String(API_STATS.total) + " public symbols across " + String(API_STATS.moduleCount) + " modules",
                     body: "Color Image Canvas SvgDoc BlendMode gaussianBlur sobelEdges pngEncode qoiEncode",
                     href: "/reference",
                     group: "Reference"

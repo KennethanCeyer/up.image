@@ -39,15 +39,15 @@ export const DOC_CHAPTERS = [
             {
                 id: "peer-parity",
                 heading: "Comparison with Peer Libraries",
-                body: "up.image targets the same day-to-day raster, vector, and codec workflows as Pillow (Python), Sharp (Node.js/libvips), and the Rust image crate, while shipping as pure up code with zero external C libraries.",
+                body: "up.image targets the same day-to-day raster, vector, and codec workflows as Pillow (Python), Sharp (Node.js/libvips), and the Rust image crate, while shipping as pure up code with no external C libraries.",
                 table: {
                     headers: ["Capability", "up.image", "Pillow (PIL)", "Sharp (libvips)", "Rust image"],
                     rows: [
-                        ["Runtime dependencies", "Zero C deps (pure up)", "libjpeg, zlib, freetype", "libvips native addon", "Pure Rust crates"],
+                        ["Runtime dependencies", "No C deps (pure up)", "libjpeg, zlib, freetype", "libvips native addon", "Pure Rust crates"],
                         ["Resampling filters", "Nearest, Bilinear, Bicubic, Lanczos3", "Nearest, Bilinear, Bicubic, Lanczos", "Nearest, Cubic, Lanczos2/3", "Nearest, Triangle, CatmullRom, Lanczos3"],
                         ["Geometric transforms", "crop, pad, flipH/V, rotate90/180/270, arbitrary rotate", "crop, expand, transpose, rotate", "extract, extend, flip, flop, rotate", "crop, flip, rotate90/180/270"],
                         ["Color & tone", "RGBA8, HSL, HSV, Linear RGB, brightness, contrast, gamma, saturation, hueShift, Otsu, equalizeHistogram", "RGB/HSV/L, ImageEnhance, ImageOps.equalize", "sRGB/Linear, modulate, gamma, linear, normalise", "Rgb/Rgba/Luma, brighten, contrast, huerotate"],
-                        ["Compositing", "8 Porter-Duff blend modes + opacity offset", "alpha_composite, ImageChops", "composite with 28 blend modes", "overlay, replace"],
+                        ["Compositing", "23 Photoshop and Porter-Duff blend modes + opacity offset", "alpha_composite, ImageChops", "composite with 28 blend modes", "overlay, replace"],
                         ["Filters & edges", "Gaussian, Box, Median, Bilateral, Unsharp, Sobel, Laplacian, Canny, Erode, Dilate, Dither", "GaussianBlur, BoxBlur, MedianFilter, UnsharpMask, FIND_EDGES", "blur, median, sharpen, convolve, threshold", "blur, unsharp, filter3x3 (imageproc for Canny)"],
                         ["2D vector canvas", "Built-in SDF Canvas (circles, rounded rects, Bezier, polygons, gradients, 5x7 text)", "ImageDraw (aliased by default)", "SVG composite via librsvg", "External (tiny-skia / imageproc)"],
                         ["Codecs", "PNG, QOI, BMP, TGA, PPM, PGM, SVG export", "PNG, JPEG, WebP, GIF, BMP, TIFF", "PNG, JPEG, WebP, AVIF, TIFF", "PNG, JPEG, QOI, BMP, TGA, PNM, WebP"]
@@ -73,7 +73,7 @@ export const DOC_CHAPTERS = [
                 callout: {
                     type: "info",
                     title: "Requirements",
-                    body: "up.image compiles as pure up with zero external C dependencies. Requires the up toolchain from uplang.dev."
+                    body: "up.image compiles as pure up with no external C dependencies. Requires the up toolchain from uplang.dev."
                 }
             },
             {
@@ -180,7 +180,7 @@ export const DOC_CHAPTERS = [
             {
                 id: "blend-modes",
                 heading: "Porter-Duff Compositing and Opacity",
-                body: "sourceOver, blendPixel, Image.blendAt, Image.composite, and Image.compositeWithOpacity evaluate Porter-Duff source-over alpha compositing across 8 blend modes.",
+                body: "sourceOver, blendPixel, Image.blendAt, Image.composite, and Image.compositeWithOpacity evaluate Porter-Duff alpha compositing across 23 blend modes.",
                 codeTitle: "Composite an overlay with opacity",
                 codeLang: "up",
                 code: "import up.image\n\nfunc main() {\n    backdrop = genPlasma(256, 256, 3.0)\n    overlay = imgNew(128, 128, rgb(255, 255, 255))\n    backdrop.compositeWithOpacity(overlay, 64, 64, BlendMode.Overlay, 0.65)\n    written = savePng(\"composited.png\", backdrop)\n    print(\"composited bytes=\", written)\n}",

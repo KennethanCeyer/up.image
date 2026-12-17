@@ -4,6 +4,7 @@ import { AsciiHeroCanvas, CopyButton, ImageLightbox, ShowcaseMarquee, TermrecPla
 import { BenchmarkChart } from '../components/BenchmarkChart.upx'
 import { LiveFilterCanvas } from '../components/LiveFilterCanvas.upx'
 import { SponsorSection } from '../components/SponsorSection.upx'
+import { BENCH_ENV } from '../data/benchmarks.upx'
 import { DEMO_CAST } from '../data/demoCast.upx'
 import { SHOWCASE_EXAMPLES } from '../data/examples.upx'
 import { API_STATS } from '../data/reference.upx'
@@ -11,23 +12,23 @@ import { API_STATS } from '../data/reference.upx'
 const CAPABILITIES = [
     {
         icon: "ri-grid-line",
-        title: "Packed RGBA32 Buffers",
-        desc: "Bounds-safe pixel access, crop, pad, rotate, and Nearest, Bilinear, Bicubic, and Lanczos resampling."
+        title: "Images, Resizing, and Warps",
+        desc: "Create, crop, pad, rotate, resize with Nearest, Bilinear, Bicubic, or Lanczos3, and apply free-form quad, UV, and 3D camera warps."
     },
     {
         icon: "ri-pen-nib-line",
-        title: "2D SDF Vector Canvas",
-        desc: "Anti-aliased circles, rounded rects, cubic Bezier curves, supersampled polygons, gradients, and 5x7 text."
+        title: "2D Vector Canvas and Typography",
+        desc: "Draw anti-aliased shapes, stars, polygons, cubic Bezier curves, gradients, and styled text with strokes, underlines, and masks."
     },
     {
         icon: "ri-contrast-drop-2-line",
-        title: "Filters and Color Spaces",
-        desc: "Gaussian, Median, Bilateral, Sobel, 4 stage Canny, Unsharp, Otsu, histogram equalize, and 8 blend modes."
+        title: "Filters, Curves, and Blends",
+        desc: "Run Gaussian, motion, radial, pixelate, bilateral, and 4 stage Canny filters, spline tone curves, and 23 blend modes."
     },
     {
         icon: "ri-file-code-line",
-        title: "Seven Native Codecs",
-        desc: "Pure up PNG, QOI, BMP, TGA, PPM, PGM encoders and decoders plus SvgDoc vector export with zero C libs."
+        title: "7 Native Codecs",
+        desc: "Encode and decode PNG, QOI, BMP, TGA, PPM, and PGM, plus export SVG documents in pure up with no external C libraries."
     }
 ]
 
@@ -47,9 +48,9 @@ export func HomePage({ navigate, theme }) {
             <div className="eco-hero-inner">
                 <div className="eco-hero-copy">
                     <span className="eco-kicker">up.image v0.1.0 | Pure up + LLVM 18</span>
-                    <h1 className="eco-h1">Native 2D graphics, filters, and image codecs.</h1>
+                    <h1 className="eco-h1">Image processing, 2D graphics, and codecs for up.</h1>
                     <p className="eco-lead">
-                        SWAR packed RGBA32 pixel processing, anti-aliased SDF vector canvas, spatial filters, and 7 native codecs with zero libpng or ImageMagick dependencies.
+                        Draw vector shapes, style text, warp and filter photos, and encode 7 image formats in pure up, with no libpng or ImageMagick dependencies. Built on packed pixel buffers and multi-core row-strip execution.
                     </p>
                     <div className="eco-install-bar">
                         <span className="eco-install-cmd">up pkg add up.image</span>
@@ -71,11 +72,11 @@ export func HomePage({ navigate, theme }) {
                     </div>
                     <div className="eco-hero-stats">
                         <div className="eco-stat">
-                            <span className="eco-stat-val">3.60x</span>
-                            <span className="eco-stat-lbl">PNG Encode vs Pillow</span>
+                            <span className="eco-stat-val">3.06x</span>
+                            <span className="eco-stat-lbl">Gaussian Blur vs Pillow</span>
                         </div>
                         <div className="eco-stat">
-                            <span className="eco-stat-val">{String(API_STATS.totalSymbols)}</span>
+                            <span className="eco-stat-val">{String(API_STATS.total)}</span>
                             <span className="eco-stat-lbl">Documented APIs (100%)</span>
                         </div>
                         <div className="eco-stat">
@@ -101,7 +102,7 @@ export func HomePage({ navigate, theme }) {
             projects={SHOWCASE_EXAMPLES}
             theme={theme}
             eyebrow="Rendered Showcase"
-            title="Six visual pipelines rendered natively by up.image."
+            title={String(SHOWCASE_EXAMPLES.length) + " visual pipelines rendered natively by up.image."}
             lead="Every image below is generated directly from examples/ using Canvas, spatial filters, and the built-in PNG and SVG encoders."
             hint="Drag or pause to inspect each rendered output"
         />
@@ -114,7 +115,7 @@ export func HomePage({ navigate, theme }) {
                         <h2 className="eco-h2">Preview blur, edge detection, and tone transforms live.</h2>
                     </div>
                     <a href="/examples" onClick={go("/examples")} className="eco-btn-secondary">
-                        <span>All 6 Examples</span>
+                        <span>{"All " + String(SHOWCASE_EXAMPLES.length) + " Examples"}</span>
                         <i className="ri-arrow-right-line" aria-hidden="true" />
                     </a>
                 </div>
@@ -126,10 +127,10 @@ export func HomePage({ navigate, theme }) {
             <div className="eco-container">
                 <div className="eco-section-head">
                     <div>
-                        <p className="eco-eyebrow">Standard Hardware Benchmarks</p>
-                        <h2 className="eco-h2">Measured on isolated GCP n2-standard-8.</h2>
+                        <p className="eco-eyebrow">Image Library Benchmarks</p>
+                        <h2 className="eco-h2">{"Measured on " + BENCH_ENV.machineType + "."}</h2>
                         <p className="eco-sub">
-                            Intel Ice Lake 8 vCPU VM with verified pixel checksums across up.image, Pillow 13.0.0, C++20, Rust, Go, and Java 21.
+                            In-process median timings comparing up.image (-O3) against Pillow, ImageMagick, Rust image, and Go imaging on identical pixel workloads.
                         </p>
                     </div>
                     <a href="/benchmarks" onClick={go("/benchmarks")} className="eco-btn-secondary">

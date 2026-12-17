@@ -646,7 +646,7 @@ class Canvas {
         }
     }
 
-    ## Draw an anti-aliased cubic Bezier curve from (x0, y0) to (x1, y1) using two control points.
+    ## Draw an anti-aliased cubic Bezier curve from (x0, y0) to (x1, y1) using 2 control points.
     ## @param x0 Start x coordinate.
     ## @param y0 Start y coordinate.
     ## @param c1x First control point x coordinate.
@@ -742,7 +742,7 @@ class Canvas {
         }
     }
 
-    ## Fill an anti-aliased triangle defined by three 2D vertices.
+    ## Fill an anti-aliased triangle defined by 3 2D vertices.
     ## @param x0 First vertex x coordinate.
     ## @param y0 First vertex y coordinate.
     ## @param x1 Second vertex x coordinate.
@@ -754,7 +754,7 @@ class Canvas {
         this.fillPolygon([x0, x1, x2], [y0, y1, y2], c)
     }
 
-    ## Stroke the outline of an anti-aliased triangle defined by three 2D vertices.
+    ## Stroke the outline of an anti-aliased triangle defined by 3 2D vertices.
     ## @param x0 First vertex x coordinate.
     ## @param y0 First vertex y coordinate.
     ## @param x1 Second vertex x coordinate.
@@ -995,7 +995,7 @@ class Canvas {
     ## Measure both width and height [w, h] of text rendered at the given integer scale.
     ## @param text Input string.
     ## @param scale Integer pixel scale factor (default 1).
-    ## @return 2-element list [widthPx, heightPx].
+    ## @return 2 element list [widthPx, heightPx].
     func measureTextBox(text: str, scale: int = 1) -> List<int> {
         return [this.measureTextWidth(text, scale), this.measureTextHeight(scale)]
     }

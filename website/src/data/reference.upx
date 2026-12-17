@@ -12,7 +12,7 @@ export const API_MODULES = [
     "id": "mod",
     "file": "src/mod.up",
     "title": "Module Entry",
-    "description": "Top-level package entry point and version metadata.",
+    "description": "Package entry point and version metadata for up.image.",
     "symbols": [
       {
         "id": "mod.upImageVersion",
@@ -41,7 +41,7 @@ export const API_MODULES = [
     "id": "color",
     "file": "src/color.up",
     "title": "Color & Blending",
-    "description": "RGBA8, HSL, HSV, CIE Lab, YCbCr, CMYK, and Linear RGB conversions, premultiplied alpha, and 23 Photoshop & Porter-Duff blend modes.",
+    "description": "Convert between RGBA8, HSL, HSV, CIE Lab, YCbCr, CMYK, and Linear RGB, work with premultiplied alpha, and blend pixels across 23 Photoshop and Porter-Duff modes.",
     "symbols": [
       {
         "id": "color.BlendMode",
@@ -875,7 +875,7 @@ export const API_MODULES = [
         "line": 518,
         "file": "src/color.up",
         "documented": true,
-        "summary": "Return true if a BlendMode value is one of the Porter-Duff alpha compositing operators.",
+        "summary": "Return true if a BlendMode value is a Porter-Duff alpha compositing operator.",
         "params": [
           {
             "name": "mode",
@@ -896,7 +896,7 @@ export const API_MODULES = [
         "line": 532,
         "file": "src/color.up",
         "documented": true,
-        "summary": "Composite two colors using an exact Porter-Duff alpha compositing operator.",
+        "summary": "Composite 2 colors using an exact Porter-Duff alpha compositing operator.",
         "params": [
           {
             "name": "dst",
@@ -1436,7 +1436,7 @@ export const API_MODULES = [
     "id": "image",
     "file": "src/image.up",
     "title": "Image Buffer",
-    "description": "Contiguous SWAR packed RGBA32 raster buffers, basic geometric transforms, Bilinear/Bicubic/Lanczos3 resampling, histograms, and compositing.",
+    "description": "Create, crop, pad, rotate, resize (Nearest, Bilinear, Bicubic, Lanczos3), inspect histograms, and composite RGBA images backed by contiguous packed pixel buffers.",
     "symbols": [
       {
         "id": "image.packRgba",
@@ -2476,7 +2476,7 @@ export const API_MODULES = [
     "id": "geometry",
     "file": "src/geometry.up",
     "title": "Geometry, Warps, UV, Camera3D & Color Curves",
-    "description": "Sharp-style fit/cover/contain/thumbnail sizing, EXIF auto-orient, affine/perspective/quad/mesh warps, UV texture mapping, 3D pinhole camera projection, opacity, color replacement, monotone spline tone curves, levels, and FloatTensor interop.",
+    "description": "Resize with fit, cover, contain, and thumbnail modes, auto-orient from EXIF, apply affine, quad, mesh, UV, and 3D camera warps, adjust opacity, replace colors, grade tones with spline curves and levels, and convert to FloatTensor.",
     "symbols": [
       {
         "id": "geometry.FitMode",
@@ -2989,7 +2989,7 @@ export const API_MODULES = [
         "params": [
           {
             "name": "m",
-            "desc": "6-element affine matrix [a, b, tx, c, d, ty] mapping source (x, y) to dst (a*x+b*y+tx, c*x+d*y+ty)."
+            "desc": "6 element affine matrix [a, b, tx, c, d, ty] mapping source (x, y) to dst (a*x+b*y+tx, c*x+d*y+ty)."
           },
           {
             "name": "outW",
@@ -3033,7 +3033,7 @@ export const API_MODULES = [
         "params": [
           {
             "name": "hMat",
-            "desc": "9-element row-major 3x3 homography matrix."
+            "desc": "9 element row-major 3x3 homography matrix."
           },
           {
             "name": "outW",
@@ -3131,9 +3131,9 @@ export const API_MODULES = [
         "line": 499,
         "file": "src/geometry.up",
         "documented": true,
-        "summary": "Split this Image into four single-channel grayscale Images [R, G, B, A].",
+        "summary": "Split this Image into 4 single-channel grayscale Images [R, G, B, A].",
         "params": [],
-        "returns": "4-element List<Image> for Red, Green, Blue, and Alpha planes.",
+        "returns": "4 element List<Image> for Red, Green, Blue, and Alpha planes.",
         "examples": [
           "import up.image",
           "func main() {",
@@ -3153,7 +3153,7 @@ export const API_MODULES = [
         "line": 515,
         "file": "src/geometry.up",
         "documented": true,
-        "summary": "Merge four same-sized channel Images (reading the red byte of each) into a single RGBA8 Image.",
+        "summary": "Merge 4 same-sized channel Images (reading the red byte of each) into a single RGBA8 Image.",
         "params": [
           {
             "name": "r",
@@ -3361,7 +3361,7 @@ export const API_MODULES = [
             "desc": "Per-channel difference tolerance in [0, 255] (default 0)."
           }
         ],
-        "returns": "4-element list [x, y, w, h] of the trimmed bounding box.",
+        "returns": "4 element list [x, y, w, h] of the trimmed bounding box.",
         "examples": [
           "import up.image",
           "func main() {",
@@ -3441,7 +3441,7 @@ export const API_MODULES = [
         "line": 734,
         "file": "src/geometry.up",
         "documented": true,
-        "summary": "Convert every pixel of this sRGB Image into linear-light RGB stored in 8-bit channels.",
+        "summary": "Convert every pixel of this sRGB Image into linear-light RGB stored in 8 bit channels.",
         "params": [],
         "returns": "Linear-light Image.",
         "examples": [
@@ -3539,19 +3539,19 @@ export const API_MODULES = [
         "line": 827,
         "file": "src/geometry.up",
         "documented": true,
-        "summary": "Apply separate 256-entry 1D lookup tables to the R, G, and B channels while preserving alpha.",
+        "summary": "Apply separate 256 entry 1D lookup tables to the R, G, and B channels while preserving alpha.",
         "params": [
           {
             "name": "lutR",
-            "desc": "256-entry red LUT."
+            "desc": "256 entry red LUT."
           },
           {
             "name": "lutG",
-            "desc": "256-entry green LUT."
+            "desc": "256 entry green LUT."
           },
           {
             "name": "lutB",
-            "desc": "256-entry blue LUT."
+            "desc": "256 entry blue LUT."
           }
         ],
         "returns": "Tone-mapped Image.",
@@ -3580,7 +3580,7 @@ export const API_MODULES = [
         "params": [
           {
             "name": "m",
-            "desc": "20-element color matrix [r0..r4, g0..g4, b0..b4, a0..a4]."
+            "desc": "20 element color matrix [r0..r4, g0..g4, b0..b4, a0..a4]."
           }
         ],
         "returns": "Color-transformed Image.",
@@ -3913,14 +3913,14 @@ export const API_MODULES = [
         "params": [
           {
             "name": "srcPts",
-            "desc": "8-element list [x0, y0, x1, y1, x2, y2, x3, y3] of source quad corners."
+            "desc": "8 element list [x0, y0, x1, y1, x2, y2, x3, y3] of source quad corners."
           },
           {
             "name": "dstPts",
-            "desc": "8-element list [u0, v0, u1, v1, u2, v2, u3, v3] of destination quad corners."
+            "desc": "8 element list [u0, v0, u1, v1, u2, v2, u3, v3] of destination quad corners."
           }
         ],
-        "returns": "9-element row-major 3x3 homography matrix [h0..h7, 1.0].",
+        "returns": "9 element row-major 3x3 homography matrix [h0..h7, 1.0].",
         "examples": [
           "import up.image",
           "func main() {",
@@ -3944,11 +3944,11 @@ export const API_MODULES = [
         "params": [
           {
             "name": "srcQuad",
-            "desc": "8-element source corner list [x0, y0, x1, y1, x2, y2, x3, y3]."
+            "desc": "8 element source corner list [x0, y0, x1, y1, x2, y2, x3, y3]."
           },
           {
             "name": "dstQuad",
-            "desc": "8-element destination corner list [u0, v0, u1, v1, u2, v2, u3, v3]."
+            "desc": "8 element destination corner list [u0, v0, u1, v1, u2, v2, u3, v3]."
           },
           {
             "name": "outW",
@@ -3986,11 +3986,11 @@ export const API_MODULES = [
         "line": 1225,
         "file": "src/geometry.up",
         "documented": true,
-        "summary": "Free-form 4-corner perspective transform mapping the entire Image onto arbitrary destination corners [tlX, tlY, trX, trY, brX, brY, blX, blY].",
+        "summary": "Free-form 4 corner perspective transform mapping the entire Image onto arbitrary destination corners [tlX, tlY, trX, trY, brX, brY, blX, blY].",
         "params": [
           {
             "name": "dstQuad",
-            "desc": "8-element destination corner coordinates (top-left, top-right, bottom-right, bottom-left)."
+            "desc": "8 element destination corner coordinates (top-left, top-right, bottom-right, bottom-left)."
           },
           {
             "name": "outW",
@@ -4216,7 +4216,7 @@ export const API_MODULES = [
             "desc": "Viewport height in pixels."
           }
         ],
-        "returns": "9-element row-major 3x3 homography matrix suitable for Image.perspectiveWarp.",
+        "returns": "9 element row-major 3x3 homography matrix suitable for Image.perspectiveWarp.",
         "examples": [
           "import up.image",
           "func main() {",
@@ -4263,7 +4263,7 @@ export const API_MODULES = [
             "desc": "Viewport height in pixels."
           }
         ],
-        "returns": "3-element list [screenX, screenY, depthZ].",
+        "returns": "3 element list [screenX, screenY, depthZ].",
         "examples": [
           "import up.image",
           "func main() {",
@@ -4535,14 +4535,14 @@ export const API_MODULES = [
         "line": 1699,
         "file": "src/geometry.up",
         "documented": true,
-        "summary": "Build a smooth 256-entry tone curve lookup table from control points [x0, y0, x1, y1, ...] in [0, 255] using Fritsch-Carlson monotone cubic Hermite interpolation.",
+        "summary": "Build a smooth 256 entry tone curve lookup table from control points [x0, y0, x1, y1, ...] in [0, 255] using Fritsch-Carlson monotone cubic Hermite interpolation.",
         "params": [
           {
             "name": "points",
             "desc": "Flat list of (x, y) curve control points sorted by ascending x (minimum 2 points / 4 floats)."
           }
         ],
-        "returns": "256-entry integer LUT clamped to [0, 255].",
+        "returns": "256 entry integer LUT clamped to [0, 255].",
         "examples": [
           "import up.image",
           "func main() {",
@@ -4641,7 +4641,7 @@ export const API_MODULES = [
     "id": "canvas",
     "file": "src/canvas.up",
     "title": "2D Vector Canvas",
-    "description": "Anti-aliased SDF primitives, triangles/stars/arcs/splines, quadratic and cubic Bezier curves, Path2D with transform stacks, clipping, gradients, and SVG rasterization.",
+    "description": "Draw anti-aliased shapes, triangles, stars, arcs, Bezier and Catmull-Rom curves, gradients, and SVG scenes with transform and clip stacks.",
     "symbols": [
       {
         "id": "canvas.sdfSegmentDist",
@@ -5773,7 +5773,7 @@ export const API_MODULES = [
         "line": 660,
         "file": "src/canvas.up",
         "documented": true,
-        "summary": "Draw an anti-aliased cubic Bezier curve from (x0, y0) to (x1, y1) using two control points.",
+        "summary": "Draw an anti-aliased cubic Bezier curve from (x0, y0) to (x1, y1) using 2 control points.",
         "params": [
           {
             "name": "x0",
@@ -5900,7 +5900,7 @@ export const API_MODULES = [
         "line": 753,
         "file": "src/canvas.up",
         "documented": true,
-        "summary": "Fill an anti-aliased triangle defined by three 2D vertices.",
+        "summary": "Fill an anti-aliased triangle defined by 3 2D vertices.",
         "params": [
           {
             "name": "x0",
@@ -5945,7 +5945,7 @@ export const API_MODULES = [
         "line": 766,
         "file": "src/canvas.up",
         "documented": true,
-        "summary": "Stroke the outline of an anti-aliased triangle defined by three 2D vertices.",
+        "summary": "Stroke the outline of an anti-aliased triangle defined by 3 2D vertices.",
         "params": [
           {
             "name": "x0",
@@ -6415,7 +6415,7 @@ export const API_MODULES = [
             "desc": "Integer pixel scale factor (default 1)."
           }
         ],
-        "returns": "2-element list [widthPx, heightPx].",
+        "returns": "2 element list [widthPx, heightPx].",
         "examples": [],
         "members": []
       },
@@ -6741,7 +6741,7 @@ export const API_MODULES = [
     "id": "text",
     "file": "src/text.up",
     "title": "Typography & Glyph Processing",
-    "description": "Glyph metrics, pair kerning, outline contour extraction, anti-aliased strokes, underline, strikethrough, drop shadows, gradient text, word-wrap, and text masking/stenciling.",
+    "description": "Render styled text with strokes, underlines, strikethroughs, drop shadows, gradient fills, texture masking, pair kerning, word wrap, and glyph outline contours.",
     "symbols": [
       {
         "id": "text.TextAlign",
@@ -6831,7 +6831,7 @@ export const API_MODULES = [
           },
           {
             "name": "rows",
-            "desc": "7-row 5-bit bitmap mask list."
+            "desc": "7 row, 5 bit bitmap mask list."
           }
         ],
         "returns": "",
@@ -7093,7 +7093,7 @@ export const API_MODULES = [
             "desc": "ASCII byte code."
           }
         ],
-        "returns": "7-element list of 5-bit row masks.",
+        "returns": "7 element list of 5 bit row masks.",
         "examples": [],
         "members": []
       },
@@ -7134,7 +7134,7 @@ export const API_MODULES = [
         "line": 248,
         "file": "src/text.up",
         "documented": true,
-        "summary": "Return the horizontal typographic kerning adjustment (in font units) between two adjacent characters.",
+        "summary": "Return the horizontal typographic kerning adjustment (in font units) between 2 adjacent characters.",
         "params": [
           {
             "name": "leftCode",
@@ -7218,7 +7218,7 @@ export const API_MODULES = [
             "desc": "Coordinate scale multiplier (default 2.0)."
           }
         ],
-        "returns": "List of 2-element [x, y] contour points along glyph edges.",
+        "returns": "List of 2 element [x, y] contour points along glyph edges.",
         "examples": [
           "import up.image",
           "func main() {",
@@ -7309,7 +7309,7 @@ export const API_MODULES = [
             "desc": "TextStyle configuration."
           }
         ],
-        "returns": "2-element list [width, height] in pixels.",
+        "returns": "2 element list [width, height] in pixels.",
         "examples": [
           "import up.image",
           "func main() {",
@@ -7592,7 +7592,7 @@ export const API_MODULES = [
     "id": "filter",
     "file": "src/filter.up",
     "title": "Image Filters",
-    "description": "Separable Gaussian/box blurs, motion/radial blur, pixelate/mosaic, posterize/solarize, 2D convolution, Sobel/Scharr/Prewitt/Laplacian/Canny edges, bilateral filtering, morphology, CLAHE, dithering, connected components, and procedural generators.",
+    "description": "Blur, pixelate, sharpen, detect edges (Sobel, Scharr, Prewitt, Laplacian, Canny), denoise, apply morphology, equalize local contrast with CLAHE, dither, label connected components, and generate procedural test images.",
     "symbols": [
       {
         "id": "filter.StructElem",
@@ -8569,7 +8569,7 @@ export const API_MODULES = [
         "line": 1324,
         "file": "src/filter.up",
         "documented": true,
-        "summary": "Label 4-connected foreground components (pixels with luminance >= thresholdVal) using two-pass union-find.",
+        "summary": "Label 4 connected foreground components (pixels with luminance >= thresholdVal) using a 2 pass union-find.",
         "params": [
           {
             "name": "img",
@@ -9161,7 +9161,7 @@ export const API_MODULES = [
         "line": 1556,
         "file": "src/filter.up",
         "documented": true,
-        "summary": "Label 4-connected foreground components of this Image above thresholdVal.",
+        "summary": "Label 4 connected foreground components of this Image above thresholdVal.",
         "params": [
           {
             "name": "thresholdVal",
@@ -9554,7 +9554,7 @@ export const API_MODULES = [
     "id": "parallel",
     "file": "src/parallel.up",
     "title": "Parallel Engine & Asyncio Pipelines",
-    "description": "Multi-core upflow SWAR pixel workers over scope-owned raw pointers, OpenCL/Vulkan accelerator probing, and non-blocking asyncio concurrent image batch I/O.",
+    "description": "Speed up blurs, resizing, compositing, and batch image saves across multiple CPU cores and async I/O pipelines, with OpenCL and Vulkan accelerator detection.",
     "symbols": [
       {
         "id": "parallel.AcceleratorBackend",
@@ -9725,7 +9725,7 @@ export const API_MODULES = [
         "line": 107,
         "file": "src/parallel.up",
         "documented": true,
-        "summary": "Worker kernel: horizontal separable Gaussian blur over rows [y0, y1) using 64-bit SWAR fixed-point accumulation.",
+        "summary": "Worker kernel: horizontal separable Gaussian blur over rows [y0, y1) using 64 bit SWAR fixed-point accumulation.",
         "params": [
           {
             "name": "srcPtr",
@@ -9770,7 +9770,7 @@ export const API_MODULES = [
         "line": 146,
         "file": "src/parallel.up",
         "documented": true,
-        "summary": "Worker kernel: vertical separable Gaussian blur over rows [y0, y1) using 64-bit SWAR fixed-point accumulation.",
+        "summary": "Worker kernel: vertical separable Gaussian blur over rows [y0, y1) using 64 bit SWAR fixed-point accumulation.",
         "params": [
           {
             "name": "srcPtr",
@@ -9819,7 +9819,7 @@ export const API_MODULES = [
         "line": 188,
         "file": "src/parallel.up",
         "documented": true,
-        "summary": "Specialized 11-tap (rad=5) sliding-window horizontal Gaussian blur worker using 1 pixel load per output pixel and 64-bit SWAR arithmetic.",
+        "summary": "Specialized 11 tap (rad=5) sliding-window horizontal Gaussian blur worker using 1 pixel load per output pixel and 64 bit SWAR arithmetic.",
         "params": [
           {
             "name": "sp",
@@ -9835,27 +9835,27 @@ export const API_MODULES = [
           },
           {
             "name": "w0",
-            "desc": "Center 16-bit weight."
+            "desc": "Center 16 bit weight."
           },
           {
             "name": "w1",
-            "desc": "Tap +/-1 16-bit weight."
+            "desc": "Tap +/-1 16 bit weight."
           },
           {
             "name": "w2",
-            "desc": "Tap +/-2 16-bit weight."
+            "desc": "Tap +/-2 16 bit weight."
           },
           {
             "name": "w3",
-            "desc": "Tap +/-3 16-bit weight."
+            "desc": "Tap +/-3 16 bit weight."
           },
           {
             "name": "w4",
-            "desc": "Tap +/-4 16-bit weight."
+            "desc": "Tap +/-4 16 bit weight."
           },
           {
             "name": "w5",
-            "desc": "Tap +/-5 16-bit weight."
+            "desc": "Tap +/-5 16 bit weight."
           },
           {
             "name": "y0",
@@ -9880,7 +9880,7 @@ export const API_MODULES = [
         "line": 240,
         "file": "src/parallel.up",
         "documented": true,
-        "summary": "Specialized 11-tap (rad=5) vertical Gaussian blur worker with precomputed row offsets and 64-bit SWAR arithmetic.",
+        "summary": "Specialized 11 tap (rad=5) vertical Gaussian blur worker with precomputed row offsets and 64 bit SWAR arithmetic.",
         "params": [
           {
             "name": "tp",
@@ -9900,27 +9900,27 @@ export const API_MODULES = [
           },
           {
             "name": "w0",
-            "desc": "Center 16-bit weight."
+            "desc": "Center 16 bit weight."
           },
           {
             "name": "w1",
-            "desc": "Tap +/-1 16-bit weight."
+            "desc": "Tap +/-1 16 bit weight."
           },
           {
             "name": "w2",
-            "desc": "Tap +/-2 16-bit weight."
+            "desc": "Tap +/-2 16 bit weight."
           },
           {
             "name": "w3",
-            "desc": "Tap +/-3 16-bit weight."
+            "desc": "Tap +/-3 16 bit weight."
           },
           {
             "name": "w4",
-            "desc": "Tap +/-4 16-bit weight."
+            "desc": "Tap +/-4 16 bit weight."
           },
           {
             "name": "w5",
-            "desc": "Tap +/-5 16-bit weight."
+            "desc": "Tap +/-5 16 bit weight."
           },
           {
             "name": "y0",
@@ -9945,7 +9945,7 @@ export const API_MODULES = [
         "line": 288,
         "file": "src/parallel.up",
         "documented": true,
-        "summary": "Apply a multi-core parallel separable Gaussian blur across horizontal row strips using upflow workers and 64-bit SWAR arithmetic.",
+        "summary": "Apply a multi-core parallel separable Gaussian blur across horizontal row strips using upflow workers and 64 bit SWAR arithmetic.",
         "params": [
           {
             "name": "img",
@@ -10310,7 +10310,7 @@ export const API_MODULES = [
         "line": 788,
         "file": "src/parallel.up",
         "documented": true,
-        "summary": "Composite two same-sized Images in parallel across worker flows with SWAR blending and global opacity.",
+        "summary": "Composite 2 same-sized Images in parallel across worker flows with SWAR blending and global opacity.",
         "params": [
           {
             "name": "base",
@@ -10431,7 +10431,7 @@ export const API_MODULES = [
           },
           {
             "name": "lutPtr",
-            "desc": "Packed 768-byte LUT pointer (256 R + 256 G + 256 B)."
+            "desc": "Packed 768 byte LUT pointer (256 R + 256 G + 256 B)."
           },
           {
             "name": "start",
@@ -10456,7 +10456,7 @@ export const API_MODULES = [
         "line": 902,
         "file": "src/parallel.up",
         "documented": true,
-        "summary": "Apply separate 256-entry RGB lookup tables in parallel across worker flows.",
+        "summary": "Apply separate 256 entry RGB lookup tables in parallel across worker flows.",
         "params": [
           {
             "name": "img",
@@ -10464,15 +10464,15 @@ export const API_MODULES = [
           },
           {
             "name": "lutR",
-            "desc": "256-entry red LUT."
+            "desc": "256 entry red LUT."
           },
           {
             "name": "lutG",
-            "desc": "256-entry green LUT."
+            "desc": "256 entry green LUT."
           },
           {
             "name": "lutB",
-            "desc": "256-entry blue LUT."
+            "desc": "256 entry blue LUT."
           },
           {
             "name": "workers",
@@ -10886,15 +10886,15 @@ export const API_MODULES = [
         "params": [
           {
             "name": "lutR",
-            "desc": "256-entry red LUT."
+            "desc": "256 entry red LUT."
           },
           {
             "name": "lutG",
-            "desc": "256-entry green LUT."
+            "desc": "256 entry green LUT."
           },
           {
             "name": "lutB",
-            "desc": "256-entry blue LUT."
+            "desc": "256 entry blue LUT."
           },
           {
             "name": "workers",
@@ -10936,7 +10936,7 @@ export const API_MODULES = [
     "id": "codec_png",
     "file": "src/codec_png.up",
     "title": "PNG Codec",
-    "description": "RFC 2083 PNG encoder and decoder with Sub/Up/Average/Paeth scanline filters and zlib compression.",
+    "description": "Encode and decode lossless RFC 2083 PNG images in pure up with Sub, Up, Average, and Paeth scanline filters and built-in zlib compression.",
     "symbols": [
       {
         "id": "codec_png.paethPredictor",
@@ -11118,7 +11118,7 @@ export const API_MODULES = [
     "id": "codec_formats",
     "file": "src/codec_formats.up",
     "title": "BMP, PPM, PGM, TGA, QOI & SVG Codecs",
-    "description": "Lossless raster encoders and decoders for BMP, Netpbm PPM/PGM, TGA, and QOI alongside an SVG vector document builder and filmstrip generator.",
+    "description": "Encode and decode lossless BMP, Netpbm PPM and PGM, TGA, and QOI images, compose filmstrips, and build SVG vector documents.",
     "symbols": [
       {
         "id": "codec_formats.bmpEncode",
@@ -12717,7 +12717,7 @@ export const API_SYMBOLS = [
     "line": 518,
     "file": "src/color.up",
     "documented": true,
-    "summary": "Return true if a BlendMode value is one of the Porter-Duff alpha compositing operators.",
+    "summary": "Return true if a BlendMode value is a Porter-Duff alpha compositing operator.",
     "params": [
       {
         "name": "mode",
@@ -12738,7 +12738,7 @@ export const API_SYMBOLS = [
     "line": 532,
     "file": "src/color.up",
     "documented": true,
-    "summary": "Composite two colors using an exact Porter-Duff alpha compositing operator.",
+    "summary": "Composite 2 colors using an exact Porter-Duff alpha compositing operator.",
     "params": [
       {
         "name": "dst",
@@ -14815,7 +14815,7 @@ export const API_SYMBOLS = [
     "params": [
       {
         "name": "m",
-        "desc": "6-element affine matrix [a, b, tx, c, d, ty] mapping source (x, y) to dst (a*x+b*y+tx, c*x+d*y+ty)."
+        "desc": "6 element affine matrix [a, b, tx, c, d, ty] mapping source (x, y) to dst (a*x+b*y+tx, c*x+d*y+ty)."
       },
       {
         "name": "outW",
@@ -14859,7 +14859,7 @@ export const API_SYMBOLS = [
     "params": [
       {
         "name": "hMat",
-        "desc": "9-element row-major 3x3 homography matrix."
+        "desc": "9 element row-major 3x3 homography matrix."
       },
       {
         "name": "outW",
@@ -14957,9 +14957,9 @@ export const API_SYMBOLS = [
     "line": 499,
     "file": "src/geometry.up",
     "documented": true,
-    "summary": "Split this Image into four single-channel grayscale Images [R, G, B, A].",
+    "summary": "Split this Image into 4 single-channel grayscale Images [R, G, B, A].",
     "params": [],
-    "returns": "4-element List<Image> for Red, Green, Blue, and Alpha planes.",
+    "returns": "4 element List<Image> for Red, Green, Blue, and Alpha planes.",
     "examples": [
       "import up.image",
       "func main() {",
@@ -14979,7 +14979,7 @@ export const API_SYMBOLS = [
     "line": 515,
     "file": "src/geometry.up",
     "documented": true,
-    "summary": "Merge four same-sized channel Images (reading the red byte of each) into a single RGBA8 Image.",
+    "summary": "Merge 4 same-sized channel Images (reading the red byte of each) into a single RGBA8 Image.",
     "params": [
       {
         "name": "r",
@@ -15187,7 +15187,7 @@ export const API_SYMBOLS = [
         "desc": "Per-channel difference tolerance in [0, 255] (default 0)."
       }
     ],
-    "returns": "4-element list [x, y, w, h] of the trimmed bounding box.",
+    "returns": "4 element list [x, y, w, h] of the trimmed bounding box.",
     "examples": [
       "import up.image",
       "func main() {",
@@ -15267,7 +15267,7 @@ export const API_SYMBOLS = [
     "line": 734,
     "file": "src/geometry.up",
     "documented": true,
-    "summary": "Convert every pixel of this sRGB Image into linear-light RGB stored in 8-bit channels.",
+    "summary": "Convert every pixel of this sRGB Image into linear-light RGB stored in 8 bit channels.",
     "params": [],
     "returns": "Linear-light Image.",
     "examples": [
@@ -15365,19 +15365,19 @@ export const API_SYMBOLS = [
     "line": 827,
     "file": "src/geometry.up",
     "documented": true,
-    "summary": "Apply separate 256-entry 1D lookup tables to the R, G, and B channels while preserving alpha.",
+    "summary": "Apply separate 256 entry 1D lookup tables to the R, G, and B channels while preserving alpha.",
     "params": [
       {
         "name": "lutR",
-        "desc": "256-entry red LUT."
+        "desc": "256 entry red LUT."
       },
       {
         "name": "lutG",
-        "desc": "256-entry green LUT."
+        "desc": "256 entry green LUT."
       },
       {
         "name": "lutB",
-        "desc": "256-entry blue LUT."
+        "desc": "256 entry blue LUT."
       }
     ],
     "returns": "Tone-mapped Image.",
@@ -15406,7 +15406,7 @@ export const API_SYMBOLS = [
     "params": [
       {
         "name": "m",
-        "desc": "20-element color matrix [r0..r4, g0..g4, b0..b4, a0..a4]."
+        "desc": "20 element color matrix [r0..r4, g0..g4, b0..b4, a0..a4]."
       }
     ],
     "returns": "Color-transformed Image.",
@@ -15739,14 +15739,14 @@ export const API_SYMBOLS = [
     "params": [
       {
         "name": "srcPts",
-        "desc": "8-element list [x0, y0, x1, y1, x2, y2, x3, y3] of source quad corners."
+        "desc": "8 element list [x0, y0, x1, y1, x2, y2, x3, y3] of source quad corners."
       },
       {
         "name": "dstPts",
-        "desc": "8-element list [u0, v0, u1, v1, u2, v2, u3, v3] of destination quad corners."
+        "desc": "8 element list [u0, v0, u1, v1, u2, v2, u3, v3] of destination quad corners."
       }
     ],
-    "returns": "9-element row-major 3x3 homography matrix [h0..h7, 1.0].",
+    "returns": "9 element row-major 3x3 homography matrix [h0..h7, 1.0].",
     "examples": [
       "import up.image",
       "func main() {",
@@ -15770,11 +15770,11 @@ export const API_SYMBOLS = [
     "params": [
       {
         "name": "srcQuad",
-        "desc": "8-element source corner list [x0, y0, x1, y1, x2, y2, x3, y3]."
+        "desc": "8 element source corner list [x0, y0, x1, y1, x2, y2, x3, y3]."
       },
       {
         "name": "dstQuad",
-        "desc": "8-element destination corner list [u0, v0, u1, v1, u2, v2, u3, v3]."
+        "desc": "8 element destination corner list [u0, v0, u1, v1, u2, v2, u3, v3]."
       },
       {
         "name": "outW",
@@ -15812,11 +15812,11 @@ export const API_SYMBOLS = [
     "line": 1225,
     "file": "src/geometry.up",
     "documented": true,
-    "summary": "Free-form 4-corner perspective transform mapping the entire Image onto arbitrary destination corners [tlX, tlY, trX, trY, brX, brY, blX, blY].",
+    "summary": "Free-form 4 corner perspective transform mapping the entire Image onto arbitrary destination corners [tlX, tlY, trX, trY, brX, brY, blX, blY].",
     "params": [
       {
         "name": "dstQuad",
-        "desc": "8-element destination corner coordinates (top-left, top-right, bottom-right, bottom-left)."
+        "desc": "8 element destination corner coordinates (top-left, top-right, bottom-right, bottom-left)."
       },
       {
         "name": "outW",
@@ -16042,7 +16042,7 @@ export const API_SYMBOLS = [
         "desc": "Viewport height in pixels."
       }
     ],
-    "returns": "9-element row-major 3x3 homography matrix suitable for Image.perspectiveWarp.",
+    "returns": "9 element row-major 3x3 homography matrix suitable for Image.perspectiveWarp.",
     "examples": [
       "import up.image",
       "func main() {",
@@ -16089,7 +16089,7 @@ export const API_SYMBOLS = [
         "desc": "Viewport height in pixels."
       }
     ],
-    "returns": "3-element list [screenX, screenY, depthZ].",
+    "returns": "3 element list [screenX, screenY, depthZ].",
     "examples": [
       "import up.image",
       "func main() {",
@@ -16361,14 +16361,14 @@ export const API_SYMBOLS = [
     "line": 1699,
     "file": "src/geometry.up",
     "documented": true,
-    "summary": "Build a smooth 256-entry tone curve lookup table from control points [x0, y0, x1, y1, ...] in [0, 255] using Fritsch-Carlson monotone cubic Hermite interpolation.",
+    "summary": "Build a smooth 256 entry tone curve lookup table from control points [x0, y0, x1, y1, ...] in [0, 255] using Fritsch-Carlson monotone cubic Hermite interpolation.",
     "params": [
       {
         "name": "points",
         "desc": "Flat list of (x, y) curve control points sorted by ascending x (minimum 2 points / 4 floats)."
       }
     ],
-    "returns": "256-entry integer LUT clamped to [0, 255].",
+    "returns": "256 entry integer LUT clamped to [0, 255].",
     "examples": [
       "import up.image",
       "func main() {",
@@ -17591,7 +17591,7 @@ export const API_SYMBOLS = [
     "line": 660,
     "file": "src/canvas.up",
     "documented": true,
-    "summary": "Draw an anti-aliased cubic Bezier curve from (x0, y0) to (x1, y1) using two control points.",
+    "summary": "Draw an anti-aliased cubic Bezier curve from (x0, y0) to (x1, y1) using 2 control points.",
     "params": [
       {
         "name": "x0",
@@ -17718,7 +17718,7 @@ export const API_SYMBOLS = [
     "line": 753,
     "file": "src/canvas.up",
     "documented": true,
-    "summary": "Fill an anti-aliased triangle defined by three 2D vertices.",
+    "summary": "Fill an anti-aliased triangle defined by 3 2D vertices.",
     "params": [
       {
         "name": "x0",
@@ -17763,7 +17763,7 @@ export const API_SYMBOLS = [
     "line": 766,
     "file": "src/canvas.up",
     "documented": true,
-    "summary": "Stroke the outline of an anti-aliased triangle defined by three 2D vertices.",
+    "summary": "Stroke the outline of an anti-aliased triangle defined by 3 2D vertices.",
     "params": [
       {
         "name": "x0",
@@ -18233,7 +18233,7 @@ export const API_SYMBOLS = [
         "desc": "Integer pixel scale factor (default 1)."
       }
     ],
-    "returns": "2-element list [widthPx, heightPx].",
+    "returns": "2 element list [widthPx, heightPx].",
     "examples": [],
     "members": []
   },
@@ -18641,7 +18641,7 @@ export const API_SYMBOLS = [
       },
       {
         "name": "rows",
-        "desc": "7-row 5-bit bitmap mask list."
+        "desc": "7 row, 5 bit bitmap mask list."
       }
     ],
     "returns": "",
@@ -18903,7 +18903,7 @@ export const API_SYMBOLS = [
         "desc": "ASCII byte code."
       }
     ],
-    "returns": "7-element list of 5-bit row masks.",
+    "returns": "7 element list of 5 bit row masks.",
     "examples": [],
     "members": []
   },
@@ -18944,7 +18944,7 @@ export const API_SYMBOLS = [
     "line": 248,
     "file": "src/text.up",
     "documented": true,
-    "summary": "Return the horizontal typographic kerning adjustment (in font units) between two adjacent characters.",
+    "summary": "Return the horizontal typographic kerning adjustment (in font units) between 2 adjacent characters.",
     "params": [
       {
         "name": "leftCode",
@@ -19028,7 +19028,7 @@ export const API_SYMBOLS = [
         "desc": "Coordinate scale multiplier (default 2.0)."
       }
     ],
-    "returns": "List of 2-element [x, y] contour points along glyph edges.",
+    "returns": "List of 2 element [x, y] contour points along glyph edges.",
     "examples": [
       "import up.image",
       "func main() {",
@@ -19119,7 +19119,7 @@ export const API_SYMBOLS = [
         "desc": "TextStyle configuration."
       }
     ],
-    "returns": "2-element list [width, height] in pixels.",
+    "returns": "2 element list [width, height] in pixels.",
     "examples": [
       "import up.image",
       "func main() {",
@@ -20371,7 +20371,7 @@ export const API_SYMBOLS = [
     "line": 1324,
     "file": "src/filter.up",
     "documented": true,
-    "summary": "Label 4-connected foreground components (pixels with luminance >= thresholdVal) using two-pass union-find.",
+    "summary": "Label 4 connected foreground components (pixels with luminance >= thresholdVal) using a 2 pass union-find.",
     "params": [
       {
         "name": "img",
@@ -20963,7 +20963,7 @@ export const API_SYMBOLS = [
     "line": 1556,
     "file": "src/filter.up",
     "documented": true,
-    "summary": "Label 4-connected foreground components of this Image above thresholdVal.",
+    "summary": "Label 4 connected foreground components of this Image above thresholdVal.",
     "params": [
       {
         "name": "thresholdVal",
@@ -21519,7 +21519,7 @@ export const API_SYMBOLS = [
     "line": 107,
     "file": "src/parallel.up",
     "documented": true,
-    "summary": "Worker kernel: horizontal separable Gaussian blur over rows [y0, y1) using 64-bit SWAR fixed-point accumulation.",
+    "summary": "Worker kernel: horizontal separable Gaussian blur over rows [y0, y1) using 64 bit SWAR fixed-point accumulation.",
     "params": [
       {
         "name": "srcPtr",
@@ -21564,7 +21564,7 @@ export const API_SYMBOLS = [
     "line": 146,
     "file": "src/parallel.up",
     "documented": true,
-    "summary": "Worker kernel: vertical separable Gaussian blur over rows [y0, y1) using 64-bit SWAR fixed-point accumulation.",
+    "summary": "Worker kernel: vertical separable Gaussian blur over rows [y0, y1) using 64 bit SWAR fixed-point accumulation.",
     "params": [
       {
         "name": "srcPtr",
@@ -21613,7 +21613,7 @@ export const API_SYMBOLS = [
     "line": 188,
     "file": "src/parallel.up",
     "documented": true,
-    "summary": "Specialized 11-tap (rad=5) sliding-window horizontal Gaussian blur worker using 1 pixel load per output pixel and 64-bit SWAR arithmetic.",
+    "summary": "Specialized 11 tap (rad=5) sliding-window horizontal Gaussian blur worker using 1 pixel load per output pixel and 64 bit SWAR arithmetic.",
     "params": [
       {
         "name": "sp",
@@ -21629,27 +21629,27 @@ export const API_SYMBOLS = [
       },
       {
         "name": "w0",
-        "desc": "Center 16-bit weight."
+        "desc": "Center 16 bit weight."
       },
       {
         "name": "w1",
-        "desc": "Tap +/-1 16-bit weight."
+        "desc": "Tap +/-1 16 bit weight."
       },
       {
         "name": "w2",
-        "desc": "Tap +/-2 16-bit weight."
+        "desc": "Tap +/-2 16 bit weight."
       },
       {
         "name": "w3",
-        "desc": "Tap +/-3 16-bit weight."
+        "desc": "Tap +/-3 16 bit weight."
       },
       {
         "name": "w4",
-        "desc": "Tap +/-4 16-bit weight."
+        "desc": "Tap +/-4 16 bit weight."
       },
       {
         "name": "w5",
-        "desc": "Tap +/-5 16-bit weight."
+        "desc": "Tap +/-5 16 bit weight."
       },
       {
         "name": "y0",
@@ -21674,7 +21674,7 @@ export const API_SYMBOLS = [
     "line": 240,
     "file": "src/parallel.up",
     "documented": true,
-    "summary": "Specialized 11-tap (rad=5) vertical Gaussian blur worker with precomputed row offsets and 64-bit SWAR arithmetic.",
+    "summary": "Specialized 11 tap (rad=5) vertical Gaussian blur worker with precomputed row offsets and 64 bit SWAR arithmetic.",
     "params": [
       {
         "name": "tp",
@@ -21694,27 +21694,27 @@ export const API_SYMBOLS = [
       },
       {
         "name": "w0",
-        "desc": "Center 16-bit weight."
+        "desc": "Center 16 bit weight."
       },
       {
         "name": "w1",
-        "desc": "Tap +/-1 16-bit weight."
+        "desc": "Tap +/-1 16 bit weight."
       },
       {
         "name": "w2",
-        "desc": "Tap +/-2 16-bit weight."
+        "desc": "Tap +/-2 16 bit weight."
       },
       {
         "name": "w3",
-        "desc": "Tap +/-3 16-bit weight."
+        "desc": "Tap +/-3 16 bit weight."
       },
       {
         "name": "w4",
-        "desc": "Tap +/-4 16-bit weight."
+        "desc": "Tap +/-4 16 bit weight."
       },
       {
         "name": "w5",
-        "desc": "Tap +/-5 16-bit weight."
+        "desc": "Tap +/-5 16 bit weight."
       },
       {
         "name": "y0",
@@ -21739,7 +21739,7 @@ export const API_SYMBOLS = [
     "line": 288,
     "file": "src/parallel.up",
     "documented": true,
-    "summary": "Apply a multi-core parallel separable Gaussian blur across horizontal row strips using upflow workers and 64-bit SWAR arithmetic.",
+    "summary": "Apply a multi-core parallel separable Gaussian blur across horizontal row strips using upflow workers and 64 bit SWAR arithmetic.",
     "params": [
       {
         "name": "img",
@@ -22104,7 +22104,7 @@ export const API_SYMBOLS = [
     "line": 788,
     "file": "src/parallel.up",
     "documented": true,
-    "summary": "Composite two same-sized Images in parallel across worker flows with SWAR blending and global opacity.",
+    "summary": "Composite 2 same-sized Images in parallel across worker flows with SWAR blending and global opacity.",
     "params": [
       {
         "name": "base",
@@ -22225,7 +22225,7 @@ export const API_SYMBOLS = [
       },
       {
         "name": "lutPtr",
-        "desc": "Packed 768-byte LUT pointer (256 R + 256 G + 256 B)."
+        "desc": "Packed 768 byte LUT pointer (256 R + 256 G + 256 B)."
       },
       {
         "name": "start",
@@ -22250,7 +22250,7 @@ export const API_SYMBOLS = [
     "line": 902,
     "file": "src/parallel.up",
     "documented": true,
-    "summary": "Apply separate 256-entry RGB lookup tables in parallel across worker flows.",
+    "summary": "Apply separate 256 entry RGB lookup tables in parallel across worker flows.",
     "params": [
       {
         "name": "img",
@@ -22258,15 +22258,15 @@ export const API_SYMBOLS = [
       },
       {
         "name": "lutR",
-        "desc": "256-entry red LUT."
+        "desc": "256 entry red LUT."
       },
       {
         "name": "lutG",
-        "desc": "256-entry green LUT."
+        "desc": "256 entry green LUT."
       },
       {
         "name": "lutB",
-        "desc": "256-entry blue LUT."
+        "desc": "256 entry blue LUT."
       },
       {
         "name": "workers",
@@ -22680,15 +22680,15 @@ export const API_SYMBOLS = [
     "params": [
       {
         "name": "lutR",
-        "desc": "256-entry red LUT."
+        "desc": "256 entry red LUT."
       },
       {
         "name": "lutG",
-        "desc": "256-entry green LUT."
+        "desc": "256 entry green LUT."
       },
       {
         "name": "lutB",
-        "desc": "256-entry blue LUT."
+        "desc": "256 entry blue LUT."
       },
       {
         "name": "workers",

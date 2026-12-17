@@ -25,43 +25,43 @@ const MODULE_ORDER = [
 const MODULE_META = {
   mod: {
     title: "Module Entry",
-    description: "Top-level package entry point and version metadata.",
+    description: "Package entry point and version metadata for up.image.",
   },
   color: {
     title: "Color & Blending",
-    description: "RGBA8, HSL, HSV, CIE Lab, YCbCr, CMYK, and Linear RGB conversions, premultiplied alpha, and 23 Photoshop & Porter-Duff blend modes.",
+    description: "Convert between RGBA8, HSL, HSV, CIE Lab, YCbCr, CMYK, and Linear RGB, work with premultiplied alpha, and blend pixels across 23 Photoshop and Porter-Duff modes.",
   },
   image: {
     title: "Image Buffer",
-    description: "Contiguous SWAR packed RGBA32 raster buffers, basic geometric transforms, Bilinear/Bicubic/Lanczos3 resampling, histograms, and compositing.",
+    description: "Create, crop, pad, rotate, resize (Nearest, Bilinear, Bicubic, Lanczos3), inspect histograms, and composite RGBA images backed by contiguous packed pixel buffers.",
   },
   geometry: {
     title: "Geometry, Warps, UV, Camera3D & Color Curves",
-    description: "Sharp-style fit/cover/contain/thumbnail sizing, EXIF auto-orient, affine/perspective/quad/mesh warps, UV texture mapping, 3D pinhole camera projection, opacity, color replacement, monotone spline tone curves, levels, and FloatTensor interop.",
+    description: "Resize with fit, cover, contain, and thumbnail modes, auto-orient from EXIF, apply affine, quad, mesh, UV, and 3D camera warps, adjust opacity, replace colors, grade tones with spline curves and levels, and convert to FloatTensor.",
   },
   canvas: {
     title: "2D Vector Canvas",
-    description: "Anti-aliased SDF primitives, triangles/stars/arcs/splines, quadratic and cubic Bezier curves, Path2D with transform stacks, clipping, gradients, and SVG rasterization.",
+    description: "Draw anti-aliased shapes, triangles, stars, arcs, Bezier and Catmull-Rom curves, gradients, and SVG scenes with transform and clip stacks.",
   },
   text: {
     title: "Typography & Glyph Processing",
-    description: "Glyph metrics, pair kerning, outline contour extraction, anti-aliased strokes, underline, strikethrough, drop shadows, gradient text, word-wrap, and text masking/stenciling.",
+    description: "Render styled text with strokes, underlines, strikethroughs, drop shadows, gradient fills, texture masking, pair kerning, word wrap, and glyph outline contours.",
   },
   filter: {
     title: "Image Filters",
-    description: "Separable Gaussian/box blurs, motion/radial blur, pixelate/mosaic, posterize/solarize, 2D convolution, Sobel/Scharr/Prewitt/Laplacian/Canny edges, bilateral filtering, morphology, CLAHE, dithering, connected components, and procedural generators.",
+    description: "Blur, pixelate, sharpen, detect edges (Sobel, Scharr, Prewitt, Laplacian, Canny), denoise, apply morphology, equalize local contrast with CLAHE, dither, label connected components, and generate procedural test images.",
   },
   parallel: {
     title: "Parallel Engine & Asyncio Pipelines",
-    description: "Multi-core upflow SWAR pixel workers over scope-owned raw pointers, OpenCL/Vulkan accelerator probing, and non-blocking asyncio concurrent image batch I/O.",
+    description: "Speed up blurs, resizing, compositing, and batch image saves across multiple CPU cores and async I/O pipelines, with OpenCL and Vulkan accelerator detection.",
   },
   codec_png: {
     title: "PNG Codec",
-    description: "RFC 2083 PNG encoder and decoder with Sub/Up/Average/Paeth scanline filters and zlib compression.",
+    description: "Encode and decode lossless RFC 2083 PNG images in pure up with Sub, Up, Average, and Paeth scanline filters and built-in zlib compression.",
   },
   codec_formats: {
     title: "BMP, PPM, PGM, TGA, QOI & SVG Codecs",
-    description: "Lossless raster encoders and decoders for BMP, Netpbm PPM/PGM, TGA, and QOI alongside an SVG vector document builder and filmstrip generator.",
+    description: "Encode and decode lossless BMP, Netpbm PPM and PGM, TGA, and QOI images, compose filmstrips, and build SVG vector documents.",
   },
 };
 

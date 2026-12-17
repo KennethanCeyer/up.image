@@ -1,5 +1,7 @@
 import { SiteHeader } from 'wrapup'
 import { DOC_CHAPTERS, DOC_GROUPS } from '../data/docs.upx'
+import { SHOWCASE_EXAMPLES } from '../data/examples.upx'
+import { API_STATS } from '../data/reference.upx'
 
 // Canonical 11x10 monochrome pixel-block emblem matching logo_dark.svg, logo_light.svg, favicon.svg, and og-image.png
 func BrandLogo() {
@@ -30,9 +32,9 @@ export func Header({ route, navigate, theme, toggleTheme, onOpenSearch }) {
         docsGroups={DOC_GROUPS}
         defaultDocSlug="getting-started"
         extraDocsLinks={[
-            { title: "Examples Gallery", subtitle: "6 rendered pipelines with outputs", href: "/examples" },
-            { title: "API Reference", subtitle: "Complete public symbols across 7 modules", href: "/reference" },
-            { title: "Benchmarks", subtitle: "GCP n2-standard-8 results", href: "/benchmarks" }
+            { title: "Examples Gallery", subtitle: String(SHOWCASE_EXAMPLES.length) + " rendered pipelines with outputs", href: "/examples" },
+            { title: "API Reference", subtitle: String(API_STATS.total) + " public symbols across " + String(API_STATS.moduleCount) + " modules", href: "/reference" },
+            { title: "Benchmarks", subtitle: "Head-to-head library results", href: "/benchmarks" }
         ]}
         route={route}
         navigate={navigate}

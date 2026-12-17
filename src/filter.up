@@ -1309,7 +1309,7 @@ func ufFind(parent: List<int>, x: int) -> int {
     return r
 }
 
-## Label 4-connected foreground components (pixels with luminance >= thresholdVal) using two-pass union-find.
+## Label 4 connected foreground components (pixels with luminance >= thresholdVal) using a 2 pass union-find.
 ## @param img Source Image.
 ## @param thresholdVal Luminance threshold separating foreground from background (default 128).
 ## @return Row-major List<int> of length width * height where 0 is background and 1..K are contiguous component IDs.
@@ -1550,7 +1550,7 @@ func Image.adaptiveThreshold(blockSize: int = 11, cOffset: float = 4.0) -> Image
 ## @return Dithered Image.
 func Image.dither(levels: int = 2) -> Image => ditherFloydSteinberg(this, levels)
 
-## Label 4-connected foreground components of this Image above thresholdVal.
+## Label 4 connected foreground components of this Image above thresholdVal.
 ## @param thresholdVal Luminance threshold (default 128).
 ## @return Label map of length width * height.
 func Image.connectedComponents(thresholdVal: int = 128) -> List<int> => connectedComponents(this, thresholdVal)

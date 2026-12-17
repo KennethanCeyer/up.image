@@ -358,7 +358,7 @@ func sampleBilinearBorder(img: Image, fx: float, fy: float, bg: Color, border: i
 }
 
 ## Apply a 2x3 forward affine transformation matrix [a, b, tx, c, d, ty] using bilinear inverse mapping.
-## @param m 6-element affine matrix [a, b, tx, c, d, ty] mapping source (x, y) to dst (a*x+b*y+tx, c*x+d*y+ty).
+## @param m 6 element affine matrix [a, b, tx, c, d, ty] mapping source (x, y) to dst (a*x+b*y+tx, c*x+d*y+ty).
 ## @param outW Output width in pixels (0 keeps source width).
 ## @param outH Output height in pixels (0 keeps source height).
 ## @param bg Fill Color for BorderMode.Constant pixels outside source bounds.
@@ -400,7 +400,7 @@ func Image.affineTransform(m: List<float>, outW: int = 0, outH: int = 0, bg: Col
 }
 
 ## Apply a 3x3 projective homography warp [h0..h8] mapping source coordinates to destination coordinates via bilinear inverse projection.
-## @param hMat 9-element row-major 3x3 homography matrix.
+## @param hMat 9 element row-major 3x3 homography matrix.
 ## @param outW Output width in pixels (0 keeps source width).
 ## @param outH Output height in pixels (0 keeps source height).
 ## @param bg Fill Color for out-of-bounds pixels.
@@ -489,8 +489,8 @@ func Image.extractChannel(ch: int) -> Image {
     return imgFromData(this.width, this.height, dst)
 }
 
-## Split this Image into four single-channel grayscale Images [R, G, B, A].
-## @return 4-element List<Image> for Red, Green, Blue, and Alpha planes.
+## Split this Image into 4 single-channel grayscale Images [R, G, B, A].
+## @return 4 element List<Image> for Red, Green, Blue, and Alpha planes.
 ## @example import up.image
 ## @example func main() {
 ## @example     planes = imgNew(4, 4, rgba(10, 20, 30, 40)).splitChannels()
@@ -500,7 +500,7 @@ func Image.splitChannels() -> List<Image> {
     return [this.extractChannel(0), this.extractChannel(1), this.extractChannel(2), this.extractChannel(3)]
 }
 
-## Merge four same-sized channel Images (reading the red byte of each) into a single RGBA8 Image.
+## Merge 4 same-sized channel Images (reading the red byte of each) into a single RGBA8 Image.
 ## @param r Red channel Image.
 ## @param g Green channel Image.
 ## @param b Blue channel Image.
@@ -658,7 +658,7 @@ func Image.compositeWithMask(overlay: Image, mask: Image, ox: int = 0, oy: int =
 
 ## Compute the tight content bounding box [x, y, w, h] ignoring border pixels within tolerance of the top-left pixel.
 ## @param tolerance Per-channel difference tolerance in [0, 255] (default 0).
-## @return 4-element list [x, y, w, h] of the trimmed bounding box.
+## @return 4 element list [x, y, w, h] of the trimmed bounding box.
 ## @example import up.image
 ## @example func main() {
 ## @example     img = imgNew(16, 16, rgb(0, 0, 0))
@@ -724,7 +724,7 @@ func Image.autoCrop(tolerance: int = 0) -> Image {
     return this.crop(bb[0], bb[1], bb[2], bb[3])
 }
 
-## Convert every pixel of this sRGB Image into linear-light RGB stored in 8-bit channels.
+## Convert every pixel of this sRGB Image into linear-light RGB stored in 8 bit channels.
 ## @return Linear-light Image.
 ## @example import up.image
 ## @example func main() {
@@ -812,10 +812,10 @@ func Image.adjustExposure(ev: float = 0.0) -> Image {
     return this.applyLut1d(lut, lut, lut)
 }
 
-## Apply separate 256-entry 1D lookup tables to the R, G, and B channels while preserving alpha.
-## @param lutR 256-entry red LUT.
-## @param lutG 256-entry green LUT.
-## @param lutB 256-entry blue LUT.
+## Apply separate 256 entry 1D lookup tables to the R, G, and B channels while preserving alpha.
+## @param lutR 256 entry red LUT.
+## @param lutG 256 entry green LUT.
+## @param lutB 256 entry blue LUT.
 ## @return Tone-mapped Image.
 ## @example import up.image
 ## @example func main() {
@@ -842,7 +842,7 @@ func Image.applyLut1d(lutR: List<int>, lutG: List<int>, lutB: List<int>) -> Imag
 }
 
 ## Apply a 4x5 RGBA color matrix (20 floats, SVG/Skia ColorMatrix convention: rows for R, G, B, A with offset in column 4 scaled to [0, 255]).
-## @param m 20-element color matrix [r0..r4, g0..g4, b0..b4, a0..a4].
+## @param m 20 element color matrix [r0..r4, g0..g4, b0..b4, a0..a4].
 ## @return Color-transformed Image.
 ## @example import up.image
 ## @example func main() {
@@ -1133,9 +1133,9 @@ func Image.rotateExpand(deg: float, bg: Color = Color(0, 0, 0, 0)) -> Image {
 }
 
 ## Solve an exact 3x3 projective homography matrix mapping 4 source 2D points to 4 destination 2D points via DLT Gaussian elimination.
-## @param srcPts 8-element list [x0, y0, x1, y1, x2, y2, x3, y3] of source quad corners.
-## @param dstPts 8-element list [u0, v0, u1, v1, u2, v2, u3, v3] of destination quad corners.
-## @return 9-element row-major 3x3 homography matrix [h0..h7, 1.0].
+## @param srcPts 8 element list [x0, y0, x1, y1, x2, y2, x3, y3] of source quad corners.
+## @param dstPts 8 element list [u0, v0, u1, v1, u2, v2, u3, v3] of destination quad corners.
+## @return 9 element row-major 3x3 homography matrix [h0..h7, 1.0].
 ## @example import up.image
 ## @example func main() {
 ## @example     h = solveHomography([0.0, 0.0, 10.0, 0.0, 10.0, 10.0, 0.0, 10.0], [1.0, 0.0, 9.0, 1.0, 10.0, 10.0, 0.0, 9.0])
@@ -1191,8 +1191,8 @@ func solveHomography(srcPts: List<float>, dstPts: List<float>) -> List<float> {
 }
 
 ## Warp a quadrilateral region srcQuad of this Image onto dstQuad using an exact projective homography.
-## @param srcQuad 8-element source corner list [x0, y0, x1, y1, x2, y2, x3, y3].
-## @param dstQuad 8-element destination corner list [u0, v0, u1, v1, u2, v2, u3, v3].
+## @param srcQuad 8 element source corner list [x0, y0, x1, y1, x2, y2, x3, y3].
+## @param dstQuad 8 element destination corner list [u0, v0, u1, v1, u2, v2, u3, v3].
 ## @param outW Output width in pixels (0 keeps source width).
 ## @param outH Output height in pixels (0 keeps source height).
 ## @param bg Fill Color for pixels outside the warped quad.
@@ -1210,8 +1210,8 @@ func Image.quadWarp(srcQuad: List<float>, dstQuad: List<float>, outW: int = 0, o
     return this.perspectiveWarp(hMat, outW = outW, outH = outH, bg = bg)
 }
 
-## Free-form 4-corner perspective transform mapping the entire Image onto arbitrary destination corners [tlX, tlY, trX, trY, brX, brY, blX, blY].
-## @param dstQuad 8-element destination corner coordinates (top-left, top-right, bottom-right, bottom-left).
+## Free-form 4 corner perspective transform mapping the entire Image onto arbitrary destination corners [tlX, tlY, trX, trY, brX, brY, blX, blY].
+## @param dstQuad 8 element destination corner coordinates (top-left, top-right, bottom-right, bottom-left).
 ## @param outW Output width in pixels (0 keeps source width).
 ## @param outH Output height in pixels (0 keeps source height).
 ## @param bg Fill Color for background pixels outside the quad.
@@ -1387,7 +1387,7 @@ func Image.remapUv(uvMap: Image, wrap: int = WrapMode.Clamp) -> Image {
 ## @param cam Camera3D viewing parameters (fovDeg, yawDeg, pitchDeg, rollDeg, distance, tx, ty, tz).
 ## @param w Viewport width in pixels.
 ## @param h Viewport height in pixels.
-## @return 9-element row-major 3x3 homography matrix suitable for Image.perspectiveWarp.
+## @return 9 element row-major 3x3 homography matrix suitable for Image.perspectiveWarp.
 ## @example import up.image
 ## @example func main() {
 ## @example     hMat = cameraProjectionMatrix(camera3d(45.0, 25.0, -10.0, 0.0, 2.2), 64, 64)
@@ -1445,7 +1445,7 @@ func cameraProjectionMatrix(cam: Camera3D, w: int, h: int) -> List<float> {
 ## @param cam Camera3D parameters.
 ## @param w Viewport width in pixels.
 ## @param h Viewport height in pixels.
-## @return 3-element list [screenX, screenY, depthZ].
+## @return 3 element list [screenX, screenY, depthZ].
 ## @example import up.image
 ## @example func main() {
 ## @example     pt = projectPoint3D(0.5, -0.5, 0.0, camera3d(45.0, 20.0, 0.0, 0.0, 2.0), 100, 100)
@@ -1688,9 +1688,9 @@ func Image.adjustHsl(hueDeg: float = 0.0, satDelta: float = 0.0, lightDelta: flo
     return imgFromData(this.width, this.height, dst)
 }
 
-## Build a smooth 256-entry tone curve lookup table from control points [x0, y0, x1, y1, ...] in [0, 255] using Fritsch-Carlson monotone cubic Hermite interpolation.
+## Build a smooth 256 entry tone curve lookup table from control points [x0, y0, x1, y1, ...] in [0, 255] using Fritsch-Carlson monotone cubic Hermite interpolation.
 ## @param points Flat list of (x, y) curve control points sorted by ascending x (minimum 2 points / 4 floats).
-## @return 256-entry integer LUT clamped to [0, 255].
+## @return 256 entry integer LUT clamped to [0, 255].
 ## @example import up.image
 ## @example func main() {
 ## @example     lut = buildCurveLut([0.0, 0.0, 128.0, 165.0, 255.0, 255.0])

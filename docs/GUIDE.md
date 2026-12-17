@@ -1,6 +1,6 @@
 # up.image User Guide
 
-This guide walks through the pixel buffer architecture, geometric resampling, color spaces, signed-distance-field vector drawing, spatial filters, and zero-dependency raster/vector codecs in `up.image`.
+This guide shows how to load, transform, draw on, filter, and save images with `up.image`, without external C libraries. It covers pixel buffers, resizing and warps, color grading and blending, 2D vector graphics, typography, filters, parallel processing, and native codecs.
 
 ## Installation
 
@@ -33,11 +33,11 @@ Compile image processing pipelines with `-O3` (`up run -O3` or `up build -O3`) s
 | `text.up` | `TextStyle`, `GlyphMetrics`, `drawStyledText`, `drawMaskedText`, `glyphBitmap`, `glyphOutlinePoints` | Rich typography with strokes, underline, strikethrough, linear gradient fill, text masking, kerning, and glyph outline contours |
 | `filter.up` | `gaussianBlur`, `pixelate`, `motionBlur`, `radialBlur`, `cannyEdges`, `clahe`, `morphOpen`, `connectedComponents` | Separable blurs, mosaic pixelation, motion/radial blur, edge detectors, morphology, CLAHE, and dithering |
 | `parallel.up` | `detectAccelerator`, `gaussianBlurParallel`, `boxBlurParallel`, `resizeBilinearParallel`, `compositeParallel`, `asyncSaveImagesPpm` | Multi-core `upflow` SWAR raw-pointer workers, OpenCL/Vulkan probe, and non-blocking `asyncio` batch pipelines |
-| `codec_png.up` / `codec_formats.up` | `savePng`/`loadPng`, `saveQoi`/`loadQoi`, `saveBmp`/`loadBmp`, `saveTga`/`loadTga`, `savePpm`/`Pgm`, `SvgDoc` | Pure-`up` binary encoders and decoders with zero external C libraries |
+| `codec_png.up` / `codec_formats.up` | `savePng`/`loadPng`, `saveQoi`/`loadQoi`, `saveBmp`/`loadBmp`, `saveTga`/`loadTga`, `savePpm`/`Pgm`, `SvgDoc` | Pure `up` binary encoders and decoders with no external C libraries |
 
 ## Pixel Buffers and Geometric Transforms
 
-An `Image` stores `width * height` pixels in row-major order as packed 32-bit RGBA words (`(r << 24) | (g << 16) | (b << 8) | a`). Packing all four channels into a single machine word reduces pointer chasing and lets SWAR alpha compositing blend multiple channels per instruction.
+An `Image` holds your pixels in a flat `width * height` grid. Internally, each pixel packs all 4 RGBA channels into a single 32 bit word (`(r << 24) | (g << 16) | (b << 8) | a`) so reads stay cache-friendly and blending can process multiple channels per instruction.
 
 All geometric transforms return new `Image` values without mutating the source buffer:
 
@@ -46,7 +46,7 @@ All geometric transforms return new `Image` values without mutating the source b
 | `resizeNearest` | `1x1` | Pixel art, tile sprites, maximum throughput |
 | `resizeBilinear` | `2x2` | Interactive previews, real-time thumbnails (117 MP/s) |
 | `resizeBicubic` | `4x4` | Smooth photographic upscaling and downscaling |
-| `resizeLanczos` | `6x6` (3-lobe sinc) | Sharp print-quality downscaling with minimal aliasing |
+| `resizeLanczos` | `6x6` (3 lobe sinc) | Sharp print-quality downscaling with minimal aliasing |
 
 ```up
 import up.image
@@ -75,7 +75,7 @@ func main() {
 }
 ```
 
-`Image.composite`, `Image.compositeWithOpacity`, and `Image.blendAt` support all 8 `BlendMode` variants: `Normal`, `Multiply`, `Screen`, `Overlay`, `Darken`, `Lighten`, `Difference`, and `Add`.
+`Image.composite`, `Image.compositeWithOpacity`, and `Image.blendAt` support all 23 `BlendMode` variants, including `Normal`, `Multiply`, `Screen`, `Overlay`, `Darken`, `Lighten`, `Difference`, `Add`, `ColorDodge`, `ColorBurn`, `HardLight`, `SoftLight`, `Exclusion`, and 10 Porter-Duff operators.
 
 ## 2D Vector Canvas and Typography
 
@@ -99,7 +99,7 @@ Call `measureTextWidth(text, scale)` before `drawText` to center or right-align 
 
 ## Image Processing Filters and Kernels
 
-Separable filters such as `gaussianBlur` factor a 2D `k x k` convolution into two 1D passes (horizontal then vertical), reducing cost from `O(k^2)` to `O(2k)` per pixel. `cannyEdges` runs the full four-stage pipeline: Gaussian smoothing, Sobel gradient magnitude and orientation, non-maximum suppression, and hysteresis thresholding `(lowThresh, highThresh)`.
+Separable filters such as `gaussianBlur` split a 2D `k x k` pass into 2 sequential 1D passes (horizontal then vertical), cutting per-pixel work from `O(k^2)` to `O(2k)`. `cannyEdges` runs a 4 stage pipeline: Gaussian smoothing, Sobel gradients, non-maximum suppression, and hysteresis thresholding `(lowThresh, highThresh)`.
 
 ```up
 import up.image
@@ -115,7 +115,7 @@ func main() {
 }
 ```
 
-For custom spatial filters (sharpen, emboss, edge enhance), pass a 9-element row-major weight list to `convolve3x3(img, kernel, divisor, bias)`.
+For custom spatial filters (sharpen, emboss, edge enhance), pass a 9 element row-major weight list to `convolve3x3(img, kernel, divisor, bias)`.
 
 ## Codecs and Format Trade-Offs
 
@@ -124,9 +124,9 @@ For custom spatial filters (sharpen, emboss, edge enhance), pass a 9-element row
 | Format | Functions | Compression | Typical Use Case |
 | --- | --- | --- | --- |
 | **PNG** | `pngEncode`/`Decode`, `savePng`/`loadPng` | Lossless RFC 2083 (Sub filter + built-in zlib) | Web delivery, screenshots, universal lossless interchange |
-| **QOI** | `qoiEncode`/`Decode`, `saveQoi`/`loadQoi` | Lossless `O(1)` 64-entry pixel hash + RLE | Ultra-fast asset pipelines (~59 MP/s encode, smaller than BMP) |
-| **BMP** | `bmpEncode`/`Decode`, `saveBmp`/`loadBmp` | Uncompressed 32-bit BGRA (reads 24/32-bit) | Zero-compression frame dumps, legacy Windows interop |
-| **TGA** | `tgaEncode`/`Decode`, `saveTga`/`loadTga` | Uncompressed 32-bit BGRA (top-left origin) | Game texture pipelines and render-target inspection |
+| **QOI** | `qoiEncode`/`Decode`, `saveQoi`/`loadQoi` | Lossless `O(1)` 64 entry pixel hash + RLE | Fast asset pipelines (~59 MP/s encode, smaller than BMP) |
+| **BMP** | `bmpEncode`/`Decode`, `saveBmp`/`loadBmp` | Uncompressed 32 bit BGRA (reads 24 and 32 bit) | Uncompressed frame dumps, legacy Windows interop |
+| **TGA** | `tgaEncode`/`Decode`, `saveTga`/`loadTga` | Uncompressed 32 bit BGRA (top-left origin) | Game texture pipelines and render-target inspection |
 | **PPM / PGM** | `ppmEncode`, `pgmEncode`, `savePpm`/`Pgm` | Raw Netpbm P6 RGB / P5 grayscale | Minimal headless golden-image tests |
 | **SVG** | `SvgDoc` | Structured XML vector primitives | Resolution-independent diagrams, charts, and icons |
 
@@ -167,7 +167,7 @@ func main() {
 
 ## Multi-Core Parallel SWAR Engine & Asyncio Pipelines
 
-`parallel.up` dispatches row strips across parallel `upflow` worker threads over scope-owned `CMem` buffers (`0`-byte leak verified) and supports non-blocking `asyncio` concurrent batch I/O:
+Use `parallel.up` to run heavy blurs, resizes, composites, and batch image saves across multiple CPU cores. Internally, row strips execute in parallel `upflow` workers over scope-owned `CMem` buffers (verified with 0 leaked bytes), alongside non-blocking `asyncio` batch I/O:
 
 ```up
 import up.image
