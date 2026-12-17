@@ -1,9 +1,9 @@
 // Auto-generated from src/**/*.up docstrings by scripts/gen-docs.mjs. Do not edit by hand.
 
 export const API_STATS = {
-  "moduleCount": 18,
-  "total": 654,
-  "documented": 654,
+  "moduleCount": 19,
+  "total": 694,
+  "documented": 694,
   "coveragePct": 100
 };
 
@@ -21,7 +21,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func upImageVersion() -> str",
-        "line": 29,
+        "line": 30,
         "file": "src/mod.up",
         "documented": true,
         "summary": "Return the semantic version string of the up.image package.",
@@ -1439,13 +1439,173 @@ export const API_MODULES = [
     "description": "Create, crop, pad, rotate, resize (Nearest, Bilinear, Bicubic, Lanczos3), inspect histograms, and composite RGBA images backed by contiguous packed pixel buffers.",
     "symbols": [
       {
+        "id": "image.grayscaleListStrip",
+        "module": "image",
+        "name": "grayscaleListStrip",
+        "owner": "",
+        "kind": "func",
+        "signature": "func grayscaleListStrip(sp: Ptr, dp: Ptr, start: int, end: int) -> int",
+        "line": 14,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Worker kernel: 4-way unrolled Rec. 709 grayscale directly over List<int> raw pointers [start, end).",
+        "params": [
+          {
+            "name": "sp",
+            "desc": "Source List<int> raw pointer."
+          },
+          {
+            "name": "dp",
+            "desc": "Destination List<int> raw pointer."
+          },
+          {
+            "name": "start",
+            "desc": "Inclusive pixel index."
+          },
+          {
+            "name": "end",
+            "desc": "Exclusive pixel index."
+          }
+        ],
+        "returns": "Number of pixels converted.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.compositeNormalScalarRange",
+        "module": "image",
+        "name": "compositeNormalScalarRange",
+        "owner": "",
+        "kind": "func",
+        "signature": "func compositeNormalScalarRange(dp: Ptr, sp: Ptr, start: int, end: int) -> int",
+        "line": 50,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Scalar fallback helper for Porter-Duff Source-Over when destination pixels have non-opaque alpha.",
+        "params": [
+          {
+            "name": "dp",
+            "desc": "Destination List<int> raw pointer (mutated in-place)."
+          },
+          {
+            "name": "sp",
+            "desc": "Overlay List<int> raw pointer."
+          },
+          {
+            "name": "start",
+            "desc": "Inclusive pixel index."
+          },
+          {
+            "name": "end",
+            "desc": "Exclusive pixel index."
+          }
+        ],
+        "returns": "Number of pixels composited.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.compositeNormalListStrip",
+        "module": "image",
+        "name": "compositeNormalListStrip",
+        "owner": "",
+        "kind": "func",
+        "signature": "func compositeNormalListStrip(dp: Ptr, sp: Ptr, start: int, end: int) -> int",
+        "line": 97,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Worker kernel: branchless 4-pixel unrolled single-multiply 3-channel 64-bit SWAR Porter-Duff Source-Over over [start, end).",
+        "params": [
+          {
+            "name": "dp",
+            "desc": "Destination List<int> raw pointer (mutated in-place)."
+          },
+          {
+            "name": "sp",
+            "desc": "Overlay List<int> raw pointer."
+          },
+          {
+            "name": "start",
+            "desc": "Inclusive pixel index."
+          },
+          {
+            "name": "end",
+            "desc": "Exclusive pixel index."
+          }
+        ],
+        "returns": "Number of pixels composited.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "image.resizeBilinearListStrip",
+        "module": "image",
+        "name": "resizeBilinearListStrip",
+        "owner": "",
+        "kind": "func",
+        "signature": "func resizeBilinearListStrip(sp: Ptr, dp: Ptr, x0p: Ptr, x1p: Ptr, wxp: Ptr, sw: int, sh: int, nw: int, nh: int, y0: int, y1: int) -> int",
+        "line": 157,
+        "file": "src/image.up",
+        "documented": true,
+        "summary": "Worker kernel: zero-copy SWAR bilinear resize over output rows [y0, y1) directly reading/writing List<int> raw pointers.",
+        "params": [
+          {
+            "name": "sp",
+            "desc": "Source List<int> raw pointer."
+          },
+          {
+            "name": "dp",
+            "desc": "Destination List<int> raw pointer."
+          },
+          {
+            "name": "x0p",
+            "desc": "Precomputed x0 byte-offset table pointer (List<int>)."
+          },
+          {
+            "name": "x1p",
+            "desc": "Precomputed x1 byte-offset table pointer (List<int>)."
+          },
+          {
+            "name": "wxp",
+            "desc": "Precomputed 8-bit fixed-point horizontal weight pointer (List<int>)."
+          },
+          {
+            "name": "sw",
+            "desc": "Source width."
+          },
+          {
+            "name": "sh",
+            "desc": "Source height."
+          },
+          {
+            "name": "nw",
+            "desc": "Target width."
+          },
+          {
+            "name": "nh",
+            "desc": "Target height."
+          },
+          {
+            "name": "y0",
+            "desc": "Inclusive start output row."
+          },
+          {
+            "name": "y1",
+            "desc": "Exclusive end output row."
+          }
+        ],
+        "returns": "Number of rows processed.",
+        "examples": [],
+        "members": []
+      },
+      {
         "id": "image.packRgba",
         "module": "image",
         "name": "packRgba",
         "owner": "",
         "kind": "func",
         "signature": "func packRgba(r: int, g: int, b: int, a: int) -> int",
-        "line": 13,
+        "line": 204,
         "file": "src/image.up",
         "documented": true,
         "summary": "Pack 4 RGBA8 channel integers into a single 32 bit little-endian pixel integer.",
@@ -1478,7 +1638,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func cubicWeight(t: float) -> float",
-        "line": 20,
+        "line": 211,
         "file": "src/image.up",
         "documented": true,
         "summary": "Evaluate the Catmull-Rom cubic interpolation kernel weight for normalized distance t.",
@@ -1499,7 +1659,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func lanczosWeight(x: float, a: float) -> float",
-        "line": 35,
+        "line": 226,
         "file": "src/image.up",
         "documented": true,
         "summary": "Evaluate the windowed sinc Lanczos kernel weight of lobe radius a at distance x.",
@@ -1524,7 +1684,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "class",
         "signature": "class Image",
-        "line": 50,
+        "line": 241,
         "file": "src/image.up",
         "documented": true,
         "summary": "Contiguous RGBA8 raster pixel buffer backed by packed 32 bit pixels for cache-friendly SIMD-width loops.",
@@ -1552,7 +1712,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.init(w: int, h: int, px: Bytes)",
-        "line": 61,
+        "line": 252,
         "file": "src/image.up",
         "documented": true,
         "summary": "Wrap an existing RGBA8 byte buffer as an Image of the given dimensions.",
@@ -1581,7 +1741,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.toBytes() -> Bytes",
-        "line": 79,
+        "line": 270,
         "file": "src/image.up",
         "documented": true,
         "summary": "Export the contiguous RGBA8 pixel buffer as a raw Bytes object of length width * height * 4.",
@@ -1597,7 +1757,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.getPixel(x: int, y: int) -> Color",
-        "line": 98,
+        "line": 289,
         "file": "src/image.up",
         "documented": true,
         "summary": "Read the RGBA8 color at pixel coordinate (x, y), returning transparent black when out of bounds.",
@@ -1622,7 +1782,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.setPixel(x: int, y: int, c: Color) -> nil",
-        "line": 110,
+        "line": 301,
         "file": "src/image.up",
         "documented": true,
         "summary": "Write an RGBA8 color directly to pixel coordinate (x, y), ignoring out-of-bounds coordinates.",
@@ -1651,7 +1811,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.blendAt(x: int, y: int, c: Color, mode: int) -> nil",
-        "line": 120,
+        "line": 311,
         "file": "src/image.up",
         "documented": true,
         "summary": "Alpha-blend a color onto pixel coordinate (x, y) using the specified BlendMode.",
@@ -1684,7 +1844,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.fill(c: Color) -> nil",
-        "line": 156,
+        "line": 347,
         "file": "src/image.up",
         "documented": true,
         "summary": "Fill every pixel in the image buffer with a single solid color.",
@@ -1705,7 +1865,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.clone() -> Image",
-        "line": 167,
+        "line": 358,
         "file": "src/image.up",
         "documented": true,
         "summary": "Return a deep copy of this image and its underlying pixel buffer.",
@@ -1721,7 +1881,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.crop(x: int, y: int, w: int, h: int) -> Image",
-        "line": 183,
+        "line": 374,
         "file": "src/image.up",
         "documented": true,
         "summary": "Extract a rectangular sub-region starting at (x, y) with dimensions (w, h).",
@@ -1754,7 +1914,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.pad(top: int, right: int, bottom: int, left: int, border: Color) -> Image",
-        "line": 216,
+        "line": 407,
         "file": "src/image.up",
         "documented": true,
         "summary": "Expand the image canvas by adding solid-color border padding around all 4 edges.",
@@ -1798,7 +1958,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.flipH() -> Image",
-        "line": 237,
+        "line": 428,
         "file": "src/image.up",
         "documented": true,
         "summary": "Mirror the image horizontally across its vertical center axis.",
@@ -1814,7 +1974,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.flipV() -> Image",
-        "line": 252,
+        "line": 443,
         "file": "src/image.up",
         "documented": true,
         "summary": "Mirror the image vertically across its horizontal center axis.",
@@ -1830,7 +1990,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.rotate90() -> Image",
-        "line": 268,
+        "line": 459,
         "file": "src/image.up",
         "documented": true,
         "summary": "Rotate the image 90 degrees clockwise, swapping width and height.",
@@ -1846,7 +2006,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.rotate180() -> Image",
-        "line": 284,
+        "line": 475,
         "file": "src/image.up",
         "documented": true,
         "summary": "Rotate the image 180 degrees.",
@@ -1862,7 +2022,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.rotate270() -> Image",
-        "line": 298,
+        "line": 489,
         "file": "src/image.up",
         "documented": true,
         "summary": "Rotate the image 270 degrees clockwise (90 degrees counter-clockwise), swapping width and height.",
@@ -1878,7 +2038,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.resizeNearest(nw: int, nh: int) -> Image",
-        "line": 315,
+        "line": 506,
         "file": "src/image.up",
         "documented": true,
         "summary": "Resize the image to (nw, nh) using fast nearest-neighbor sampling.",
@@ -1903,7 +2063,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.sampleBilinear(fx: float, fy: float) -> Color",
-        "line": 335,
+        "line": 526,
         "file": "src/image.up",
         "documented": true,
         "summary": "Sample the image at continuous coordinates (fx, fy) using bilinear interpolation across the 4 nearest pixels.",
@@ -1928,7 +2088,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.resizeBilinear(nw: int, nh: int) -> Image",
-        "line": 366,
+        "line": 557,
         "file": "src/image.up",
         "documented": true,
         "summary": "Resize the image to (nw, nh) using center-aligned bilinear interpolation with precomputed fixed-point SWAR weights.",
@@ -1953,7 +2113,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.sampleBicubic(fx: float, fy: float) -> Color",
-        "line": 430,
+        "line": 602,
         "file": "src/image.up",
         "documented": true,
         "summary": "Sample the image at continuous coordinates (fx, fy) using 4x4 Catmull-Rom bicubic interpolation.",
@@ -1978,7 +2138,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.resizeBicubic(nw: int, nh: int) -> Image",
-        "line": 470,
+        "line": 642,
         "file": "src/image.up",
         "documented": true,
         "summary": "Resize the image to (nw, nh) using 2 pass separable Catmull-Rom bicubic interpolation for sharper detail preservation.",
@@ -2010,7 +2170,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.resizeLanczos(nw: int, nh: int) -> Image",
-        "line": 553,
+        "line": 725,
         "file": "src/image.up",
         "documented": true,
         "summary": "Resize the image to (nw, nh) using 2 pass separable Lanczos3 windowed sinc resampling.",
@@ -2042,7 +2202,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.rotate(deg: float, bg: Color) -> Image",
-        "line": 647,
+        "line": 819,
         "file": "src/image.up",
         "documented": true,
         "summary": "Rotate the image around its center by an arbitrary angle in degrees using bilinear sampling.",
@@ -2067,7 +2227,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.rotateAngle(deg: float, bg: Color) -> Image",
-        "line": 655,
+        "line": 827,
         "file": "src/image.up",
         "documented": true,
         "summary": "Rotate the image around its center by an arbitrary angle in degrees using bilinear sampling.",
@@ -2092,7 +2252,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.toGrayscale() -> Image",
-        "line": 683,
+        "line": 855,
         "file": "src/image.up",
         "documented": true,
         "summary": "Convert the image to grayscale using Rec. 709 luminance while preserving the alpha channel.",
@@ -2108,7 +2268,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.invert() -> Image",
-        "line": 697,
+        "line": 887,
         "file": "src/image.up",
         "documented": true,
         "summary": "Invert RGB channels (255 - channel) while preserving alpha.",
@@ -2124,7 +2284,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.adjustBrightness(delta: int) -> Image",
-        "line": 710,
+        "line": 900,
         "file": "src/image.up",
         "documented": true,
         "summary": "Shift RGB channel brightness by a signed integer offset, clamping to [0, 255].",
@@ -2145,7 +2305,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.adjustContrast(factor: float) -> Image",
-        "line": 726,
+        "line": 916,
         "file": "src/image.up",
         "documented": true,
         "summary": "Scale RGB contrast around midpoint 128 by a multiplicative factor using a 256 entry LUT.",
@@ -2166,7 +2326,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.adjustGamma(gamma: float) -> Image",
-        "line": 742,
+        "line": 932,
         "file": "src/image.up",
         "documented": true,
         "summary": "Apply gamma correction using a precomputed 256 entry lookup table.",
@@ -2187,7 +2347,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.adjustSaturation(factor: float) -> Image",
-        "line": 767,
+        "line": 957,
         "file": "src/image.up",
         "documented": true,
         "summary": "Scale HSL color saturation across all pixels while preserving hue, lightness, and alpha.",
@@ -2215,7 +2375,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.hueShift(degrees: float) -> Image",
-        "line": 791,
+        "line": 981,
         "file": "src/image.up",
         "documented": true,
         "summary": "Rotate the HSL hue of every pixel by degrees while preserving saturation, lightness, and alpha.",
@@ -2243,7 +2403,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.threshold(level: int) -> Image",
-        "line": 808,
+        "line": 998,
         "file": "src/image.up",
         "documented": true,
         "summary": "Binarize the image to black (0) or white (255) by comparing luminance against a threshold level.",
@@ -2264,7 +2424,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.histogramLuma() -> List<int>",
-        "line": 824,
+        "line": 1014,
         "file": "src/image.up",
         "documented": true,
         "summary": "Compute a 256 bin luminance histogram across all pixels in the image.",
@@ -2280,7 +2440,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.histogramRgb() -> List<List<int>>",
-        "line": 838,
+        "line": 1028,
         "file": "src/image.up",
         "documented": true,
         "summary": "Compute separate 256 bin histograms for the red, green, and blue channels.",
@@ -2296,7 +2456,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.equalizeHistogram() -> Image",
-        "line": 861,
+        "line": 1051,
         "file": "src/image.up",
         "documented": true,
         "summary": "Stretch global contrast using cumulative luminance histogram equalization while preserving color ratios.",
@@ -2319,7 +2479,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.otsuThreshold() -> int",
-        "line": 905,
+        "line": 1095,
         "file": "src/image.up",
         "documented": true,
         "summary": "Compute the optimal global binarization threshold using Otsu between-class variance maximization.",
@@ -2335,7 +2495,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.composite(overlay: Image, ox: int, oy: int, mode: int) -> nil",
-        "line": 934,
+        "line": 1124,
         "file": "src/image.up",
         "documented": true,
         "summary": "Composite an overlay Image onto this image at offset (ox, oy) using the specified BlendMode.",
@@ -2368,7 +2528,7 @@ export const API_MODULES = [
         "owner": "Image",
         "kind": "method",
         "signature": "Image.compositeWithOpacity(overlay: Image, ox: int, oy: int, mode: int, opacity: float) -> nil",
-        "line": 1054,
+        "line": 1236,
         "file": "src/image.up",
         "documented": true,
         "summary": "Composite an overlay Image onto this image at offset (ox, oy) with a global opacity multiplier in [0.0, 1.0].",
@@ -2413,7 +2573,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func imgFromData(w: int, h: int, buf: List<int>) -> Image",
-        "line": 1100,
+        "line": 1282,
         "file": "src/image.up",
         "documented": true,
         "summary": "Construct an Image directly from a pre-populated packed RGBA32 List without extra copies.",
@@ -2442,7 +2602,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func imgNew(w: int, h: int, bg: Color) -> Image",
-        "line": 1118,
+        "line": 1300,
         "file": "src/image.up",
         "documented": true,
         "summary": "Allocate a new RGBA8 Image of size (w, h) initialized to background color bg.",
@@ -11020,7 +11180,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func ptrToImage(ptr: Ptr, w: int, h: int) -> Image",
-        "line": 87,
+        "line": 99,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Copy a contiguous raw u32 Ptr pixel buffer back into a newly constructed Image.",
@@ -11049,7 +11209,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func gaussHorizStrip(srcPtr: Ptr, dstPtr: Ptr, wPtr: Ptr, w: int, rad: int, y0: int, y1: int) -> int",
-        "line": 107,
+        "line": 132,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Worker kernel: horizontal separable Gaussian blur over rows [y0, y1) using 64 bit SWAR fixed-point accumulation.",
@@ -11094,7 +11254,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func gaussVertStrip(srcPtr: Ptr, dstPtr: Ptr, wPtr: Ptr, w: int, h: int, rad: int, y0: int, y1: int) -> int",
-        "line": 146,
+        "line": 171,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Worker kernel: vertical separable Gaussian blur over rows [y0, y1) using 64 bit SWAR fixed-point accumulation.",
@@ -11143,7 +11303,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func gaussHoriz5Strip(sp: Ptr, tp: Ptr, w: int, w0: int, w1: int, w2: int, w3: int, w4: int, w5: int, y0: int, y1: int) -> int",
-        "line": 188,
+        "line": 213,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Specialized 11 tap (rad=5) sliding-window horizontal Gaussian blur worker using 1 pixel load per output pixel and 64 bit SWAR arithmetic.",
@@ -11204,7 +11364,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func gaussVert5Strip(tp: Ptr, dp: Ptr, w: int, h: int, w0: int, w1: int, w2: int, w3: int, w4: int, w5: int, y0: int, y1: int) -> int",
-        "line": 240,
+        "line": 265,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Specialized 11 tap (rad=5) vertical Gaussian blur worker with precomputed row offsets and 64 bit SWAR arithmetic.",
@@ -11269,7 +11429,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func gaussianBlurParallel(img: Image, sigma: float = 2.0, workers: int = 4) -> Image",
-        "line": 288,
+        "line": 313,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Apply a multi-core parallel separable Gaussian blur across horizontal row strips using upflow workers and 64 bit SWAR arithmetic.",
@@ -11304,7 +11464,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func boxHorizStrip(srcPtr: Ptr, dstPtr: Ptr, w: int, rad: int, y0: int, y1: int) -> int",
-        "line": 385,
+        "line": 410,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Worker kernel: O(1)-per-pixel sliding window horizontal box blur over rows [y0, y1).",
@@ -11345,7 +11505,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func boxVertStrip(srcPtr: Ptr, dstPtr: Ptr, w: int, h: int, rad: int, x0: int, x1: int) -> int",
-        "line": 435,
+        "line": 460,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Worker kernel: O(1)-per-pixel sliding window vertical box blur over columns [x0, x1).",
@@ -11390,7 +11550,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func boxBlurParallel(img: Image, radius: int = 2, workers: int = 4) -> Image",
-        "line": 487,
+        "line": 512,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Apply an O(1)-per-pixel multi-core parallel separable box blur.",
@@ -11425,7 +11585,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func resizeBilinearStrip(srcPtr: Ptr, dstPtr: Ptr, xTabPtr: Ptr, sw: int, sh: int, nw: int, nh: int, y0: int, y1: int) -> int",
-        "line": 533,
+        "line": 558,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Worker kernel: multi-core SWAR fixed-point bilinear resize over output rows [y0, y1).",
@@ -11478,7 +11638,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func resizeBilinearParallel(img: Image, nw: int, nh: int, workers: int = 4) -> Image",
-        "line": 582,
+        "line": 607,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Resize an Image to (nw, nh) in parallel across worker flows using SWAR fixed-point bilinear interpolation.",
@@ -11517,7 +11677,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func sobelStrip(lumaPtr: Ptr, dstPtr: Ptr, w: int, h: int, y0: int, y1: int) -> int",
-        "line": 627,
+        "line": 652,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Worker kernel: Sobel 3x3 edge magnitude over rows [y0, y1) reading a precomputed uint8 luma plane.",
@@ -11558,7 +11718,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func sobelEdgesParallel(img: Image, workers: int = 4) -> Image",
-        "line": 663,
+        "line": 688,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Run Sobel 3x3 edge detection in parallel across worker flows.",
@@ -11589,7 +11749,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func compositeStrip(dstPtr: Ptr, srcPtr: Ptr, outPtr: Ptr, mode: int, opFixed: int, start: int, end: int) -> int",
-        "line": 705,
+        "line": 730,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Worker kernel: parallel SWAR Porter-Duff SourceOver / Multiply / Screen / Overlay compositing over pixel range [start, end).",
@@ -11634,7 +11794,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func compositeParallel(base: Image, overlay: Image, mode: int = BlendMode.Normal, opacity: float = 1.0, workers: int = 4) -> Image",
-        "line": 788,
+        "line": 813,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Composite 2 same-sized Images in parallel across worker flows with SWAR blending and global opacity.",
@@ -11679,7 +11839,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func grayscaleStrip(srcPtr: Ptr, dstPtr: Ptr, start: int, end: int) -> int",
-        "line": 823,
+        "line": 848,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Worker kernel: parallel Rec. 709 grayscale conversion over pixel range [start, end).",
@@ -11712,7 +11872,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func toGrayscaleParallel(img: Image, workers: int = 4) -> Image",
-        "line": 844,
+        "line": 869,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Convert an Image to grayscale in parallel across worker flows.",
@@ -11743,7 +11903,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func lutStrip(srcPtr: Ptr, dstPtr: Ptr, lutPtr: Ptr, start: int, end: int) -> int",
-        "line": 874,
+        "line": 899,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Worker kernel: parallel 1D RGB LUT tone-curve application over pixel range [start, end).",
@@ -11780,7 +11940,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func applyLutParallel(img: Image, lutR: List<int>, lutG: List<int>, lutB: List<int>, workers: int = 4) -> Image",
-        "line": 902,
+        "line": 927,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Apply separate 256 entry RGB lookup tables in parallel across worker flows.",
@@ -11825,7 +11985,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func pixelateStrip(srcPtr: Ptr, dstPtr: Ptr, w: int, h: int, bs: int, by0: int, by1: int) -> int",
-        "line": 944,
+        "line": 969,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Worker kernel: parallel box-averaged mosaic pixelation over block rows [by0, by1).",
@@ -11870,7 +12030,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func pixelateParallel(img: Image, blockSize: int = 8, workers: int = 4) -> Image",
-        "line": 998,
+        "line": 1023,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Apply mosaic pixelation in parallel across worker flows.",
@@ -11905,7 +12065,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func canUseIoUring() -> bool",
-        "line": 1030,
+        "line": 1055,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Return true when native Linux io_uring asyncio is available (native Linux outside seccomp-restricted containers).",
@@ -11926,7 +12086,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func asyncReadFile(path: str, maxBytes: int = 16777216) -> str",
-        "line": 1040,
+        "line": 1065,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Asyncio helper reading a file via Linux io_uring (asyncio.readFile) when available, or portable file.readAll on macOS/Windows/containers.",
@@ -11951,7 +12111,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func asyncWriteFile(path: str, content: str) -> int",
-        "line": 1051,
+        "line": 1076,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Asyncio helper writing string bytes to a file via Linux io_uring (asyncio.writeFile) when available, or portable file.writeAll on macOS/Windows/containers.",
@@ -11976,7 +12136,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func asyncSaveImagesPpm(paths: List<str>, imgs: List<Image>) -> List<int>",
-        "line": 1074,
+        "line": 1099,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Encode and save a batch of Images concurrently as PPM files using non-blocking asyncio upflows.",
@@ -12013,7 +12173,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func asyncBatchProcess(imgs: List<Image>, op: str, param: float = 2.0, workers: int = 4) -> List<Image>",
-        "line": 1124,
+        "line": 1149,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Process a batch of Images using the multi-core parallel engine for a named operation (\"gaussian\", \"box\", \"grayscale\", \"sobel\", \"pixelate\", \"invert\").",
@@ -12053,7 +12213,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Image.gaussianBlurParallel(sigma: float = 2.0, workers: int = 4) -> Image",
-        "line": 1142,
+        "line": 1167,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Fluent parallel Gaussian blur method on Image.",
@@ -12078,7 +12238,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Image.boxBlurParallel(radius: int = 2, workers: int = 4) -> Image",
-        "line": 1148,
+        "line": 1173,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Fluent parallel box blur method on Image.",
@@ -12103,7 +12263,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Image.resizeBilinearParallel(nw: int, nh: int, workers: int = 4) -> Image",
-        "line": 1155,
+        "line": 1180,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Fluent parallel bilinear resize method on Image.",
@@ -12132,7 +12292,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Image.sobelParallel(workers: int = 4) -> Image",
-        "line": 1160,
+        "line": 1185,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Fluent parallel Sobel edge detection method on Image.",
@@ -12153,7 +12313,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Image.compositeParallel(overlay: Image, mode: int = BlendMode.Normal, opacity: float = 1.0, workers: int = 4) -> Image",
-        "line": 1168,
+        "line": 1193,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Fluent parallel compositing method on Image.",
@@ -12186,7 +12346,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Image.toGrayscaleParallel(workers: int = 4) -> Image",
-        "line": 1173,
+        "line": 1198,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Fluent parallel grayscale method on Image.",
@@ -12207,7 +12367,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Image.applyLutParallel(lutR: List<int>, lutG: List<int>, lutB: List<int>, workers: int = 4) -> Image",
-        "line": 1181,
+        "line": 1206,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Fluent parallel 1D LUT method on Image.",
@@ -12240,7 +12400,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Image.pixelateParallel(blockSize: int = 8, workers: int = 4) -> Image",
-        "line": 1187,
+        "line": 1212,
         "file": "src/parallel.up",
         "documented": true,
         "summary": "Fluent parallel pixelate method on Image.",
@@ -15241,13 +15401,104 @@ export const API_MODULES = [
     "description": "Encode and decode lossless RFC 2083 PNG images in pure up with Sub, Up, Average, and Paeth scanline filters and built-in zlib compression.",
     "symbols": [
       {
+        "id": "codec_png.PngFilter",
+        "module": "codec_png",
+        "name": "PngFilter",
+        "owner": "",
+        "kind": "enum",
+        "signature": "enum PngFilter",
+        "line": 12,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "RFC 2083 PNG scanline filter type identifiers.",
+        "params": [],
+        "returns": "",
+        "examples": [],
+        "members": [
+          "None",
+          "Sub",
+          "Up",
+          "Average",
+          "Paeth"
+        ]
+      },
+      {
+        "id": "codec_png.PngInfo",
+        "module": "codec_png",
+        "name": "PngInfo",
+        "owner": "",
+        "kind": "class",
+        "signature": "class PngInfo",
+        "line": 21,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Header and metadata summary probed from a PNG byte stream without decompressing pixel data.",
+        "params": [],
+        "returns": "",
+        "examples": [],
+        "members": [
+          "width: int",
+          "height: int",
+          "bitDepth: int",
+          "colorType: int",
+          "hasIccProfile: bool",
+          "iccProfileName: str",
+          "textChunkCount: int"
+        ]
+      },
+      {
+        "id": "codec_png.PngInfo.init",
+        "module": "codec_png",
+        "name": "PngInfo.init",
+        "owner": "PngInfo",
+        "kind": "method",
+        "signature": "PngInfo.init(width: int, height: int, bitDepth: int, colorType: int, hasIccProfile: bool = false, iccProfileName: str = \"\", textChunkCount: int = 0)",
+        "line": 38,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Construct a PngInfo metadata descriptor.",
+        "params": [
+          {
+            "name": "width",
+            "desc": "Image width in pixels."
+          },
+          {
+            "name": "height",
+            "desc": "Image height in pixels."
+          },
+          {
+            "name": "bitDepth",
+            "desc": "Channel bit depth (typically 8)."
+          },
+          {
+            "name": "colorType",
+            "desc": "RFC 2083 color type (0=Gray, 2=RGB, 3=Palette, 4=GrayA, 6=RGBA)."
+          },
+          {
+            "name": "hasIccProfile",
+            "desc": "True if an iCCP chunk is present."
+          },
+          {
+            "name": "iccProfileName",
+            "desc": "Embedded ICC profile name (empty if absent)."
+          },
+          {
+            "name": "textChunkCount",
+            "desc": "Number of tEXt metadata chunks found."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
         "id": "codec_png.paethPredictor",
         "module": "codec_png",
         "name": "paethPredictor",
         "owner": "",
         "kind": "func",
         "signature": "func paethPredictor(a: int, b: int, c: int) -> int",
-        "line": 14,
+        "line": 54,
         "file": "src/codec_png.up",
         "documented": true,
         "summary": "Evaluate the RFC 2083 Paeth scanline filter predictor from left (a), above (b), and upper-left (c) bytes.",
@@ -15270,13 +15521,50 @@ export const API_MODULES = [
         "members": []
       },
       {
+        "id": "codec_png.pngWriteChunkPtr",
+        "module": "codec_png",
+        "name": "pngWriteChunkPtr",
+        "owner": "",
+        "kind": "func",
+        "signature": "func pngWriteChunkPtr(dstPtr: Ptr, off: int, tagU32: int, payloadPtr: Ptr, payloadLen: int) -> int",
+        "line": 74,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Write a length-prefixed PNG chunk directly into dstPtr at offset off with 4-byte ASCII tag and CRC-32.",
+        "params": [
+          {
+            "name": "dstPtr",
+            "desc": "Destination raw byte pointer."
+          },
+          {
+            "name": "off",
+            "desc": "Byte offset to write the chunk."
+          },
+          {
+            "name": "tagU32",
+            "desc": "Big-endian 32-bit ASCII chunk tag (e.g. 0x49484452 for IHDR)."
+          },
+          {
+            "name": "payloadPtr",
+            "desc": "Pointer to payload bytes (ignored when payloadLen == 0)."
+          },
+          {
+            "name": "payloadLen",
+            "desc": "Payload length in bytes."
+          }
+        ],
+        "returns": "Next byte offset after the written chunk (off + 12 + payloadLen).",
+        "examples": [],
+        "members": []
+      },
+      {
         "id": "codec_png.pngAppendChunk",
         "module": "codec_png",
         "name": "pngAppendChunk",
         "owner": "",
         "kind": "func",
         "signature": "func pngAppendChunk(chunks: List<Bytes>, tag: str, data: Bytes) -> nil",
-        "line": 28,
+        "line": 107,
         "file": "src/codec_png.up",
         "documented": true,
         "summary": "Append a length-prefixed PNG chunk with 4 byte ASCII tag, payload, and CRC-32 checksum to chunks.",
@@ -15299,16 +15587,118 @@ export const API_MODULES = [
         "members": []
       },
       {
+        "id": "codec_png.pngFilterScanlinesPtr",
+        "module": "codec_png",
+        "name": "pngFilterScanlinesPtr",
+        "owner": "",
+        "kind": "func",
+        "signature": "func pngFilterScanlinesPtr(sp: Ptr, rp: Ptr, w: int, h: int, filterMode: int) -> nil",
+        "line": 122,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Filter an RGBA8 image into raw PNG scanlines in rawPtr using the specified PngFilter mode.",
+        "params": [
+          {
+            "name": "sp",
+            "desc": "Source image List<int> raw pointer (i64 per packed RGBA pixel)."
+          },
+          {
+            "name": "rp",
+            "desc": "Destination raw scanline pointer (size h * (w * 4 + 1))."
+          },
+          {
+            "name": "w",
+            "desc": "Image width in pixels."
+          },
+          {
+            "name": "h",
+            "desc": "Image height in pixels."
+          },
+          {
+            "name": "filterMode",
+            "desc": "PngFilter enum value (0=None, 1=Sub, 2=Up, 3=Average, 4=Paeth)."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_png.pngAssembleRgba",
+        "module": "codec_png",
+        "name": "pngAssembleRgba",
+        "owner": "",
+        "kind": "func",
+        "signature": "func pngAssembleRgba(w: int, h: int, idatData: Bytes) -> Bytes",
+        "line": 271,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Assemble a complete RFC 2083 PNG Bytes buffer from IHDR parameters and compressed IDAT bytes.",
+        "params": [
+          {
+            "name": "w",
+            "desc": "Image width."
+          },
+          {
+            "name": "h",
+            "desc": "Image height."
+          },
+          {
+            "name": "idatData",
+            "desc": "Zlib-compressed IDAT payload bytes."
+          }
+        ],
+        "returns": "Complete PNG Bytes.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_png.pngEncodeWithOptions",
+        "module": "codec_png",
+        "name": "pngEncodeWithOptions",
+        "owner": "",
+        "kind": "func",
+        "signature": "func pngEncodeWithOptions(img: Image, level: int = 1, filterMode: int = PngFilter.Sub) -> Bytes",
+        "line": 307,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Encode an RGBA8 Image into a standard RFC 2083 PNG byte stream with configurable zlib compression level and filter mode.",
+        "params": [
+          {
+            "name": "img",
+            "desc": "Source Image to encode."
+          },
+          {
+            "name": "level",
+            "desc": "Compression level in [0, 9] (0=stored, 1..3=fast hash-table LZ77, 4..9=high-ratio dynamic Huffman; default 1)."
+          },
+          {
+            "name": "filterMode",
+            "desc": "PngFilter scanline filter mode (default PngFilter.Sub)."
+          }
+        ],
+        "returns": "Encoded PNG file bytes.",
+        "examples": [
+          "import { PngFilter, imgNew, pngEncodeWithOptions, rgb } from up.image",
+          "func main() {",
+          "    img = imgNew(32, 32, rgb(24, 24, 27))",
+          "    raw = pngEncodeWithOptions(img, 6, PngFilter.Paeth)",
+          "    print(\"png bytes:\", raw.len())",
+          "}"
+        ],
+        "members": []
+      },
+      {
         "id": "codec_png.pngEncode",
         "module": "codec_png",
         "name": "pngEncode",
         "owner": "",
         "kind": "func",
         "signature": "func pngEncode(img: Image) -> Bytes",
-        "line": 50,
+        "line": 333,
         "file": "src/codec_png.up",
         "documented": true,
-        "summary": "Encode an RGBA8 Image into a standard RFC 2083 PNG byte stream using Sub scanline filtering and zlib level 6.",
+        "summary": "Encode an RGBA8 Image into a standard RFC 2083 PNG byte stream using SWAR Sub scanline filtering and fast hash-table DEFLATE.",
         "params": [
           {
             "name": "img",
@@ -15327,13 +15717,62 @@ export const API_MODULES = [
         "members": []
       },
       {
+        "id": "codec_png.pngUnfilterRgbaRowPtr",
+        "module": "codec_png",
+        "name": "pngUnfilterRgbaRowPtr",
+        "owner": "",
+        "kind": "func",
+        "signature": "func pngUnfilterRgbaRowPtr(rawPtr: Ptr, sBase: int, ftype: int, dstPtr: Ptr, dRow: int, pRow: int, y: int, w: int) -> nil",
+        "line": 353,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Unfilter a single RGBA8 PNG scanline directly into dstPtr at row offset dRow without intermediate buffers.",
+        "params": [
+          {
+            "name": "rawPtr",
+            "desc": "Decompressed scanline stream pointer."
+          },
+          {
+            "name": "sBase",
+            "desc": "Byte offset of scanline pixel data (after filter byte)."
+          },
+          {
+            "name": "ftype",
+            "desc": "Scanline filter type (0..4)."
+          },
+          {
+            "name": "dstPtr",
+            "desc": "Destination Image List<int> pointer."
+          },
+          {
+            "name": "dRow",
+            "desc": "Byte offset of current row in dstPtr (y * w * 8)."
+          },
+          {
+            "name": "pRow",
+            "desc": "Byte offset of previous row in dstPtr ((y - 1) * w * 8)."
+          },
+          {
+            "name": "y",
+            "desc": "Current scanline row index."
+          },
+          {
+            "name": "w",
+            "desc": "Image width in pixels."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
         "id": "codec_png.pngDecode",
         "module": "codec_png",
         "name": "pngDecode",
         "owner": "",
         "kind": "func",
         "signature": "func pngDecode(data: Bytes) -> Image",
-        "line": 116,
+        "line": 476,
         "file": "src/codec_png.up",
         "documented": true,
         "summary": "Decode an RFC 2083 PNG byte stream (grayscale, RGB, palette, grayscale+alpha, or RGBA) into an RGBA8 Image.",
@@ -15355,13 +15794,386 @@ export const API_MODULES = [
         "members": []
       },
       {
+        "id": "codec_png.pngCopySubBytes",
+        "module": "codec_png",
+        "name": "pngCopySubBytes",
+        "owner": "",
+        "kind": "func",
+        "signature": "func pngCopySubBytes(src: Bytes, start: int, end: int) -> Bytes",
+        "line": 665,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Copy a sub-range [start, end) from a Bytes buffer without calling slice() inside chunk scan loops.",
+        "params": [
+          {
+            "name": "src",
+            "desc": "Source Bytes buffer."
+          },
+          {
+            "name": "start",
+            "desc": "Inclusive start byte offset."
+          },
+          {
+            "name": "end",
+            "desc": "Exclusive end byte offset."
+          }
+        ],
+        "returns": "Newly allocated Bytes containing bytes [start, end).",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_png.pngProbeHeader",
+        "module": "codec_png",
+        "name": "pngProbeHeader",
+        "owner": "",
+        "kind": "func",
+        "signature": "func pngProbeHeader(data: Bytes) -> PngInfo",
+        "line": 681,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Probe PNG header dimensions, bit depth, color type, and iCCP/tEXt metadata without decompressing pixel data.",
+        "params": [
+          {
+            "name": "data",
+            "desc": "Raw PNG file bytes."
+          }
+        ],
+        "returns": "Populated PngInfo metadata descriptor.",
+        "examples": [
+          "import { imgNew, pngEncode, pngProbeHeader, rgb } from up.image",
+          "func main() {",
+          "    info = pngProbeHeader(pngEncode(imgNew(64, 48, rgb(10, 20, 30))))",
+          "    print(info.width, info.height, info.colorType)",
+          "}"
+        ],
+        "members": []
+      },
+      {
+        "id": "codec_png.pngExtractIccProfile",
+        "module": "codec_png",
+        "name": "pngExtractIccProfile",
+        "owner": "",
+        "kind": "func",
+        "signature": "func pngExtractIccProfile(data: Bytes) -> Bytes",
+        "line": 730,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Extract and decompress an embedded RFC 2083 iCCP ICC color profile from a PNG byte stream.",
+        "params": [
+          {
+            "name": "data",
+            "desc": "Raw PNG file bytes."
+          }
+        ],
+        "returns": "Decompressed ICC profile Bytes (empty Bytes if no iCCP chunk is present).",
+        "examples": [
+          "import { imgNew, pngEmbedIccProfile, pngEncode, pngExtractIccProfile, rgb } from up.image",
+          "import bytes",
+          "func main() {",
+          "    raw = pngEmbedIccProfile(pngEncode(imgNew(8, 8, rgb(255, 0, 0))), \"sRGB\", bytes.fromStr(\"ICC_PROFILE_DEMO\"))",
+          "    print(pngExtractIccProfile(raw).toStr())",
+          "}"
+        ],
+        "members": []
+      },
+      {
+        "id": "codec_png.pngEmbedIccProfile",
+        "module": "codec_png",
+        "name": "pngEmbedIccProfile",
+        "owner": "",
+        "kind": "func",
+        "signature": "func pngEmbedIccProfile(pngBytes: Bytes, profileName: str, iccData: Bytes) -> Bytes",
+        "line": 760,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Embed a compressed RFC 2083 iCCP ICC color profile chunk immediately after IHDR in a PNG byte stream.",
+        "params": [
+          {
+            "name": "pngBytes",
+            "desc": "Valid source PNG Bytes."
+          },
+          {
+            "name": "profileName",
+            "desc": "ASCII ICC profile name (1..79 chars, e.g. \"sRGB\")."
+          },
+          {
+            "name": "iccData",
+            "desc": "Raw uncompressed ICC profile Bytes."
+          }
+        ],
+        "returns": "New PNG Bytes containing the embedded iCCP chunk.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_png.pngExtractText",
+        "module": "codec_png",
+        "name": "pngExtractText",
+        "owner": "",
+        "kind": "func",
+        "signature": "func pngExtractText(data: Bytes) -> Map<str,",
+        "line": 792,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Extract all RFC 2083 tEXt keyword/value metadata pairs from a PNG byte stream.",
+        "params": [
+          {
+            "name": "data",
+            "desc": "Raw PNG file bytes."
+          }
+        ],
+        "returns": "Map<str, str> of keyword -> text value entries.",
+        "examples": [
+          "import { imgNew, pngEmbedText, pngEncode, pngExtractText, rgb } from up.image",
+          "func main() {",
+          "    raw = pngEmbedText(pngEncode(imgNew(8, 8, rgb(0, 0, 0))), \"Software\", \"up.image\")",
+          "    meta = pngExtractText(raw)",
+          "    print(meta[\"Software\"])",
+          "}"
+        ],
+        "members": []
+      },
+      {
+        "id": "codec_png.pngEmbedText",
+        "module": "codec_png",
+        "name": "pngEmbedText",
+        "owner": "",
+        "kind": "func",
+        "signature": "func pngEmbedText(pngBytes: Bytes, key: str, value: str) -> Bytes",
+        "line": 824,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Embed an RFC 2083 tEXt metadata chunk immediately after IHDR in a PNG byte stream.",
+        "params": [
+          {
+            "name": "pngBytes",
+            "desc": "Valid source PNG Bytes."
+          },
+          {
+            "name": "key",
+            "desc": "Keyword string (1..79 Latin-1 characters)."
+          },
+          {
+            "name": "value",
+            "desc": "Metadata value string."
+          }
+        ],
+        "returns": "New PNG Bytes containing the embedded tEXt chunk.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_png.PngScanlineEncoder",
+        "module": "codec_png",
+        "name": "PngScanlineEncoder",
+        "owner": "",
+        "kind": "class",
+        "signature": "class PngScanlineEncoder",
+        "line": 855,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Streaming row-by-row RGBA8 PNG scanline encoder supporting incremental row generation.",
+        "params": [],
+        "returns": "",
+        "examples": [
+          "import { PngFilter, PngScanlineEncoder, packRgba, pngDecode } from up.image",
+          "func main() {",
+          "    enc = PngScanlineEncoder(8, 4, PngFilter.Sub)",
+          "    row = listFill(8, packRgba(24, 24, 27, 255))",
+          "    for _ in range(4) { enc.writeRow(row) }",
+          "    img = pngDecode(enc.finish())",
+          "    print(img.width, img.height)",
+          "}"
+        ],
+        "members": [
+          "width: int",
+          "height: int",
+          "filterMode: int",
+          "rowsWritten: int",
+          "rawBuf: Bytes",
+          "prevRow: List<int>"
+        ]
+      },
+      {
+        "id": "codec_png.PngScanlineEncoder.init",
+        "module": "codec_png",
+        "name": "PngScanlineEncoder.init",
+        "owner": "PngScanlineEncoder",
+        "kind": "method",
+        "signature": "PngScanlineEncoder.init(width: int, height: int, filterMode: int = PngFilter.Sub)",
+        "line": 867,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Initialize a streaming RGBA8 PNG scanline encoder.",
+        "params": [
+          {
+            "name": "width",
+            "desc": "Target image width in pixels."
+          },
+          {
+            "name": "height",
+            "desc": "Target image height in pixels."
+          },
+          {
+            "name": "filterMode",
+            "desc": "PngFilter scanline mode (default PngFilter.Sub)."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_png.PngScanlineEncoder.writeRow",
+        "module": "codec_png",
+        "name": "PngScanlineEncoder.writeRow",
+        "owner": "PngScanlineEncoder",
+        "kind": "method",
+        "signature": "PngScanlineEncoder.writeRow(rowPixels: List<int>) -> nil",
+        "line": 879,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Push one RGBA8 scanline row (packed uint32 pixels of length >= width) into the stream.",
+        "params": [
+          {
+            "name": "rowPixels",
+            "desc": "List<int> of packed RGBA32 pixels for the next row."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_png.PngScanlineEncoder.finish",
+        "module": "codec_png",
+        "name": "PngScanlineEncoder.finish",
+        "owner": "PngScanlineEncoder",
+        "kind": "method",
+        "signature": "PngScanlineEncoder.finish(level: int = 1) -> Bytes",
+        "line": 934,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Finalize the PNG stream and return the complete RFC 2083 PNG Bytes.",
+        "params": [
+          {
+            "name": "level",
+            "desc": "Compression level in [1, 9] (default 1 for fast LZ77)."
+          }
+        ],
+        "returns": "Complete PNG Bytes.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_png.PngScanlineDecoder",
+        "module": "codec_png",
+        "name": "PngScanlineDecoder",
+        "owner": "",
+        "kind": "class",
+        "signature": "class PngScanlineDecoder",
+        "line": 955,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Streaming row-by-row PNG scanline decoder yielding one unpacked RGBA8 row at a time.",
+        "params": [],
+        "returns": "",
+        "examples": [
+          "import { PngScanlineDecoder, imgNew, pngEncode, rgb } from up.image",
+          "func main() {",
+          "    dec = PngScanlineDecoder(pngEncode(imgNew(8, 4, rgb(40, 80, 120))))",
+          "    rows = 0",
+          "    while dec.hasNext() { _ = dec.nextRow(); rows += 1 }",
+          "    print(dec.width, dec.height, rows)",
+          "}"
+        ],
+        "members": [
+          "width: int",
+          "height: int",
+          "colorType: int",
+          "curY: int",
+          "rawBuf: Bytes",
+          "prevRow: List<int>"
+        ]
+      },
+      {
+        "id": "codec_png.PngScanlineDecoder.init",
+        "module": "codec_png",
+        "name": "PngScanlineDecoder.init",
+        "owner": "PngScanlineDecoder",
+        "kind": "method",
+        "signature": "PngScanlineDecoder.init(data: Bytes)",
+        "line": 965,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Initialize a streaming PNG scanline decoder from raw PNG bytes.",
+        "params": [
+          {
+            "name": "data",
+            "desc": "Raw RFC 2083 PNG file bytes."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_png.PngScanlineDecoder.hasNext",
+        "module": "codec_png",
+        "name": "PngScanlineDecoder.hasNext",
+        "owner": "PngScanlineDecoder",
+        "kind": "method",
+        "signature": "PngScanlineDecoder.hasNext() -> bool",
+        "line": 990,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Return true if more scanline rows remain to be read.",
+        "params": [],
+        "returns": "True while curY < height.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_png.PngScanlineDecoder.nextRow",
+        "module": "codec_png",
+        "name": "PngScanlineDecoder.nextRow",
+        "owner": "PngScanlineDecoder",
+        "kind": "method",
+        "signature": "PngScanlineDecoder.nextRow() -> List<int>",
+        "line": 996,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Read and return the next RGBA8 scanline row as packed uint32 pixels.",
+        "params": [],
+        "returns": "List<int> of length width containing packed RGBA32 pixels.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_png.PngScanlineDecoder.reset",
+        "module": "codec_png",
+        "name": "PngScanlineDecoder.reset",
+        "owner": "PngScanlineDecoder",
+        "kind": "method",
+        "signature": "PngScanlineDecoder.reset() -> nil",
+        "line": 1013,
+        "file": "src/codec_png.up",
+        "documented": true,
+        "summary": "Reset the scanline cursor back to row 0.",
+        "params": [],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
         "id": "codec_png.savePng",
         "module": "codec_png",
         "name": "savePng",
         "owner": "",
         "kind": "func",
         "signature": "func savePng(path: str, img: Image) -> int",
-        "line": 275,
+        "line": 1028,
         "file": "src/codec_png.up",
         "documented": true,
         "summary": "Encode an Image as PNG and write the resulting bytes to disk at path.",
@@ -15393,7 +16205,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func loadPng(path: str) -> Image",
-        "line": 288,
+        "line": 1041,
         "file": "src/codec_png.up",
         "documented": true,
         "summary": "Read a PNG file from disk at path and decode it into an RGBA8 Image.",
@@ -17866,13 +18678,82 @@ export const API_MODULES = [
         ]
       },
       {
+        "id": "codec_io.ImageInfo",
+        "module": "codec_io",
+        "name": "ImageInfo",
+        "owner": "",
+        "kind": "class",
+        "signature": "class ImageInfo",
+        "line": 30,
+        "file": "src/codec_io.up",
+        "documented": true,
+        "summary": "Lightweight container header summary probed without full pixel decompression.",
+        "params": [],
+        "returns": "",
+        "examples": [],
+        "members": [
+          "format: int",
+          "width: int",
+          "height: int",
+          "channels: int",
+          "hasAlpha: bool",
+          "hasIccProfile: bool",
+          "orientation: int"
+        ]
+      },
+      {
+        "id": "codec_io.ImageInfo.init",
+        "module": "codec_io",
+        "name": "ImageInfo.init",
+        "owner": "ImageInfo",
+        "kind": "method",
+        "signature": "ImageInfo.init(format: int = ImageFormat.Unknown, width: int = 0, height: int = 0, channels: int = 4, hasAlpha: bool = true, hasIccProfile: bool = false, orientation: int = 1)",
+        "line": 47,
+        "file": "src/codec_io.up",
+        "documented": true,
+        "summary": "Construct an ImageInfo header probe result.",
+        "params": [
+          {
+            "name": "format",
+            "desc": "Detected ImageFormat enum value."
+          },
+          {
+            "name": "width",
+            "desc": "Image width in pixels."
+          },
+          {
+            "name": "height",
+            "desc": "Image height in pixels."
+          },
+          {
+            "name": "channels",
+            "desc": "Channel count (1, 2, 3, or 4)."
+          },
+          {
+            "name": "hasAlpha",
+            "desc": "True if the container carries an alpha channel."
+          },
+          {
+            "name": "hasIccProfile",
+            "desc": "True if an embedded ICC color profile was detected."
+          },
+          {
+            "name": "orientation",
+            "desc": "EXIF orientation value in [1, 8]."
+          }
+        ],
+        "returns": "",
+        "examples": [],
+        "members": []
+      },
+      {
         "id": "codec_io.ExifMetadata",
         "module": "codec_io",
         "name": "ExifMetadata",
         "owner": "",
         "kind": "class",
         "signature": "class ExifMetadata",
-        "line": 30,
+        "line": 59,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Parsed EXIF and container metadata attached to or extracted from an encoded image file.",
@@ -17894,7 +18775,7 @@ export const API_MODULES = [
         "owner": "ExifMetadata",
         "kind": "method",
         "signature": "ExifMetadata.init(orientation: int = 1, format: int = ImageFormat.Unknown, width: int = 0, height: int = 0, software: str = \"up.image\")",
-        "line": 43,
+        "line": 72,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Initialize an ExifMetadata record.",
@@ -17931,7 +18812,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func formatName(fmt: int) -> str",
-        "line": 55,
+        "line": 84,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Return the lowercase canonical format name string for an ImageFormat enum value.",
@@ -17952,7 +18833,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func detectImageFormat(data: Bytes) -> int",
-        "line": 78,
+        "line": 107,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Detect the ImageFormat of an encoded byte buffer by inspecting magic header bytes.",
@@ -17979,7 +18860,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func formatFromPath(path: str) -> int",
-        "line": 141,
+        "line": 170,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Infer the target ImageFormat from a file path extension (case-insensitive).",
@@ -18000,7 +18881,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func parseExifFromBytes(data: Bytes) -> ExifMetadata",
-        "line": 166,
+        "line": 195,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Parse EXIF Orientation and container format metadata from raw encoded image bytes.",
@@ -18022,13 +18903,41 @@ export const API_MODULES = [
         "members": []
       },
       {
+        "id": "codec_io.probeImageInfo",
+        "module": "codec_io",
+        "name": "probeImageInfo",
+        "owner": "",
+        "kind": "func",
+        "signature": "func probeImageInfo(data: Bytes) -> ImageInfo",
+        "line": 210,
+        "file": "src/codec_io.up",
+        "documented": true,
+        "summary": "Probe image format, dimensions, channel layout, ICC presence, and EXIF orientation without decoding pixels. Supports PNG, JPEG, WebP (VP8L/VP8/VP8X), GIF, BMP, and QOI headers directly.",
+        "params": [
+          {
+            "name": "data",
+            "desc": "Raw encoded image Bytes."
+          }
+        ],
+        "returns": "Populated ImageInfo descriptor.",
+        "examples": [
+          "import { formatName, imgNew, probeImageInfo, rgb } from up.image",
+          "func main() {",
+          "    raw = imgNew(40, 24, rgb(24, 24, 27)).encodePng()",
+          "    info = probeImageInfo(raw)",
+          "    print(formatName(info.format), info.width, info.height)",
+          "}"
+        ],
+        "members": []
+      },
+      {
         "id": "codec_io.decodeImage",
         "module": "codec_io",
         "name": "decodeImage",
         "owner": "",
         "kind": "func",
         "signature": "func decodeImage(data: Bytes) -> Image",
-        "line": 184,
+        "line": 295,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Decode any supported image format from raw bytes using magic-byte auto-detection.",
@@ -18056,7 +18965,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func openImage(path: str) -> Image",
-        "line": 209,
+        "line": 320,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Read an image file from disk and decode it automatically via magic-byte detection.",
@@ -18084,7 +18993,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func encodeImage(img: Image, fmt: int, quality: int = 85) -> Bytes",
-        "line": 225,
+        "line": 336,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Encode an Image into the requested ImageFormat.",
@@ -18113,7 +19022,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func saveImage(img: Image, path: str, quality: int = 85) -> int",
-        "line": 244,
+        "line": 355,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Encode an Image based on the destination file extension and write it to disk.",
@@ -18142,7 +19051,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Bytes.detectImageFormat() -> int",
-        "line": 254,
+        "line": 365,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Detect the ImageFormat of this encoded Bytes buffer via magic bytes.",
@@ -18158,7 +19067,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Bytes.decodeImage() -> Image",
-        "line": 263,
+        "line": 374,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Decode this Bytes buffer into an RGBA8 Image using magic-byte auto-detection.",
@@ -18180,7 +19089,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Bytes.decodeGifFrames() -> ImageFrames",
-        "line": 267,
+        "line": 378,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Decode this animated GIF Bytes buffer into an ImageFrames container.",
@@ -18196,12 +19105,28 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Bytes.extractExif() -> ExifMetadata",
-        "line": 271,
+        "line": 382,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Parse EXIF orientation and container metadata from this encoded Bytes buffer.",
         "params": [],
         "returns": "ExifMetadata record.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "codec_io.Bytes.probeImageInfo",
+        "module": "codec_io",
+        "name": "Bytes.probeImageInfo",
+        "owner": "",
+        "kind": "func",
+        "signature": "func Bytes.probeImageInfo() -> ImageInfo",
+        "line": 386,
+        "file": "src/codec_io.up",
+        "documented": true,
+        "summary": "Probe format, dimensions, channel layout, and ICC/EXIF metadata from this Bytes buffer without decoding pixels.",
+        "params": [],
+        "returns": "ImageInfo descriptor.",
         "examples": [],
         "members": []
       },
@@ -18212,7 +19137,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Image.encodePng() -> Bytes",
-        "line": 275,
+        "line": 390,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Encode this Image as lossless PNG bytes.",
@@ -18228,7 +19153,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Image.encodeJpeg(quality: int = 85) -> Bytes",
-        "line": 280,
+        "line": 395,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Encode this Image as Baseline DCT JPEG bytes (preserving exifOrientation in APP1).",
@@ -18249,7 +19174,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Image.encodeWebp(quality: int = 95) -> Bytes",
-        "line": 285,
+        "line": 400,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Encode this Image as RFC 9649 WebP (VP8L) bytes.",
@@ -18270,7 +19195,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Image.encodeGif() -> Bytes",
-        "line": 289,
+        "line": 404,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Encode this Image as GIF89a bytes.",
@@ -18286,7 +19211,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Image.encodeBmp() -> Bytes",
-        "line": 293,
+        "line": 408,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Encode this Image as uncompressed 24 bit BMP bytes.",
@@ -18302,7 +19227,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Image.encodeTga() -> Bytes",
-        "line": 297,
+        "line": 412,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Encode this Image as uncompressed 32 bit TGA bytes.",
@@ -18318,7 +19243,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Image.encodeQoi() -> Bytes",
-        "line": 301,
+        "line": 416,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Encode this Image as lossless QOI bytes.",
@@ -18334,7 +19259,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Image.encodePpm() -> Bytes",
-        "line": 305,
+        "line": 420,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Encode this Image as Netpbm P6 PPM bytes.",
@@ -18350,7 +19275,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Image.encodePgm() -> Bytes",
-        "line": 309,
+        "line": 424,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Encode this Image as Netpbm P5 PGM grayscale bytes.",
@@ -18366,7 +19291,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Image.encodeIco() -> Bytes",
-        "line": 313,
+        "line": 428,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Encode this Image as Windows ICO bytes.",
@@ -18382,7 +19307,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Image.save(path: str, quality: int = 85) -> int",
-        "line": 324,
+        "line": 439,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Save this Image to disk, auto-selecting the codec from the file extension (.png, .jpg, .webp, .gif, .bmp, .tga, .qoi, .ppm, .pgm, .ico).",
@@ -18413,7 +19338,7 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Image.withExifOrientation(orientation: int) -> Image",
-        "line": 329,
+        "line": 444,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Clone this Image with an updated EXIF Orientation tag (1..8) for fluent EXIF metadata preservation.",
@@ -18434,12 +19359,293 @@ export const API_MODULES = [
         "owner": "",
         "kind": "func",
         "signature": "func Image.toExifMetadata() -> ExifMetadata",
-        "line": 337,
+        "line": 452,
         "file": "src/codec_io.up",
         "documented": true,
         "summary": "Export an ExifMetadata summary for this Image.",
         "params": [],
         "returns": "ExifMetadata record containing current orientation and dimensions.",
+        "examples": [],
+        "members": []
+      }
+    ]
+  },
+  {
+    "id": "zlib_fast",
+    "file": "src/zlib_fast.up",
+    "title": "zlib_fast",
+    "description": "",
+    "symbols": [
+      {
+        "id": "zlib_fast.fastAdler32Ptr",
+        "module": "zlib_fast",
+        "name": "fastAdler32Ptr",
+        "owner": "",
+        "kind": "func",
+        "signature": "func fastAdler32Ptr(p: Ptr, off: int, n: int) -> int",
+        "line": 14,
+        "file": "src/zlib_fast.up",
+        "documented": true,
+        "summary": "Compute RFC 1950 Adler-32 checksum over n bytes starting at (p + off) using 8-byte unrolled loads.",
+        "params": [
+          {
+            "name": "p",
+            "desc": "Base raw pointer."
+          },
+          {
+            "name": "off",
+            "desc": "Byte offset from p."
+          },
+          {
+            "name": "n",
+            "desc": "Number of bytes to checksum."
+          }
+        ],
+        "returns": "Unsigned 32-bit Adler-32 checksum.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "zlib_fast.fastCrc32Ptr",
+        "module": "zlib_fast",
+        "name": "fastCrc32Ptr",
+        "owner": "",
+        "kind": "func",
+        "signature": "func fastCrc32Ptr(p: Ptr, off: int, n: int) -> int",
+        "line": 49,
+        "file": "src/zlib_fast.up",
+        "documented": true,
+        "summary": "Compute IEEE 802.3 CRC-32 checksum over n bytes starting at (p + off) using a 4-table slicing-by-4 lookup.",
+        "params": [
+          {
+            "name": "p",
+            "desc": "Base raw pointer."
+          },
+          {
+            "name": "off",
+            "desc": "Byte offset from p."
+          },
+          {
+            "name": "n",
+            "desc": "Number of bytes to checksum."
+          }
+        ],
+        "returns": "Unsigned 32-bit CRC-32 checksum.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "zlib_fast.bitReverse",
+        "module": "zlib_fast",
+        "name": "bitReverse",
+        "owner": "",
+        "kind": "func",
+        "signature": "func bitReverse(code: int, nbits: int) -> int",
+        "line": 99,
+        "file": "src/zlib_fast.up",
+        "documented": true,
+        "summary": "Reverse the lowest nbits of an integer code for RFC 1951 LSB-first canonical Huffman bitstreams.",
+        "params": [
+          {
+            "name": "code",
+            "desc": "Canonical MSB-first Huffman code."
+          },
+          {
+            "name": "nbits",
+            "desc": "Bit width in [1, 15]."
+          }
+        ],
+        "returns": "Bit-reversed integer value.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "zlib_fast.fastZlibStorePtr",
+        "module": "zlib_fast",
+        "name": "fastZlibStorePtr",
+        "owner": "",
+        "kind": "func",
+        "signature": "func fastZlibStorePtr(srcPtr: Ptr, srcOff: int, srcLen: int, adler: int) -> Bytes",
+        "line": 117,
+        "file": "src/zlib_fast.up",
+        "documented": true,
+        "summary": "Encode an uncompressed RFC 1950 zlib stream using RFC 1951 Stored blocks (fallback for incompressible payloads).",
+        "params": [
+          {
+            "name": "srcPtr",
+            "desc": "Input byte pointer."
+          },
+          {
+            "name": "srcOff",
+            "desc": "Start offset in srcPtr."
+          },
+          {
+            "name": "srcLen",
+            "desc": "Input byte length."
+          },
+          {
+            "name": "adler",
+            "desc": "Precomputed Adler-32 checksum of the input bytes."
+          }
+        ],
+        "returns": "Valid RFC 1950 zlib Bytes.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "zlib_fast.fastZlibCompressPtr",
+        "module": "zlib_fast",
+        "name": "fastZlibCompressPtr",
+        "owner": "",
+        "kind": "func",
+        "signature": "func fastZlibCompressPtr(srcPtr: Ptr, srcOff: int, srcLen: int) -> Bytes",
+        "line": 168,
+        "file": "src/zlib_fast.up",
+        "documented": true,
+        "summary": "Compress n bytes at (srcPtr + srcOff) into an RFC 1950 zlib stream using hash-table LZ77 + Fixed Huffman DEFLATE.",
+        "params": [
+          {
+            "name": "srcPtr",
+            "desc": "Input byte pointer."
+          },
+          {
+            "name": "srcOff",
+            "desc": "Start offset in srcPtr."
+          },
+          {
+            "name": "srcLen",
+            "desc": "Input byte length."
+          }
+        ],
+        "returns": "Valid RFC 1950 zlib Bytes.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "zlib_fast.buildHuffmanTable",
+        "module": "zlib_fast",
+        "name": "buildHuffmanTable",
+        "owner": "",
+        "kind": "func",
+        "signature": "func buildHuffmanTable(lensPtr: Ptr, numSyms: int, fastTab: Ptr, meta: Ptr, syms: Ptr) -> int",
+        "line": 437,
+        "file": "src/zlib_fast.up",
+        "documented": true,
+        "summary": "Build a 10-bit primary canonical Huffman lookup table plus slow-path overflow metadata for code lengths 11..15. Table layout: fastTab[0..1023]: i32 entry = (sym << 4) | nbits (for 1..10 bits), or 0 for >10-bit slow path. meta[0..15]: blCount[len], meta[16..31]: firstCode[len], meta[32..47]: firstOffset[len] syms[0..numSyms-1]: symbols sorted by canonical code length.",
+        "params": [
+          {
+            "name": "lensPtr",
+            "desc": "Pointer to i32 code lengths array of length numSyms."
+          },
+          {
+            "name": "numSyms",
+            "desc": "Number of symbols in alphabet."
+          },
+          {
+            "name": "fastTab",
+            "desc": "Pointer to 1024 i32 primary lookup table (4096 bytes)."
+          },
+          {
+            "name": "meta",
+            "desc": "Pointer to 48 i32 metadata entries (192 bytes)."
+          },
+          {
+            "name": "syms",
+            "desc": "Pointer to numSyms i32 sorted symbol table."
+          }
+        ],
+        "returns": "1 on success, 0 on malformed Huffman code lengths.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "zlib_fast.decodeHuffmanSlow",
+        "module": "zlib_fast",
+        "name": "decodeHuffmanSlow",
+        "owner": "",
+        "kind": "func",
+        "signature": "func decodeHuffmanSlow(bitBuf: int, meta: Ptr, syms: Ptr) -> int",
+        "line": 505,
+        "file": "src/zlib_fast.up",
+        "documented": true,
+        "summary": "Decode a single >10-bit canonical Huffman symbol (11..15 bits) from the bit buffer.",
+        "params": [
+          {
+            "name": "bitBuf",
+            "desc": "Non-negative 64-bit LSB-first bit buffer holding at least 15 valid bits."
+          },
+          {
+            "name": "meta",
+            "desc": "Pointer to 48 i32 Huffman metadata entries."
+          },
+          {
+            "name": "syms",
+            "desc": "Pointer to sorted symbol array."
+          }
+        ],
+        "returns": "Packed (sym << 4) | nbits, or -1 if invalid.",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "zlib_fast.fastZlibDecompressInto",
+        "module": "zlib_fast",
+        "name": "fastZlibDecompressInto",
+        "owner": "",
+        "kind": "func",
+        "signature": "func fastZlibDecompressInto(srcPtr: Ptr, srcOff: int, srcLen: int, dstPtr: Ptr, dstCap: int) -> int",
+        "line": 535,
+        "file": "src/zlib_fast.up",
+        "documented": true,
+        "summary": "Decompress an RFC 1950 zlib stream from (srcPtr + srcOff, srcLen) directly into a pre-allocated output pointer. Supports Stored (BTYPE=0), Fixed Huffman (BTYPE=1), and Dynamic Huffman (BTYPE=2) DEFLATE blocks with Adler-32 check.",
+        "params": [
+          {
+            "name": "srcPtr",
+            "desc": "Input zlib stream pointer."
+          },
+          {
+            "name": "srcOff",
+            "desc": "Start offset in srcPtr."
+          },
+          {
+            "name": "srcLen",
+            "desc": "Input zlib stream byte length."
+          },
+          {
+            "name": "dstPtr",
+            "desc": "Pre-allocated output buffer pointer (must have at least dstCap + 16 bytes)."
+          },
+          {
+            "name": "dstCap",
+            "desc": "Maximum expected decompressed byte count."
+          }
+        ],
+        "returns": "Actual decompressed byte length, or -1 if stream needs fallback (e.g. preset dict or output > dstCap).",
+        "examples": [],
+        "members": []
+      },
+      {
+        "id": "zlib_fast.fastZlibDecompressBytes",
+        "module": "zlib_fast",
+        "name": "fastZlibDecompressBytes",
+        "owner": "",
+        "kind": "func",
+        "signature": "func fastZlibDecompressBytes(data: Bytes, outHint: int = 0) -> Bytes",
+        "line": 943,
+        "file": "src/zlib_fast.up",
+        "documented": true,
+        "summary": "Decompress an RFC 1950 zlib Bytes buffer using the fast pure-up inflate engine with automatic fallback.",
+        "params": [
+          {
+            "name": "data",
+            "desc": "Zlib-compressed Bytes."
+          },
+          {
+            "name": "outHint",
+            "desc": "Estimated decompressed byte count (0 to auto-estimate)."
+          }
+        ],
+        "returns": "Decompressed Bytes.",
         "examples": [],
         "members": []
       }
@@ -18455,7 +19661,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func upImageVersion() -> str",
-    "line": 29,
+    "line": 30,
     "file": "src/mod.up",
     "documented": true,
     "summary": "Return the semantic version string of the up.image package.",
@@ -19857,13 +21063,173 @@ export const API_SYMBOLS = [
     "members": []
   },
   {
+    "id": "image.grayscaleListStrip",
+    "module": "image",
+    "name": "grayscaleListStrip",
+    "owner": "",
+    "kind": "func",
+    "signature": "func grayscaleListStrip(sp: Ptr, dp: Ptr, start: int, end: int) -> int",
+    "line": 14,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Worker kernel: 4-way unrolled Rec. 709 grayscale directly over List<int> raw pointers [start, end).",
+    "params": [
+      {
+        "name": "sp",
+        "desc": "Source List<int> raw pointer."
+      },
+      {
+        "name": "dp",
+        "desc": "Destination List<int> raw pointer."
+      },
+      {
+        "name": "start",
+        "desc": "Inclusive pixel index."
+      },
+      {
+        "name": "end",
+        "desc": "Exclusive pixel index."
+      }
+    ],
+    "returns": "Number of pixels converted.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.compositeNormalScalarRange",
+    "module": "image",
+    "name": "compositeNormalScalarRange",
+    "owner": "",
+    "kind": "func",
+    "signature": "func compositeNormalScalarRange(dp: Ptr, sp: Ptr, start: int, end: int) -> int",
+    "line": 50,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Scalar fallback helper for Porter-Duff Source-Over when destination pixels have non-opaque alpha.",
+    "params": [
+      {
+        "name": "dp",
+        "desc": "Destination List<int> raw pointer (mutated in-place)."
+      },
+      {
+        "name": "sp",
+        "desc": "Overlay List<int> raw pointer."
+      },
+      {
+        "name": "start",
+        "desc": "Inclusive pixel index."
+      },
+      {
+        "name": "end",
+        "desc": "Exclusive pixel index."
+      }
+    ],
+    "returns": "Number of pixels composited.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.compositeNormalListStrip",
+    "module": "image",
+    "name": "compositeNormalListStrip",
+    "owner": "",
+    "kind": "func",
+    "signature": "func compositeNormalListStrip(dp: Ptr, sp: Ptr, start: int, end: int) -> int",
+    "line": 97,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Worker kernel: branchless 4-pixel unrolled single-multiply 3-channel 64-bit SWAR Porter-Duff Source-Over over [start, end).",
+    "params": [
+      {
+        "name": "dp",
+        "desc": "Destination List<int> raw pointer (mutated in-place)."
+      },
+      {
+        "name": "sp",
+        "desc": "Overlay List<int> raw pointer."
+      },
+      {
+        "name": "start",
+        "desc": "Inclusive pixel index."
+      },
+      {
+        "name": "end",
+        "desc": "Exclusive pixel index."
+      }
+    ],
+    "returns": "Number of pixels composited.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "image.resizeBilinearListStrip",
+    "module": "image",
+    "name": "resizeBilinearListStrip",
+    "owner": "",
+    "kind": "func",
+    "signature": "func resizeBilinearListStrip(sp: Ptr, dp: Ptr, x0p: Ptr, x1p: Ptr, wxp: Ptr, sw: int, sh: int, nw: int, nh: int, y0: int, y1: int) -> int",
+    "line": 157,
+    "file": "src/image.up",
+    "documented": true,
+    "summary": "Worker kernel: zero-copy SWAR bilinear resize over output rows [y0, y1) directly reading/writing List<int> raw pointers.",
+    "params": [
+      {
+        "name": "sp",
+        "desc": "Source List<int> raw pointer."
+      },
+      {
+        "name": "dp",
+        "desc": "Destination List<int> raw pointer."
+      },
+      {
+        "name": "x0p",
+        "desc": "Precomputed x0 byte-offset table pointer (List<int>)."
+      },
+      {
+        "name": "x1p",
+        "desc": "Precomputed x1 byte-offset table pointer (List<int>)."
+      },
+      {
+        "name": "wxp",
+        "desc": "Precomputed 8-bit fixed-point horizontal weight pointer (List<int>)."
+      },
+      {
+        "name": "sw",
+        "desc": "Source width."
+      },
+      {
+        "name": "sh",
+        "desc": "Source height."
+      },
+      {
+        "name": "nw",
+        "desc": "Target width."
+      },
+      {
+        "name": "nh",
+        "desc": "Target height."
+      },
+      {
+        "name": "y0",
+        "desc": "Inclusive start output row."
+      },
+      {
+        "name": "y1",
+        "desc": "Exclusive end output row."
+      }
+    ],
+    "returns": "Number of rows processed.",
+    "examples": [],
+    "members": []
+  },
+  {
     "id": "image.packRgba",
     "module": "image",
     "name": "packRgba",
     "owner": "",
     "kind": "func",
     "signature": "func packRgba(r: int, g: int, b: int, a: int) -> int",
-    "line": 13,
+    "line": 204,
     "file": "src/image.up",
     "documented": true,
     "summary": "Pack 4 RGBA8 channel integers into a single 32 bit little-endian pixel integer.",
@@ -19896,7 +21262,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func cubicWeight(t: float) -> float",
-    "line": 20,
+    "line": 211,
     "file": "src/image.up",
     "documented": true,
     "summary": "Evaluate the Catmull-Rom cubic interpolation kernel weight for normalized distance t.",
@@ -19917,7 +21283,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func lanczosWeight(x: float, a: float) -> float",
-    "line": 35,
+    "line": 226,
     "file": "src/image.up",
     "documented": true,
     "summary": "Evaluate the windowed sinc Lanczos kernel weight of lobe radius a at distance x.",
@@ -19942,7 +21308,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "class",
     "signature": "class Image",
-    "line": 50,
+    "line": 241,
     "file": "src/image.up",
     "documented": true,
     "summary": "Contiguous RGBA8 raster pixel buffer backed by packed 32 bit pixels for cache-friendly SIMD-width loops.",
@@ -19970,7 +21336,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.init(w: int, h: int, px: Bytes)",
-    "line": 61,
+    "line": 252,
     "file": "src/image.up",
     "documented": true,
     "summary": "Wrap an existing RGBA8 byte buffer as an Image of the given dimensions.",
@@ -19999,7 +21365,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.toBytes() -> Bytes",
-    "line": 79,
+    "line": 270,
     "file": "src/image.up",
     "documented": true,
     "summary": "Export the contiguous RGBA8 pixel buffer as a raw Bytes object of length width * height * 4.",
@@ -20015,7 +21381,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.getPixel(x: int, y: int) -> Color",
-    "line": 98,
+    "line": 289,
     "file": "src/image.up",
     "documented": true,
     "summary": "Read the RGBA8 color at pixel coordinate (x, y), returning transparent black when out of bounds.",
@@ -20040,7 +21406,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.setPixel(x: int, y: int, c: Color) -> nil",
-    "line": 110,
+    "line": 301,
     "file": "src/image.up",
     "documented": true,
     "summary": "Write an RGBA8 color directly to pixel coordinate (x, y), ignoring out-of-bounds coordinates.",
@@ -20069,7 +21435,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.blendAt(x: int, y: int, c: Color, mode: int) -> nil",
-    "line": 120,
+    "line": 311,
     "file": "src/image.up",
     "documented": true,
     "summary": "Alpha-blend a color onto pixel coordinate (x, y) using the specified BlendMode.",
@@ -20102,7 +21468,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.fill(c: Color) -> nil",
-    "line": 156,
+    "line": 347,
     "file": "src/image.up",
     "documented": true,
     "summary": "Fill every pixel in the image buffer with a single solid color.",
@@ -20123,7 +21489,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.clone() -> Image",
-    "line": 167,
+    "line": 358,
     "file": "src/image.up",
     "documented": true,
     "summary": "Return a deep copy of this image and its underlying pixel buffer.",
@@ -20139,7 +21505,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.crop(x: int, y: int, w: int, h: int) -> Image",
-    "line": 183,
+    "line": 374,
     "file": "src/image.up",
     "documented": true,
     "summary": "Extract a rectangular sub-region starting at (x, y) with dimensions (w, h).",
@@ -20172,7 +21538,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.pad(top: int, right: int, bottom: int, left: int, border: Color) -> Image",
-    "line": 216,
+    "line": 407,
     "file": "src/image.up",
     "documented": true,
     "summary": "Expand the image canvas by adding solid-color border padding around all 4 edges.",
@@ -20216,7 +21582,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.flipH() -> Image",
-    "line": 237,
+    "line": 428,
     "file": "src/image.up",
     "documented": true,
     "summary": "Mirror the image horizontally across its vertical center axis.",
@@ -20232,7 +21598,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.flipV() -> Image",
-    "line": 252,
+    "line": 443,
     "file": "src/image.up",
     "documented": true,
     "summary": "Mirror the image vertically across its horizontal center axis.",
@@ -20248,7 +21614,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.rotate90() -> Image",
-    "line": 268,
+    "line": 459,
     "file": "src/image.up",
     "documented": true,
     "summary": "Rotate the image 90 degrees clockwise, swapping width and height.",
@@ -20264,7 +21630,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.rotate180() -> Image",
-    "line": 284,
+    "line": 475,
     "file": "src/image.up",
     "documented": true,
     "summary": "Rotate the image 180 degrees.",
@@ -20280,7 +21646,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.rotate270() -> Image",
-    "line": 298,
+    "line": 489,
     "file": "src/image.up",
     "documented": true,
     "summary": "Rotate the image 270 degrees clockwise (90 degrees counter-clockwise), swapping width and height.",
@@ -20296,7 +21662,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.resizeNearest(nw: int, nh: int) -> Image",
-    "line": 315,
+    "line": 506,
     "file": "src/image.up",
     "documented": true,
     "summary": "Resize the image to (nw, nh) using fast nearest-neighbor sampling.",
@@ -20321,7 +21687,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.sampleBilinear(fx: float, fy: float) -> Color",
-    "line": 335,
+    "line": 526,
     "file": "src/image.up",
     "documented": true,
     "summary": "Sample the image at continuous coordinates (fx, fy) using bilinear interpolation across the 4 nearest pixels.",
@@ -20346,7 +21712,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.resizeBilinear(nw: int, nh: int) -> Image",
-    "line": 366,
+    "line": 557,
     "file": "src/image.up",
     "documented": true,
     "summary": "Resize the image to (nw, nh) using center-aligned bilinear interpolation with precomputed fixed-point SWAR weights.",
@@ -20371,7 +21737,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.sampleBicubic(fx: float, fy: float) -> Color",
-    "line": 430,
+    "line": 602,
     "file": "src/image.up",
     "documented": true,
     "summary": "Sample the image at continuous coordinates (fx, fy) using 4x4 Catmull-Rom bicubic interpolation.",
@@ -20396,7 +21762,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.resizeBicubic(nw: int, nh: int) -> Image",
-    "line": 470,
+    "line": 642,
     "file": "src/image.up",
     "documented": true,
     "summary": "Resize the image to (nw, nh) using 2 pass separable Catmull-Rom bicubic interpolation for sharper detail preservation.",
@@ -20428,7 +21794,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.resizeLanczos(nw: int, nh: int) -> Image",
-    "line": 553,
+    "line": 725,
     "file": "src/image.up",
     "documented": true,
     "summary": "Resize the image to (nw, nh) using 2 pass separable Lanczos3 windowed sinc resampling.",
@@ -20460,7 +21826,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.rotate(deg: float, bg: Color) -> Image",
-    "line": 647,
+    "line": 819,
     "file": "src/image.up",
     "documented": true,
     "summary": "Rotate the image around its center by an arbitrary angle in degrees using bilinear sampling.",
@@ -20485,7 +21851,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.rotateAngle(deg: float, bg: Color) -> Image",
-    "line": 655,
+    "line": 827,
     "file": "src/image.up",
     "documented": true,
     "summary": "Rotate the image around its center by an arbitrary angle in degrees using bilinear sampling.",
@@ -20510,7 +21876,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.toGrayscale() -> Image",
-    "line": 683,
+    "line": 855,
     "file": "src/image.up",
     "documented": true,
     "summary": "Convert the image to grayscale using Rec. 709 luminance while preserving the alpha channel.",
@@ -20526,7 +21892,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.invert() -> Image",
-    "line": 697,
+    "line": 887,
     "file": "src/image.up",
     "documented": true,
     "summary": "Invert RGB channels (255 - channel) while preserving alpha.",
@@ -20542,7 +21908,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.adjustBrightness(delta: int) -> Image",
-    "line": 710,
+    "line": 900,
     "file": "src/image.up",
     "documented": true,
     "summary": "Shift RGB channel brightness by a signed integer offset, clamping to [0, 255].",
@@ -20563,7 +21929,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.adjustContrast(factor: float) -> Image",
-    "line": 726,
+    "line": 916,
     "file": "src/image.up",
     "documented": true,
     "summary": "Scale RGB contrast around midpoint 128 by a multiplicative factor using a 256 entry LUT.",
@@ -20584,7 +21950,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.adjustGamma(gamma: float) -> Image",
-    "line": 742,
+    "line": 932,
     "file": "src/image.up",
     "documented": true,
     "summary": "Apply gamma correction using a precomputed 256 entry lookup table.",
@@ -20605,7 +21971,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.adjustSaturation(factor: float) -> Image",
-    "line": 767,
+    "line": 957,
     "file": "src/image.up",
     "documented": true,
     "summary": "Scale HSL color saturation across all pixels while preserving hue, lightness, and alpha.",
@@ -20633,7 +21999,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.hueShift(degrees: float) -> Image",
-    "line": 791,
+    "line": 981,
     "file": "src/image.up",
     "documented": true,
     "summary": "Rotate the HSL hue of every pixel by degrees while preserving saturation, lightness, and alpha.",
@@ -20661,7 +22027,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.threshold(level: int) -> Image",
-    "line": 808,
+    "line": 998,
     "file": "src/image.up",
     "documented": true,
     "summary": "Binarize the image to black (0) or white (255) by comparing luminance against a threshold level.",
@@ -20682,7 +22048,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.histogramLuma() -> List<int>",
-    "line": 824,
+    "line": 1014,
     "file": "src/image.up",
     "documented": true,
     "summary": "Compute a 256 bin luminance histogram across all pixels in the image.",
@@ -20698,7 +22064,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.histogramRgb() -> List<List<int>>",
-    "line": 838,
+    "line": 1028,
     "file": "src/image.up",
     "documented": true,
     "summary": "Compute separate 256 bin histograms for the red, green, and blue channels.",
@@ -20714,7 +22080,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.equalizeHistogram() -> Image",
-    "line": 861,
+    "line": 1051,
     "file": "src/image.up",
     "documented": true,
     "summary": "Stretch global contrast using cumulative luminance histogram equalization while preserving color ratios.",
@@ -20737,7 +22103,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.otsuThreshold() -> int",
-    "line": 905,
+    "line": 1095,
     "file": "src/image.up",
     "documented": true,
     "summary": "Compute the optimal global binarization threshold using Otsu between-class variance maximization.",
@@ -20753,7 +22119,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.composite(overlay: Image, ox: int, oy: int, mode: int) -> nil",
-    "line": 934,
+    "line": 1124,
     "file": "src/image.up",
     "documented": true,
     "summary": "Composite an overlay Image onto this image at offset (ox, oy) using the specified BlendMode.",
@@ -20786,7 +22152,7 @@ export const API_SYMBOLS = [
     "owner": "Image",
     "kind": "method",
     "signature": "Image.compositeWithOpacity(overlay: Image, ox: int, oy: int, mode: int, opacity: float) -> nil",
-    "line": 1054,
+    "line": 1236,
     "file": "src/image.up",
     "documented": true,
     "summary": "Composite an overlay Image onto this image at offset (ox, oy) with a global opacity multiplier in [0.0, 1.0].",
@@ -20831,7 +22197,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func imgFromData(w: int, h: int, buf: List<int>) -> Image",
-    "line": 1100,
+    "line": 1282,
     "file": "src/image.up",
     "documented": true,
     "summary": "Construct an Image directly from a pre-populated packed RGBA32 List without extra copies.",
@@ -20860,7 +22226,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func imgNew(w: int, h: int, bg: Color) -> Image",
-    "line": 1118,
+    "line": 1300,
     "file": "src/image.up",
     "documented": true,
     "summary": "Allocate a new RGBA8 Image of size (w, h) initialized to background color bg.",
@@ -29390,7 +30756,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func ptrToImage(ptr: Ptr, w: int, h: int) -> Image",
-    "line": 87,
+    "line": 99,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Copy a contiguous raw u32 Ptr pixel buffer back into a newly constructed Image.",
@@ -29419,7 +30785,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func gaussHorizStrip(srcPtr: Ptr, dstPtr: Ptr, wPtr: Ptr, w: int, rad: int, y0: int, y1: int) -> int",
-    "line": 107,
+    "line": 132,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Worker kernel: horizontal separable Gaussian blur over rows [y0, y1) using 64 bit SWAR fixed-point accumulation.",
@@ -29464,7 +30830,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func gaussVertStrip(srcPtr: Ptr, dstPtr: Ptr, wPtr: Ptr, w: int, h: int, rad: int, y0: int, y1: int) -> int",
-    "line": 146,
+    "line": 171,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Worker kernel: vertical separable Gaussian blur over rows [y0, y1) using 64 bit SWAR fixed-point accumulation.",
@@ -29513,7 +30879,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func gaussHoriz5Strip(sp: Ptr, tp: Ptr, w: int, w0: int, w1: int, w2: int, w3: int, w4: int, w5: int, y0: int, y1: int) -> int",
-    "line": 188,
+    "line": 213,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Specialized 11 tap (rad=5) sliding-window horizontal Gaussian blur worker using 1 pixel load per output pixel and 64 bit SWAR arithmetic.",
@@ -29574,7 +30940,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func gaussVert5Strip(tp: Ptr, dp: Ptr, w: int, h: int, w0: int, w1: int, w2: int, w3: int, w4: int, w5: int, y0: int, y1: int) -> int",
-    "line": 240,
+    "line": 265,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Specialized 11 tap (rad=5) vertical Gaussian blur worker with precomputed row offsets and 64 bit SWAR arithmetic.",
@@ -29639,7 +31005,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func gaussianBlurParallel(img: Image, sigma: float = 2.0, workers: int = 4) -> Image",
-    "line": 288,
+    "line": 313,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Apply a multi-core parallel separable Gaussian blur across horizontal row strips using upflow workers and 64 bit SWAR arithmetic.",
@@ -29674,7 +31040,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func boxHorizStrip(srcPtr: Ptr, dstPtr: Ptr, w: int, rad: int, y0: int, y1: int) -> int",
-    "line": 385,
+    "line": 410,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Worker kernel: O(1)-per-pixel sliding window horizontal box blur over rows [y0, y1).",
@@ -29715,7 +31081,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func boxVertStrip(srcPtr: Ptr, dstPtr: Ptr, w: int, h: int, rad: int, x0: int, x1: int) -> int",
-    "line": 435,
+    "line": 460,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Worker kernel: O(1)-per-pixel sliding window vertical box blur over columns [x0, x1).",
@@ -29760,7 +31126,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func boxBlurParallel(img: Image, radius: int = 2, workers: int = 4) -> Image",
-    "line": 487,
+    "line": 512,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Apply an O(1)-per-pixel multi-core parallel separable box blur.",
@@ -29795,7 +31161,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func resizeBilinearStrip(srcPtr: Ptr, dstPtr: Ptr, xTabPtr: Ptr, sw: int, sh: int, nw: int, nh: int, y0: int, y1: int) -> int",
-    "line": 533,
+    "line": 558,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Worker kernel: multi-core SWAR fixed-point bilinear resize over output rows [y0, y1).",
@@ -29848,7 +31214,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func resizeBilinearParallel(img: Image, nw: int, nh: int, workers: int = 4) -> Image",
-    "line": 582,
+    "line": 607,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Resize an Image to (nw, nh) in parallel across worker flows using SWAR fixed-point bilinear interpolation.",
@@ -29887,7 +31253,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func sobelStrip(lumaPtr: Ptr, dstPtr: Ptr, w: int, h: int, y0: int, y1: int) -> int",
-    "line": 627,
+    "line": 652,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Worker kernel: Sobel 3x3 edge magnitude over rows [y0, y1) reading a precomputed uint8 luma plane.",
@@ -29928,7 +31294,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func sobelEdgesParallel(img: Image, workers: int = 4) -> Image",
-    "line": 663,
+    "line": 688,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Run Sobel 3x3 edge detection in parallel across worker flows.",
@@ -29959,7 +31325,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func compositeStrip(dstPtr: Ptr, srcPtr: Ptr, outPtr: Ptr, mode: int, opFixed: int, start: int, end: int) -> int",
-    "line": 705,
+    "line": 730,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Worker kernel: parallel SWAR Porter-Duff SourceOver / Multiply / Screen / Overlay compositing over pixel range [start, end).",
@@ -30004,7 +31370,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func compositeParallel(base: Image, overlay: Image, mode: int = BlendMode.Normal, opacity: float = 1.0, workers: int = 4) -> Image",
-    "line": 788,
+    "line": 813,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Composite 2 same-sized Images in parallel across worker flows with SWAR blending and global opacity.",
@@ -30049,7 +31415,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func grayscaleStrip(srcPtr: Ptr, dstPtr: Ptr, start: int, end: int) -> int",
-    "line": 823,
+    "line": 848,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Worker kernel: parallel Rec. 709 grayscale conversion over pixel range [start, end).",
@@ -30082,7 +31448,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func toGrayscaleParallel(img: Image, workers: int = 4) -> Image",
-    "line": 844,
+    "line": 869,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Convert an Image to grayscale in parallel across worker flows.",
@@ -30113,7 +31479,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func lutStrip(srcPtr: Ptr, dstPtr: Ptr, lutPtr: Ptr, start: int, end: int) -> int",
-    "line": 874,
+    "line": 899,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Worker kernel: parallel 1D RGB LUT tone-curve application over pixel range [start, end).",
@@ -30150,7 +31516,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func applyLutParallel(img: Image, lutR: List<int>, lutG: List<int>, lutB: List<int>, workers: int = 4) -> Image",
-    "line": 902,
+    "line": 927,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Apply separate 256 entry RGB lookup tables in parallel across worker flows.",
@@ -30195,7 +31561,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func pixelateStrip(srcPtr: Ptr, dstPtr: Ptr, w: int, h: int, bs: int, by0: int, by1: int) -> int",
-    "line": 944,
+    "line": 969,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Worker kernel: parallel box-averaged mosaic pixelation over block rows [by0, by1).",
@@ -30240,7 +31606,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func pixelateParallel(img: Image, blockSize: int = 8, workers: int = 4) -> Image",
-    "line": 998,
+    "line": 1023,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Apply mosaic pixelation in parallel across worker flows.",
@@ -30275,7 +31641,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func canUseIoUring() -> bool",
-    "line": 1030,
+    "line": 1055,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Return true when native Linux io_uring asyncio is available (native Linux outside seccomp-restricted containers).",
@@ -30296,7 +31662,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func asyncReadFile(path: str, maxBytes: int = 16777216) -> str",
-    "line": 1040,
+    "line": 1065,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Asyncio helper reading a file via Linux io_uring (asyncio.readFile) when available, or portable file.readAll on macOS/Windows/containers.",
@@ -30321,7 +31687,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func asyncWriteFile(path: str, content: str) -> int",
-    "line": 1051,
+    "line": 1076,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Asyncio helper writing string bytes to a file via Linux io_uring (asyncio.writeFile) when available, or portable file.writeAll on macOS/Windows/containers.",
@@ -30346,7 +31712,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func asyncSaveImagesPpm(paths: List<str>, imgs: List<Image>) -> List<int>",
-    "line": 1074,
+    "line": 1099,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Encode and save a batch of Images concurrently as PPM files using non-blocking asyncio upflows.",
@@ -30383,7 +31749,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func asyncBatchProcess(imgs: List<Image>, op: str, param: float = 2.0, workers: int = 4) -> List<Image>",
-    "line": 1124,
+    "line": 1149,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Process a batch of Images using the multi-core parallel engine for a named operation (\"gaussian\", \"box\", \"grayscale\", \"sobel\", \"pixelate\", \"invert\").",
@@ -30423,7 +31789,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Image.gaussianBlurParallel(sigma: float = 2.0, workers: int = 4) -> Image",
-    "line": 1142,
+    "line": 1167,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Fluent parallel Gaussian blur method on Image.",
@@ -30448,7 +31814,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Image.boxBlurParallel(radius: int = 2, workers: int = 4) -> Image",
-    "line": 1148,
+    "line": 1173,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Fluent parallel box blur method on Image.",
@@ -30473,7 +31839,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Image.resizeBilinearParallel(nw: int, nh: int, workers: int = 4) -> Image",
-    "line": 1155,
+    "line": 1180,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Fluent parallel bilinear resize method on Image.",
@@ -30502,7 +31868,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Image.sobelParallel(workers: int = 4) -> Image",
-    "line": 1160,
+    "line": 1185,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Fluent parallel Sobel edge detection method on Image.",
@@ -30523,7 +31889,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Image.compositeParallel(overlay: Image, mode: int = BlendMode.Normal, opacity: float = 1.0, workers: int = 4) -> Image",
-    "line": 1168,
+    "line": 1193,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Fluent parallel compositing method on Image.",
@@ -30556,7 +31922,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Image.toGrayscaleParallel(workers: int = 4) -> Image",
-    "line": 1173,
+    "line": 1198,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Fluent parallel grayscale method on Image.",
@@ -30577,7 +31943,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Image.applyLutParallel(lutR: List<int>, lutG: List<int>, lutB: List<int>, workers: int = 4) -> Image",
-    "line": 1181,
+    "line": 1206,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Fluent parallel 1D LUT method on Image.",
@@ -30610,7 +31976,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Image.pixelateParallel(blockSize: int = 8, workers: int = 4) -> Image",
-    "line": 1187,
+    "line": 1212,
     "file": "src/parallel.up",
     "documented": true,
     "summary": "Fluent parallel pixelate method on Image.",
@@ -33579,13 +34945,104 @@ export const API_SYMBOLS = [
     "members": []
   },
   {
+    "id": "codec_png.PngFilter",
+    "module": "codec_png",
+    "name": "PngFilter",
+    "owner": "",
+    "kind": "enum",
+    "signature": "enum PngFilter",
+    "line": 12,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "RFC 2083 PNG scanline filter type identifiers.",
+    "params": [],
+    "returns": "",
+    "examples": [],
+    "members": [
+      "None",
+      "Sub",
+      "Up",
+      "Average",
+      "Paeth"
+    ]
+  },
+  {
+    "id": "codec_png.PngInfo",
+    "module": "codec_png",
+    "name": "PngInfo",
+    "owner": "",
+    "kind": "class",
+    "signature": "class PngInfo",
+    "line": 21,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Header and metadata summary probed from a PNG byte stream without decompressing pixel data.",
+    "params": [],
+    "returns": "",
+    "examples": [],
+    "members": [
+      "width: int",
+      "height: int",
+      "bitDepth: int",
+      "colorType: int",
+      "hasIccProfile: bool",
+      "iccProfileName: str",
+      "textChunkCount: int"
+    ]
+  },
+  {
+    "id": "codec_png.PngInfo.init",
+    "module": "codec_png",
+    "name": "PngInfo.init",
+    "owner": "PngInfo",
+    "kind": "method",
+    "signature": "PngInfo.init(width: int, height: int, bitDepth: int, colorType: int, hasIccProfile: bool = false, iccProfileName: str = \"\", textChunkCount: int = 0)",
+    "line": 38,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Construct a PngInfo metadata descriptor.",
+    "params": [
+      {
+        "name": "width",
+        "desc": "Image width in pixels."
+      },
+      {
+        "name": "height",
+        "desc": "Image height in pixels."
+      },
+      {
+        "name": "bitDepth",
+        "desc": "Channel bit depth (typically 8)."
+      },
+      {
+        "name": "colorType",
+        "desc": "RFC 2083 color type (0=Gray, 2=RGB, 3=Palette, 4=GrayA, 6=RGBA)."
+      },
+      {
+        "name": "hasIccProfile",
+        "desc": "True if an iCCP chunk is present."
+      },
+      {
+        "name": "iccProfileName",
+        "desc": "Embedded ICC profile name (empty if absent)."
+      },
+      {
+        "name": "textChunkCount",
+        "desc": "Number of tEXt metadata chunks found."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
     "id": "codec_png.paethPredictor",
     "module": "codec_png",
     "name": "paethPredictor",
     "owner": "",
     "kind": "func",
     "signature": "func paethPredictor(a: int, b: int, c: int) -> int",
-    "line": 14,
+    "line": 54,
     "file": "src/codec_png.up",
     "documented": true,
     "summary": "Evaluate the RFC 2083 Paeth scanline filter predictor from left (a), above (b), and upper-left (c) bytes.",
@@ -33608,13 +35065,50 @@ export const API_SYMBOLS = [
     "members": []
   },
   {
+    "id": "codec_png.pngWriteChunkPtr",
+    "module": "codec_png",
+    "name": "pngWriteChunkPtr",
+    "owner": "",
+    "kind": "func",
+    "signature": "func pngWriteChunkPtr(dstPtr: Ptr, off: int, tagU32: int, payloadPtr: Ptr, payloadLen: int) -> int",
+    "line": 74,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Write a length-prefixed PNG chunk directly into dstPtr at offset off with 4-byte ASCII tag and CRC-32.",
+    "params": [
+      {
+        "name": "dstPtr",
+        "desc": "Destination raw byte pointer."
+      },
+      {
+        "name": "off",
+        "desc": "Byte offset to write the chunk."
+      },
+      {
+        "name": "tagU32",
+        "desc": "Big-endian 32-bit ASCII chunk tag (e.g. 0x49484452 for IHDR)."
+      },
+      {
+        "name": "payloadPtr",
+        "desc": "Pointer to payload bytes (ignored when payloadLen == 0)."
+      },
+      {
+        "name": "payloadLen",
+        "desc": "Payload length in bytes."
+      }
+    ],
+    "returns": "Next byte offset after the written chunk (off + 12 + payloadLen).",
+    "examples": [],
+    "members": []
+  },
+  {
     "id": "codec_png.pngAppendChunk",
     "module": "codec_png",
     "name": "pngAppendChunk",
     "owner": "",
     "kind": "func",
     "signature": "func pngAppendChunk(chunks: List<Bytes>, tag: str, data: Bytes) -> nil",
-    "line": 28,
+    "line": 107,
     "file": "src/codec_png.up",
     "documented": true,
     "summary": "Append a length-prefixed PNG chunk with 4 byte ASCII tag, payload, and CRC-32 checksum to chunks.",
@@ -33637,16 +35131,118 @@ export const API_SYMBOLS = [
     "members": []
   },
   {
+    "id": "codec_png.pngFilterScanlinesPtr",
+    "module": "codec_png",
+    "name": "pngFilterScanlinesPtr",
+    "owner": "",
+    "kind": "func",
+    "signature": "func pngFilterScanlinesPtr(sp: Ptr, rp: Ptr, w: int, h: int, filterMode: int) -> nil",
+    "line": 122,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Filter an RGBA8 image into raw PNG scanlines in rawPtr using the specified PngFilter mode.",
+    "params": [
+      {
+        "name": "sp",
+        "desc": "Source image List<int> raw pointer (i64 per packed RGBA pixel)."
+      },
+      {
+        "name": "rp",
+        "desc": "Destination raw scanline pointer (size h * (w * 4 + 1))."
+      },
+      {
+        "name": "w",
+        "desc": "Image width in pixels."
+      },
+      {
+        "name": "h",
+        "desc": "Image height in pixels."
+      },
+      {
+        "name": "filterMode",
+        "desc": "PngFilter enum value (0=None, 1=Sub, 2=Up, 3=Average, 4=Paeth)."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_png.pngAssembleRgba",
+    "module": "codec_png",
+    "name": "pngAssembleRgba",
+    "owner": "",
+    "kind": "func",
+    "signature": "func pngAssembleRgba(w: int, h: int, idatData: Bytes) -> Bytes",
+    "line": 271,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Assemble a complete RFC 2083 PNG Bytes buffer from IHDR parameters and compressed IDAT bytes.",
+    "params": [
+      {
+        "name": "w",
+        "desc": "Image width."
+      },
+      {
+        "name": "h",
+        "desc": "Image height."
+      },
+      {
+        "name": "idatData",
+        "desc": "Zlib-compressed IDAT payload bytes."
+      }
+    ],
+    "returns": "Complete PNG Bytes.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_png.pngEncodeWithOptions",
+    "module": "codec_png",
+    "name": "pngEncodeWithOptions",
+    "owner": "",
+    "kind": "func",
+    "signature": "func pngEncodeWithOptions(img: Image, level: int = 1, filterMode: int = PngFilter.Sub) -> Bytes",
+    "line": 307,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Encode an RGBA8 Image into a standard RFC 2083 PNG byte stream with configurable zlib compression level and filter mode.",
+    "params": [
+      {
+        "name": "img",
+        "desc": "Source Image to encode."
+      },
+      {
+        "name": "level",
+        "desc": "Compression level in [0, 9] (0=stored, 1..3=fast hash-table LZ77, 4..9=high-ratio dynamic Huffman; default 1)."
+      },
+      {
+        "name": "filterMode",
+        "desc": "PngFilter scanline filter mode (default PngFilter.Sub)."
+      }
+    ],
+    "returns": "Encoded PNG file bytes.",
+    "examples": [
+      "import { PngFilter, imgNew, pngEncodeWithOptions, rgb } from up.image",
+      "func main() {",
+      "    img = imgNew(32, 32, rgb(24, 24, 27))",
+      "    raw = pngEncodeWithOptions(img, 6, PngFilter.Paeth)",
+      "    print(\"png bytes:\", raw.len())",
+      "}"
+    ],
+    "members": []
+  },
+  {
     "id": "codec_png.pngEncode",
     "module": "codec_png",
     "name": "pngEncode",
     "owner": "",
     "kind": "func",
     "signature": "func pngEncode(img: Image) -> Bytes",
-    "line": 50,
+    "line": 333,
     "file": "src/codec_png.up",
     "documented": true,
-    "summary": "Encode an RGBA8 Image into a standard RFC 2083 PNG byte stream using Sub scanline filtering and zlib level 6.",
+    "summary": "Encode an RGBA8 Image into a standard RFC 2083 PNG byte stream using SWAR Sub scanline filtering and fast hash-table DEFLATE.",
     "params": [
       {
         "name": "img",
@@ -33665,13 +35261,62 @@ export const API_SYMBOLS = [
     "members": []
   },
   {
+    "id": "codec_png.pngUnfilterRgbaRowPtr",
+    "module": "codec_png",
+    "name": "pngUnfilterRgbaRowPtr",
+    "owner": "",
+    "kind": "func",
+    "signature": "func pngUnfilterRgbaRowPtr(rawPtr: Ptr, sBase: int, ftype: int, dstPtr: Ptr, dRow: int, pRow: int, y: int, w: int) -> nil",
+    "line": 353,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Unfilter a single RGBA8 PNG scanline directly into dstPtr at row offset dRow without intermediate buffers.",
+    "params": [
+      {
+        "name": "rawPtr",
+        "desc": "Decompressed scanline stream pointer."
+      },
+      {
+        "name": "sBase",
+        "desc": "Byte offset of scanline pixel data (after filter byte)."
+      },
+      {
+        "name": "ftype",
+        "desc": "Scanline filter type (0..4)."
+      },
+      {
+        "name": "dstPtr",
+        "desc": "Destination Image List<int> pointer."
+      },
+      {
+        "name": "dRow",
+        "desc": "Byte offset of current row in dstPtr (y * w * 8)."
+      },
+      {
+        "name": "pRow",
+        "desc": "Byte offset of previous row in dstPtr ((y - 1) * w * 8)."
+      },
+      {
+        "name": "y",
+        "desc": "Current scanline row index."
+      },
+      {
+        "name": "w",
+        "desc": "Image width in pixels."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
     "id": "codec_png.pngDecode",
     "module": "codec_png",
     "name": "pngDecode",
     "owner": "",
     "kind": "func",
     "signature": "func pngDecode(data: Bytes) -> Image",
-    "line": 116,
+    "line": 476,
     "file": "src/codec_png.up",
     "documented": true,
     "summary": "Decode an RFC 2083 PNG byte stream (grayscale, RGB, palette, grayscale+alpha, or RGBA) into an RGBA8 Image.",
@@ -33693,13 +35338,386 @@ export const API_SYMBOLS = [
     "members": []
   },
   {
+    "id": "codec_png.pngCopySubBytes",
+    "module": "codec_png",
+    "name": "pngCopySubBytes",
+    "owner": "",
+    "kind": "func",
+    "signature": "func pngCopySubBytes(src: Bytes, start: int, end: int) -> Bytes",
+    "line": 665,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Copy a sub-range [start, end) from a Bytes buffer without calling slice() inside chunk scan loops.",
+    "params": [
+      {
+        "name": "src",
+        "desc": "Source Bytes buffer."
+      },
+      {
+        "name": "start",
+        "desc": "Inclusive start byte offset."
+      },
+      {
+        "name": "end",
+        "desc": "Exclusive end byte offset."
+      }
+    ],
+    "returns": "Newly allocated Bytes containing bytes [start, end).",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_png.pngProbeHeader",
+    "module": "codec_png",
+    "name": "pngProbeHeader",
+    "owner": "",
+    "kind": "func",
+    "signature": "func pngProbeHeader(data: Bytes) -> PngInfo",
+    "line": 681,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Probe PNG header dimensions, bit depth, color type, and iCCP/tEXt metadata without decompressing pixel data.",
+    "params": [
+      {
+        "name": "data",
+        "desc": "Raw PNG file bytes."
+      }
+    ],
+    "returns": "Populated PngInfo metadata descriptor.",
+    "examples": [
+      "import { imgNew, pngEncode, pngProbeHeader, rgb } from up.image",
+      "func main() {",
+      "    info = pngProbeHeader(pngEncode(imgNew(64, 48, rgb(10, 20, 30))))",
+      "    print(info.width, info.height, info.colorType)",
+      "}"
+    ],
+    "members": []
+  },
+  {
+    "id": "codec_png.pngExtractIccProfile",
+    "module": "codec_png",
+    "name": "pngExtractIccProfile",
+    "owner": "",
+    "kind": "func",
+    "signature": "func pngExtractIccProfile(data: Bytes) -> Bytes",
+    "line": 730,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Extract and decompress an embedded RFC 2083 iCCP ICC color profile from a PNG byte stream.",
+    "params": [
+      {
+        "name": "data",
+        "desc": "Raw PNG file bytes."
+      }
+    ],
+    "returns": "Decompressed ICC profile Bytes (empty Bytes if no iCCP chunk is present).",
+    "examples": [
+      "import { imgNew, pngEmbedIccProfile, pngEncode, pngExtractIccProfile, rgb } from up.image",
+      "import bytes",
+      "func main() {",
+      "    raw = pngEmbedIccProfile(pngEncode(imgNew(8, 8, rgb(255, 0, 0))), \"sRGB\", bytes.fromStr(\"ICC_PROFILE_DEMO\"))",
+      "    print(pngExtractIccProfile(raw).toStr())",
+      "}"
+    ],
+    "members": []
+  },
+  {
+    "id": "codec_png.pngEmbedIccProfile",
+    "module": "codec_png",
+    "name": "pngEmbedIccProfile",
+    "owner": "",
+    "kind": "func",
+    "signature": "func pngEmbedIccProfile(pngBytes: Bytes, profileName: str, iccData: Bytes) -> Bytes",
+    "line": 760,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Embed a compressed RFC 2083 iCCP ICC color profile chunk immediately after IHDR in a PNG byte stream.",
+    "params": [
+      {
+        "name": "pngBytes",
+        "desc": "Valid source PNG Bytes."
+      },
+      {
+        "name": "profileName",
+        "desc": "ASCII ICC profile name (1..79 chars, e.g. \"sRGB\")."
+      },
+      {
+        "name": "iccData",
+        "desc": "Raw uncompressed ICC profile Bytes."
+      }
+    ],
+    "returns": "New PNG Bytes containing the embedded iCCP chunk.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_png.pngExtractText",
+    "module": "codec_png",
+    "name": "pngExtractText",
+    "owner": "",
+    "kind": "func",
+    "signature": "func pngExtractText(data: Bytes) -> Map<str,",
+    "line": 792,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Extract all RFC 2083 tEXt keyword/value metadata pairs from a PNG byte stream.",
+    "params": [
+      {
+        "name": "data",
+        "desc": "Raw PNG file bytes."
+      }
+    ],
+    "returns": "Map<str, str> of keyword -> text value entries.",
+    "examples": [
+      "import { imgNew, pngEmbedText, pngEncode, pngExtractText, rgb } from up.image",
+      "func main() {",
+      "    raw = pngEmbedText(pngEncode(imgNew(8, 8, rgb(0, 0, 0))), \"Software\", \"up.image\")",
+      "    meta = pngExtractText(raw)",
+      "    print(meta[\"Software\"])",
+      "}"
+    ],
+    "members": []
+  },
+  {
+    "id": "codec_png.pngEmbedText",
+    "module": "codec_png",
+    "name": "pngEmbedText",
+    "owner": "",
+    "kind": "func",
+    "signature": "func pngEmbedText(pngBytes: Bytes, key: str, value: str) -> Bytes",
+    "line": 824,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Embed an RFC 2083 tEXt metadata chunk immediately after IHDR in a PNG byte stream.",
+    "params": [
+      {
+        "name": "pngBytes",
+        "desc": "Valid source PNG Bytes."
+      },
+      {
+        "name": "key",
+        "desc": "Keyword string (1..79 Latin-1 characters)."
+      },
+      {
+        "name": "value",
+        "desc": "Metadata value string."
+      }
+    ],
+    "returns": "New PNG Bytes containing the embedded tEXt chunk.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_png.PngScanlineEncoder",
+    "module": "codec_png",
+    "name": "PngScanlineEncoder",
+    "owner": "",
+    "kind": "class",
+    "signature": "class PngScanlineEncoder",
+    "line": 855,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Streaming row-by-row RGBA8 PNG scanline encoder supporting incremental row generation.",
+    "params": [],
+    "returns": "",
+    "examples": [
+      "import { PngFilter, PngScanlineEncoder, packRgba, pngDecode } from up.image",
+      "func main() {",
+      "    enc = PngScanlineEncoder(8, 4, PngFilter.Sub)",
+      "    row = listFill(8, packRgba(24, 24, 27, 255))",
+      "    for _ in range(4) { enc.writeRow(row) }",
+      "    img = pngDecode(enc.finish())",
+      "    print(img.width, img.height)",
+      "}"
+    ],
+    "members": [
+      "width: int",
+      "height: int",
+      "filterMode: int",
+      "rowsWritten: int",
+      "rawBuf: Bytes",
+      "prevRow: List<int>"
+    ]
+  },
+  {
+    "id": "codec_png.PngScanlineEncoder.init",
+    "module": "codec_png",
+    "name": "PngScanlineEncoder.init",
+    "owner": "PngScanlineEncoder",
+    "kind": "method",
+    "signature": "PngScanlineEncoder.init(width: int, height: int, filterMode: int = PngFilter.Sub)",
+    "line": 867,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Initialize a streaming RGBA8 PNG scanline encoder.",
+    "params": [
+      {
+        "name": "width",
+        "desc": "Target image width in pixels."
+      },
+      {
+        "name": "height",
+        "desc": "Target image height in pixels."
+      },
+      {
+        "name": "filterMode",
+        "desc": "PngFilter scanline mode (default PngFilter.Sub)."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_png.PngScanlineEncoder.writeRow",
+    "module": "codec_png",
+    "name": "PngScanlineEncoder.writeRow",
+    "owner": "PngScanlineEncoder",
+    "kind": "method",
+    "signature": "PngScanlineEncoder.writeRow(rowPixels: List<int>) -> nil",
+    "line": 879,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Push one RGBA8 scanline row (packed uint32 pixels of length >= width) into the stream.",
+    "params": [
+      {
+        "name": "rowPixels",
+        "desc": "List<int> of packed RGBA32 pixels for the next row."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_png.PngScanlineEncoder.finish",
+    "module": "codec_png",
+    "name": "PngScanlineEncoder.finish",
+    "owner": "PngScanlineEncoder",
+    "kind": "method",
+    "signature": "PngScanlineEncoder.finish(level: int = 1) -> Bytes",
+    "line": 934,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Finalize the PNG stream and return the complete RFC 2083 PNG Bytes.",
+    "params": [
+      {
+        "name": "level",
+        "desc": "Compression level in [1, 9] (default 1 for fast LZ77)."
+      }
+    ],
+    "returns": "Complete PNG Bytes.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_png.PngScanlineDecoder",
+    "module": "codec_png",
+    "name": "PngScanlineDecoder",
+    "owner": "",
+    "kind": "class",
+    "signature": "class PngScanlineDecoder",
+    "line": 955,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Streaming row-by-row PNG scanline decoder yielding one unpacked RGBA8 row at a time.",
+    "params": [],
+    "returns": "",
+    "examples": [
+      "import { PngScanlineDecoder, imgNew, pngEncode, rgb } from up.image",
+      "func main() {",
+      "    dec = PngScanlineDecoder(pngEncode(imgNew(8, 4, rgb(40, 80, 120))))",
+      "    rows = 0",
+      "    while dec.hasNext() { _ = dec.nextRow(); rows += 1 }",
+      "    print(dec.width, dec.height, rows)",
+      "}"
+    ],
+    "members": [
+      "width: int",
+      "height: int",
+      "colorType: int",
+      "curY: int",
+      "rawBuf: Bytes",
+      "prevRow: List<int>"
+    ]
+  },
+  {
+    "id": "codec_png.PngScanlineDecoder.init",
+    "module": "codec_png",
+    "name": "PngScanlineDecoder.init",
+    "owner": "PngScanlineDecoder",
+    "kind": "method",
+    "signature": "PngScanlineDecoder.init(data: Bytes)",
+    "line": 965,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Initialize a streaming PNG scanline decoder from raw PNG bytes.",
+    "params": [
+      {
+        "name": "data",
+        "desc": "Raw RFC 2083 PNG file bytes."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_png.PngScanlineDecoder.hasNext",
+    "module": "codec_png",
+    "name": "PngScanlineDecoder.hasNext",
+    "owner": "PngScanlineDecoder",
+    "kind": "method",
+    "signature": "PngScanlineDecoder.hasNext() -> bool",
+    "line": 990,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Return true if more scanline rows remain to be read.",
+    "params": [],
+    "returns": "True while curY < height.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_png.PngScanlineDecoder.nextRow",
+    "module": "codec_png",
+    "name": "PngScanlineDecoder.nextRow",
+    "owner": "PngScanlineDecoder",
+    "kind": "method",
+    "signature": "PngScanlineDecoder.nextRow() -> List<int>",
+    "line": 996,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Read and return the next RGBA8 scanline row as packed uint32 pixels.",
+    "params": [],
+    "returns": "List<int> of length width containing packed RGBA32 pixels.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_png.PngScanlineDecoder.reset",
+    "module": "codec_png",
+    "name": "PngScanlineDecoder.reset",
+    "owner": "PngScanlineDecoder",
+    "kind": "method",
+    "signature": "PngScanlineDecoder.reset() -> nil",
+    "line": 1013,
+    "file": "src/codec_png.up",
+    "documented": true,
+    "summary": "Reset the scanline cursor back to row 0.",
+    "params": [],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
     "id": "codec_png.savePng",
     "module": "codec_png",
     "name": "savePng",
     "owner": "",
     "kind": "func",
     "signature": "func savePng(path: str, img: Image) -> int",
-    "line": 275,
+    "line": 1028,
     "file": "src/codec_png.up",
     "documented": true,
     "summary": "Encode an Image as PNG and write the resulting bytes to disk at path.",
@@ -33731,7 +35749,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func loadPng(path: str) -> Image",
-    "line": 288,
+    "line": 1041,
     "file": "src/codec_png.up",
     "documented": true,
     "summary": "Read a PNG file from disk at path and decode it into an RGBA8 Image.",
@@ -36164,13 +38182,82 @@ export const API_SYMBOLS = [
     ]
   },
   {
+    "id": "codec_io.ImageInfo",
+    "module": "codec_io",
+    "name": "ImageInfo",
+    "owner": "",
+    "kind": "class",
+    "signature": "class ImageInfo",
+    "line": 30,
+    "file": "src/codec_io.up",
+    "documented": true,
+    "summary": "Lightweight container header summary probed without full pixel decompression.",
+    "params": [],
+    "returns": "",
+    "examples": [],
+    "members": [
+      "format: int",
+      "width: int",
+      "height: int",
+      "channels: int",
+      "hasAlpha: bool",
+      "hasIccProfile: bool",
+      "orientation: int"
+    ]
+  },
+  {
+    "id": "codec_io.ImageInfo.init",
+    "module": "codec_io",
+    "name": "ImageInfo.init",
+    "owner": "ImageInfo",
+    "kind": "method",
+    "signature": "ImageInfo.init(format: int = ImageFormat.Unknown, width: int = 0, height: int = 0, channels: int = 4, hasAlpha: bool = true, hasIccProfile: bool = false, orientation: int = 1)",
+    "line": 47,
+    "file": "src/codec_io.up",
+    "documented": true,
+    "summary": "Construct an ImageInfo header probe result.",
+    "params": [
+      {
+        "name": "format",
+        "desc": "Detected ImageFormat enum value."
+      },
+      {
+        "name": "width",
+        "desc": "Image width in pixels."
+      },
+      {
+        "name": "height",
+        "desc": "Image height in pixels."
+      },
+      {
+        "name": "channels",
+        "desc": "Channel count (1, 2, 3, or 4)."
+      },
+      {
+        "name": "hasAlpha",
+        "desc": "True if the container carries an alpha channel."
+      },
+      {
+        "name": "hasIccProfile",
+        "desc": "True if an embedded ICC color profile was detected."
+      },
+      {
+        "name": "orientation",
+        "desc": "EXIF orientation value in [1, 8]."
+      }
+    ],
+    "returns": "",
+    "examples": [],
+    "members": []
+  },
+  {
     "id": "codec_io.ExifMetadata",
     "module": "codec_io",
     "name": "ExifMetadata",
     "owner": "",
     "kind": "class",
     "signature": "class ExifMetadata",
-    "line": 30,
+    "line": 59,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Parsed EXIF and container metadata attached to or extracted from an encoded image file.",
@@ -36192,7 +38279,7 @@ export const API_SYMBOLS = [
     "owner": "ExifMetadata",
     "kind": "method",
     "signature": "ExifMetadata.init(orientation: int = 1, format: int = ImageFormat.Unknown, width: int = 0, height: int = 0, software: str = \"up.image\")",
-    "line": 43,
+    "line": 72,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Initialize an ExifMetadata record.",
@@ -36229,7 +38316,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func formatName(fmt: int) -> str",
-    "line": 55,
+    "line": 84,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Return the lowercase canonical format name string for an ImageFormat enum value.",
@@ -36250,7 +38337,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func detectImageFormat(data: Bytes) -> int",
-    "line": 78,
+    "line": 107,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Detect the ImageFormat of an encoded byte buffer by inspecting magic header bytes.",
@@ -36277,7 +38364,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func formatFromPath(path: str) -> int",
-    "line": 141,
+    "line": 170,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Infer the target ImageFormat from a file path extension (case-insensitive).",
@@ -36298,7 +38385,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func parseExifFromBytes(data: Bytes) -> ExifMetadata",
-    "line": 166,
+    "line": 195,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Parse EXIF Orientation and container format metadata from raw encoded image bytes.",
@@ -36320,13 +38407,41 @@ export const API_SYMBOLS = [
     "members": []
   },
   {
+    "id": "codec_io.probeImageInfo",
+    "module": "codec_io",
+    "name": "probeImageInfo",
+    "owner": "",
+    "kind": "func",
+    "signature": "func probeImageInfo(data: Bytes) -> ImageInfo",
+    "line": 210,
+    "file": "src/codec_io.up",
+    "documented": true,
+    "summary": "Probe image format, dimensions, channel layout, ICC presence, and EXIF orientation without decoding pixels. Supports PNG, JPEG, WebP (VP8L/VP8/VP8X), GIF, BMP, and QOI headers directly.",
+    "params": [
+      {
+        "name": "data",
+        "desc": "Raw encoded image Bytes."
+      }
+    ],
+    "returns": "Populated ImageInfo descriptor.",
+    "examples": [
+      "import { formatName, imgNew, probeImageInfo, rgb } from up.image",
+      "func main() {",
+      "    raw = imgNew(40, 24, rgb(24, 24, 27)).encodePng()",
+      "    info = probeImageInfo(raw)",
+      "    print(formatName(info.format), info.width, info.height)",
+      "}"
+    ],
+    "members": []
+  },
+  {
     "id": "codec_io.decodeImage",
     "module": "codec_io",
     "name": "decodeImage",
     "owner": "",
     "kind": "func",
     "signature": "func decodeImage(data: Bytes) -> Image",
-    "line": 184,
+    "line": 295,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Decode any supported image format from raw bytes using magic-byte auto-detection.",
@@ -36354,7 +38469,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func openImage(path: str) -> Image",
-    "line": 209,
+    "line": 320,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Read an image file from disk and decode it automatically via magic-byte detection.",
@@ -36382,7 +38497,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func encodeImage(img: Image, fmt: int, quality: int = 85) -> Bytes",
-    "line": 225,
+    "line": 336,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Encode an Image into the requested ImageFormat.",
@@ -36411,7 +38526,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func saveImage(img: Image, path: str, quality: int = 85) -> int",
-    "line": 244,
+    "line": 355,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Encode an Image based on the destination file extension and write it to disk.",
@@ -36440,7 +38555,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Bytes.detectImageFormat() -> int",
-    "line": 254,
+    "line": 365,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Detect the ImageFormat of this encoded Bytes buffer via magic bytes.",
@@ -36456,7 +38571,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Bytes.decodeImage() -> Image",
-    "line": 263,
+    "line": 374,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Decode this Bytes buffer into an RGBA8 Image using magic-byte auto-detection.",
@@ -36478,7 +38593,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Bytes.decodeGifFrames() -> ImageFrames",
-    "line": 267,
+    "line": 378,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Decode this animated GIF Bytes buffer into an ImageFrames container.",
@@ -36494,12 +38609,28 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Bytes.extractExif() -> ExifMetadata",
-    "line": 271,
+    "line": 382,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Parse EXIF orientation and container metadata from this encoded Bytes buffer.",
     "params": [],
     "returns": "ExifMetadata record.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "codec_io.Bytes.probeImageInfo",
+    "module": "codec_io",
+    "name": "Bytes.probeImageInfo",
+    "owner": "",
+    "kind": "func",
+    "signature": "func Bytes.probeImageInfo() -> ImageInfo",
+    "line": 386,
+    "file": "src/codec_io.up",
+    "documented": true,
+    "summary": "Probe format, dimensions, channel layout, and ICC/EXIF metadata from this Bytes buffer without decoding pixels.",
+    "params": [],
+    "returns": "ImageInfo descriptor.",
     "examples": [],
     "members": []
   },
@@ -36510,7 +38641,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Image.encodePng() -> Bytes",
-    "line": 275,
+    "line": 390,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Encode this Image as lossless PNG bytes.",
@@ -36526,7 +38657,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Image.encodeJpeg(quality: int = 85) -> Bytes",
-    "line": 280,
+    "line": 395,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Encode this Image as Baseline DCT JPEG bytes (preserving exifOrientation in APP1).",
@@ -36547,7 +38678,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Image.encodeWebp(quality: int = 95) -> Bytes",
-    "line": 285,
+    "line": 400,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Encode this Image as RFC 9649 WebP (VP8L) bytes.",
@@ -36568,7 +38699,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Image.encodeGif() -> Bytes",
-    "line": 289,
+    "line": 404,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Encode this Image as GIF89a bytes.",
@@ -36584,7 +38715,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Image.encodeBmp() -> Bytes",
-    "line": 293,
+    "line": 408,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Encode this Image as uncompressed 24 bit BMP bytes.",
@@ -36600,7 +38731,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Image.encodeTga() -> Bytes",
-    "line": 297,
+    "line": 412,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Encode this Image as uncompressed 32 bit TGA bytes.",
@@ -36616,7 +38747,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Image.encodeQoi() -> Bytes",
-    "line": 301,
+    "line": 416,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Encode this Image as lossless QOI bytes.",
@@ -36632,7 +38763,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Image.encodePpm() -> Bytes",
-    "line": 305,
+    "line": 420,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Encode this Image as Netpbm P6 PPM bytes.",
@@ -36648,7 +38779,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Image.encodePgm() -> Bytes",
-    "line": 309,
+    "line": 424,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Encode this Image as Netpbm P5 PGM grayscale bytes.",
@@ -36664,7 +38795,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Image.encodeIco() -> Bytes",
-    "line": 313,
+    "line": 428,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Encode this Image as Windows ICO bytes.",
@@ -36680,7 +38811,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Image.save(path: str, quality: int = 85) -> int",
-    "line": 324,
+    "line": 439,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Save this Image to disk, auto-selecting the codec from the file extension (.png, .jpg, .webp, .gif, .bmp, .tga, .qoi, .ppm, .pgm, .ico).",
@@ -36711,7 +38842,7 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Image.withExifOrientation(orientation: int) -> Image",
-    "line": 329,
+    "line": 444,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Clone this Image with an updated EXIF Orientation tag (1..8) for fluent EXIF metadata preservation.",
@@ -36732,12 +38863,285 @@ export const API_SYMBOLS = [
     "owner": "",
     "kind": "func",
     "signature": "func Image.toExifMetadata() -> ExifMetadata",
-    "line": 337,
+    "line": 452,
     "file": "src/codec_io.up",
     "documented": true,
     "summary": "Export an ExifMetadata summary for this Image.",
     "params": [],
     "returns": "ExifMetadata record containing current orientation and dimensions.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "zlib_fast.fastAdler32Ptr",
+    "module": "zlib_fast",
+    "name": "fastAdler32Ptr",
+    "owner": "",
+    "kind": "func",
+    "signature": "func fastAdler32Ptr(p: Ptr, off: int, n: int) -> int",
+    "line": 14,
+    "file": "src/zlib_fast.up",
+    "documented": true,
+    "summary": "Compute RFC 1950 Adler-32 checksum over n bytes starting at (p + off) using 8-byte unrolled loads.",
+    "params": [
+      {
+        "name": "p",
+        "desc": "Base raw pointer."
+      },
+      {
+        "name": "off",
+        "desc": "Byte offset from p."
+      },
+      {
+        "name": "n",
+        "desc": "Number of bytes to checksum."
+      }
+    ],
+    "returns": "Unsigned 32-bit Adler-32 checksum.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "zlib_fast.fastCrc32Ptr",
+    "module": "zlib_fast",
+    "name": "fastCrc32Ptr",
+    "owner": "",
+    "kind": "func",
+    "signature": "func fastCrc32Ptr(p: Ptr, off: int, n: int) -> int",
+    "line": 49,
+    "file": "src/zlib_fast.up",
+    "documented": true,
+    "summary": "Compute IEEE 802.3 CRC-32 checksum over n bytes starting at (p + off) using a 4-table slicing-by-4 lookup.",
+    "params": [
+      {
+        "name": "p",
+        "desc": "Base raw pointer."
+      },
+      {
+        "name": "off",
+        "desc": "Byte offset from p."
+      },
+      {
+        "name": "n",
+        "desc": "Number of bytes to checksum."
+      }
+    ],
+    "returns": "Unsigned 32-bit CRC-32 checksum.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "zlib_fast.bitReverse",
+    "module": "zlib_fast",
+    "name": "bitReverse",
+    "owner": "",
+    "kind": "func",
+    "signature": "func bitReverse(code: int, nbits: int) -> int",
+    "line": 99,
+    "file": "src/zlib_fast.up",
+    "documented": true,
+    "summary": "Reverse the lowest nbits of an integer code for RFC 1951 LSB-first canonical Huffman bitstreams.",
+    "params": [
+      {
+        "name": "code",
+        "desc": "Canonical MSB-first Huffman code."
+      },
+      {
+        "name": "nbits",
+        "desc": "Bit width in [1, 15]."
+      }
+    ],
+    "returns": "Bit-reversed integer value.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "zlib_fast.fastZlibStorePtr",
+    "module": "zlib_fast",
+    "name": "fastZlibStorePtr",
+    "owner": "",
+    "kind": "func",
+    "signature": "func fastZlibStorePtr(srcPtr: Ptr, srcOff: int, srcLen: int, adler: int) -> Bytes",
+    "line": 117,
+    "file": "src/zlib_fast.up",
+    "documented": true,
+    "summary": "Encode an uncompressed RFC 1950 zlib stream using RFC 1951 Stored blocks (fallback for incompressible payloads).",
+    "params": [
+      {
+        "name": "srcPtr",
+        "desc": "Input byte pointer."
+      },
+      {
+        "name": "srcOff",
+        "desc": "Start offset in srcPtr."
+      },
+      {
+        "name": "srcLen",
+        "desc": "Input byte length."
+      },
+      {
+        "name": "adler",
+        "desc": "Precomputed Adler-32 checksum of the input bytes."
+      }
+    ],
+    "returns": "Valid RFC 1950 zlib Bytes.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "zlib_fast.fastZlibCompressPtr",
+    "module": "zlib_fast",
+    "name": "fastZlibCompressPtr",
+    "owner": "",
+    "kind": "func",
+    "signature": "func fastZlibCompressPtr(srcPtr: Ptr, srcOff: int, srcLen: int) -> Bytes",
+    "line": 168,
+    "file": "src/zlib_fast.up",
+    "documented": true,
+    "summary": "Compress n bytes at (srcPtr + srcOff) into an RFC 1950 zlib stream using hash-table LZ77 + Fixed Huffman DEFLATE.",
+    "params": [
+      {
+        "name": "srcPtr",
+        "desc": "Input byte pointer."
+      },
+      {
+        "name": "srcOff",
+        "desc": "Start offset in srcPtr."
+      },
+      {
+        "name": "srcLen",
+        "desc": "Input byte length."
+      }
+    ],
+    "returns": "Valid RFC 1950 zlib Bytes.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "zlib_fast.buildHuffmanTable",
+    "module": "zlib_fast",
+    "name": "buildHuffmanTable",
+    "owner": "",
+    "kind": "func",
+    "signature": "func buildHuffmanTable(lensPtr: Ptr, numSyms: int, fastTab: Ptr, meta: Ptr, syms: Ptr) -> int",
+    "line": 437,
+    "file": "src/zlib_fast.up",
+    "documented": true,
+    "summary": "Build a 10-bit primary canonical Huffman lookup table plus slow-path overflow metadata for code lengths 11..15. Table layout: fastTab[0..1023]: i32 entry = (sym << 4) | nbits (for 1..10 bits), or 0 for >10-bit slow path. meta[0..15]: blCount[len], meta[16..31]: firstCode[len], meta[32..47]: firstOffset[len] syms[0..numSyms-1]: symbols sorted by canonical code length.",
+    "params": [
+      {
+        "name": "lensPtr",
+        "desc": "Pointer to i32 code lengths array of length numSyms."
+      },
+      {
+        "name": "numSyms",
+        "desc": "Number of symbols in alphabet."
+      },
+      {
+        "name": "fastTab",
+        "desc": "Pointer to 1024 i32 primary lookup table (4096 bytes)."
+      },
+      {
+        "name": "meta",
+        "desc": "Pointer to 48 i32 metadata entries (192 bytes)."
+      },
+      {
+        "name": "syms",
+        "desc": "Pointer to numSyms i32 sorted symbol table."
+      }
+    ],
+    "returns": "1 on success, 0 on malformed Huffman code lengths.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "zlib_fast.decodeHuffmanSlow",
+    "module": "zlib_fast",
+    "name": "decodeHuffmanSlow",
+    "owner": "",
+    "kind": "func",
+    "signature": "func decodeHuffmanSlow(bitBuf: int, meta: Ptr, syms: Ptr) -> int",
+    "line": 505,
+    "file": "src/zlib_fast.up",
+    "documented": true,
+    "summary": "Decode a single >10-bit canonical Huffman symbol (11..15 bits) from the bit buffer.",
+    "params": [
+      {
+        "name": "bitBuf",
+        "desc": "Non-negative 64-bit LSB-first bit buffer holding at least 15 valid bits."
+      },
+      {
+        "name": "meta",
+        "desc": "Pointer to 48 i32 Huffman metadata entries."
+      },
+      {
+        "name": "syms",
+        "desc": "Pointer to sorted symbol array."
+      }
+    ],
+    "returns": "Packed (sym << 4) | nbits, or -1 if invalid.",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "zlib_fast.fastZlibDecompressInto",
+    "module": "zlib_fast",
+    "name": "fastZlibDecompressInto",
+    "owner": "",
+    "kind": "func",
+    "signature": "func fastZlibDecompressInto(srcPtr: Ptr, srcOff: int, srcLen: int, dstPtr: Ptr, dstCap: int) -> int",
+    "line": 535,
+    "file": "src/zlib_fast.up",
+    "documented": true,
+    "summary": "Decompress an RFC 1950 zlib stream from (srcPtr + srcOff, srcLen) directly into a pre-allocated output pointer. Supports Stored (BTYPE=0), Fixed Huffman (BTYPE=1), and Dynamic Huffman (BTYPE=2) DEFLATE blocks with Adler-32 check.",
+    "params": [
+      {
+        "name": "srcPtr",
+        "desc": "Input zlib stream pointer."
+      },
+      {
+        "name": "srcOff",
+        "desc": "Start offset in srcPtr."
+      },
+      {
+        "name": "srcLen",
+        "desc": "Input zlib stream byte length."
+      },
+      {
+        "name": "dstPtr",
+        "desc": "Pre-allocated output buffer pointer (must have at least dstCap + 16 bytes)."
+      },
+      {
+        "name": "dstCap",
+        "desc": "Maximum expected decompressed byte count."
+      }
+    ],
+    "returns": "Actual decompressed byte length, or -1 if stream needs fallback (e.g. preset dict or output > dstCap).",
+    "examples": [],
+    "members": []
+  },
+  {
+    "id": "zlib_fast.fastZlibDecompressBytes",
+    "module": "zlib_fast",
+    "name": "fastZlibDecompressBytes",
+    "owner": "",
+    "kind": "func",
+    "signature": "func fastZlibDecompressBytes(data: Bytes, outHint: int = 0) -> Bytes",
+    "line": 943,
+    "file": "src/zlib_fast.up",
+    "documented": true,
+    "summary": "Decompress an RFC 1950 zlib Bytes buffer using the fast pure-up inflate engine with automatic fallback.",
+    "params": [
+      {
+        "name": "data",
+        "desc": "Zlib-compressed Bytes."
+      },
+      {
+        "name": "outHint",
+        "desc": "Estimated decompressed byte count (0 to auto-estimate)."
+      }
+    ],
+    "returns": "Decompressed Bytes.",
     "examples": [],
     "members": []
   }

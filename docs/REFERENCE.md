@@ -1,12 +1,12 @@
 # up.image API Reference
 
-Complete API reference for `up.image` across 18 modules (654 public symbols).
+Complete API reference for `up.image` across 19 modules (694 public symbols).
 
 ## Modules
 
 - [Module Entry (`src/mod.up`)](#mod): 1 symbols
 - [Color & Blending (`src/color.up`)](#color): 51 symbols
-- [Image Buffer (`src/image.up`)](#image): 42 symbols
+- [Image Buffer (`src/image.up`)](#image): 46 symbols
 - [Geometry, Warps, UV, Camera3D & Color Curves (`src/geometry.up`)](#geometry): 66 symbols
 - [2D Vector Canvas (`src/canvas.up`)](#canvas): 66 symbols
 - [Typography & Glyph Processing (`src/text.up`)](#text): 25 symbols
@@ -16,12 +16,13 @@ Complete API reference for `up.image` across 18 modules (654 public symbols).
 - [Parallel Heavy Kernels (`src/parallel_kernels.up`)](#parallel-kernels): 23 symbols
 - [Parallel Batch Processor & FlowPool (`src/batch.up`)](#batch): 27 symbols
 - [Reactive Watch & Stream Filter Graphs (`src/reactive.up`)](#reactive): 64 symbols
-- [PNG Codec (`src/codec_png.up`)](#codec-png): 6 symbols
+- [PNG Codec (`src/codec_png.up`)](#codec-png): 29 symbols
 - [BMP, PPM, PGM, TGA, QOI & SVG Codecs (`src/codec_formats.up`)](#codec-formats): 29 symbols
 - [JPEG Codec & EXIF (`src/codec_jpeg.up`)](#codec-jpeg): 22 symbols
 - [GIF89a & Animated ImageFrames Codec (`src/codec_gif.up`)](#codec-gif): 24 symbols
 - [WebP (VP8L) & Windows ICO Codecs (`src/codec_webp_ico.up`)](#codec-webp-ico): 19 symbols
-- [Unified Auto-Detecting Image I/O (`src/codec_io.up`)](#codec-io): 28 symbols
+- [Unified Auto-Detecting Image I/O (`src/codec_io.up`)](#codec-io): 32 symbols
+- [zlib_fast (`src/zlib_fast.up`)](#zlib-fast): 9 symbols
 
 ## Module Entry
 
@@ -991,6 +992,81 @@ func main() {
 Source: `src/image.up`
 
 Create, crop, pad, rotate, resize (Nearest, Bilinear, Bicubic, Lanczos3), inspect histograms, and composite RGBA images backed by contiguous packed pixel buffers.
+
+### `grayscaleListStrip`
+
+```up
+func grayscaleListStrip(sp: Ptr, dp: Ptr, start: int, end: int) -> int
+```
+
+Worker kernel: 4-way unrolled Rec. 709 grayscale directly over List<int> raw pointers [start, end).
+
+**Parameters**
+
+- `sp`: Source List<int> raw pointer.
+- `dp`: Destination List<int> raw pointer.
+- `start`: Inclusive pixel index.
+- `end`: Exclusive pixel index.
+
+**Returns**: Number of pixels converted.
+
+### `compositeNormalScalarRange`
+
+```up
+func compositeNormalScalarRange(dp: Ptr, sp: Ptr, start: int, end: int) -> int
+```
+
+Scalar fallback helper for Porter-Duff Source-Over when destination pixels have non-opaque alpha.
+
+**Parameters**
+
+- `dp`: Destination List<int> raw pointer (mutated in-place).
+- `sp`: Overlay List<int> raw pointer.
+- `start`: Inclusive pixel index.
+- `end`: Exclusive pixel index.
+
+**Returns**: Number of pixels composited.
+
+### `compositeNormalListStrip`
+
+```up
+func compositeNormalListStrip(dp: Ptr, sp: Ptr, start: int, end: int) -> int
+```
+
+Worker kernel: branchless 4-pixel unrolled single-multiply 3-channel 64-bit SWAR Porter-Duff Source-Over over [start, end).
+
+**Parameters**
+
+- `dp`: Destination List<int> raw pointer (mutated in-place).
+- `sp`: Overlay List<int> raw pointer.
+- `start`: Inclusive pixel index.
+- `end`: Exclusive pixel index.
+
+**Returns**: Number of pixels composited.
+
+### `resizeBilinearListStrip`
+
+```up
+func resizeBilinearListStrip(sp: Ptr, dp: Ptr, x0p: Ptr, x1p: Ptr, wxp: Ptr, sw: int, sh: int, nw: int, nh: int, y0: int, y1: int) -> int
+```
+
+Worker kernel: zero-copy SWAR bilinear resize over output rows [y0, y1) directly reading/writing List<int> raw pointers.
+
+**Parameters**
+
+- `sp`: Source List<int> raw pointer.
+- `dp`: Destination List<int> raw pointer.
+- `x0p`: Precomputed x0 byte-offset table pointer (List<int>).
+- `x1p`: Precomputed x1 byte-offset table pointer (List<int>).
+- `wxp`: Precomputed 8-bit fixed-point horizontal weight pointer (List<int>).
+- `sw`: Source width.
+- `sh`: Source height.
+- `nw`: Target width.
+- `nh`: Target height.
+- `y0`: Inclusive start output row.
+- `y1`: Exclusive end output row.
+
+**Returns**: Number of rows processed.
 
 ### `packRgba`
 
@@ -9053,6 +9129,44 @@ Source: `src/codec_png.up`
 
 Encode and decode lossless RFC 2083 PNG images in pure up with Sub, Up, Average, and Paeth scanline filters and built-in zlib compression.
 
+### `PngFilter`
+
+```up
+enum PngFilter
+```
+
+RFC 2083 PNG scanline filter type identifiers.
+
+**Variants**: `None`, `Sub`, `Up`, `Average`, `Paeth`
+
+### `PngInfo`
+
+```up
+class PngInfo
+```
+
+Header and metadata summary probed from a PNG byte stream without decompressing pixel data.
+
+**Fields**: `width: int`, `height: int`, `bitDepth: int`, `colorType: int`, `hasIccProfile: bool`, `iccProfileName: str`, `textChunkCount: int`
+
+### `PngInfo.init`
+
+```up
+PngInfo.init(width: int, height: int, bitDepth: int, colorType: int, hasIccProfile: bool = false, iccProfileName: str = "", textChunkCount: int = 0)
+```
+
+Construct a PngInfo metadata descriptor.
+
+**Parameters**
+
+- `width`: Image width in pixels.
+- `height`: Image height in pixels.
+- `bitDepth`: Channel bit depth (typically 8).
+- `colorType`: RFC 2083 color type (0=Gray, 2=RGB, 3=Palette, 4=GrayA, 6=RGBA).
+- `hasIccProfile`: True if an iCCP chunk is present.
+- `iccProfileName`: Embedded ICC profile name (empty if absent).
+- `textChunkCount`: Number of tEXt metadata chunks found.
+
 ### `paethPredictor`
 
 ```up
@@ -9069,6 +9183,24 @@ Evaluate the RFC 2083 Paeth scanline filter predictor from left (a), above (b), 
 
 **Returns**: Predicted byte value chosen from a, b, or c.
 
+### `pngWriteChunkPtr`
+
+```up
+func pngWriteChunkPtr(dstPtr: Ptr, off: int, tagU32: int, payloadPtr: Ptr, payloadLen: int) -> int
+```
+
+Write a length-prefixed PNG chunk directly into dstPtr at offset off with 4-byte ASCII tag and CRC-32.
+
+**Parameters**
+
+- `dstPtr`: Destination raw byte pointer.
+- `off`: Byte offset to write the chunk.
+- `tagU32`: Big-endian 32-bit ASCII chunk tag (e.g. 0x49484452 for IHDR).
+- `payloadPtr`: Pointer to payload bytes (ignored when payloadLen == 0).
+- `payloadLen`: Payload length in bytes.
+
+**Returns**: Next byte offset after the written chunk (off + 12 + payloadLen).
+
 ### `pngAppendChunk`
 
 ```up
@@ -9083,13 +9215,70 @@ Append a length-prefixed PNG chunk with 4 byte ASCII tag, payload, and CRC-32 ch
 - `tag`: 4 character ASCII chunk type such as "IHDR", "IDAT", or "IEND".
 - `data`: Raw chunk payload bytes.
 
+### `pngFilterScanlinesPtr`
+
+```up
+func pngFilterScanlinesPtr(sp: Ptr, rp: Ptr, w: int, h: int, filterMode: int) -> nil
+```
+
+Filter an RGBA8 image into raw PNG scanlines in rawPtr using the specified PngFilter mode.
+
+**Parameters**
+
+- `sp`: Source image List<int> raw pointer (i64 per packed RGBA pixel).
+- `rp`: Destination raw scanline pointer (size h * (w * 4 + 1)).
+- `w`: Image width in pixels.
+- `h`: Image height in pixels.
+- `filterMode`: PngFilter enum value (0=None, 1=Sub, 2=Up, 3=Average, 4=Paeth).
+
+### `pngAssembleRgba`
+
+```up
+func pngAssembleRgba(w: int, h: int, idatData: Bytes) -> Bytes
+```
+
+Assemble a complete RFC 2083 PNG Bytes buffer from IHDR parameters and compressed IDAT bytes.
+
+**Parameters**
+
+- `w`: Image width.
+- `h`: Image height.
+- `idatData`: Zlib-compressed IDAT payload bytes.
+
+**Returns**: Complete PNG Bytes.
+
+### `pngEncodeWithOptions`
+
+```up
+func pngEncodeWithOptions(img: Image, level: int = 1, filterMode: int = PngFilter.Sub) -> Bytes
+```
+
+Encode an RGBA8 Image into a standard RFC 2083 PNG byte stream with configurable zlib compression level and filter mode.
+
+**Parameters**
+
+- `img`: Source Image to encode.
+- `level`: Compression level in [0, 9] (0=stored, 1..3=fast hash-table LZ77, 4..9=high-ratio dynamic Huffman; default 1).
+- `filterMode`: PngFilter scanline filter mode (default PngFilter.Sub).
+
+**Returns**: Encoded PNG file bytes.
+
+```up
+import { PngFilter, imgNew, pngEncodeWithOptions, rgb } from up.image
+func main() {
+    img = imgNew(32, 32, rgb(24, 24, 27))
+    raw = pngEncodeWithOptions(img, 6, PngFilter.Paeth)
+    print("png bytes:", raw.len())
+}
+```
+
 ### `pngEncode`
 
 ```up
 func pngEncode(img: Image) -> Bytes
 ```
 
-Encode an RGBA8 Image into a standard RFC 2083 PNG byte stream using Sub scanline filtering and zlib level 6.
+Encode an RGBA8 Image into a standard RFC 2083 PNG byte stream using SWAR Sub scanline filtering and fast hash-table DEFLATE.
 
 **Parameters**
 
@@ -9105,6 +9294,25 @@ func main() {
     print("png bytes:", raw.len())
 }
 ```
+
+### `pngUnfilterRgbaRowPtr`
+
+```up
+func pngUnfilterRgbaRowPtr(rawPtr: Ptr, sBase: int, ftype: int, dstPtr: Ptr, dRow: int, pRow: int, y: int, w: int) -> nil
+```
+
+Unfilter a single RGBA8 PNG scanline directly into dstPtr at row offset dRow without intermediate buffers.
+
+**Parameters**
+
+- `rawPtr`: Decompressed scanline stream pointer.
+- `sBase`: Byte offset of scanline pixel data (after filter byte).
+- `ftype`: Scanline filter type (0..4).
+- `dstPtr`: Destination Image List<int> pointer.
+- `dRow`: Byte offset of current row in dstPtr (y * w * 8).
+- `pRow`: Byte offset of previous row in dstPtr ((y - 1) * w * 8).
+- `y`: Current scanline row index.
+- `w`: Image width in pixels.
 
 ### `pngDecode`
 
@@ -9128,6 +9336,243 @@ func main() {
     print(img.width, img.height)
 }
 ```
+
+### `pngCopySubBytes`
+
+```up
+func pngCopySubBytes(src: Bytes, start: int, end: int) -> Bytes
+```
+
+Copy a sub-range [start, end) from a Bytes buffer without calling slice() inside chunk scan loops.
+
+**Parameters**
+
+- `src`: Source Bytes buffer.
+- `start`: Inclusive start byte offset.
+- `end`: Exclusive end byte offset.
+
+**Returns**: Newly allocated Bytes containing bytes [start, end).
+
+### `pngProbeHeader`
+
+```up
+func pngProbeHeader(data: Bytes) -> PngInfo
+```
+
+Probe PNG header dimensions, bit depth, color type, and iCCP/tEXt metadata without decompressing pixel data.
+
+**Parameters**
+
+- `data`: Raw PNG file bytes.
+
+**Returns**: Populated PngInfo metadata descriptor.
+
+```up
+import { imgNew, pngEncode, pngProbeHeader, rgb } from up.image
+func main() {
+    info = pngProbeHeader(pngEncode(imgNew(64, 48, rgb(10, 20, 30))))
+    print(info.width, info.height, info.colorType)
+}
+```
+
+### `pngExtractIccProfile`
+
+```up
+func pngExtractIccProfile(data: Bytes) -> Bytes
+```
+
+Extract and decompress an embedded RFC 2083 iCCP ICC color profile from a PNG byte stream.
+
+**Parameters**
+
+- `data`: Raw PNG file bytes.
+
+**Returns**: Decompressed ICC profile Bytes (empty Bytes if no iCCP chunk is present).
+
+```up
+import { imgNew, pngEmbedIccProfile, pngEncode, pngExtractIccProfile, rgb } from up.image
+import bytes
+func main() {
+    raw = pngEmbedIccProfile(pngEncode(imgNew(8, 8, rgb(255, 0, 0))), "sRGB", bytes.fromStr("ICC_PROFILE_DEMO"))
+    print(pngExtractIccProfile(raw).toStr())
+}
+```
+
+### `pngEmbedIccProfile`
+
+```up
+func pngEmbedIccProfile(pngBytes: Bytes, profileName: str, iccData: Bytes) -> Bytes
+```
+
+Embed a compressed RFC 2083 iCCP ICC color profile chunk immediately after IHDR in a PNG byte stream.
+
+**Parameters**
+
+- `pngBytes`: Valid source PNG Bytes.
+- `profileName`: ASCII ICC profile name (1..79 chars, e.g. "sRGB").
+- `iccData`: Raw uncompressed ICC profile Bytes.
+
+**Returns**: New PNG Bytes containing the embedded iCCP chunk.
+
+### `pngExtractText`
+
+```up
+func pngExtractText(data: Bytes) -> Map<str,
+```
+
+Extract all RFC 2083 tEXt keyword/value metadata pairs from a PNG byte stream.
+
+**Parameters**
+
+- `data`: Raw PNG file bytes.
+
+**Returns**: Map<str, str> of keyword -> text value entries.
+
+```up
+import { imgNew, pngEmbedText, pngEncode, pngExtractText, rgb } from up.image
+func main() {
+    raw = pngEmbedText(pngEncode(imgNew(8, 8, rgb(0, 0, 0))), "Software", "up.image")
+    meta = pngExtractText(raw)
+    print(meta["Software"])
+}
+```
+
+### `pngEmbedText`
+
+```up
+func pngEmbedText(pngBytes: Bytes, key: str, value: str) -> Bytes
+```
+
+Embed an RFC 2083 tEXt metadata chunk immediately after IHDR in a PNG byte stream.
+
+**Parameters**
+
+- `pngBytes`: Valid source PNG Bytes.
+- `key`: Keyword string (1..79 Latin-1 characters).
+- `value`: Metadata value string.
+
+**Returns**: New PNG Bytes containing the embedded tEXt chunk.
+
+### `PngScanlineEncoder`
+
+```up
+class PngScanlineEncoder
+```
+
+Streaming row-by-row RGBA8 PNG scanline encoder supporting incremental row generation.
+
+**Fields**: `width: int`, `height: int`, `filterMode: int`, `rowsWritten: int`, `rawBuf: Bytes`, `prevRow: List<int>`
+
+```up
+import { PngFilter, PngScanlineEncoder, packRgba, pngDecode } from up.image
+func main() {
+    enc = PngScanlineEncoder(8, 4, PngFilter.Sub)
+    row = listFill(8, packRgba(24, 24, 27, 255))
+    for _ in range(4) { enc.writeRow(row) }
+    img = pngDecode(enc.finish())
+    print(img.width, img.height)
+}
+```
+
+### `PngScanlineEncoder.init`
+
+```up
+PngScanlineEncoder.init(width: int, height: int, filterMode: int = PngFilter.Sub)
+```
+
+Initialize a streaming RGBA8 PNG scanline encoder.
+
+**Parameters**
+
+- `width`: Target image width in pixels.
+- `height`: Target image height in pixels.
+- `filterMode`: PngFilter scanline mode (default PngFilter.Sub).
+
+### `PngScanlineEncoder.writeRow`
+
+```up
+PngScanlineEncoder.writeRow(rowPixels: List<int>) -> nil
+```
+
+Push one RGBA8 scanline row (packed uint32 pixels of length >= width) into the stream.
+
+**Parameters**
+
+- `rowPixels`: List<int> of packed RGBA32 pixels for the next row.
+
+### `PngScanlineEncoder.finish`
+
+```up
+PngScanlineEncoder.finish(level: int = 1) -> Bytes
+```
+
+Finalize the PNG stream and return the complete RFC 2083 PNG Bytes.
+
+**Parameters**
+
+- `level`: Compression level in [1, 9] (default 1 for fast LZ77).
+
+**Returns**: Complete PNG Bytes.
+
+### `PngScanlineDecoder`
+
+```up
+class PngScanlineDecoder
+```
+
+Streaming row-by-row PNG scanline decoder yielding one unpacked RGBA8 row at a time.
+
+**Fields**: `width: int`, `height: int`, `colorType: int`, `curY: int`, `rawBuf: Bytes`, `prevRow: List<int>`
+
+```up
+import { PngScanlineDecoder, imgNew, pngEncode, rgb } from up.image
+func main() {
+    dec = PngScanlineDecoder(pngEncode(imgNew(8, 4, rgb(40, 80, 120))))
+    rows = 0
+    while dec.hasNext() { _ = dec.nextRow(); rows += 1 }
+    print(dec.width, dec.height, rows)
+}
+```
+
+### `PngScanlineDecoder.init`
+
+```up
+PngScanlineDecoder.init(data: Bytes)
+```
+
+Initialize a streaming PNG scanline decoder from raw PNG bytes.
+
+**Parameters**
+
+- `data`: Raw RFC 2083 PNG file bytes.
+
+### `PngScanlineDecoder.hasNext`
+
+```up
+PngScanlineDecoder.hasNext() -> bool
+```
+
+Return true if more scanline rows remain to be read.
+
+**Returns**: True while curY < height.
+
+### `PngScanlineDecoder.nextRow`
+
+```up
+PngScanlineDecoder.nextRow() -> List<int>
+```
+
+Read and return the next RGBA8 scanline row as packed uint32 pixels.
+
+**Returns**: List<int> of length width containing packed RGBA32 pixels.
+
+### `PngScanlineDecoder.reset`
+
+```up
+PngScanlineDecoder.reset() -> nil
+```
+
+Reset the scanline cursor back to row 0.
 
 ### `savePng`
 
@@ -10696,6 +11141,34 @@ Image container format identifiers supported by up.image's unified open/decode/s
 
 **Variants**: `Unknown`, `Png`, `Jpeg`, `Webp`, `Gif`, `Bmp`, `Tga`, `Qoi`, `Ppm`, `Pgm`, `Ico`, `Svg`
 
+### `ImageInfo`
+
+```up
+class ImageInfo
+```
+
+Lightweight container header summary probed without full pixel decompression.
+
+**Fields**: `format: int`, `width: int`, `height: int`, `channels: int`, `hasAlpha: bool`, `hasIccProfile: bool`, `orientation: int`
+
+### `ImageInfo.init`
+
+```up
+ImageInfo.init(format: int = ImageFormat.Unknown, width: int = 0, height: int = 0, channels: int = 4, hasAlpha: bool = true, hasIccProfile: bool = false, orientation: int = 1)
+```
+
+Construct an ImageInfo header probe result.
+
+**Parameters**
+
+- `format`: Detected ImageFormat enum value.
+- `width`: Image width in pixels.
+- `height`: Image height in pixels.
+- `channels`: Channel count (1, 2, 3, or 4).
+- `hasAlpha`: True if the container carries an alpha channel.
+- `hasIccProfile`: True if an embedded ICC color profile was detected.
+- `orientation`: EXIF orientation value in [1, 8].
+
 ### `ExifMetadata`
 
 ```up
@@ -10792,6 +11265,29 @@ func main() {
     raw = imgNew(16, 12, rgb(255, 0, 0)).withExifOrientation(6).encodeJpeg(90)
     meta = parseExifFromBytes(raw)
     print(meta.orientation, formatName(meta.format))
+}
+```
+
+### `probeImageInfo`
+
+```up
+func probeImageInfo(data: Bytes) -> ImageInfo
+```
+
+Probe image format, dimensions, channel layout, ICC presence, and EXIF orientation without decoding pixels. Supports PNG, JPEG, WebP (VP8L/VP8/VP8X), GIF, BMP, and QOI headers directly.
+
+**Parameters**
+
+- `data`: Raw encoded image Bytes.
+
+**Returns**: Populated ImageInfo descriptor.
+
+```up
+import { formatName, imgNew, probeImageInfo, rgb } from up.image
+func main() {
+    raw = imgNew(40, 24, rgb(24, 24, 27)).encodePng()
+    info = probeImageInfo(raw)
+    print(formatName(info.format), info.width, info.height)
 }
 ```
 
@@ -10920,6 +11416,16 @@ func Bytes.extractExif() -> ExifMetadata
 Parse EXIF orientation and container metadata from this encoded Bytes buffer.
 
 **Returns**: ExifMetadata record.
+
+### `Bytes.probeImageInfo`
+
+```up
+func Bytes.probeImageInfo() -> ImageInfo
+```
+
+Probe format, dimensions, channel layout, and ICC/EXIF metadata from this Bytes buffer without decoding pixels.
+
+**Returns**: ImageInfo descriptor.
 
 ### `Image.encodePng`
 
@@ -11075,3 +11581,154 @@ func Image.toExifMetadata() -> ExifMetadata
 Export an ExifMetadata summary for this Image.
 
 **Returns**: ExifMetadata record containing current orientation and dimensions.
+
+## zlib_fast
+
+Source: `src/zlib_fast.up`
+
+### `fastAdler32Ptr`
+
+```up
+func fastAdler32Ptr(p: Ptr, off: int, n: int) -> int
+```
+
+Compute RFC 1950 Adler-32 checksum over n bytes starting at (p + off) using 8-byte unrolled loads.
+
+**Parameters**
+
+- `p`: Base raw pointer.
+- `off`: Byte offset from p.
+- `n`: Number of bytes to checksum.
+
+**Returns**: Unsigned 32-bit Adler-32 checksum.
+
+### `fastCrc32Ptr`
+
+```up
+func fastCrc32Ptr(p: Ptr, off: int, n: int) -> int
+```
+
+Compute IEEE 802.3 CRC-32 checksum over n bytes starting at (p + off) using a 4-table slicing-by-4 lookup.
+
+**Parameters**
+
+- `p`: Base raw pointer.
+- `off`: Byte offset from p.
+- `n`: Number of bytes to checksum.
+
+**Returns**: Unsigned 32-bit CRC-32 checksum.
+
+### `bitReverse`
+
+```up
+func bitReverse(code: int, nbits: int) -> int
+```
+
+Reverse the lowest nbits of an integer code for RFC 1951 LSB-first canonical Huffman bitstreams.
+
+**Parameters**
+
+- `code`: Canonical MSB-first Huffman code.
+- `nbits`: Bit width in [1, 15].
+
+**Returns**: Bit-reversed integer value.
+
+### `fastZlibStorePtr`
+
+```up
+func fastZlibStorePtr(srcPtr: Ptr, srcOff: int, srcLen: int, adler: int) -> Bytes
+```
+
+Encode an uncompressed RFC 1950 zlib stream using RFC 1951 Stored blocks (fallback for incompressible payloads).
+
+**Parameters**
+
+- `srcPtr`: Input byte pointer.
+- `srcOff`: Start offset in srcPtr.
+- `srcLen`: Input byte length.
+- `adler`: Precomputed Adler-32 checksum of the input bytes.
+
+**Returns**: Valid RFC 1950 zlib Bytes.
+
+### `fastZlibCompressPtr`
+
+```up
+func fastZlibCompressPtr(srcPtr: Ptr, srcOff: int, srcLen: int) -> Bytes
+```
+
+Compress n bytes at (srcPtr + srcOff) into an RFC 1950 zlib stream using hash-table LZ77 + Fixed Huffman DEFLATE.
+
+**Parameters**
+
+- `srcPtr`: Input byte pointer.
+- `srcOff`: Start offset in srcPtr.
+- `srcLen`: Input byte length.
+
+**Returns**: Valid RFC 1950 zlib Bytes.
+
+### `buildHuffmanTable`
+
+```up
+func buildHuffmanTable(lensPtr: Ptr, numSyms: int, fastTab: Ptr, meta: Ptr, syms: Ptr) -> int
+```
+
+Build a 10-bit primary canonical Huffman lookup table plus slow-path overflow metadata for code lengths 11..15. Table layout: fastTab[0..1023]: i32 entry = (sym << 4) | nbits (for 1..10 bits), or 0 for >10-bit slow path. meta[0..15]: blCount[len], meta[16..31]: firstCode[len], meta[32..47]: firstOffset[len] syms[0..numSyms-1]: symbols sorted by canonical code length.
+
+**Parameters**
+
+- `lensPtr`: Pointer to i32 code lengths array of length numSyms.
+- `numSyms`: Number of symbols in alphabet.
+- `fastTab`: Pointer to 1024 i32 primary lookup table (4096 bytes).
+- `meta`: Pointer to 48 i32 metadata entries (192 bytes).
+- `syms`: Pointer to numSyms i32 sorted symbol table.
+
+**Returns**: 1 on success, 0 on malformed Huffman code lengths.
+
+### `decodeHuffmanSlow`
+
+```up
+func decodeHuffmanSlow(bitBuf: int, meta: Ptr, syms: Ptr) -> int
+```
+
+Decode a single >10-bit canonical Huffman symbol (11..15 bits) from the bit buffer.
+
+**Parameters**
+
+- `bitBuf`: Non-negative 64-bit LSB-first bit buffer holding at least 15 valid bits.
+- `meta`: Pointer to 48 i32 Huffman metadata entries.
+- `syms`: Pointer to sorted symbol array.
+
+**Returns**: Packed (sym << 4) | nbits, or -1 if invalid.
+
+### `fastZlibDecompressInto`
+
+```up
+func fastZlibDecompressInto(srcPtr: Ptr, srcOff: int, srcLen: int, dstPtr: Ptr, dstCap: int) -> int
+```
+
+Decompress an RFC 1950 zlib stream from (srcPtr + srcOff, srcLen) directly into a pre-allocated output pointer. Supports Stored (BTYPE=0), Fixed Huffman (BTYPE=1), and Dynamic Huffman (BTYPE=2) DEFLATE blocks with Adler-32 check.
+
+**Parameters**
+
+- `srcPtr`: Input zlib stream pointer.
+- `srcOff`: Start offset in srcPtr.
+- `srcLen`: Input zlib stream byte length.
+- `dstPtr`: Pre-allocated output buffer pointer (must have at least dstCap + 16 bytes).
+- `dstCap`: Maximum expected decompressed byte count.
+
+**Returns**: Actual decompressed byte length, or -1 if stream needs fallback (e.g. preset dict or output > dstCap).
+
+### `fastZlibDecompressBytes`
+
+```up
+func fastZlibDecompressBytes(data: Bytes, outHint: int = 0) -> Bytes
+```
+
+Decompress an RFC 1950 zlib Bytes buffer using the fast pure-up inflate engine with automatic fallback.
+
+**Parameters**
+
+- `data`: Zlib-compressed Bytes.
+- `outHint`: Estimated decompressed byte count (0 to auto-estimate).
+
+**Returns**: Decompressed Bytes.

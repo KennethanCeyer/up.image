@@ -138,6 +138,11 @@ async function main() {
     "utf8"
   );
   console.log(`[build] pre-rendered ${routes.length} SSR route(s) + sitemap.xml into dist/`);
+
+  execFileSync(process.execPath, [path.join(rootDir, "scripts", "verify-entities.mjs")], {
+    cwd: rootDir,
+    stdio: "inherit",
+  });
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

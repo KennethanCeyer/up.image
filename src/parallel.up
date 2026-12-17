@@ -70,10 +70,22 @@ func imageToCmem(img: Image) -> CMem {
     n = img.width * img.height
     mem = c.alloc(max(4, n * 4))
     p = mem.ptr()
-    src = img.data
+    sp = c.listPtr(img.data)
     i = 0
+    n4 = n - 3
+    while i < n4 {
+        so = i * 8
+        p0 = sp.readI64(so) & 4294967295
+        p1 = sp.readI64(so + 8) & 4294967295
+        p2 = sp.readI64(so + 16) & 4294967295
+        p3 = sp.readI64(so + 24) & 4294967295
+        doff = i * 4
+        p.writeI64(doff, p0 | (p1 << 32))
+        p.writeI64(doff + 8, p2 | (p3 << 32))
+        i += 4
+    }
     while i < n {
-        p.writeU32(i * 4, src[i])
+        p.writeU32(i * 4, sp.readI64(i * 8) & 4294967295)
         i += 1
     }
     return mem
@@ -87,9 +99,22 @@ func imageToCmem(img: Image) -> CMem {
 func ptrToImage(ptr: Ptr, w: int, h: int) -> Image {
     n = w * h
     dst = listFill(n, 0)
+    dp = c.listPtr(dst)
     i = 0
+    n4 = n - 3
+    while i < n4 {
+        so = i * 4
+        q0 = ptr.readI64(so)
+        q1 = ptr.readI64(so + 8)
+        doff = i * 8
+        dp.writeI64(doff, q0 & 4294967295)
+        dp.writeI64(doff + 8, (q0 >> 32) & 4294967295)
+        dp.writeI64(doff + 16, q1 & 4294967295)
+        dp.writeI64(doff + 24, (q1 >> 32) & 4294967295)
+        i += 4
+    }
     while i < n {
-        dst[i] = ptr.readU32(i * 4)
+        dp.writeI64(i * 8, ptr.readU32(i * 4))
         i += 1
     }
     return imgFromData(w, h, dst)

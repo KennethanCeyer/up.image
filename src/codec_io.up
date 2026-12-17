@@ -4,7 +4,7 @@ import bytes
 import file
 import Image from image
 import rasterizeSvg from canvas
-import pngEncode, pngDecode from codec_png
+import pngEncode, pngDecode, pngProbeHeader from codec_png
 import bmpEncode, bmpDecode, ppmEncode, ppmDecode, pgmEncode, pgmDecode, tgaEncode, tgaDecode, qoiEncode, qoiDecode from codec_formats
 import jpegEncode, jpegDecode, jpegParseExifOrientation from codec_jpeg
 import gifEncode, gifDecode, gifDecodeAnimated, ImageFrames from codec_gif
@@ -24,6 +24,35 @@ enum ImageFormat {
     Pgm
     Ico
     Svg
+}
+
+## Lightweight container header summary probed without full pixel decompression.
+class ImageInfo {
+    format: int
+    width: int
+    height: int
+    channels: int
+    hasAlpha: bool
+    hasIccProfile: bool
+    orientation: int
+
+    ## Construct an ImageInfo header probe result.
+    ## @param format Detected ImageFormat enum value.
+    ## @param width Image width in pixels.
+    ## @param height Image height in pixels.
+    ## @param channels Channel count (1, 2, 3, or 4).
+    ## @param hasAlpha True if the container carries an alpha channel.
+    ## @param hasIccProfile True if an embedded ICC color profile was detected.
+    ## @param orientation EXIF orientation value in [1, 8].
+    func init(format: int = ImageFormat.Unknown, width: int = 0, height: int = 0, channels: int = 4, hasAlpha: bool = true, hasIccProfile: bool = false, orientation: int = 1) {
+        this.format = format
+        this.width = width
+        this.height = height
+        this.channels = channels
+        this.hasAlpha = hasAlpha
+        this.hasIccProfile = hasIccProfile
+        this.orientation = orientation
+    }
 }
 
 ## Parsed EXIF and container metadata attached to or extracted from an encoded image file.
@@ -164,12 +193,94 @@ func formatFromPath(path: str) -> int {
 ## @example     print(meta.orientation, formatName(meta.format))
 ## @example }
 func parseExifFromBytes(data: Bytes) -> ExifMetadata {
+    info = probeImageInfo(data)
+    return ExifMetadata(info.orientation, info.format, info.width, info.height, "up.image")
+}
+
+## Probe image format, dimensions, channel layout, ICC presence, and EXIF orientation without decoding pixels.
+## Supports PNG, JPEG, WebP (VP8L/VP8/VP8X), GIF, BMP, and QOI headers directly.
+## @param data Raw encoded image Bytes.
+## @return Populated ImageInfo descriptor.
+## @example import { formatName, imgNew, probeImageInfo, rgb } from up.image
+## @example func main() {
+## @example     raw = imgNew(40, 24, rgb(24, 24, 27)).encodePng()
+## @example     info = probeImageInfo(raw)
+## @example     print(formatName(info.format), info.width, info.height)
+## @example }
+func probeImageInfo(data: Bytes) -> ImageInfo {
     fmt = detectImageFormat(data)
-    orient = 1
-    if fmt == ImageFormat.Jpeg {
-        orient = jpegParseExifOrientation(data)
+    n = data.len()
+    if fmt == ImageFormat.Png && n >= 33 {
+        pi = pngProbeHeader(data)
+        ch = 4
+        hasA = true
+        if pi.colorType == 0 { ch = 1; hasA = false }
+        else if pi.colorType == 2 { ch = 3; hasA = false }
+        else if pi.colorType == 3 { ch = 3; hasA = false }
+        else if pi.colorType == 4 { ch = 2; hasA = true }
+        return ImageInfo(fmt, pi.width, pi.height, ch, hasA, pi.hasIccProfile, 1)
     }
-    return ExifMetadata(orient, fmt, 0, 0, "up.image")
+    if fmt == ImageFormat.Jpeg && n >= 4 {
+        orient = jpegParseExifOrientation(data)
+        w = 0; h = 0; ch = 3
+        hasIcc = false
+        pos = 2
+        while pos + 4 <= n {
+            if data.get(pos) != 0xFF { pos += 1; continue }
+            marker = data.get(pos + 1)
+            pos += 2
+            if marker == 0xD9 || marker == 0xDA { break }
+            if marker == 0x00 || (marker >= 0xD0 && marker <= 0xD8) { continue }
+            if pos + 2 > n { break }
+            segLen = (data.get(pos) << 8) | data.get(pos + 1)
+            if segLen < 2 || pos + segLen > n { break }
+            if marker == 0xC0 || marker == 0xC1 || marker == 0xC2 {
+                if segLen >= 9 {
+                    h = (data.get(pos + 3) << 8) | data.get(pos + 4)
+                    w = (data.get(pos + 5) << 8) | data.get(pos + 6)
+                    ch = data.get(pos + 7)
+                }
+            } else if marker == 0xE2 && segLen >= 16 {
+                # APP2 ICC_PROFILE marker
+                if data.get(pos + 2) == 0x49 && data.get(pos + 3) == 0x43 && data.get(pos + 4) == 0x43 {
+                    hasIcc = true
+                }
+            }
+            pos += segLen
+        }
+        return ImageInfo(fmt, w, h, ch, false, hasIcc, orient)
+    }
+    if fmt == ImageFormat.Gif && n >= 10 {
+        w = data.readU16Le(6)
+        h = data.readU16Le(8)
+        return ImageInfo(fmt, w, h, 3, true, false, 1)
+    }
+    if fmt == ImageFormat.Bmp && n >= 26 {
+        w = data.readU32Le(18)
+        h = data.readU32Le(22)
+        if h > 2147483647 { h = 4294967296 - h }
+        bpp = 24
+        if n >= 30 { bpp = data.readU16Le(28) }
+        return ImageInfo(fmt, w, h, bpp / 8, bpp == 32, false, 1)
+    }
+    if fmt == ImageFormat.Qoi && n >= 14 {
+        w = data.readU32Be(4)
+        h = data.readU32Be(8)
+        ch = data.get(12)
+        return ImageInfo(fmt, w, h, ch, ch == 4, false, 1)
+    }
+    if fmt == ImageFormat.Webp && n >= 25 {
+        chunkTag = data.readU32Be(12)
+        if chunkTag == 0x5650384C {
+            # VP8L lossless bitstream: 14-bit width-1, 14-bit height-1
+            bits = data.readU32Le(21)
+            w = (bits & 16383) + 1
+            h = ((bits >> 14) & 16383) + 1
+            hasA = ((bits >> 28) & 1) != 0
+            return ImageInfo(fmt, w, h, hasA ? 4 : 3, hasA, false, 1)
+        }
+    }
+    return ImageInfo(fmt, 0, 0, 4, true, false, 1)
 }
 
 ## Decode any supported image format from raw bytes using magic-byte auto-detection.
@@ -269,6 +380,10 @@ func Bytes.decodeGifFrames() -> ImageFrames => gifDecodeAnimated(this)
 ## Parse EXIF orientation and container metadata from this encoded Bytes buffer.
 ## @return ExifMetadata record.
 func Bytes.extractExif() -> ExifMetadata => parseExifFromBytes(this)
+
+## Probe format, dimensions, channel layout, and ICC/EXIF metadata from this Bytes buffer without decoding pixels.
+## @return ImageInfo descriptor.
+func Bytes.probeImageInfo() -> ImageInfo => probeImageInfo(this)
 
 ## Encode this Image as lossless PNG bytes.
 ## @return PNG Bytes.

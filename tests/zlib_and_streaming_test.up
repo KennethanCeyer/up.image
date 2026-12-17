@@ -1,0 +1,392 @@
+# Tests for pure-up fast zlib/DEFLATE codec, PNG filter modes, streaming scanline I/O,
+# iCCP/tEXt metadata helpers, container header probing, and zero-copy multi-core pixel kernels.
+
+import bytes
+import c
+import compress
+import { BlendMode, Image, ImageFormat, PngFilter, PngScanlineDecoder, PngScanlineEncoder, formatName, imgFromData, imgNew, packRgba, pngAppendChunk, pngDecode, pngEmbedIccProfile, pngEmbedText, pngEncode, pngEncodeWithOptions, pngExtractIccProfile, pngExtractText, pngProbeHeader, probeImageInfo, rgb, rgba } from mod
+import { fastAdler32Ptr, fastCrc32Ptr, fastZlibCompressPtr, fastZlibDecompressBytes, fastZlibDecompressInto, fastZlibStorePtr } from zlib_fast
+
+func makeSyntheticImg(w: int, h: int) -> Image {
+    dst = listFill(w * h, 0)
+    dp = c.listPtr(dst)
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            r = (x * 3 + y * 5) & 255
+            g = (x * 7 + y * 2 + 40) & 255
+            b = (x * 11 + y * 13 + 80) & 255
+            a = 255
+            if ((x + y) & 15) == 0 { a = 180 }
+            dp.writeI64((row + x) * 8, r | (g << 8) | (b << 16) | (a << 24))
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+test "fast zlib CRC32, Adler32, fixed/dynamic/stored deflate roundtrip" {
+    payload = bytes.fromStr("up.image fast RFC 1950/1951 lossless deflate test 0123456789!@#$%^&*()\n" * 64)
+    pPtr = c.bytesPtr(payload)
+    pLen = payload.len()
+    assertEq(fastCrc32Ptr(pPtr, 0, pLen), compress.crc32Bytes(payload))
+    assertEq(fastAdler32Ptr(pPtr, 0, pLen), compress.adler32Bytes(payload))
+
+    # Fast compress -> stdlib decompress & fast decompress
+    zf = fastZlibCompressPtr(pPtr, 0, pLen)
+    assertTrue(zf.len() < pLen / 4)
+    dStd = compress.zlibDecompress(zf)
+    assertEq(dStd.toStr(), payload.toStr())
+    dFast = fastZlibDecompressBytes(zf, pLen)
+    assertEq(dFast.toStr(), payload.toStr())
+
+    # Stdlib level 6 (dynamic Huffman) -> fast decompress
+    zDyn = compress.zlibCompressBytes(payload, 6)
+    dDyn = fastZlibDecompressBytes(zDyn, pLen)
+    assertEq(dDyn.toStr(), payload.toStr())
+
+    # Tiny & empty payloads (Stored block path)
+    tiny = bytes.fromStr("hi!")
+    zTiny = fastZlibCompressPtr(c.bytesPtr(tiny), 0, tiny.len())
+    assertEq(fastZlibDecompressBytes(zTiny, 16).toStr(), "hi!")
+    empty = bytes.alloc(0)
+    zEmpty = fastZlibStorePtr(c.bytesPtr(empty), 0, 0, 1)
+    assertEq(fastZlibDecompressBytes(zEmpty, 16).len(), 0)
+
+    # Incompressible pseudo-random bytes (tests Stored fallback + >512 dist + slow Huffman paths)
+    rnd = bytes.alloc(12000)
+    rp = c.bytesPtr(rnd)
+    seed = 987654321
+    for i in range(12000) {
+        seed = (seed * 1103515245 + 12345) & 2147483647
+        rp.writeI8(i, (seed >> 16) & 255)
+    }
+    zr = fastZlibCompressPtr(rp, 0, 12000)
+    dr = fastZlibDecompressBytes(zr, 12000)
+    assertEq(dr.len(), 12000)
+    assertEq(fastCrc32Ptr(c.bytesPtr(dr), 0, 12000), fastCrc32Ptr(rp, 0, 12000))
+
+    # Large distance matches (> 4097 and > 16385) + dist=1 RLE + dist=4 RGBA pattern
+    mix = bytes.alloc(24000)
+    mp = c.bytesPtr(mix)
+    for i in range(24000) {
+        if i < 2000 { mp.writeI8(i, 65) }
+        else if i < 4000 { mp.writeI8(i, (i & 3) * 37) }
+        else if i < 12000 { mp.writeI8(i, ((i * 17) ^ (i >> 3)) & 255) }
+        else if i < 18000 { mp.writeI8(i, mp.readU8(i - 5000)) }
+        else { mp.writeI8(i, mp.readU8(i - 17000)) }
+    }
+    zMix = fastZlibCompressPtr(mp, 0, 24000)
+    dMix = fastZlibDecompressBytes(zMix, 24000)
+    assertEq(dMix.len(), 24000)
+    assertEq(fastCrc32Ptr(c.bytesPtr(dMix), 0, 24000), fastCrc32Ptr(mp, 0, 24000))
+    zMixDyn = compress.zlibCompressBytes(mix, 6)
+    dMixDyn = fastZlibDecompressBytes(zMixDyn, 24000)
+    assertEq(fastCrc32Ptr(c.bytesPtr(dMixDyn), 0, 24000), fastCrc32Ptr(mp, 0, 24000))
+
+    # Multi-block (>65535 bytes) incompressible random payload + buffer growth + dist in {2,3,5,6,7}
+    bigRnd = bytes.alloc(72000)
+    brp = c.bytesPtr(bigRnd)
+    s2 = 42424242
+    for i in range(72000) {
+        s2 = (s2 * 1103515245 + 12345) & 2147483647
+        brp.writeI8(i, (s2 >> 16) & 255)
+    }
+    zBigRnd = fastZlibCompressPtr(brp, 0, 72000)
+    dBigRnd = fastZlibDecompressBytes(zBigRnd, 72000)
+    assertEq(dBigRnd.len(), 72000)
+    assertEq(fastCrc32Ptr(c.bytesPtr(dBigRnd), 0, 72000), fastCrc32Ptr(brp, 0, 72000))
+
+    # Semi-compressible 80KB buffer (triggers adaptive outCap doubling without falling back to stored)
+    semi = bytes.alloc(80000)
+    sp2 = c.bytesPtr(semi)
+    s3 = 77777
+    for i in range(80000) {
+        if (i & 3) == 0 {
+            sp2.writeI8(i, 0)
+        } else {
+            s3 = (s3 * 1103515245 + 12345) & 2147483647
+            sp2.writeI8(i, (s3 >> 16) & 127)
+        }
+    }
+    zSemi = fastZlibCompressPtr(sp2, 0, 80000)
+    dSemi = fastZlibDecompressBytes(zSemi, 80000)
+    assertEq(dSemi.len(), 80000)
+    assertEq(fastCrc32Ptr(c.bytesPtr(dSemi), 0, 80000), fastCrc32Ptr(sp2, 0, 80000))
+
+    # Repeating 3-byte and 5-byte patterns (dist==3 and dist==5) + skewed histogram for >10-bit dynamic Huffman
+    skew = bytes.alloc(16000)
+    skp = c.bytesPtr(skew)
+    for i in range(16000) {
+        if i < 12000 { skp.writeI8(i, 65 + (i % 3)) }
+        else if i < 15000 { skp.writeI8(i, 70 + (i % 5)) }
+        else { skp.writeI8(i, i & 255) }
+    }
+    # Force very skewed symbol frequencies so dynamic Huffman assigns 11..15 bit codes to rare bytes
+    for b in range(256) {
+        skp.writeI8(15700 + (b % 256), b)
+    }
+    zSkew = compress.zlibCompressBytes(skew, 6)
+    dSkew = fastZlibDecompressBytes(zSkew, 16000)
+    assertEq(fastCrc32Ptr(c.bytesPtr(dSkew), 0, 16000), fastCrc32Ptr(skp, 0, 16000))
+    # Also test fastZlibDecompressBytes fallback when outHint is deliberately tiny
+    dFallback = fastZlibDecompressBytes(zSkew, 16)
+    assertEq(dFallback.len(), 16000)
+
+    # Small dynamic & fixed Huffman streams (exercises near-EOF byte refill branches cleanly)
+    for sz in [17, 23, 31, 45, 97] {
+        sb = bytes.alloc(sz)
+        sbp = c.bytesPtr(sb)
+        for i in range(sz) { sbp.writeI8(i, (i * 19 + 7) & 63) }
+        zfSmall = fastZlibCompressPtr(sbp, 0, sz)
+        assertEq(fastZlibDecompressBytes(zfSmall, sz).len(), sz)
+        zdSmall = compress.zlibCompressBytes(sb, 6)
+        dfSmall = fastZlibDecompressBytes(zdSmall, sz)
+        assertEq(dfSmall.len(), sz)
+        assertEq(fastCrc32Ptr(c.bytesPtr(dfSmall), 0, sz), fastCrc32Ptr(sbp, 0, sz))
+    }
+
+    # Invalid zlib headers / corrupted Adler-32 / unsupported BTYPE return -1 cleanly
+    bad = bytes.fromStr("not-zlib-data")
+    outMem = c.alloc(64)
+    assertEq(fastZlibDecompressInto(c.bytesPtr(bad), 0, bad.len(), outMem.ptr(), 32), -1)
+    assertEq(fastZlibDecompressInto(c.bytesPtr(bad), 0, 2, outMem.ptr(), 32), -1)
+    # Valid CMF/FLG (0x78 0x01) with invalid BTYPE=3 (0b111 = 7)
+    badBtype = bytes.alloc(8)
+    _ = badBtype.set(0, 0x78); _ = badBtype.set(1, 0x01); _ = badBtype.set(2, 7)
+    assertEq(fastZlibDecompressInto(c.bytesPtr(badBtype), 0, 8, outMem.ptr(), 32), -1)
+    # Valid CMF/FLG with preset dictionary flag set (0x78 0xBB -> 30907 % 31 == 0)
+    fdict = bytes.alloc(8)
+    _ = fdict.set(0, 0x78); _ = fdict.set(1, 0xBB)
+    assertEq(fastZlibDecompressInto(c.bytesPtr(fdict), 0, 8, outMem.ptr(), 32), -1)
+    corruptZ = zTiny.slice(0, zTiny.len())
+    _ = corruptZ.set(corruptZ.len() - 1, (corruptZ.get(corruptZ.len() - 1) ^ 255) & 255)
+    assertEq(fastZlibDecompressInto(c.bytesPtr(corruptZ), 0, corruptZ.len(), outMem.ptr(), 32), -1)
+}
+
+test "PNG all 5 filter modes, levels, streaming scanline encoder/decoder" {
+    img = makeSyntheticImg(48, 36)
+    filters = [PngFilter.None, PngFilter.Sub, PngFilter.Up, PngFilter.Average, PngFilter.Paeth]
+    for f in filters {
+        rawFast = pngEncodeWithOptions(img, 1, f)
+        decFast = pngDecode(rawFast)
+        assertEq(decFast.width, 48)
+        assertEq(decFast.height, 36)
+        assertEq(decFast.getPixel(0, 0).r, img.getPixel(0, 0).r)
+        assertEq(decFast.getPixel(23, 19).g, img.getPixel(23, 19).g)
+        assertEq(decFast.getPixel(47, 35).a, img.getPixel(47, 35).a)
+
+        rawHi = pngEncodeWithOptions(img, 6, f)
+        decHi = pngDecode(rawHi)
+        assertEq(decHi.getPixel(17, 11).b, img.getPixel(17, 11).b)
+        assertEq(decHi.getPixel(47, 35).r, img.getPixel(47, 35).r)
+    }
+
+    # Multi-IDAT PNG + non-RGBA color types (0=Gray, 2=RGB, 3=Palette, 4=GrayA) across all 5 filter types
+    for cType in [0, 2, 3, 4] {
+        bpp = 1
+        if cType == 2 { bpp = 3 } else if cType == 4 { bpp = 2 }
+        w = 6; h = 5
+        stride = w * bpp
+        rawScans = bytes.alloc(h * (stride + 1))
+        for y in range(h) {
+            rowOff = y * (stride + 1)
+            _ = rawScans.set(rowOff, y) # exercises filter 0, 1, 2, 3, 4 on rows 0..4!
+            for x in range(stride) {
+                v = ((x * 7 + y * 13) & 255)
+                if cType == 3 { v = (x + y) & 3 }
+                _ = rawScans.set(rowOff + 1 + x, v)
+            }
+        }
+        zIdat = fastZlibCompressPtr(c.bytesPtr(rawScans), 0, rawScans.len())
+        half = zIdat.len() / 2
+        chunks = List<Bytes>()
+        sig = bytes.alloc(8)
+        _ = sig.set(0, 137); _ = sig.set(1, 80); _ = sig.set(2, 78); _ = sig.set(3, 71)
+        _ = sig.set(4, 13);  _ = sig.set(5, 10); _ = sig.set(6, 26); _ = sig.set(7, 10)
+        chunks.push(sig)
+        ihdr = bytes.alloc(13)
+        _ = ihdr.writeU32Be(0, w); _ = ihdr.writeU32Be(4, h)
+        _ = ihdr.set(8, 8); _ = ihdr.set(9, cType)
+        pngAppendChunk(chunks, "IHDR", ihdr)
+        if cType == 3 {
+            plte = bytes.alloc(12)
+            _ = plte.set(0, 255); _ = plte.set(4, 255); _ = plte.set(8, 255)
+            pngAppendChunk(chunks, "PLTE", plte)
+        }
+        pngAppendChunk(chunks, "IDAT", zIdat.slice(0, half))
+        pngAppendChunk(chunks, "IDAT", zIdat.slice(half, zIdat.len()))
+        pngAppendChunk(chunks, "IEND", bytes.alloc(0))
+        tot = 0
+        for ci in range(len(chunks)) { tot += chunks[ci].len() }
+        mPng = bytes.alloc(tot)
+        off = 0
+        for ci in range(len(chunks)) {
+            _ = mPng.copyFrom(off, chunks[ci], 0, chunks[ci].len())
+            off += chunks[ci].len()
+        }
+        mInfo = probeImageInfo(mPng)
+        assertEq(mInfo.format, ImageFormat.Png)
+        assertEq(mInfo.width, w)
+        assertEq(mInfo.height, h)
+        mImg = pngDecode(mPng)
+        assertEq(mImg.width, w)
+        assertEq(mImg.height, h)
+    }
+
+    # Streaming PngScanlineEncoder across Sub, Up, None + PngScanlineDecoder
+    for f in [PngFilter.Sub, PngFilter.Up, PngFilter.None] {
+        enc = PngScanlineEncoder(24, 12, f)
+        for y in range(12) {
+            row = listFill(24, 0)
+            for x in range(24) {
+                row[x] = packRgba((x * 9 + y) & 255, (y * 17) & 255, ((x + y) * 5) & 255, 255)
+            }
+            enc.writeRow(row)
+        }
+        streamPng = enc.finish(f == PngFilter.Up ? 6 : 1)
+        dec = PngScanlineDecoder(streamPng)
+        assertEq(dec.width, 24)
+        assertEq(dec.height, 12)
+        rowsSeen = 0
+        while dec.hasNext() {
+            r = dec.nextRow()
+            assertEq(len(r), 24)
+            assertEq(r[5] & 255, (5 * 9 + rowsSeen) & 255)
+            rowsSeen += 1
+        }
+        assertEq(rowsSeen, 12)
+        dec.reset()
+        assertTrue(dec.hasNext())
+        firstRow = dec.nextRow()
+        assertEq(firstRow[0] & 255, 0)
+    }
+
+    # Streaming encoder/decoder error paths
+    threwEnc = false
+    try { _ = PngScanlineEncoder(0, 4) } catch e { threwEnc = true }
+    assertTrue(threwEnc)
+    threwFinish = false
+    try { e2 = PngScanlineEncoder(4, 2); _ = e2.finish() } catch e { threwFinish = true }
+    assertTrue(threwFinish)
+}
+
+test "PNG iCCP ICC profile, tEXt metadata, and multi-format probeImageInfo" {
+    img = imgNew(32, 20, rgb(24, 64, 128))
+    basePng = pngEncode(img)
+    iccPayload = bytes.fromStr("DEMO_DISPLAY_P3_ICC_PROFILE_BYTES_0123456789" * 8)
+    withIcc = pngEmbedIccProfile(basePng, "Display P3", iccPayload)
+    withMeta = pngEmbedText(pngEmbedText(withIcc, "Software", "up.image"), "Author", "up")
+
+    pInfo = pngProbeHeader(withMeta)
+    assertEq(pInfo.width, 32)
+    assertEq(pInfo.height, 20)
+    assertEq(pInfo.bitDepth, 8)
+    assertEq(pInfo.colorType, 6)
+    assertTrue(pInfo.hasIccProfile)
+    assertEq(pInfo.iccProfileName, "Display P3")
+    assertEq(pInfo.textChunkCount, 2)
+
+    gotIcc = pngExtractIccProfile(withMeta)
+    assertEq(gotIcc.toStr(), iccPayload.toStr())
+    assertEq(pngExtractIccProfile(basePng).len(), 0)
+
+    texts = pngExtractText(withMeta)
+    assertEq(texts["Software"], "up.image")
+    assertEq(texts["Author"], "up")
+
+    # Still decodes cleanly after embedding iCCP + tEXt chunks
+    dec = pngDecode(withMeta)
+    assertEq(dec.width, 32)
+    assertEq(dec.height, 20)
+    assertEq(dec.getPixel(5, 5).g, 64)
+
+    # Zero-decode container header probing across PNG, JPEG, WebP, GIF, BMP, QOI
+    infoPng = withMeta.probeImageInfo()
+    assertEq(infoPng.format, ImageFormat.Png)
+    assertEq(infoPng.width, 32)
+    assertEq(infoPng.height, 20)
+    assertTrue(infoPng.hasIccProfile)
+
+    jpgBytes = img.withExifOrientation(6).encodeJpeg(85)
+    infoJpg = probeImageInfo(jpgBytes)
+    assertEq(infoJpg.format, ImageFormat.Jpeg)
+    assertEq(infoJpg.width, 32)
+    assertEq(infoJpg.height, 20)
+    assertEq(infoJpg.orientation, 6)
+
+    webpBytes = img.encodeWebp(90)
+    infoWebp = probeImageInfo(webpBytes)
+    assertEq(infoWebp.format, ImageFormat.Webp)
+    assertEq(infoWebp.width, 32)
+    assertEq(infoWebp.height, 20)
+
+    gifBytes = img.encodeGif()
+    infoGif = probeImageInfo(gifBytes)
+    assertEq(infoGif.format, ImageFormat.Gif)
+    assertEq(infoGif.width, 32)
+    assertEq(infoGif.height, 20)
+
+    bmpBytes = img.encodeBmp()
+    infoBmp = probeImageInfo(bmpBytes)
+    assertEq(infoBmp.format, ImageFormat.Bmp)
+    assertEq(infoBmp.width, 32)
+    assertEq(infoBmp.height, 20)
+
+    qoiBytes = img.encodeQoi()
+    infoQoi = probeImageInfo(qoiBytes)
+    assertEq(infoQoi.format, ImageFormat.Qoi)
+    assertEq(infoQoi.width, 32)
+    assertEq(infoQoi.height, 20)
+    assertEq(formatName(infoQoi.format), "qoi")
+
+    unkInfo = probeImageInfo(bytes.fromStr("?"))
+    assertEq(unkInfo.format, ImageFormat.Unknown)
+}
+
+test "zero-copy multi-core grayscale, composite, and bilinear resize parity" {
+    # 512x512 (262,144 pixels -> 4-thread path) and 1024x512 (524,288 pixels -> 8-thread path)
+    img512 = makeSyntheticImg(512, 512)
+    ov512 = imgNew(512, 512, rgba(200, 100, 50, 160))
+
+    g512 = img512.toGrayscale()
+    assertEq(g512.width, 512)
+    p = img512.getPixel(200, 150)
+    expectedG = (55732 * p.r + 187485 * p.g + 18927 * p.b + 131072) >> 18
+    assertEq(g512.getPixel(200, 150).r, expectedG)
+    assertEq(g512.getPixel(200, 150).a, p.a)
+
+    # 8-thread path on 1024x512
+    imgBig = imgNew(1024, 512, rgb(160, 188, 48))
+    gBig = imgBig.toGrayscale()
+    assertEq(gBig.getPixel(500, 250).r, 172)
+
+    ovBig = imgNew(1024, 512, rgba(40, 120, 200, 160))
+    imgBig.composite(ovBig, 0, 0, BlendMode.Normal)
+    # (40*160 + 160*95 + 127)/255 = 21727/255 = 85
+    assertEq(imgBig.getPixel(500, 250).r, 85)
+
+    # 4-thread composite including semi-transparent dst pixels, sa==0, sa==255, outA==0, and self-composite
+    c512 = img512.clone()
+    c512.composite(ov512, 0, 0, BlendMode.Normal)
+    assertTrue(c512.getPixel(1, 1).a == 255)
+    assertTrue(c512.getPixel(0, 0).a > 180)
+
+    smBase = imgNew(7, 3, rgba(0, 0, 0, 0))
+    smBase.setPixel(1, 0, rgba(100, 120, 140, 255))
+    smBase.setPixel(2, 0, rgba(50, 60, 70, 120))
+    smOv = imgNew(7, 3, rgba(0, 0, 0, 0))
+    smOv.setPixel(0, 0, rgba(255, 0, 0, 0))
+    smOv.setPixel(1, 0, rgba(200, 100, 50, 128))
+    smOv.setPixel(2, 0, rgba(10, 20, 30, 255))
+    smOv.setPixel(3, 0, rgba(40, 80, 120, 100))
+    smBase.composite(smOv, 0, 0, BlendMode.Normal)
+    assertEq(smBase.getPixel(0, 0).a, 0)
+    assertEq(smBase.getPixel(2, 0).a, 255)
+    assertEq(smBase.getPixel(3, 0).a, 100)
+    smBase.composite(smBase, 0, 0, BlendMode.Normal)
+
+    # Parallel bilinear resize path (>= 131072 output pixels)
+    r384 = img512.resizeBilinear(384, 384)
+    assertEq(r384.width, 384)
+    assertEq(r384.height, 384)
+}

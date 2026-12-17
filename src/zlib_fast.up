@@ -1,0 +1,965 @@
+# up.image: High-speed pure-up RFC 1950 (zlib) / RFC 1951 (DEFLATE) codec and IEEE 802.3 CRC-32 / Adler-32
+# Built on scope-managed raw Ptr buffers with 10-bit canonical Huffman lookup tables, 64-bit bit I/O,
+# 8-byte LZ77 match extension/copy, and slicing-by-4 CRC-32.
+
+import bytes
+import c
+import compress
+
+## Compute RFC 1950 Adler-32 checksum over n bytes starting at (p + off) using 8-byte unrolled loads.
+## @param p Base raw pointer.
+## @param off Byte offset from p.
+## @param n Number of bytes to checksum.
+## @return Unsigned 32-bit Adler-32 checksum.
+func fastAdler32Ptr(p: Ptr, off: int, n: int) -> int {
+    s1 = 1
+    s2 = 0
+    i = 0
+    while i < n {
+        chunkEnd = i + 5552
+        if chunkEnd > n { chunkEnd = n }
+        while i + 8 <= chunkEnd {
+            w = p.readI64(off + i)
+            s1 += w & 255; s2 += s1
+            s1 += (w >> 8) & 255; s2 += s1
+            s1 += (w >> 16) & 255; s2 += s1
+            s1 += (w >> 24) & 255; s2 += s1
+            s1 += (w >> 32) & 255; s2 += s1
+            s1 += (w >> 40) & 255; s2 += s1
+            s1 += (w >> 48) & 255; s2 += s1
+            s1 += (w >> 56) & 255; s2 += s1
+            i += 8
+        }
+        while i < chunkEnd {
+            s1 += p.readU8(off + i)
+            s2 += s1
+            i += 1
+        }
+        s1 = s1 % 65521
+        s2 = s2 % 65521
+    }
+    return ((s2 << 16) | s1) & 4294967295
+}
+
+## Compute IEEE 802.3 CRC-32 checksum over n bytes starting at (p + off) using a 4-table slicing-by-4 lookup.
+## @param p Base raw pointer.
+## @param off Byte offset from p.
+## @param n Number of bytes to checksum.
+## @return Unsigned 32-bit CRC-32 checksum.
+func fastCrc32Ptr(p: Ptr, off: int, n: int) -> int {
+    # Build slicing-by-4 tables (4 x 256 x 4 = 4096 bytes) on demand in L1 cache
+    tMem = c.alloc(4096)
+    tp = tMem.ptr()
+    poly = 3988292384 # 0xEDB88320
+    i = 0
+    while i < 256 {
+        v = i
+        k = 0
+        while k < 8 {
+            if (v & 1) != 0 { v = (v >> 1) ^ poly } else { v = v >> 1 }
+            k += 1
+        }
+        tp.writeI32(i * 4, v)
+        i += 1
+    }
+    i = 0
+    while i < 256 {
+        v1 = tp.readU32(i * 4)
+        v2 = tp.readU32((v1 & 255) * 4) ^ (v1 >> 8)
+        v3 = tp.readU32((v2 & 255) * 4) ^ (v2 >> 8)
+        v4 = tp.readU32((v3 & 255) * 4) ^ (v3 >> 8)
+        tp.writeI32(1024 + i * 4, v2)
+        tp.writeI32(2048 + i * 4, v3)
+        tp.writeI32(3072 + i * 4, v4)
+        i += 1
+    }
+
+    crc = 4294967295
+    pos = 0
+    while pos + 4 <= n {
+        w = p.readU32(off + pos) ^ crc
+        crc = tp.readU32(3072 + (w & 255) * 4) ^
+              tp.readU32(2048 + ((w >> 8) & 255) * 4) ^
+              tp.readU32(1024 + ((w >> 16) & 255) * 4) ^
+              tp.readU32(((w >> 24) & 255) * 4)
+        pos += 4
+    }
+    while pos < n {
+        b = p.readU8(off + pos)
+        crc = tp.readU32(((crc ^ b) & 255) * 4) ^ (crc >> 8)
+        pos += 1
+    }
+    return (crc ^ 4294967295) & 4294967295
+}
+
+## Reverse the lowest nbits of an integer code for RFC 1951 LSB-first canonical Huffman bitstreams.
+## @param code Canonical MSB-first Huffman code.
+## @param nbits Bit width in [1, 15].
+## @return Bit-reversed integer value.
+func bitReverse(code: int, nbits: int) -> int {
+    r = 0
+    v = code
+    k = 0
+    while k < nbits {
+        r = (r << 1) | (v & 1)
+        v = v >> 1
+        k += 1
+    }
+    return r
+}
+
+## Encode an uncompressed RFC 1950 zlib stream using RFC 1951 Stored blocks (fallback for incompressible payloads).
+## @param srcPtr Input byte pointer.
+## @param srcOff Start offset in srcPtr.
+## @param srcLen Input byte length.
+## @param adler Precomputed Adler-32 checksum of the input bytes.
+## @return Valid RFC 1950 zlib Bytes.
+func fastZlibStorePtr(srcPtr: Ptr, srcOff: int, srcLen: int, adler: int) -> Bytes {
+    nBlocks = (srcLen + 65534) / 65535
+    if nBlocks < 1 { nBlocks = 1 }
+    out = bytes.alloc(2 + srcLen + nBlocks * 5 + 4)
+    op = c.bytesPtr(out)
+    op.writeI8(0, 0x78)
+    op.writeI8(1, 0x01)
+    pos = 2
+    rem = srcLen
+    inOff = srcOff
+    if rem == 0 {
+        op.writeI8(pos, 1)
+        op.writeI16(pos + 1, 0)
+        op.writeI16(pos + 3, 65535)
+        pos += 5
+    } else {
+        while rem > 0 {
+            blk = rem
+            if blk > 65535 { blk = 65535 }
+            isFinal = 0
+            if rem <= 65535 { isFinal = 1 }
+            op.writeI8(pos, isFinal)
+            op.writeI16(pos + 1, blk)
+            op.writeI16(pos + 3, blk ^ 65535)
+            pos += 5
+            k = 0
+            while k + 8 <= blk {
+                op.writeI64(pos + k, srcPtr.readI64(inOff + k))
+                k += 8
+            }
+            while k < blk {
+                op.writeI8(pos + k, srcPtr.readU8(inOff + k))
+                k += 1
+            }
+            pos += blk
+            inOff += blk
+            rem -= blk
+        }
+    }
+    op.writeI8(pos, (adler >> 24) & 255)
+    op.writeI8(pos + 1, (adler >> 16) & 255)
+    op.writeI8(pos + 2, (adler >> 8) & 255)
+    op.writeI8(pos + 3, adler & 255)
+    return out
+}
+
+## Compress n bytes at (srcPtr + srcOff) into an RFC 1950 zlib stream using hash-table LZ77 + Fixed Huffman DEFLATE.
+## @param srcPtr Input byte pointer.
+## @param srcOff Start offset in srcPtr.
+## @param srcLen Input byte length.
+## @return Valid RFC 1950 zlib Bytes.
+func fastZlibCompressPtr(srcPtr: Ptr, srcOff: int, srcLen: int) -> Bytes {
+    adler = fastAdler32Ptr(srcPtr, srcOff, srcLen)
+    if srcLen < 16 {
+        return fastZlibStorePtr(srcPtr, srcOff, srcLen, adler)
+    }
+
+    # Build Fixed Huffman encoding tables in tiny L1 CMem buffers:
+    # litTab[256]: (revCode) | (nbits << 16)
+    # lenTab[259]: (revCode | (extraVal << symBits)) | (totalBits << 24)
+    # distSmall[513]: (revDistCode | (extraVal << 5)) | (totalBits << 24)
+    # distBase[30], distExtra[30], distRev[30]
+    litMem = c.alloc(256 * 4)
+    litTab = litMem.ptr()
+    i = 0
+    while i < 144 {
+        litTab.writeI32(i * 4, bitReverse(48 + i, 8) | (8 << 16))
+        i += 1
+    }
+    while i < 256 {
+        litTab.writeI32(i * 4, bitReverse(400 + (i - 144), 9) | (9 << 16))
+        i += 1
+    }
+
+    lenBases = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258]
+    lenExtras = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0]
+    lenMem = c.alloc(259 * 4)
+    lenTab = lenMem.ptr()
+    ci = 0
+    while ci < 29 {
+        sym = 257 + ci
+        base = lenBases[ci]
+        eb = lenExtras[ci]
+        cnt = 1 << eb
+        if ci == 28 { cnt = 1 }
+        symCode = 0
+        symBits = 7
+        if sym <= 279 {
+            symCode = bitReverse(sym - 256, 7)
+            symBits = 7
+        } else {
+            symCode = bitReverse(192 + (sym - 280), 8)
+            symBits = 8
+        }
+        totBits = symBits + eb
+        e = 0
+        while e < cnt {
+            lv = base + e
+            if lv <= 258 {
+                lenTab.writeI32(lv * 4, (symCode | (e << symBits)) | (totBits << 24))
+            }
+            e += 1
+        }
+        ci += 1
+    }
+
+    distBases = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577]
+    distExtras = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13]
+    distSmallMem = c.alloc(513 * 4)
+    distSmall = distSmallMem.ptr()
+    distMetaMem = c.alloc(30 * 12)
+    distMeta = distMetaMem.ptr()
+    di = 0
+    while di < 30 {
+        db = distBases[di]
+        de = distExtras[di]
+        dr = bitReverse(di, 5)
+        distMeta.writeI32(di * 12, db)
+        distMeta.writeI32(di * 12 + 4, de)
+        distMeta.writeI32(di * 12 + 8, dr)
+        if db <= 512 {
+            cnt = 1 << de
+            e = 0
+            while e < cnt {
+                dv = db + e
+                if dv <= 512 {
+                    distSmall.writeI32(dv * 4, (dr | (e << 5)) | ((5 + de) << 24))
+                }
+                e += 1
+            }
+        }
+        di += 1
+    }
+
+    # Direct-mapped 14-bit hash table (16,384 slots = 64 KB in L2 cache), stores pos + 1 (0 = empty)
+    htMem = c.alloc(16384 * 4)
+    ht = htMem.ptr()
+
+    # Adaptive output buffer: start compact (25% of input + 8KB) to avoid zeroing >1MB unnecessarily
+    maxStored = srcLen + ((srcLen + 65534) / 65535) * 5 + 6
+    outCap = (srcLen >> 2) + 8192
+    if outCap < 65536 { outCap = 65536 }
+    if outCap > maxStored + 64 { outCap = maxStored + 64 }
+    outMem = c.alloc(outCap)
+    op = outMem.ptr()
+
+    # Zlib header: CMF=0x78, FLG=0x01
+    op.writeI8(0, 0x78)
+    op.writeI8(1, 0x01)
+    outPos = 2
+
+    # Fixed Huffman block header: BFINAL=1, BTYPE=01 -> 3 bits: 0b011 = 3
+    bitBuf = 3
+    bitCnt = 3
+
+    ip = 0
+    limit = srcLen - 4
+    while ip <= limit {
+        if outPos + 32 >= outCap {
+            if outPos + 4 > maxStored {
+                return fastZlibStorePtr(srcPtr, srcOff, srcLen, adler)
+            }
+            newCap = outCap * 2
+            if newCap > maxStored + 64 { newCap = maxStored + 64 }
+            newMem = c.alloc(newCap)
+            np = newMem.ptr()
+            k = 0
+            while k + 8 <= outPos {
+                np.writeI64(k, op.readI64(k))
+                k += 8
+            }
+            while k < outPos {
+                np.writeI8(k, op.readU8(k))
+                k += 1
+            }
+            outMem = newMem
+            op = np
+            outCap = newCap
+        }
+        v = srcPtr.readU32(srcOff + ip)
+        h = (((v * 2654435761) & 4294967295) >> 18) & 16383
+        ref = ht.readI32(h * 4) - 1
+        ht.writeI32(h * 4, ip + 1)
+
+        matched = false
+        if ref >= 0 {
+            dist = ip - ref
+            if dist > 0 && dist <= 32768 && srcPtr.readU32(srcOff + ref) == v {
+                maxLen = srcLen - ip
+                if maxLen > 258 { maxLen = 258 }
+                mlen = 4
+                # Fast 8-byte match extension
+                while mlen + 8 <= maxLen && srcPtr.readI64(srcOff + ref + mlen) == srcPtr.readI64(srcOff + ip + mlen) {
+                    mlen += 8
+                }
+                while mlen < maxLen && srcPtr.readU8(srcOff + ref + mlen) == srcPtr.readU8(srcOff + ip + mlen) {
+                    mlen += 1
+                }
+
+                # Emit length symbol + extra bits
+                le = lenTab.readU32(mlen * 4)
+                lBits = le >> 24
+                bitBuf = bitBuf | ((le & 16777215) << bitCnt)
+                bitCnt += lBits
+
+                # Emit distance symbol + extra bits
+                if dist <= 512 {
+                    de = distSmall.readU32(dist * 4)
+                    dBits = de >> 24
+                    bitBuf = bitBuf | ((de & 16777215) << bitCnt)
+                    bitCnt += dBits
+                } else {
+                    # Find distance code for 513..32768 (codes 18..29)
+                    dc = 18
+                    if dist >= 4097 { dc = 24 }
+                    if dist >= 16385 { dc = 28 }
+                    while dc < 29 && dist >= distMeta.readI32((dc + 1) * 12) {
+                        dc += 1
+                    }
+                    dBase = distMeta.readI32(dc * 12)
+                    dExt = distMeta.readI32(dc * 12 + 4)
+                    dRev = distMeta.readI32(dc * 12 + 8)
+                    bitBuf = bitBuf | ((dRev | ((dist - dBase) << 5)) << bitCnt)
+                    bitCnt += 5 + dExt
+                }
+
+                if bitCnt >= 32 {
+                    op.writeI32(outPos, bitBuf & 4294967295)
+                    outPos += 4
+                    bitBuf = (bitBuf >> 32) & 4294967295
+                    bitCnt -= 32
+                }
+
+                ip += mlen
+                # Seed hash table near match tail for strong chained matches on subsequent scanlines
+                if ip <= limit && ip >= 2 {
+                    vPrev = srcPtr.readU32(srcOff + ip - 2)
+                    hPrev = (((vPrev * 2654435761) & 4294967295) >> 18) & 16383
+                    ht.writeI32(hPrev * 4, ip - 1)
+                }
+                matched = true
+            }
+        }
+
+        if !matched {
+            lit = v & 255
+            le = litTab.readU32(lit * 4)
+            bitBuf = bitBuf | ((le & 65535) << bitCnt)
+            bitCnt += le >> 16
+            if bitCnt >= 32 {
+                op.writeI32(outPos, bitBuf & 4294967295)
+                outPos += 4
+                bitBuf = (bitBuf >> 32) & 4294967295
+                bitCnt -= 32
+            }
+            ip += 1
+        }
+    }
+
+    # Emit remaining tail bytes as literals
+    while ip < srcLen {
+        lit = srcPtr.readU8(srcOff + ip)
+        le = litTab.readU32(lit * 4)
+        bitBuf = bitBuf | ((le & 65535) << bitCnt)
+        bitCnt += le >> 16
+        if bitCnt >= 32 {
+            op.writeI32(outPos, bitBuf & 4294967295)
+            outPos += 4
+            bitBuf = (bitBuf >> 32) & 4294967295
+            bitCnt -= 32
+        }
+        ip += 1
+    }
+
+    # Emit end-of-block symbol 256 (7 zero bits)
+    bitCnt += 7
+    while bitCnt > 0 {
+        op.writeI8(outPos, bitBuf & 255)
+        outPos += 1
+        bitBuf = bitBuf >> 8
+        bitCnt -= 8
+    }
+
+    # If incompressible (larger than stored blocks), emit RFC 1951 Stored blocks instead
+    if outPos + 4 > maxStored {
+        return fastZlibStorePtr(srcPtr, srcOff, srcLen, adler)
+    }
+
+    # Zlib Adler-32 big-endian trailer
+    op.writeI8(outPos, (adler >> 24) & 255)
+    op.writeI8(outPos + 1, (adler >> 16) & 255)
+    op.writeI8(outPos + 2, (adler >> 8) & 255)
+    op.writeI8(outPos + 3, adler & 255)
+    outPos += 4
+
+    res = bytes.alloc(outPos)
+    rp = c.bytesPtr(res)
+    k = 0
+    while k + 8 <= outPos {
+        rp.writeI64(k, op.readI64(k))
+        k += 8
+    }
+    while k < outPos {
+        rp.writeI8(k, op.readU8(k))
+        k += 1
+    }
+    return res
+}
+
+## Build a 10-bit primary canonical Huffman lookup table plus slow-path overflow metadata for code lengths 11..15.
+## Table layout:
+##   fastTab[0..1023]: i32 entry = (sym << 4) | nbits (for 1..10 bits), or 0 for >10-bit slow path.
+##   meta[0..15]: blCount[len], meta[16..31]: firstCode[len], meta[32..47]: firstOffset[len]
+##   syms[0..numSyms-1]: symbols sorted by canonical code length.
+## @param lensPtr Pointer to i32 code lengths array of length numSyms.
+## @param numSyms Number of symbols in alphabet.
+## @param fastTab Pointer to 1024 i32 primary lookup table (4096 bytes).
+## @param meta Pointer to 48 i32 metadata entries (192 bytes).
+## @param syms Pointer to numSyms i32 sorted symbol table.
+## @return 1 on success, 0 on malformed Huffman code lengths.
+func buildHuffmanTable(lensPtr: Ptr, numSyms: int, fastTab: Ptr, meta: Ptr, syms: Ptr) -> int {
+    # Zero fastTab (4096 bytes) and meta (192 bytes)
+    i = 0
+    while i < 4096 { fastTab.writeI64(i, 0); i += 8 }
+    i = 0
+    while i < 192 { meta.writeI64(i, 0); i += 8 }
+
+    i = 0
+    while i < numSyms {
+        ln = lensPtr.readI32(i * 4)
+        if ln > 0 {
+            if ln > 15 { return 0 }
+            meta.writeI32(ln * 4, meta.readI32(ln * 4) + 1)
+        }
+        i += 1
+    }
+
+    code = 0
+    off = 0
+    ln = 1
+    while ln <= 15 {
+        code = (code + meta.readI32((ln - 1) * 4)) << 1
+        meta.writeI32((16 + ln) * 4, code)
+        meta.writeI32((32 + ln) * 4, off)
+        off += meta.readI32(ln * 4)
+        ln += 1
+    }
+
+    # Scratch cursors for nextCode[1..15] and nextOff[1..15]
+    curMem = c.alloc(128)
+    cur = curMem.ptr()
+    ln = 1
+    while ln <= 15 {
+        cur.writeI32(ln * 4, meta.readI32((16 + ln) * 4))
+        cur.writeI32((16 + ln) * 4, meta.readI32((32 + ln) * 4))
+        ln += 1
+    }
+
+    sym = 0
+    while sym < numSyms {
+        ln = lensPtr.readI32(sym * 4)
+        if ln > 0 {
+            cVal = cur.readI32(ln * 4)
+            cur.writeI32(ln * 4, cVal + 1)
+            sOff = cur.readI32((16 + ln) * 4)
+            cur.writeI32((16 + ln) * 4, sOff + 1)
+            syms.writeI32(sOff * 4, sym)
+            if ln <= 10 {
+                rev = bitReverse(cVal, ln)
+                step = 1 << ln
+                entry = (sym << 4) | ln
+                idx = rev
+                while idx < 1024 {
+                    fastTab.writeI32(idx * 4, entry)
+                    idx += step
+                }
+            }
+        }
+        sym += 1
+    }
+    return 1
+}
+
+## Decode a single >10-bit canonical Huffman symbol (11..15 bits) from the bit buffer.
+## @param bitBuf Non-negative 64-bit LSB-first bit buffer holding at least 15 valid bits.
+## @param meta Pointer to 48 i32 Huffman metadata entries.
+## @param syms Pointer to sorted symbol array.
+## @return Packed (sym << 4) | nbits, or -1 if invalid.
+func decodeHuffmanSlow(bitBuf: int, meta: Ptr, syms: Ptr) -> int {
+    code = 0
+    # Consume 10 initial bits MSB-first from LSB-first bitBuf
+    k = 0
+    while k < 10 {
+        code = (code << 1) | ((bitBuf >> k) & 1)
+        k += 1
+    }
+    ln = 11
+    while ln <= 15 {
+        code = (code << 1) | ((bitBuf >> (ln - 1)) & 1)
+        cnt = meta.readI32(ln * 4)
+        first = meta.readI32((16 + ln) * 4)
+        if code >= first && code < first + cnt {
+            sIdx = meta.readI32((32 + ln) * 4) + (code - first)
+            return (syms.readI32(sIdx * 4) << 4) | ln
+        }
+        ln += 1
+    }
+    return -1
+}
+
+## Decompress an RFC 1950 zlib stream from (srcPtr + srcOff, srcLen) directly into a pre-allocated output pointer.
+## Supports Stored (BTYPE=0), Fixed Huffman (BTYPE=1), and Dynamic Huffman (BTYPE=2) DEFLATE blocks with Adler-32 check.
+## @param srcPtr Input zlib stream pointer.
+## @param srcOff Start offset in srcPtr.
+## @param srcLen Input zlib stream byte length.
+## @param dstPtr Pre-allocated output buffer pointer (must have at least dstCap + 16 bytes).
+## @param dstCap Maximum expected decompressed byte count.
+## @return Actual decompressed byte length, or -1 if stream needs fallback (e.g. preset dict or output > dstCap).
+func fastZlibDecompressInto(srcPtr: Ptr, srcOff: int, srcLen: int, dstPtr: Ptr, dstCap: int) -> int {
+    if srcLen < 6 { return -1 }
+    cmf = srcPtr.readU8(srcOff)
+    flg = srcPtr.readU8(srcOff + 1)
+    if (cmf & 15) != 8 { return -1 }
+    if (((cmf << 8) | flg) % 31) != 0 { return -1 }
+    if (flg & 32) != 0 { return -1 } # preset dictionary -> fallback
+
+    inPos = srcOff + 2
+    inEnd = srcOff + srcLen - 4
+    bitBuf = 0
+    bitCnt = 0
+    outPos = 0
+
+    # Length & distance base/extra tables packed in L1 CMem (29 + 30 entries)
+    lenBaseList = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258]
+    lenExtList = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0]
+    distBaseList = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577]
+    distExtList = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13]
+    clOrder = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]
+
+    ldMem = c.alloc(64 * 8)
+    ldTab = ldMem.ptr()
+    i = 0
+    while i < 29 {
+        ldTab.writeI32(i * 4, (lenBaseList[i] << 4) | lenExtList[i])
+        i += 1
+    }
+    i = 0
+    while i < 30 {
+        ldTab.writeI32((32 + i) * 4, (distBaseList[i] << 4) | distExtList[i])
+        i += 1
+    }
+
+    # Reusable Huffman table buffers
+    litFastMem = c.alloc(4096)
+    litMetaMem = c.alloc(192)
+    litSymsMem = c.alloc(320 * 4)
+    distFastMem = c.alloc(4096)
+    distMetaMem = c.alloc(192)
+    distSymsMem = c.alloc(32 * 4)
+    lensMem = c.alloc(320 * 4)
+
+    litFast = litFastMem.ptr()
+    litMeta = litMetaMem.ptr()
+    litSyms = litSymsMem.ptr()
+    distFast = distFastMem.ptr()
+    distMeta = distMetaMem.ptr()
+    distSyms = distSymsMem.ptr()
+    lens = lensMem.ptr()
+    fixedBuilt = false
+
+    done = false
+    while !done {
+        # Refill bitBuf to >= 24 bits (keeping bitCnt <= 56 so bitBuf is always non-negative)
+        if bitCnt <= 24 && inPos + 4 <= inEnd {
+            bitBuf = bitBuf | (srcPtr.readU32(inPos) << bitCnt)
+            inPos += 4
+            bitCnt += 32
+        } else {
+            while bitCnt < 3 && inPos < inEnd {
+                bitBuf = bitBuf | (srcPtr.readU8(inPos) << bitCnt)
+                inPos += 1
+                bitCnt += 8
+            }
+        }
+        if bitCnt < 3 { return -1 }
+
+        bfinal = bitBuf & 1
+        btype = (bitBuf >> 1) & 3
+        bitBuf = bitBuf >> 3
+        bitCnt -= 3
+
+        if btype == 0 {
+            # Stored block: discard partial byte bits
+            skip = bitCnt & 7
+            bitBuf = bitBuf >> skip
+            bitCnt -= skip
+            # Put any whole buffered bytes back into inPos
+            while bitCnt >= 8 {
+                inPos -= 1
+                bitCnt -= 8
+            }
+            bitBuf = 0
+            bitCnt = 0
+            if inPos + 4 > inEnd { return -1 }
+            blen = srcPtr.readU16(inPos)
+            nlen = srcPtr.readU16(inPos + 2)
+            inPos += 4
+            if ((blen ^ nlen) & 65535) != 65535 { return -1 }
+            if inPos + blen > inEnd || outPos + blen > dstCap { return -1 }
+            k = 0
+            while k + 8 <= blen {
+                dstPtr.writeI64(outPos + k, srcPtr.readI64(inPos + k))
+                k += 8
+            }
+            while k < blen {
+                dstPtr.writeI8(outPos + k, srcPtr.readU8(inPos + k))
+                k += 1
+            }
+            inPos += blen
+            outPos += blen
+        } else if btype == 1 || btype == 2 {
+            if btype == 1 {
+                if !fixedBuilt {
+                    i = 0
+                    while i < 144 { lens.writeI32(i * 4, 8); i += 1 }
+                    while i < 256 { lens.writeI32(i * 4, 9); i += 1 }
+                    while i < 280 { lens.writeI32(i * 4, 7); i += 1 }
+                    while i < 288 { lens.writeI32(i * 4, 8); i += 1 }
+                    _ = buildHuffmanTable(lens, 288, litFast, litMeta, litSyms)
+                    i = 0
+                    while i < 32 { lens.writeI32(i * 4, 5); i += 1 }
+                    _ = buildHuffmanTable(lens, 32, distFast, distMeta, distSyms)
+                    fixedBuilt = true
+                }
+            } else {
+                fixedBuilt = false
+                if bitCnt <= 24 && inPos + 4 <= inEnd {
+                    bitBuf = bitBuf | (srcPtr.readU32(inPos) << bitCnt)
+                    inPos += 4
+                    bitCnt += 32
+                } else {
+                    while bitCnt < 14 && inPos < inEnd {
+                        bitBuf = bitBuf | (srcPtr.readU8(inPos) << bitCnt)
+                        inPos += 1
+                        bitCnt += 8
+                    }
+                }
+                hlit = (bitBuf & 31) + 257
+                hdist = ((bitBuf >> 5) & 31) + 1
+                hclen = ((bitBuf >> 10) & 15) + 4
+                bitBuf = bitBuf >> 14
+                bitCnt -= 14
+                if hlit > 286 || hdist > 30 { return -1 }
+
+                clLensMem = c.alloc(19 * 4)
+                clLens = clLensMem.ptr()
+                i = 0
+                while i < hclen {
+                    if bitCnt < 3 {
+                        if inPos >= inEnd { return -1 }
+                        bitBuf = bitBuf | (srcPtr.readU8(inPos) << bitCnt)
+                        inPos += 1
+                        bitCnt += 8
+                    }
+                    clLens.writeI32(clOrder[i] * 4, bitBuf & 7)
+                    bitBuf = bitBuf >> 3
+                    bitCnt -= 3
+                    i += 1
+                }
+
+                # Build code-length Huffman table into distFast temporarily (max 7 bits)
+                if buildHuffmanTable(clLens, 19, distFast, distMeta, distSyms) == 0 { return -1 }
+
+                totalCodes = hlit + hdist
+                ci = 0
+                while ci < totalCodes {
+                    if bitCnt < 15 {
+                        if inPos + 4 <= inEnd {
+                            bitBuf = bitBuf | (srcPtr.readU32(inPos) << bitCnt)
+                            inPos += 4
+                            bitCnt += 32
+                        } else {
+                            while bitCnt < 15 && inPos < inEnd {
+                                bitBuf = bitBuf | (srcPtr.readU8(inPos) << bitCnt)
+                                inPos += 1
+                                bitCnt += 8
+                            }
+                        }
+                    }
+                    ce = distFast.readI32((bitBuf & 1023) * 4)
+                    cBits = ce & 15
+                    if cBits == 0 { return -1 }
+                    cSym = ce >> 4
+                    bitBuf = bitBuf >> cBits
+                    bitCnt -= cBits
+                    if cSym < 16 {
+                        lens.writeI32(ci * 4, cSym)
+                        ci += 1
+                    } else if cSym == 16 {
+                        if ci == 0 { return -1 }
+                        if bitCnt < 2 {
+                            if inPos >= inEnd { return -1 }
+                            bitBuf = bitBuf | (srcPtr.readU8(inPos) << bitCnt)
+                            inPos += 1
+                            bitCnt += 8
+                        }
+                        rep = 3 + (bitBuf & 3)
+                        bitBuf = bitBuf >> 2
+                        bitCnt -= 2
+                        prevL = lens.readI32((ci - 1) * 4)
+                        if ci + rep > totalCodes { return -1 }
+                        r = 0
+                        while r < rep { lens.writeI32((ci + r) * 4, prevL); r += 1 }
+                        ci += rep
+                    } else if cSym == 17 {
+                        if bitCnt < 3 {
+                            if inPos >= inEnd { return -1 }
+                            bitBuf = bitBuf | (srcPtr.readU8(inPos) << bitCnt)
+                            inPos += 1
+                            bitCnt += 8
+                        }
+                        rep = 3 + (bitBuf & 7)
+                        bitBuf = bitBuf >> 3
+                        bitCnt -= 3
+                        if ci + rep > totalCodes { return -1 }
+                        r = 0
+                        while r < rep { lens.writeI32((ci + r) * 4, 0); r += 1 }
+                        ci += rep
+                    } else {
+                        if bitCnt < 7 {
+                            if inPos >= inEnd { return -1 }
+                            bitBuf = bitBuf | (srcPtr.readU8(inPos) << bitCnt)
+                            inPos += 1
+                            bitCnt += 8
+                        }
+                        rep = 11 + (bitBuf & 127)
+                        bitBuf = bitBuf >> 7
+                        bitCnt -= 7
+                        if ci + rep > totalCodes { return -1 }
+                        r = 0
+                        while r < rep { lens.writeI32((ci + r) * 4, 0); r += 1 }
+                        ci += rep
+                    }
+                }
+
+                # Build lit/len and distance 10-bit lookup tables
+                if buildHuffmanTable(lens, hlit, litFast, litMeta, litSyms) == 0 { return -1 }
+                dLensMem = c.alloc(32 * 4)
+                dLens = dLensMem.ptr()
+                i = 0
+                while i < hdist {
+                    dLens.writeI32(i * 4, lens.readI32((hlit + i) * 4))
+                    i += 1
+                }
+                if buildHuffmanTable(dLens, hdist, distFast, distMeta, distSyms) == 0 { return -1 }
+            }
+
+            # Hot Huffman + LZ77 decode loop
+            inFastEnd = inEnd - 4
+            while true {
+                if bitCnt <= 24 {
+                    if inPos <= inFastEnd {
+                        bitBuf = bitBuf | (srcPtr.readU32(inPos) << bitCnt)
+                        inPos += 4
+                        bitCnt += 32
+                    } else {
+                        while bitCnt <= 24 && inPos < inEnd {
+                            bitBuf = bitBuf | (srcPtr.readU8(inPos) << bitCnt)
+                            inPos += 1
+                            bitCnt += 8
+                        }
+                    }
+                }
+
+                e = litFast.readI32((bitBuf & 1023) * 4)
+                nb = e & 15
+                if nb == 0 {
+                    e = decodeHuffmanSlow(bitBuf, litMeta, litSyms)
+                    if e < 0 { return -1 }
+                    nb = e & 15
+                }
+                sym = e >> 4
+                bitBuf = bitBuf >> nb
+                bitCnt -= nb
+
+                if sym < 256 {
+                    if outPos >= dstCap { return -1 }
+                    dstPtr.writeI8(outPos, sym)
+                    outPos += 1
+                } else if sym == 256 {
+                    break
+                } else {
+                    li = sym - 257
+                    if li >= 29 { return -1 }
+                    lInfo = ldTab.readI32(li * 4)
+                    mlen = lInfo >> 4
+                    lExt = lInfo & 15
+                    if lExt > 0 {
+                        if bitCnt < lExt {
+                            if inPos <= inFastEnd {
+                                bitBuf = bitBuf | (srcPtr.readU32(inPos) << bitCnt)
+                                inPos += 4
+                                bitCnt += 32
+                            } else {
+                                while bitCnt < lExt && inPos < inEnd {
+                                    bitBuf = bitBuf | (srcPtr.readU8(inPos) << bitCnt)
+                                    inPos += 1
+                                    bitCnt += 8
+                                }
+                            }
+                        }
+                        mlen += bitBuf & ((1 << lExt) - 1)
+                        bitBuf = bitBuf >> lExt
+                        bitCnt -= lExt
+                    }
+
+                    if bitCnt < 28 {
+                        if inPos <= inFastEnd {
+                            bitBuf = bitBuf | (srcPtr.readU32(inPos) << bitCnt)
+                            inPos += 4
+                            bitCnt += 32
+                        } else {
+                            while bitCnt < 28 && inPos < inEnd {
+                                bitBuf = bitBuf | (srcPtr.readU8(inPos) << bitCnt)
+                                inPos += 1
+                                bitCnt += 8
+                            }
+                        }
+                    }
+
+                    de = distFast.readI32((bitBuf & 1023) * 4)
+                    dnb = de & 15
+                    if dnb == 0 {
+                        de = decodeHuffmanSlow(bitBuf, distMeta, distSyms)
+                        if de < 0 { return -1 }
+                        dnb = de & 15
+                    }
+                    dSym = de >> 4
+                    bitBuf = bitBuf >> dnb
+                    bitCnt -= dnb
+                    if dSym >= 30 { return -1 }
+
+                    dInfo = ldTab.readI32((32 + dSym) * 4)
+                    dist = dInfo >> 4
+                    dExt = dInfo & 15
+                    if dExt > 0 {
+                        dist += bitBuf & ((1 << dExt) - 1)
+                        bitBuf = bitBuf >> dExt
+                        bitCnt -= dExt
+                    }
+
+                    if dist <= 0 || dist > outPos || outPos + mlen > dstCap { return -1 }
+
+                    # Fast LZ77 match copy specialized for dist==1, dist==4 (RGBA8 PNG!), and dist>=8
+                    if dist >= 8 {
+                        srcM = outPos - dist
+                        k = 0
+                        while k + 8 <= mlen {
+                            dstPtr.writeI64(outPos + k, dstPtr.readI64(srcM + k))
+                            k += 8
+                        }
+                        while k < mlen {
+                            dstPtr.writeI8(outPos + k, dstPtr.readU8(srcM + k))
+                            k += 1
+                        }
+                        outPos += mlen
+                    } else if dist == 4 {
+                        w4 = dstPtr.readU32(outPos - 4)
+                        w8 = w4 | (w4 << 32)
+                        k = 0
+                        while k + 8 <= mlen {
+                            dstPtr.writeI64(outPos + k, w8)
+                            k += 8
+                        }
+                        while k < mlen {
+                            dstPtr.writeI8(outPos + k, dstPtr.readU8(outPos + k - 4))
+                            k += 1
+                        }
+                        outPos += mlen
+                    } else if dist == 1 {
+                        b1 = dstPtr.readU8(outPos - 1)
+                        w8 = b1 | (b1 << 8)
+                        w8 = w8 | (w8 << 16)
+                        w8 = w8 | (w8 << 32)
+                        k = 0
+                        while k + 8 <= mlen {
+                            dstPtr.writeI64(outPos + k, w8)
+                            k += 8
+                        }
+                        while k < mlen {
+                            dstPtr.writeI8(outPos + k, b1)
+                            k += 1
+                        }
+                        outPos += mlen
+                    } else {
+                        k = 0
+                        while k < mlen {
+                            dstPtr.writeI8(outPos + k, dstPtr.readU8(outPos + k - dist))
+                            k += 1
+                        }
+                        outPos += mlen
+                    }
+                }
+            }
+        } else {
+            return -1
+        }
+
+        if bfinal != 0 { done = true }
+    }
+
+    # Verify RFC 1950 Adler-32 big-endian trailer
+    trOff = srcOff + srcLen - 4
+    expectedAdler = (srcPtr.readU8(trOff) << 24) |
+                    (srcPtr.readU8(trOff + 1) << 16) |
+                    (srcPtr.readU8(trOff + 2) << 8) |
+                    srcPtr.readU8(trOff + 3)
+    actualAdler = fastAdler32Ptr(dstPtr, 0, outPos)
+    if actualAdler != expectedAdler { return -1 }
+    return outPos
+}
+
+## Decompress an RFC 1950 zlib Bytes buffer using the fast pure-up inflate engine with automatic fallback.
+## @param data Zlib-compressed Bytes.
+## @param outHint Estimated decompressed byte count (0 to auto-estimate).
+## @return Decompressed Bytes.
+func fastZlibDecompressBytes(data: Bytes, outHint: int = 0) -> Bytes {
+    n = data.len()
+    cap = outHint
+    if cap <= 0 { cap = max(4096, n * 6) }
+    bufMem = c.alloc(cap + 16)
+    got = fastZlibDecompressInto(c.bytesPtr(data), 0, n, bufMem.ptr(), cap)
+    if got >= 0 {
+        out = bytes.alloc(got)
+        op = c.bytesPtr(out)
+        bp = bufMem.ptr()
+        k = 0
+        while k + 8 <= got {
+            op.writeI64(k, bp.readI64(k))
+            k += 8
+        }
+        while k < got {
+            op.writeI8(k, bp.readU8(k))
+            k += 1
+        }
+        return out
+    }
+    return compress.zlibDecompress(data)
+}

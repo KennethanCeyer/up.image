@@ -1,8 +1,199 @@
 # up.image: RGBA8 Image buffer, geometric transforms, resampling, and color/tone adjustments
 
 import bytes
+import c
 import math
 import Color, BlendMode, rgba, fromHsl, clampByte, clamp01, blendPixel from color
+
+## Worker kernel: 4-way unrolled Rec. 709 grayscale directly over List<int> raw pointers [start, end).
+## @param sp Source List<int> raw pointer.
+## @param dp Destination List<int> raw pointer.
+## @param start Inclusive pixel index.
+## @param end Exclusive pixel index.
+## @return Number of pixels converted.
+func grayscaleListStrip(sp: Ptr, dp: Ptr, start: int, end: int) -> int {
+    alphaMask = 255 << 24
+    i = start
+    end4 = end - 3
+    while i < end4 {
+        o = i * 8
+        p0 = sp.readI64(o)
+        p1 = sp.readI64(o + 8)
+        p2 = sp.readI64(o + 16)
+        p3 = sp.readI64(o + 24)
+        g0 = (55732 * (p0 & 255) + 187485 * ((p0 >> 8) & 255) + 18927 * ((p0 >> 16) & 255) + 131072) >> 18
+        g1 = (55732 * (p1 & 255) + 187485 * ((p1 >> 8) & 255) + 18927 * ((p1 >> 16) & 255) + 131072) >> 18
+        g2 = (55732 * (p2 & 255) + 187485 * ((p2 >> 8) & 255) + 18927 * ((p2 >> 16) & 255) + 131072) >> 18
+        g3 = (55732 * (p3 & 255) + 187485 * ((p3 >> 8) & 255) + 18927 * ((p3 >> 16) & 255) + 131072) >> 18
+        dp.writeI64(o, (g0 * 65793) | (p0 & alphaMask))
+        dp.writeI64(o + 8, (g1 * 65793) | (p1 & alphaMask))
+        dp.writeI64(o + 16, (g2 * 65793) | (p2 & alphaMask))
+        dp.writeI64(o + 24, (g3 * 65793) | (p3 & alphaMask))
+        i += 4
+    }
+    while i < end {
+        o = i * 8
+        p0 = sp.readI64(o)
+        g0 = (55732 * (p0 & 255) + 187485 * ((p0 >> 8) & 255) + 18927 * ((p0 >> 16) & 255) + 131072) >> 18
+        dp.writeI64(o, (g0 * 65793) | (p0 & alphaMask))
+        i += 1
+    }
+    return end - start
+}
+
+## Scalar fallback helper for Porter-Duff Source-Over when destination pixels have non-opaque alpha.
+## @param dp Destination List<int> raw pointer (mutated in-place).
+## @param sp Overlay List<int> raw pointer.
+## @param start Inclusive pixel index.
+## @param end Exclusive pixel index.
+## @return Number of pixels composited.
+func compositeNormalScalarRange(dp: Ptr, sp: Ptr, start: int, end: int) -> int {
+    halfRGB = 128 | (128 << 16) | (128 << 32)
+    maskLow8 = 255 | (255 << 16) | (255 << 32)
+    alphaOpaque = 255 << 24
+    i = start
+    while i < end {
+        o = i * 8
+        s = sp.readI64(o)
+        sa = (s >> 24) & 255
+        if sa != 0 {
+            if sa == 255 {
+                dp.writeI64(o, s)
+            } else {
+                d = dp.readI64(o)
+                da = (d >> 24) & 255
+                invSa = 255 - sa
+                if da == 255 {
+                    srgb = (s & 255) | ((s & 65280) << 8) | ((s & 16711680) << 16)
+                    drgb = (d & 255) | ((d & 65280) << 8) | ((d & 16711680) << 16)
+                    rgb = srgb * sa + drgb * invSa + halfRGB
+                    rgb = (rgb + ((rgb >> 8) & maskLow8)) >> 8
+                    dp.writeI64(o, (rgb & 255) | ((rgb >> 8) & 65280) | ((rgb >> 16) & 16711680) | alphaOpaque)
+                } else {
+                    daInv = (da * invSa + 127) / 255
+                    outA = sa + daInv
+                    if outA <= 0 {
+                        dp.writeI64(o, 0)
+                    } else {
+                        nr = ((s & 255) * sa + (d & 255) * daInv + (outA >> 1)) / outA
+                        ng = (((s >> 8) & 255) * sa + ((d >> 8) & 255) * daInv + (outA >> 1)) / outA
+                        nb = (((s >> 16) & 255) * sa + ((d >> 16) & 255) * daInv + (outA >> 1)) / outA
+                        dp.writeI64(o, (nr & 255) | ((ng & 255) << 8) | ((nb & 255) << 16) | ((outA & 255) << 24))
+                    }
+                }
+            }
+        }
+        i += 1
+    }
+    return end - start
+}
+
+## Worker kernel: branchless 4-pixel unrolled single-multiply 3-channel 64-bit SWAR Porter-Duff Source-Over over [start, end).
+## @param dp Destination List<int> raw pointer (mutated in-place).
+## @param sp Overlay List<int> raw pointer.
+## @param start Inclusive pixel index.
+## @param end Exclusive pixel index.
+## @return Number of pixels composited.
+func compositeNormalListStrip(dp: Ptr, sp: Ptr, start: int, end: int) -> int {
+    halfRGB = 128 | (128 << 16) | (128 << 32)
+    maskLow8 = 255 | (255 << 16) | (255 << 32)
+    alphaOpaque = 255 << 24
+    i = start
+    end4 = end - 3
+    while i < end4 {
+        o = i * 8
+        d0 = dp.readI64(o)
+        d1 = dp.readI64(o + 8)
+        d2 = dp.readI64(o + 16)
+        d3 = dp.readI64(o + 24)
+        if (((d0 & d1 & d2 & d3) >> 24) & 255) == 255 {
+            s0 = sp.readI64(o)
+            s1 = sp.readI64(o + 8)
+            s2 = sp.readI64(o + 16)
+            s3 = sp.readI64(o + 24)
+            sa0 = (s0 >> 24) & 255; inv0 = 255 - sa0
+            sa1 = (s1 >> 24) & 255; inv1 = 255 - sa1
+            sa2 = (s2 >> 24) & 255; inv2 = 255 - sa2
+            sa3 = (s3 >> 24) & 255; inv3 = 255 - sa3
+
+            r0 = ((s0 & 255) | ((s0 & 65280) << 8) | ((s0 & 16711680) << 16)) * sa0 + ((d0 & 255) | ((d0 & 65280) << 8) | ((d0 & 16711680) << 16)) * inv0 + halfRGB
+            r0 = (r0 + ((r0 >> 8) & maskLow8)) >> 8
+            dp.writeI64(o, (r0 & 255) | ((r0 >> 8) & 65280) | ((r0 >> 16) & 16711680) | alphaOpaque)
+
+            r1 = ((s1 & 255) | ((s1 & 65280) << 8) | ((s1 & 16711680) << 16)) * sa1 + ((d1 & 255) | ((d1 & 65280) << 8) | ((d1 & 16711680) << 16)) * inv1 + halfRGB
+            r1 = (r1 + ((r1 >> 8) & maskLow8)) >> 8
+            dp.writeI64(o + 8, (r1 & 255) | ((r1 >> 8) & 65280) | ((r1 >> 16) & 16711680) | alphaOpaque)
+
+            r2 = ((s2 & 255) | ((s2 & 65280) << 8) | ((s2 & 16711680) << 16)) * sa2 + ((d2 & 255) | ((d2 & 65280) << 8) | ((d2 & 16711680) << 16)) * inv2 + halfRGB
+            r2 = (r2 + ((r2 >> 8) & maskLow8)) >> 8
+            dp.writeI64(o + 16, (r2 & 255) | ((r2 >> 8) & 65280) | ((r2 >> 16) & 16711680) | alphaOpaque)
+
+            r3 = ((s3 & 255) | ((s3 & 65280) << 8) | ((s3 & 16711680) << 16)) * sa3 + ((d3 & 255) | ((d3 & 65280) << 8) | ((d3 & 16711680) << 16)) * inv3 + halfRGB
+            r3 = (r3 + ((r3 >> 8) & maskLow8)) >> 8
+            dp.writeI64(o + 24, (r3 & 255) | ((r3 >> 8) & 65280) | ((r3 >> 16) & 16711680) | alphaOpaque)
+            i += 4
+            continue
+        }
+        _ = compositeNormalScalarRange(dp, sp, i, i + 4)
+        i += 4
+    }
+    if i < end { _ = compositeNormalScalarRange(dp, sp, i, end) }
+    return end - start
+}
+
+## Worker kernel: zero-copy SWAR bilinear resize over output rows [y0, y1) directly reading/writing List<int> raw pointers.
+## @param sp Source List<int> raw pointer.
+## @param dp Destination List<int> raw pointer.
+## @param x0p Precomputed x0 byte-offset table pointer (List<int>).
+## @param x1p Precomputed x1 byte-offset table pointer (List<int>).
+## @param wxp Precomputed 8-bit fixed-point horizontal weight pointer (List<int>).
+## @param sw Source width.
+## @param sh Source height.
+## @param nw Target width.
+## @param nh Target height.
+## @param y0 Inclusive start output row.
+## @param y1 Exclusive end output row.
+## @return Number of rows processed.
+func resizeBilinearListStrip(sp: Ptr, dp: Ptr, x0p: Ptr, x1p: Ptr, wxp: Ptr, sw: int, sh: int, nw: int, nh: int, y0: int, y1: int) -> int {
+    scaleY = float(sh) / float(nh)
+    half = 32768 | (32768 << 32)
+    y = y0
+    while y < y1 {
+        fy = (float(y) + 0.5) * scaleY - 0.5
+        if fy < 0.0 { fy = 0.0 }
+        if fy > float(sh - 1) { fy = float(sh - 1) }
+        iy = int(floor(fy))
+        iy1 = iy + 1
+        if iy1 >= sh { iy1 = sh - 1 }
+        wy = int(round((fy - float(iy)) * 256.0))
+        iwy = 256 - wy
+        r0 = iy * sw * 8
+        r1 = iy1 * sw * 8
+        dRow = y * nw * 8
+        x = 0
+        while x < nw {
+            xo = x * 8
+            ix0 = x0p.readI64(xo)
+            ix1 = x1p.readI64(xo)
+            wx = wxp.readI64(xo)
+            iwx = 256 - wx
+            w00 = iwx * iwy
+            w10 = wx * iwy
+            w01 = iwx * wy
+            w11 = wx * wy
+            p00 = sp.readI64(r0 + ix0)
+            p10 = sp.readI64(r0 + ix1)
+            p01 = sp.readI64(r1 + ix0)
+            p11 = sp.readI64(r1 + ix1)
+            rb = half + (((p00 & 255) | (((p00 >> 16) & 255) << 32)) * w00) + (((p10 & 255) | (((p10 >> 16) & 255) << 32)) * w10) + (((p01 & 255) | (((p01 >> 16) & 255) << 32)) * w01) + (((p11 & 255) | (((p11 >> 16) & 255) << 32)) * w11)
+            ga = half + ((((p00 >> 8) & 255) | (((p00 >> 24) & 255) << 32)) * w00) + ((((p10 >> 8) & 255) | (((p10 >> 24) & 255) << 32)) * w10) + ((((p01 >> 8) & 255) | (((p01 >> 24) & 255) << 32)) * w01) + ((((p11 >> 8) & 255) | (((p11 >> 24) & 255) << 32)) * w11)
+            dp.writeI64(dRow + xo, ((rb >> 16) & 255) | (((ga >> 16) & 255) << 8) | (((rb >> 48) & 255) << 16) | (((ga >> 48) & 255) << 24))
+            x += 1
+        }
+        y += 1
+    }
+    return y1 - y0
+}
 
 ## Pack 4 RGBA8 channel integers into a single 32 bit little-endian pixel integer.
 ## @param r Red channel in [0, 255].
@@ -365,15 +556,16 @@ class Image {
     ## @return Smoothly resampled Image of size nw x nh.
     func resizeBilinear(nw: int, nh: int) -> Image {
         sw = this.width; sh = this.height
-        src = this.data
         dst = listFill(nw * nh, 0)
         scaleX = float(sw) / float(nw)
-        scaleY = float(sh) / float(nh)
 
-        # Precompute horizontal tap indices and 8-bit fixed-point weights
+        # Precompute horizontal byte-offset tap indices and 8-bit fixed-point weights
         x0Arr = listFill(nw, 0)
         x1Arr = listFill(nw, 0)
         wxArr = listFill(nw, 0)
+        x0p = c.listPtr(x0Arr)
+        x1p = c.listPtr(x1Arr)
+        wxp = c.listPtr(wxArr)
         for x in range(nw) {
             fx = (float(x) + 0.5) * scaleX - 0.5
             if fx < 0.0 { fx = 0.0 }
@@ -381,44 +573,24 @@ class Image {
             ix = int(floor(fx))
             ix1 = ix + 1
             if ix1 >= sw { ix1 = sw - 1 }
-            x0Arr[x] = ix
-            x1Arr[x] = ix1
-            wxArr[x] = int(round((fx - float(ix)) * 256.0))
+            xo = x * 8
+            x0p.writeI64(xo, ix * 8)
+            x1p.writeI64(xo, ix1 * 8)
+            wxp.writeI64(xo, int(round((fx - float(ix)) * 256.0)))
         }
 
-        half = 32768 | (32768 << 32)
-        for y in range(nh) {
-            fy = (float(y) + 0.5) * scaleY - 0.5
-            if fy < 0.0 { fy = 0.0 }
-            if fy > float(sh - 1) { fy = float(sh - 1) }
-            iy = int(floor(fy))
-            iy1 = iy + 1
-            if iy1 >= sh { iy1 = sh - 1 }
-            wy = int(round((fy - float(iy)) * 256.0))
-            iwy = 256 - wy
-            row0 = iy * sw
-            row1 = iy1 * sw
-            dRow = y * nw
-            for x in range(nw) {
-                ix0 = x0Arr[x]
-                ix1 = x1Arr[x]
-                wx = wxArr[x]
-                iwx = 256 - wx
-                w00 = iwx * iwy
-                w10 = wx * iwy
-                w01 = iwx * wy
-                w11 = wx * wy
-
-                p00 = src[row0 + ix0]
-                p10 = src[row0 + ix1]
-                p01 = src[row1 + ix0]
-                p11 = src[row1 + ix1]
-
-                rb = half + (((p00 & 255) | (((p00 >> 16) & 255) << 32)) * w00) + (((p10 & 255) | (((p10 >> 16) & 255) << 32)) * w10) + (((p01 & 255) | (((p01 >> 16) & 255) << 32)) * w01) + (((p11 & 255) | (((p11 >> 16) & 255) << 32)) * w11)
-                ga = half + ((((p00 >> 8) & 255) | (((p00 >> 24) & 255) << 32)) * w00) + ((((p10 >> 8) & 255) | (((p10 >> 24) & 255) << 32)) * w10) + ((((p01 >> 8) & 255) | (((p01 >> 24) & 255) << 32)) * w01) + ((((p11 >> 8) & 255) | (((p11 >> 24) & 255) << 32)) * w11)
-
-                dst[dRow + x] = ((rb >> 16) & 255) | (((ga >> 16) & 255) << 8) | (((rb >> 48) & 255) << 16) | (((ga >> 48) & 255) << 24)
-            }
+        sp = c.listPtr(this.data)
+        dp = c.listPtr(dst)
+        outPixels = nw * nh
+        if outPixels >= 131072 && nh >= 16 {
+            q1 = nh / 4; q2 = nh / 2; q3 = (nh * 3) / 4
+            f0 = up resizeBilinearListStrip(sp, dp, x0p, x1p, wxp, sw, sh, nw, nh, 0, q1)
+            f1 = up resizeBilinearListStrip(sp, dp, x0p, x1p, wxp, sw, sh, nw, nh, q1, q2)
+            f2 = up resizeBilinearListStrip(sp, dp, x0p, x1p, wxp, sw, sh, nw, nh, q2, q3)
+            _ = resizeBilinearListStrip(sp, dp, x0p, x1p, wxp, sw, sh, nw, nh, q3, nh)
+            _ = (down f0) + (down f1) + (down f2)
+        } else {
+            _ = resizeBilinearListStrip(sp, dp, x0p, x1p, wxp, sw, sh, nw, nh, 0, nh)
         }
         return imgFromData(nw, nh, dst)
     }
@@ -682,12 +854,30 @@ class Image {
     ## @return Grayscale Image.
     func toGrayscale() -> Image {
         n = this.width * this.height
-        src = this.data
         dst = listFill(n, 0)
-        for i in range(n) {
-            p = src[i]
-            g = (55732 * (p & 255) + 187485 * ((p >> 8) & 255) + 18927 * ((p >> 16) & 255) + 131072) >> 18
-            dst[i] = g | (g << 8) | (g << 16) | (p & (255 << 24))
+        sp = c.listPtr(this.data)
+        dp = c.listPtr(dst)
+        if n >= 524288 {
+            c1 = n / 8; c2 = n / 4; c3 = (n * 3) / 8; c4 = n / 2
+            c5 = (n * 5) / 8; c6 = (n * 3) / 4; c7 = (n * 7) / 8
+            f0 = up grayscaleListStrip(sp, dp, 0, c1)
+            f1 = up grayscaleListStrip(sp, dp, c1, c2)
+            f2 = up grayscaleListStrip(sp, dp, c2, c3)
+            f3 = up grayscaleListStrip(sp, dp, c3, c4)
+            f4 = up grayscaleListStrip(sp, dp, c4, c5)
+            f5 = up grayscaleListStrip(sp, dp, c5, c6)
+            f6 = up grayscaleListStrip(sp, dp, c6, c7)
+            _ = grayscaleListStrip(sp, dp, c7, n)
+            _ = (down f0) + (down f1) + (down f2) + (down f3) + (down f4) + (down f5) + (down f6)
+        } else if n >= 131072 {
+            q1 = n / 4; q2 = n / 2; q3 = (n * 3) / 4
+            f0 = up grayscaleListStrip(sp, dp, 0, q1)
+            f1 = up grayscaleListStrip(sp, dp, q1, q2)
+            f2 = up grayscaleListStrip(sp, dp, q2, q3)
+            _ = grayscaleListStrip(sp, dp, q3, n)
+            _ = (down f0) + (down f1) + (down f2)
+        } else {
+            _ = grayscaleListStrip(sp, dp, 0, n)
         }
         return imgFromData(this.width, this.height, dst)
     }
@@ -943,46 +1133,38 @@ class Image {
         if x0 >= x1 || y0 >= y1 { return }
 
         if mode == BlendMode.Normal {
-            halfRB = 128 | (128 << 32)
-            mask16 = 65535 | (65535 << 32)
-            alphaOpaque = 255 << 24
-            # Fast linear path when overlay covers destination 1:1
+            # Fast linear zero-copy raw-Ptr SWAR path when overlay covers destination 1:1
             if ox == 0 && oy == 0 && sw == dw && sh == dh {
                 n = dw * dh
-                for i in range(n) {
-                    sp = src[i]
-                    sa = (sp >> 24) & 255
-                    if sa == 0 { continue }
-                    if sa == 255 {
-                        dst[i] = sp
-                        continue
-                    }
-                    dp = dst[i]
-                    da = (dp >> 24) & 255
-                    invSa = 255 - sa
-                    if da == 255 {
-                        srb = (sp & 255) | (((sp >> 16) & 255) << 32)
-                        drb = (dp & 255) | (((dp >> 16) & 255) << 32)
-                        rb = srb * sa + drb * invSa + halfRB
-                        rb = (rb + ((rb >> 8) & mask16)) >> 8
-                        gg = ((sp >> 8) & 255) * sa + ((dp >> 8) & 255) * invSa + 128
-                        gg = (gg + (gg >> 8)) >> 8
-                        dst[i] = (rb & 255) | ((gg & 255) << 8) | (((rb >> 32) & 255) << 16) | alphaOpaque
-                    } else {
-                        daInv = (da * invSa + 127) / 255
-                        outA = sa + daInv
-                        if outA <= 0 {
-                            dst[i] = 0
-                        } else {
-                            nr = ((sp & 255) * sa + (dp & 255) * daInv + (outA >> 1)) / outA
-                            ng = (((sp >> 8) & 255) * sa + ((dp >> 8) & 255) * daInv + (outA >> 1)) / outA
-                            nb = (((sp >> 16) & 255) * sa + ((dp >> 16) & 255) * daInv + (outA >> 1)) / outA
-                            dst[i] = (nr & 255) | ((ng & 255) << 8) | ((nb & 255) << 16) | ((outA & 255) << 24)
-                        }
-                    }
+                dpPtr = c.listPtr(dst)
+                spPtr = c.listPtr(src)
+                if dpPtr != spPtr && n >= 524288 {
+                    c1 = n / 8; c2 = n / 4; c3 = (n * 3) / 8; c4 = n / 2
+                    c5 = (n * 5) / 8; c6 = (n * 3) / 4; c7 = (n * 7) / 8
+                    f0 = up compositeNormalListStrip(dpPtr, spPtr, 0, c1)
+                    f1 = up compositeNormalListStrip(dpPtr, spPtr, c1, c2)
+                    f2 = up compositeNormalListStrip(dpPtr, spPtr, c2, c3)
+                    f3 = up compositeNormalListStrip(dpPtr, spPtr, c3, c4)
+                    f4 = up compositeNormalListStrip(dpPtr, spPtr, c4, c5)
+                    f5 = up compositeNormalListStrip(dpPtr, spPtr, c5, c6)
+                    f6 = up compositeNormalListStrip(dpPtr, spPtr, c6, c7)
+                    _ = compositeNormalListStrip(dpPtr, spPtr, c7, n)
+                    _ = (down f0) + (down f1) + (down f2) + (down f3) + (down f4) + (down f5) + (down f6)
+                } else if dpPtr != spPtr && n >= 131072 {
+                    q1 = n / 4; q2 = n / 2; q3 = (n * 3) / 4
+                    f0 = up compositeNormalListStrip(dpPtr, spPtr, 0, q1)
+                    f1 = up compositeNormalListStrip(dpPtr, spPtr, q1, q2)
+                    f2 = up compositeNormalListStrip(dpPtr, spPtr, q2, q3)
+                    _ = compositeNormalListStrip(dpPtr, spPtr, q3, n)
+                    _ = (down f0) + (down f1) + (down f2)
+                } else {
+                    _ = compositeNormalListStrip(dpPtr, spPtr, 0, n)
                 }
                 return
             }
+            halfRB = 128 | (128 << 32)
+            mask16 = 65535 | (65535 << 32)
+            alphaOpaque = 255 << 24
             for y in range(y0, y1) {
                 sRow = y * sw
                 dRow = (oy + y) * dw + ox

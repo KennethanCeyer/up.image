@@ -6,6 +6,7 @@
   "description": "Official image.uplang.dev documentation, benchmarks, playground, and API reference for up.image, built in .upx with React 19, wrapup v0.2.4, and uptrans.",
   "scripts": {
     "build": "node ../scripts/gen-docs.mjs --check && node scripts/build.mjs",
+    "verify:entities": "node scripts/verify-entities.mjs",
     "dev": "node ../scripts/gen-docs.mjs && node scripts/build.mjs && node scripts/serve.mjs",
     "preview": "node scripts/serve.mjs"
   },

@@ -149,6 +149,7 @@ jobs:
           set -euo pipefail
           OPT=0 UP_BIN="$HOME/.local/bin/up" UP_RUNTIME_DIR="$HOME/.local/share/up/runtime" UP_LEAK_STRICT=1 bash ../up/tests/check_leaks.sh tests/image_test.up
           OPT=0 UP_BIN="$HOME/.local/bin/up" UP_RUNTIME_DIR="$HOME/.local/share/up/runtime" UP_LEAK_STRICT=1 bash ../up/tests/check_leaks.sh tests/overhaul_test.up
+          OPT=0 UP_BIN="$HOME/.local/bin/up" UP_RUNTIME_DIR="$HOME/.local/share/up/runtime" UP_LEAK_STRICT=1 bash ../up/tests/check_leaks.sh tests/zlib_and_streaming_test.up
 
       - name: Run full test suite with coverage gate (>= 95%) (macOS)
         if: runner.os == 'macOS'
@@ -331,10 +332,11 @@ jobs:
           echo "UPTRANS_BIN=$HOME/.local/bin/uptrans" >> "$GITHUB_ENV"
           echo "UPX_BIN=$HOME/.local/bin/uptrans" >> "$GITHUB_ENV"
 
-      - name: Build static SSR website
+      - name: Build static SSR website & verify zero HTML entities
         working-directory: website
         run: |
           npm run build
+          npm run verify:entities
           test -f dist/index.html
           test -f dist/docs/getting-started/index.html
           test -f dist/docs/install/index.html

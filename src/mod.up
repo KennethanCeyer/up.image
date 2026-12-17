@@ -10,6 +10,7 @@ import text
 import filter
 import parallel
 import parallel_kernels
+import zlib_fast
 import codec_png
 import codec_formats
 import codec_jpeg
