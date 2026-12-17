@@ -213,8 +213,12 @@ test "PNG all 5 filter modes, levels, streaming scanline encoder/decoder" {
             _ = plte.set(0, 255); _ = plte.set(4, 255); _ = plte.set(8, 255)
             pngAppendChunk(chunks, "PLTE", plte)
         }
-        pngAppendChunk(chunks, "IDAT", zIdat.slice(0, half))
-        pngAppendChunk(chunks, "IDAT", zIdat.slice(half, zIdat.len()))
+        part1 = bytes.alloc(half)
+        _ = part1.copyFrom(0, zIdat, 0, half)
+        part2 = bytes.alloc(zIdat.len() - half)
+        _ = part2.copyFrom(0, zIdat, half, zIdat.len() - half)
+        pngAppendChunk(chunks, "IDAT", part1)
+        pngAppendChunk(chunks, "IDAT", part2)
         pngAppendChunk(chunks, "IEND", bytes.alloc(0))
         tot = 0
         for ci in range(len(chunks)) { tot += chunks[ci].len() }

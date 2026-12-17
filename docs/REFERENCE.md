@@ -999,7 +999,7 @@ Create, crop, pad, rotate, resize (Nearest, Bilinear, Bicubic, Lanczos3), inspec
 func grayscaleListStrip(sp: Ptr, dp: Ptr, start: int, end: int) -> int
 ```
 
-Worker kernel: 4-way unrolled Rec. 709 grayscale directly over List<int> raw pointers [start, end).
+Worker kernel: L1-tiled LLVM auto-vectorized Rec. 709 grayscale over List<int> raw pointers [start, end).
 
 **Parameters**
 
@@ -1033,7 +1033,7 @@ Scalar fallback helper for Porter-Duff Source-Over when destination pixels have 
 func compositeNormalListStrip(dp: Ptr, sp: Ptr, start: int, end: int) -> int
 ```
 
-Worker kernel: branchless 4-pixel unrolled single-multiply 3-channel 64-bit SWAR Porter-Duff Source-Over over [start, end).
+Worker kernel: L1-tiled LLVM auto-vectorized branchless 3-channel 64-bit SWAR Porter-Duff Source-Over over [start, end).
 
 **Parameters**
 

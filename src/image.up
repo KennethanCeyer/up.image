@@ -5,40 +5,36 @@ import c
 import math
 import Color, BlendMode, rgba, fromHsl, clampByte, clamp01, blendPixel from color
 
-## Worker kernel: 4-way unrolled Rec. 709 grayscale directly over List<int> raw pointers [start, end).
+## Worker kernel: L1-tiled LLVM auto-vectorized Rec. 709 grayscale over List<int> raw pointers [start, end).
 ## @param sp Source List<int> raw pointer.
 ## @param dp Destination List<int> raw pointer.
 ## @param start Inclusive pixel index.
 ## @param end Exclusive pixel index.
 ## @return Number of pixels converted.
 func grayscaleListStrip(sp: Ptr, dp: Ptr, start: int, end: int) -> int {
+    rem = end - start
+    if rem <= 0 { return 0 }
+    tileN = 4096
+    if rem < tileN { tileN = rem }
+    tile = listFill(tileN, 0)
+    tp = c.listPtr(tile)
     alphaMask = 255 << 24
     i = start
-    end4 = end - 3
-    while i < end4 {
-        o = i * 8
-        p0 = sp.readI64(o)
-        p1 = sp.readI64(o + 8)
-        p2 = sp.readI64(o + 16)
-        p3 = sp.readI64(o + 24)
-        g0 = (55732 * (p0 & 255) + 187485 * ((p0 >> 8) & 255) + 18927 * ((p0 >> 16) & 255) + 131072) >> 18
-        g1 = (55732 * (p1 & 255) + 187485 * ((p1 >> 8) & 255) + 18927 * ((p1 >> 16) & 255) + 131072) >> 18
-        g2 = (55732 * (p2 & 255) + 187485 * ((p2 >> 8) & 255) + 18927 * ((p2 >> 16) & 255) + 131072) >> 18
-        g3 = (55732 * (p3 & 255) + 187485 * ((p3 >> 8) & 255) + 18927 * ((p3 >> 16) & 255) + 131072) >> 18
-        dp.writeI64(o, (g0 * 65793) | (p0 & alphaMask))
-        dp.writeI64(o + 8, (g1 * 65793) | (p1 & alphaMask))
-        dp.writeI64(o + 16, (g2 * 65793) | (p2 & alphaMask))
-        dp.writeI64(o + 24, (g3 * 65793) | (p3 & alphaMask))
-        i += 4
-    }
     while i < end {
-        o = i * 8
-        p0 = sp.readI64(o)
-        g0 = (55732 * (p0 & 255) + 187485 * ((p0 >> 8) & 255) + 18927 * ((p0 >> 16) & 255) + 131072) >> 18
-        dp.writeI64(o, (g0 * 65793) | (p0 & alphaMask))
-        i += 1
+        cnt = end - i
+        if cnt > tileN { cnt = tileN }
+        bytes = cnt * 8
+        off = i * 8
+        tp.copyFrom(sp.offset(off), bytes)
+        for k in range(cnt) {
+            p0 = tile[k]
+            g0 = (55732 * (p0 & 255) + 187485 * ((p0 >> 8) & 255) + 18927 * ((p0 >> 16) & 255) + 131072) >> 18
+            tile[k] = (g0 * 65793) | (p0 & alphaMask)
+        }
+        dp.offset(off).copyFrom(tp, bytes)
+        i += cnt
     }
-    return end - start
+    return rem
 }
 
 ## Scalar fallback helper for Porter-Duff Source-Over when destination pixels have non-opaque alpha.
@@ -88,57 +84,53 @@ func compositeNormalScalarRange(dp: Ptr, sp: Ptr, start: int, end: int) -> int {
     return end - start
 }
 
-## Worker kernel: branchless 4-pixel unrolled single-multiply 3-channel 64-bit SWAR Porter-Duff Source-Over over [start, end).
+## Worker kernel: L1-tiled LLVM auto-vectorized branchless 3-channel 64-bit SWAR Porter-Duff Source-Over over [start, end).
 ## @param dp Destination List<int> raw pointer (mutated in-place).
 ## @param sp Overlay List<int> raw pointer.
 ## @param start Inclusive pixel index.
 ## @param end Exclusive pixel index.
 ## @return Number of pixels composited.
 func compositeNormalListStrip(dp: Ptr, sp: Ptr, start: int, end: int) -> int {
+    rem = end - start
+    if rem <= 0 { return 0 }
+    tileN = 2048
+    if rem < tileN { tileN = rem }
+    dt = listFill(tileN, 0)
+    st = listFill(tileN, 0)
+    dtp = c.listPtr(dt)
+    stp = c.listPtr(st)
     halfRGB = 128 | (128 << 16) | (128 << 32)
     maskLow8 = 255 | (255 << 16) | (255 << 32)
     alphaOpaque = 255 << 24
     i = start
-    end4 = end - 3
-    while i < end4 {
-        o = i * 8
-        d0 = dp.readI64(o)
-        d1 = dp.readI64(o + 8)
-        d2 = dp.readI64(o + 16)
-        d3 = dp.readI64(o + 24)
-        if (((d0 & d1 & d2 & d3) >> 24) & 255) == 255 {
-            s0 = sp.readI64(o)
-            s1 = sp.readI64(o + 8)
-            s2 = sp.readI64(o + 16)
-            s3 = sp.readI64(o + 24)
-            sa0 = (s0 >> 24) & 255; inv0 = 255 - sa0
-            sa1 = (s1 >> 24) & 255; inv1 = 255 - sa1
-            sa2 = (s2 >> 24) & 255; inv2 = 255 - sa2
-            sa3 = (s3 >> 24) & 255; inv3 = 255 - sa3
-
-            r0 = ((s0 & 255) | ((s0 & 65280) << 8) | ((s0 & 16711680) << 16)) * sa0 + ((d0 & 255) | ((d0 & 65280) << 8) | ((d0 & 16711680) << 16)) * inv0 + halfRGB
-            r0 = (r0 + ((r0 >> 8) & maskLow8)) >> 8
-            dp.writeI64(o, (r0 & 255) | ((r0 >> 8) & 65280) | ((r0 >> 16) & 16711680) | alphaOpaque)
-
-            r1 = ((s1 & 255) | ((s1 & 65280) << 8) | ((s1 & 16711680) << 16)) * sa1 + ((d1 & 255) | ((d1 & 65280) << 8) | ((d1 & 16711680) << 16)) * inv1 + halfRGB
-            r1 = (r1 + ((r1 >> 8) & maskLow8)) >> 8
-            dp.writeI64(o + 8, (r1 & 255) | ((r1 >> 8) & 65280) | ((r1 >> 16) & 16711680) | alphaOpaque)
-
-            r2 = ((s2 & 255) | ((s2 & 65280) << 8) | ((s2 & 16711680) << 16)) * sa2 + ((d2 & 255) | ((d2 & 65280) << 8) | ((d2 & 16711680) << 16)) * inv2 + halfRGB
-            r2 = (r2 + ((r2 >> 8) & maskLow8)) >> 8
-            dp.writeI64(o + 16, (r2 & 255) | ((r2 >> 8) & 65280) | ((r2 >> 16) & 16711680) | alphaOpaque)
-
-            r3 = ((s3 & 255) | ((s3 & 65280) << 8) | ((s3 & 16711680) << 16)) * sa3 + ((d3 & 255) | ((d3 & 65280) << 8) | ((d3 & 16711680) << 16)) * inv3 + halfRGB
-            r3 = (r3 + ((r3 >> 8) & maskLow8)) >> 8
-            dp.writeI64(o + 24, (r3 & 255) | ((r3 >> 8) & 65280) | ((r3 >> 16) & 16711680) | alphaOpaque)
-            i += 4
-            continue
+    while i < end {
+        cnt = end - i
+        if cnt > tileN { cnt = tileN }
+        bytes = cnt * 8
+        off = i * 8
+        dtp.copyFrom(dp.offset(off), bytes)
+        stp.copyFrom(sp.offset(off), bytes)
+        allOpaque = 255
+        for k in range(cnt) {
+            allOpaque = allOpaque & ((dt[k] >> 24) & 255)
         }
-        _ = compositeNormalScalarRange(dp, sp, i, i + 4)
-        i += 4
+        if allOpaque == 255 {
+            for k in range(cnt) {
+                d = dt[k]
+                s = st[k]
+                sa = (s >> 24) & 255
+                inv = 255 - sa
+                r = ((s & 255) | ((s & 65280) << 8) | ((s & 16711680) << 16)) * sa + ((d & 255) | ((d & 65280) << 8) | ((d & 16711680) << 16)) * inv + halfRGB
+                r = (r + ((r >> 8) & maskLow8)) >> 8
+                dt[k] = (r & 255) | ((r >> 8) & 65280) | ((r >> 16) & 16711680) | alphaOpaque
+            }
+            dp.offset(off).copyFrom(dtp, bytes)
+        } else {
+            _ = compositeNormalScalarRange(dp, sp, i, i + cnt)
+        }
+        i += cnt
     }
-    if i < end { _ = compositeNormalScalarRange(dp, sp, i, end) }
-    return end - start
+    return rem
 }
 
 ## Worker kernel: zero-copy SWAR bilinear resize over output rows [y0, y1) directly reading/writing List<int> raw pointers.
@@ -877,7 +869,13 @@ class Image {
             _ = grayscaleListStrip(sp, dp, q3, n)
             _ = (down f0) + (down f1) + (down f2)
         } else {
-            _ = grayscaleListStrip(sp, dp, 0, n)
+            src = this.data
+            alphaMask = 255 << 24
+            for i in range(n) {
+                p0 = src[i]
+                g0 = (55732 * (p0 & 255) + 187485 * ((p0 >> 8) & 255) + 18927 * ((p0 >> 16) & 255) + 131072) >> 18
+                dst[i] = (g0 * 65793) | (p0 & alphaMask)
+            }
         }
         return imgFromData(this.width, this.height, dst)
     }
