@@ -17,7 +17,7 @@ export func Header({ route, navigate, theme, toggleTheme, onOpenSearch }) {
         brand={{ name: "up.image", badge: "v0.1", href: "/", ariaLabel: "up.image home", logoNode: <BrandLogo /> }}
         navItems={[
             { label: "Docs", href: "/docs", isDocs: true },
-            { label: "Examples", href: "/examples" },
+            { label: "Examples", href: "/examples", matchPrefix: true },
             { label: "Playground", href: "/playground" },
             { label: "Reference", href: "/reference" },
             { label: "Benchmarks", href: "/benchmarks" },

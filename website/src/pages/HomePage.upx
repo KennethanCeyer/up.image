@@ -1,6 +1,5 @@
-import { useState } from 'react'
 import { mountTermrecPlayer } from '@kennethanceyer/termrec-player'
-import { AsciiHeroCanvas, CopyButton, ImageLightbox, TermrecPlayer } from 'wrapup'
+import { AsciiHeroCanvas, CopyButton, TermrecPlayer } from 'wrapup'
 import { BenchmarkChart } from '../components/BenchmarkChart.upx'
 import { LiveFilterCanvas } from '../components/LiveFilterCanvas.upx'
 import { SponsorSection } from '../components/SponsorSection.upx'
@@ -42,8 +41,6 @@ const CAPABILITIES = [
 ]
 
 export func HomePage({ navigate, theme }) {
-    const [zoomItem, setZoomItem] = useState(null)
-
     const featured = SHOWCASE_EXAMPLES.filter((ex) => FEATURED_IDS.indexOf(ex.id) >= 0)
 
     const go = (path) => (e) => {
@@ -122,16 +119,16 @@ export func HomePage({ navigate, theme }) {
                     {featured.map((ex) => {
                         const imgSrc = theme === "dark" ? ex.thumbDark : ex.thumbLight
                         return <figure key={ex.id} className="clean-gallery-item">
-                            <button
-                                type="button"
+                            <a
+                                href={ex.href}
                                 className="clean-gallery-media"
-                                onClick={() => setZoomItem({ src: imgSrc, alt: ex.name, caption: ex.name })}
-                                aria-label={"Inspect " + ex.name}
+                                onClick={go(ex.href)}
+                                aria-label={"Open " + ex.name + " example"}
                             >
                                 <img src={imgSrc} alt={ex.name} loading="lazy" decoding="async" width="640" height="400" />
-                            </button>
+                            </a>
                             <figcaption className="clean-gallery-bar">
-                                <a href={ex.href} onClick={go("/examples")} className="clean-gallery-name">
+                                <a href={ex.href} onClick={go(ex.href)} className="clean-gallery-name">
                                     {ex.name}
                                 </a>
                             </figcaption>
@@ -180,10 +177,5 @@ export func HomePage({ navigate, theme }) {
         </section>
 
         <SponsorSection pkgName="up.image" repoUrl="https://github.com/KennethanCeyer/up.image" />
-
-        <ImageLightbox
-            item={zoomItem}
-            onClose={() => setZoomItem(null)}
-        />
     </div>
 }

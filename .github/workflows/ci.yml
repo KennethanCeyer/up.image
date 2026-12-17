@@ -341,6 +341,9 @@ jobs:
           test -f dist/docs/lazy-pipelines/index.html
           test -f dist/docs/reactive-streams/index.html
           test -f dist/docs/image-parity/index.html
+          test -f dist/examples/index.html
+          test -f dist/examples/vector-canvas/index.html
+          test -f dist/examples/pixelate-motion-and-parallel/index.html
           test -f dist/playground/index.html
           test -f dist/reference/index.html
           test -f dist/benchmarks/index.html

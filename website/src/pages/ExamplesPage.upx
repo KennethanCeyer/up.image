@@ -2,95 +2,174 @@ import { useEffect, useState } from 'react'
 import { CodeBlock, CopyButton, ImageLightbox } from 'wrapup'
 import { SHOWCASE_EXAMPLES } from '../data/examples.upx'
 
-export func ExamplesPage({ theme }) {
-    const [activeCat, setActiveCat] = useState("all")
-    const [openCodeId, setOpenCodeId] = useState("")
+export func findExampleBySlug(slug) {
+    if !slug || slug === "" {
+        return { item: SHOWCASE_EXAMPLES[0], index: 0 }
+    }
+    for (let i = 0; i < SHOWCASE_EXAMPLES.length; i = i + 1) {
+        if SHOWCASE_EXAMPLES[i].slug === slug || SHOWCASE_EXAMPLES[i].id === slug {
+            return { item: SHOWCASE_EXAMPLES[i], index: i }
+        }
+    }
+    return { item: SHOWCASE_EXAMPLES[0], index: 0 }
+}
+
+export func ExamplesPage({ slug, navigate, theme }) {
+    const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
     const [zoomItem, setZoomItem] = useState(null)
+
+    const found = findExampleBySlug(slug)
+    const active = found.item
+    const curIdx = found.index
+
+    const prevEx = curIdx > 0 ? SHOWCASE_EXAMPLES[curIdx - 1] : null
+    const nextEx = curIdx + 1 < SHOWCASE_EXAMPLES.length ? SHOWCASE_EXAMPLES[curIdx + 1] : null
 
     useEffect(() => {
         if typeof window === "undefined" { return }
         const h = window.location.hash ? window.location.hash.slice(1) : ""
-        if h !== "" {
-            setOpenCodeId(h)
+        if h !== "" && navigate {
+            for (let i = 0; i < SHOWCASE_EXAMPLES.length; i = i + 1) {
+                if SHOWCASE_EXAMPLES[i].id === h || SHOWCASE_EXAMPLES[i].slug === h {
+                    navigate(SHOWCASE_EXAMPLES[i].href)
+                    break
+                }
+            }
         }
     }, [])
 
-    const categories = ["all"]
-    for (let i = 0; i < SHOWCASE_EXAMPLES.length; i = i + 1) {
-        const c = SHOWCASE_EXAMPLES[i].category
-        if categories.indexOf(c) < 0 { categories.push(c) }
+    const goExample = (target) => {
+        setMobileMenuOpen(false)
+        if navigate {
+            navigate(target.href)
+        }
     }
 
-    const visible = activeCat === "all"
-        ? SHOWCASE_EXAMPLES
-        : SHOWCASE_EXAMPLES.filter((e) => e.category === activeCat)
+    const imgSrc = theme === "dark" ? active.thumbDark : active.thumbLight
 
-    return <div className="eco-page-wrap">
-        <div className="eco-section-head">
-            <h1 className="eco-h2">Examples</h1>
-            <div className="eco-tab-strip" role="tablist" aria-label="Example categories">
-                {categories.map((cat) => <button
-                    key={cat}
-                    type="button"
-                    role="tab"
-                    aria-selected={activeCat === cat}
-                    className={activeCat === cat ? "eco-tab-btn is-active" : "eco-tab-btn"}
-                    onClick={() => setActiveCat(cat)}
+    return <div className="example-shell">
+        <div className="docs-mobile-bar">
+            <button
+                type="button"
+                className="docs-mobile-toggle"
+                aria-expanded={mobileMenuOpen}
+                onClick={() => setMobileMenuOpen((prev) => !prev)}
+            >
+                <span className="docs-mobile-toggle-left">
+                    <i className={mobileMenuOpen ? "ri-close-line" : "ri-menu-2-line"} aria-hidden="true" />
+                    <span className="example-nav-num tnum">{active.num}</span>
+                    <span>{active.name}</span>
+                </span>
+                <span className="docs-mobile-toggle-right">
+                    <span>Examples</span>
+                    <i className={mobileMenuOpen ? "ri-arrow-up-s-line" : "ri-arrow-down-s-line"} aria-hidden="true" />
+                </span>
+            </button>
+            {mobileMenuOpen && <div className="docs-mobile-drawer">
+                {SHOWCASE_EXAMPLES.map((item) => <a
+                    key={item.slug}
+                    href={item.href}
+                    className={item.slug === active.slug ? "docs-nav-btn example-nav-link is-active" : "docs-nav-btn example-nav-link"}
+                    onClick={(e) => {
+                        if navigate {
+                            e.preventDefault()
+                            goExample(item)
+                        }
+                    }}
                 >
-                    {cat === "all" ? "All" : cat}
-                </button>)}
+                    <span className="example-nav-num tnum">{item.num}</span>
+                    <span>{item.name}</span>
+                </a>)}
+            </div>}
+        </div>
+
+        <aside className="docs-sidebar" aria-label="Examples">
+            <div className="docs-group">
+                <p className="docs-group-label">Examples</p>
+                {SHOWCASE_EXAMPLES.map((item) => <a
+                    key={item.slug}
+                    href={item.href}
+                    className={item.slug === active.slug ? "docs-nav-btn example-nav-link is-active" : "docs-nav-btn example-nav-link"}
+                    aria-current={item.slug === active.slug ? "page" : undefined}
+                    onClick={(e) => {
+                        if navigate {
+                            e.preventDefault()
+                            goExample(item)
+                        }
+                    }}
+                >
+                    <span className="example-nav-num tnum">{item.num}</span>
+                    <span>{item.name}</span>
+                </a>)}
             </div>
-        </div>
+        </aside>
 
-        <div className="eco-examples-grid">
-            {visible.map((ex) => {
-                const imgSrc = theme === "dark" ? ex.thumbDark : ex.thumbLight
-                const codeOpen = openCodeId === ex.id
-                return <article key={ex.id} id={ex.id} className="clean-example-item">
-                    <button
-                        type="button"
-                        className="clean-gallery-media"
-                        onClick={() => setZoomItem({ src: imgSrc, alt: ex.name, caption: ex.name })}
-                        aria-label={"Inspect " + ex.name}
-                    >
-                        <img src={imgSrc} alt={ex.name} loading="lazy" decoding="async" width="640" height="400" />
-                    </button>
+        <article className="example-article">
+            <header className="example-head">
+                <div className="example-head-copy">
+                    <p className="section-eyebrow tnum">{active.num + " / " + active.category}</p>
+                    <h1 className="example-title">{active.name}</h1>
+                </div>
+                <a
+                    href={active.githubUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="eco-btn-secondary example-gh-btn"
+                    aria-label={"Open " + active.name + " source on GitHub"}
+                >
+                    <i className="ri-github-line" aria-hidden="true" />
+                    <span>Source</span>
+                </a>
+            </header>
 
-                    <div className="clean-example-bar">
-                        <h2 className="clean-example-title">{ex.name}</h2>
-                        <div className="clean-example-actions">
-                            <button
-                                type="button"
-                                className={codeOpen ? "clean-icon-btn is-active" : "clean-icon-btn"}
-                                onClick={() => setOpenCodeId(codeOpen ? "" : ex.id)}
-                                aria-expanded={codeOpen}
-                            >
-                                <i className={codeOpen ? "ri-arrow-up-s-line" : "ri-code-s-slash-line"} aria-hidden="true" />
-                                <span>Code</span>
-                            </button>
-                            <a
-                                href={ex.githubUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="clean-icon-btn"
-                                aria-label={"Open " + ex.id + " on GitHub"}
-                                title={ex.repoPath}
-                            >
-                                <i className="ri-github-line" aria-hidden="true" />
-                            </a>
-                        </div>
-                    </div>
+            <button
+                type="button"
+                className="example-stage-media"
+                onClick={() => setZoomItem({ src: imgSrc, alt: active.name, caption: active.name })}
+                aria-label={"Inspect " + active.name + " at full size"}
+            >
+                <img src={imgSrc} alt={active.name} decoding="async" width="640" height="400" />
+            </button>
 
-                    {codeOpen && <div className="clean-example-drawer">
-                        <div className="clean-cmd-row">
-                            <code className="eco-install-cmd">{ex.runCmd}</code>
-                            <CopyButton text={ex.runCmd} />
-                        </div>
-                        <CodeBlock title={ex.repoPath} lang="up" code={ex.code} />
-                    </div>}
-                </article>
-            })}
-        </div>
+            <div className="clean-cmd-row">
+                <code className="eco-install-cmd">{active.runCmd}</code>
+                <CopyButton text={active.runCmd} />
+            </div>
+
+            <div className="example-code-wrap">
+                <CodeBlock title={active.repoPath} lang="up" code={active.code} />
+            </div>
+
+            <nav className="docs-pager" aria-label="Example pagination">
+                {prevEx ? <a
+                    href={prevEx.href}
+                    className="docs-pager-btn example-pager-link"
+                    onClick={(e) => {
+                        if navigate {
+                            e.preventDefault()
+                            goExample(prevEx)
+                        }
+                    }}
+                >
+                    <span className="docs-pager-dir">Previous</span>
+                    <span className="docs-pager-title">{prevEx.num + " · " + prevEx.name}</span>
+                </a> : <span />}
+                {nextEx ? <a
+                    href={nextEx.href}
+                    className="docs-pager-btn example-pager-link"
+                    style={{ textAlign: "right" }}
+                    onClick={(e) => {
+                        if navigate {
+                            e.preventDefault()
+                            goExample(nextEx)
+                        }
+                    }}
+                >
+                    <span className="docs-pager-dir">Next</span>
+                    <span className="docs-pager-title">{nextEx.num + " · " + nextEx.name}</span>
+                </a> : <span />}
+            </nav>
+        </article>
 
         <ImageLightbox
             item={zoomItem}

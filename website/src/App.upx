@@ -23,10 +23,20 @@ func normalizePath(p) {
 
 export func getRouteMeta(route) {
     const p = normalizePath(route)
-    if p === "/examples" {
+    if p === "/examples" || p.startsWith("/examples/") {
+        const exSlug = p === "/examples" ? "" : p.slice(10)
+        for (let i = 0; i < SHOWCASE_EXAMPLES.length; i = i + 1) {
+            if exSlug === "" || SHOWCASE_EXAMPLES[i].slug === exSlug || SHOWCASE_EXAMPLES[i].id === exSlug {
+                const ex = SHOWCASE_EXAMPLES[i]
+                return {
+                    title: ex.name + " | up.image Examples",
+                    description: ex.name + " (" + ex.category + ") example in pure up with rendered output and runnable source code."
+                }
+            }
+        }
         return {
             title: "Examples | up.image",
-            description: String(SHOWCASE_EXAMPLES.length) + " rendered graphics, typography, warp, filter, color, and codec examples with source code and outputs."
+            description: String(SHOWCASE_EXAMPLES.length) + " rendered graphics, typography, warp, filter, color, and codec examples with source code."
         }
     }
     if p === "/playground" {
@@ -105,6 +115,14 @@ export func App({ initialPath }) {
                 }
             ]
         })
+        const exampleItems = SHOWCASE_EXAMPLES.map((ex) => ({
+            id: "ex-" + ex.slug,
+            title: ex.num + " " + ex.name,
+            subtitle: ex.repoPath,
+            body: ex.category + " " + ex.name + " " + ex.repoPath,
+            href: ex.href,
+            group: "Examples"
+        }))
         const apiItems = API_SYMBOLS.map((sym) => ({
             id: "api-" + sym.id,
             title: sym.name,
@@ -113,7 +131,7 @@ export func App({ initialPath }) {
             href: "/reference#" + sym.id,
             group: "API: " + sym.module
         }))
-        return baseDocs.concat(apiItems)
+        return baseDocs.concat(exampleItems).concat(apiItems)
     }, [])
 
     useEffect(() => {
@@ -196,8 +214,9 @@ export func App({ initialPath }) {
     }
 
     let page = <HomePage navigate={navigate} theme={theme} />
-    if route === "/examples" {
-        page = <ExamplesPage theme={theme} />
+    if route === "/examples" || route.startsWith("/examples/") {
+        const exSlug = route === "/examples" ? "" : route.slice(10)
+        page = <ExamplesPage slug={exSlug} navigate={navigate} theme={theme} />
     } else if route === "/playground" {
         page = <PlaygroundPage theme={theme} />
     } else if route === "/reference" {
