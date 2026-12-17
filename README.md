@@ -128,22 +128,22 @@ More examples: [Procedural Art](./examples/02_procedural_art/), [Color & Ditheri
 ## Benchmarks (vs. Industry Image Libraries)
 
 > [!NOTE]
-> **Benchmarking environment:** Collected on an isolated ephemeral **GCP `n2-standard-8` VM (Intel Ice Lake, 8 vCPU, 31 GB RAM, Ubuntu 24.04.5 LTS, Linux 7.0.0-1021-gcp x64)** with OS page caches dropped before every suite ([GCP Benchmark Run `49933012491`](https://github.com/KennethanCeyer/up/actions/runs/49933012491)). Every run calls **in-process library APIs** (no CLI spawn overhead, warmup + median of timed iterations) comparing **`up.image` (`-O3`)** directly against **Pillow 13.0.0**, **ImageMagick 6.9.12-98 (MagickWand C API)**, **Rust `image` 0.25 (`--release LTO`)**, and **Go `disintegration/imaging` 1.6.2**. Reproduce locally with `node benchmarks/libraries/run_library_benchmarks.mjs` or on GCP via `gh workflow run bench-n2-gcp.yml -R KennethanCeyer/up -f suite=repo -f target_repo=up.image -f bench_profile=image-libs -f bench_script=benchmarks/libraries/run_library_benchmarks.mjs`.
+> **Benchmarking environment:** Collected on an isolated ephemeral **GCP `n2-standard-8` VM (Intel Ice Lake, 8 vCPU, 31.3 GB RAM, Ubuntu 24.04.5 LTS, Linux 7.0.0-1021-gcp x64, `us-central1-a`)** with OS page caches dropped before every suite ([GCP Benchmark Run `49956422977`](https://github.com/KennethanCeyer/up/actions/runs/49956422977)). Every run calls **in-process library APIs** (no CLI spawn overhead, 2 warmup runs + median of 7 measured runs with verified output checksums) comparing **`up.image` (`-O3`)** directly against **Pillow 13.0.0**, **ImageMagick 6.9.12-98 (MagickWand C API)**, **Rust `image` 0.25 (`--release LTO`)**, and **Go `disintegration/imaging` 1.6.2**. Reproduce locally with `node benchmarks/libraries/run_library_benchmarks.mjs` or on GCP via `gh workflow run bench-n2-gcp.yml -R KennethanCeyer/up --ref main -f ref=main -f suite=repo -f target_repo=up.image -f target_ref=main -f bench_profile=image-libs -f bench_script=benchmarks/libraries/run_library_benchmarks.mjs`.
 
 ![up.image library benchmarks](./docs/assets/bench_n2_dark.svg#gh-dark-mode-only)
 ![up.image library benchmarks](./docs/assets/bench_n2_light.svg#gh-light-mode-only)
 
 <details open>
-<summary>Full head-to-head image library benchmark table on GCP n2-standard-8 (median ms, lower is better)</summary>
+<summary>Full head-to-head image library benchmark table on GCP n2-standard-8 (median of 7 runs in ms, lower is better, checksums verified)</summary>
 
 | Workload | `up.image` (`-O3`) | Pillow 13.0.0 | ImageMagick 6.9.12-98 | Rust `image` 0.25 | Go `imaging` 1.6.2 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Separable Gaussian Blur (1080p, sigma=2.0) | **31.00 ms** | 54.53 ms *(1.76x)* | 135.71 ms *(4.38x)* | 55.81 ms *(1.80x)* | 46.85 ms *(1.51x)* |
-| Bilinear Resize (1024x1024 to 512x512) | **2.20 ms** | 10.32 ms *(4.69x)* | 4.29 ms *(1.95x)* | 15.04 ms *(6.84x)* | 4.93 ms *(2.24x)* |
-| Porter-Duff Alpha Composite (1024x1024) | **4.50 ms** | 5.95 ms *(1.32x)* | 4.78 ms *(1.06x)* | 16.75 ms *(3.72x)* | 4.24 ms *(0.94x)* |
-| Rec. 709 Grayscale (1080p RGBA8) | **3.70 ms** | 1.44 ms *(L8)* | 11.67 ms *(3.15x)* | 4.92 ms *(1.33x)* | 2.51 ms *(0.68x)* |
-| PNG Encode (512x512 RGBA8, lossless) | **8.40 ms** | 12.23 ms *(1.46x)* | 20.29 ms *(2.42x)* | 1.88 ms *(fast)* | 13.85 ms *(1.65x)* |
-| PNG Decode (512x512 RGBA8, lossless) | **7.00 ms** | 3.39 ms | 3.52 ms | 2.88 ms | 3.62 ms |
+| Separable Gaussian Blur (1080p, sigma=2.0) | **29.00 ms** | 55.91 ms *(1.93x)* | 138.78 ms *(4.79x)* | 58.54 ms *(2.02x)* | 46.52 ms *(1.60x)* |
+| Bilinear Resize (1024x1024 to 512x512) | **2.30 ms** | 10.59 ms *(4.60x)* | 4.40 ms *(1.91x)* | 16.13 ms *(7.01x)* | 4.87 ms *(2.12x)* |
+| Porter-Duff Alpha Composite (1024x1024) | **4.50 ms** | 5.97 ms *(1.33x)* | 5.27 ms *(1.17x)* | 16.75 ms *(3.72x)* | 4.31 ms *(0.96x)* |
+| Rec. 709 Grayscale (1080p RGBA8) | **5.10 ms** | 1.49 ms *(L8)* | 11.61 ms *(2.28x)* | 4.85 ms *(0.95x)* | 2.48 ms *(0.49x)* |
+| PNG Encode (512x512 RGBA8, lossless) | **8.40 ms** | 12.11 ms *(1.44x)* | 20.36 ms *(2.42x)* | 1.94 ms *(fast)* | 13.72 ms *(1.63x)* |
+| PNG Decode (512x512 RGBA8, lossless) | **7.20 ms** | 3.54 ms | 3.65 ms | 2.78 ms | 3.85 ms |
 
 </details>
 

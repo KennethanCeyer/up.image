@@ -72,7 +72,7 @@ export func HomePage({ navigate, theme }) {
                     </div>
                     <div className="eco-hero-stats">
                         <div className="eco-stat">
-                            <span className="eco-stat-val">4.69x</span>
+                            <span className="eco-stat-val">4.60x</span>
                             <span className="eco-stat-lbl">Bilinear Resize vs Pillow</span>
                         </div>
                         <div className="eco-stat">

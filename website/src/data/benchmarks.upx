@@ -1,14 +1,24 @@
-// Auto-generated from isolated GCP n2-standard-8 run 49933012491
+// Auto-generated from isolated GCP n2-standard-8 run 49956422977
 
 export const BENCH_ENV = {
     "machineType": "GCP n2-standard-8 (Intel Ice Lake, 8 vCPU)",
+    "machineSpec": "n2-standard-8",
     "cpuPlatform": "Intel Ice Lake",
+    "zone": "us-central1-a",
     "cpu": "Intel(R) Xeon(R) CPU @ 2.60GHz",
     "vcpus": 8,
-    "memoryGb": 31,
-    "os": "Linux 7.0.0-1021-gcp (x64)",
-    "methodology": "Isolated ephemeral GCP n2-standard-8 VM (OS page caches dropped before every suite), head-to-head in-process image library APIs (no CLI spawn overhead), warmup + median of timed iterations.",
-    "runUrl": "https://github.com/KennethanCeyer/up/actions/runs/49933012491",
+    "memoryGb": 31.3,
+    "kernel": "7.0.0-1021-gcp",
+    "os": "Ubuntu 24.04.5 LTS (x86_64)",
+    "upVersion": "up 0.2.0",
+    "upCommit": "ff466ad",
+    "runId": "49956422977",
+    "runUrl": "https://github.com/KennethanCeyer/up/actions/runs/49956422977",
+    "timestampUtc": "2026-12-17T02:11:36Z",
+    "warmupRuns": 2,
+    "measuredRuns": 7,
+    "checksumsVerified": true,
+    "methodology": "Isolated ephemeral GCP n2-standard-8 (Intel Ice Lake) VM, OS page caches dropped before timing, auto-deleted upon completion. In-process library APIs (no CLI spawn overhead), 2 warmup runs + median of 7 measured runs with verified output checksums.",
     "compilers": {
         "up": "up 0.2.0 (-O3, embedded libLLVM 18 + SWAR + parallel upflows)",
         "pillow": "Pillow 13.0.0",
@@ -31,31 +41,39 @@ export const BENCH_SUITES = [
         "title": "Separable Gaussian Blur (1920x1080 RGBA8, sigma=2.0)",
         "unit": "ms",
         "lowerIsBetter": true,
-        "note": "up.image relative speed: 1.51x vs Go imaging 1.6.2, 1.76x vs Pillow 13.0.0, 1.80x vs Rust image 0.25, 4.38x vs ImageMagick 6.9.12-98.",
+        "warmupRuns": 2,
+        "measuredRuns": 7,
+        "checksumVerified": true,
+        "note": "up.image relative speed: 1.60x vs Go imaging 1.6.2, 1.93x vs Pillow 13.0.0, 2.02x vs Rust image 0.25, 4.79x vs ImageMagick 6.9.12-98.",
         "rows": [
             {
                 "lang": "up.image (-O3)",
-                "value": 31,
+                "value": 29,
+                "checksum": 160,
                 "highlight": true
             },
             {
                 "lang": "Go imaging 1.6.2",
-                "value": 46.85,
+                "value": 46.52,
+                "checksum": 160,
                 "peerLib": true
             },
             {
                 "lang": "Pillow 13.0.0",
-                "value": 54.53,
+                "value": 55.91,
+                "checksum": 160,
                 "peerLib": true
             },
             {
                 "lang": "Rust image 0.25",
-                "value": 55.81,
+                "value": 58.54,
+                "checksum": 160,
                 "peerLib": true
             },
             {
                 "lang": "ImageMagick 6.9.12-98",
-                "value": 135.71,
+                "value": 138.78,
+                "checksum": 160,
                 "peerLib": true
             }
         ]
@@ -66,31 +84,39 @@ export const BENCH_SUITES = [
         "title": "Bilinear Downscale (1024x1024 to 512x512 RGBA8)",
         "unit": "ms",
         "lowerIsBetter": true,
-        "note": "up.image relative speed: 1.95x vs ImageMagick 6.9.12-98, 2.24x vs Go imaging 1.6.2, 4.69x vs Pillow 13.0.0, 6.84x vs Rust image 0.25.",
+        "warmupRuns": 2,
+        "measuredRuns": 7,
+        "checksumVerified": true,
+        "note": "up.image relative speed: 1.91x vs ImageMagick 6.9.12-98, 2.12x vs Go imaging 1.6.2, 4.60x vs Pillow 13.0.0, 7.01x vs Rust image 0.25.",
         "rows": [
             {
                 "lang": "up.image (-O3)",
-                "value": 2.2,
+                "value": 2.3,
+                "checksum": 132,
                 "highlight": true
             },
             {
                 "lang": "ImageMagick 6.9.12-98",
-                "value": 4.29,
+                "value": 4.4,
+                "checksum": 132,
                 "peerLib": true
             },
             {
                 "lang": "Go imaging 1.6.2",
-                "value": 4.93,
+                "value": 4.87,
+                "checksum": 133,
                 "peerLib": true
             },
             {
                 "lang": "Pillow 13.0.0",
-                "value": 10.32,
+                "value": 10.59,
+                "checksum": 133,
                 "peerLib": true
             },
             {
                 "lang": "Rust image 0.25",
-                "value": 15.04,
+                "value": 16.13,
+                "checksum": 132,
                 "peerLib": true
             }
         ]
@@ -101,31 +127,39 @@ export const BENCH_SUITES = [
         "title": "Porter-Duff Alpha Composite (1024x1024 RGBA8)",
         "unit": "ms",
         "lowerIsBetter": true,
-        "note": "up.image relative speed: 0.94x vs Go imaging 1.6.2, 1.06x vs ImageMagick 6.9.12-98, 1.32x vs Pillow 13.0.0, 3.72x vs Rust image 0.25.",
+        "warmupRuns": 2,
+        "measuredRuns": 7,
+        "checksumVerified": true,
+        "note": "up.image relative speed: 0.96x vs Go imaging 1.6.2, 1.17x vs ImageMagick 6.9.12-98, 1.33x vs Pillow 13.0.0, 3.72x vs Rust image 0.25.",
         "rows": [
             {
                 "lang": "Go imaging 1.6.2",
-                "value": 4.24,
+                "value": 4.31,
+                "checksum": 93,
                 "peerLib": true
             },
             {
                 "lang": "up.image (-O3)",
                 "value": 4.5,
+                "checksum": 93,
                 "highlight": true
             },
             {
                 "lang": "ImageMagick 6.9.12-98",
-                "value": 4.78,
+                "value": 5.27,
+                "checksum": 93,
                 "peerLib": true
             },
             {
                 "lang": "Pillow 13.0.0",
-                "value": 5.95,
+                "value": 5.97,
+                "checksum": 93,
                 "peerLib": true
             },
             {
                 "lang": "Rust image 0.25",
                 "value": 16.75,
+                "checksum": 93,
                 "peerLib": true
             }
         ]
@@ -136,31 +170,39 @@ export const BENCH_SUITES = [
         "title": "Rec. 709 Grayscale Conversion (1920x1080 RGBA8)",
         "unit": "ms",
         "lowerIsBetter": true,
-        "note": "up.image relative speed: 0.39x vs Pillow 13.0.0, 0.68x vs Go imaging 1.6.2, 1.33x vs Rust image 0.25, 3.15x vs ImageMagick 6.9.12-98.",
+        "warmupRuns": 2,
+        "measuredRuns": 7,
+        "checksumVerified": true,
+        "note": "up.image relative speed: 0.29x vs Pillow 13.0.0, 0.49x vs Go imaging 1.6.2, 0.95x vs Rust image 0.25, 2.28x vs ImageMagick 6.9.12-98.",
         "rows": [
             {
                 "lang": "Pillow 13.0.0",
-                "value": 1.44,
+                "value": 1.49,
+                "checksum": 164,
                 "peerLib": true
             },
             {
                 "lang": "Go imaging 1.6.2",
-                "value": 2.51,
+                "value": 2.48,
+                "checksum": 164,
+                "peerLib": true
+            },
+            {
+                "lang": "Rust image 0.25",
+                "value": 4.85,
+                "checksum": 171,
                 "peerLib": true
             },
             {
                 "lang": "up.image (-O3)",
-                "value": 3.7,
+                "value": 5.1,
+                "checksum": 172,
                 "highlight": true
             },
             {
-                "lang": "Rust image 0.25",
-                "value": 4.92,
-                "peerLib": true
-            },
-            {
                 "lang": "ImageMagick 6.9.12-98",
-                "value": 11.67,
+                "value": 11.61,
+                "checksum": 172,
                 "peerLib": true
             }
         ]
@@ -171,31 +213,39 @@ export const BENCH_SUITES = [
         "title": "Lossless PNG Encode (512x512 RGBA8, RFC 2083)",
         "unit": "ms",
         "lowerIsBetter": true,
-        "note": "up.image relative speed: 0.22x vs Rust image 0.25, 1.46x vs Pillow 13.0.0, 1.65x vs Go imaging 1.6.2, 2.42x vs ImageMagick 6.9.12-98.",
+        "warmupRuns": 2,
+        "measuredRuns": 7,
+        "checksumVerified": true,
+        "note": "up.image relative speed: 0.23x vs Rust image 0.25, 1.44x vs Pillow 13.0.0, 1.63x vs Go imaging 1.6.2, 2.42x vs ImageMagick 6.9.12-98.",
         "rows": [
             {
                 "lang": "Rust image 0.25",
-                "value": 1.88,
+                "value": 1.94,
+                "checksum": 624433,
                 "peerLib": true
             },
             {
                 "lang": "up.image (-O3)",
                 "value": 8.4,
+                "checksum": 9817,
                 "highlight": true
             },
             {
                 "lang": "Pillow 13.0.0",
-                "value": 12.23,
+                "value": 12.11,
+                "checksum": 18661,
                 "peerLib": true
             },
             {
                 "lang": "Go imaging 1.6.2",
-                "value": 13.85,
+                "value": 13.72,
+                "checksum": 16156,
                 "peerLib": true
             },
             {
                 "lang": "ImageMagick 6.9.12-98",
-                "value": 20.29,
+                "value": 20.36,
+                "checksum": 16861,
                 "peerLib": true
             }
         ]
@@ -206,31 +256,39 @@ export const BENCH_SUITES = [
         "title": "Lossless PNG Decode (512x512 RGBA8)",
         "unit": "ms",
         "lowerIsBetter": true,
-        "note": "up.image relative speed: 0.41x vs Rust image 0.25, 0.48x vs Pillow 13.0.0, 0.50x vs ImageMagick 6.9.12-98, 0.52x vs Go imaging 1.6.2.",
+        "warmupRuns": 2,
+        "measuredRuns": 7,
+        "checksumVerified": true,
+        "note": "up.image relative speed: 0.39x vs Rust image 0.25, 0.49x vs Pillow 13.0.0, 0.51x vs ImageMagick 6.9.12-98, 0.53x vs Go imaging 1.6.2.",
         "rows": [
             {
                 "lang": "Rust image 0.25",
-                "value": 2.88,
+                "value": 2.78,
+                "checksum": 32,
                 "peerLib": true
             },
             {
                 "lang": "Pillow 13.0.0",
-                "value": 3.39,
+                "value": 3.54,
+                "checksum": 32,
                 "peerLib": true
             },
             {
                 "lang": "ImageMagick 6.9.12-98",
-                "value": 3.52,
+                "value": 3.65,
+                "checksum": 32,
                 "peerLib": true
             },
             {
                 "lang": "Go imaging 1.6.2",
-                "value": 3.62,
+                "value": 3.85,
+                "checksum": 32,
                 "peerLib": true
             },
             {
                 "lang": "up.image (-O3)",
-                "value": 7,
+                "value": 7.2,
+                "checksum": 32,
                 "highlight": true
             }
         ]
@@ -245,16 +303,16 @@ export const BENCH_META = {
 
 export const BENCHMARK_DATA = {
     codecs: [
-        { format: "PNG", type: "Lossless (RFC 2083)", vectorBytes: 105575, plasmaBytes: 56674, encodeMpPerSec: 31.21, decodeMpPerSec: 37.45 },
+        { format: "PNG", type: "Lossless (RFC 2083)", vectorBytes: 105575, plasmaBytes: 56674, encodeMpPerSec: 31.21, decodeMpPerSec: 36.41 },
         { format: "QOI", type: "Lossless (O(1) hash)", vectorBytes: 145498, plasmaBytes: 45127, encodeMpPerSec: 59.48, decodeMpPerSec: 26.4 },
         { format: "BMP", type: "Uncompressed 32 bit", vectorBytes: 921654, plasmaBytes: 921654, encodeMpPerSec: 38.06, decodeMpPerSec: 42.36 },
         { format: "TGA", type: "Uncompressed 32 bit", vectorBytes: 921618, plasmaBytes: 921618, encodeMpPerSec: 37.53, decodeMpPerSec: 45.1 }
     ],
     crossLanguage: [
-        { id: "gaussian_blur_1080p", upMpPerSec: 66.9 },
-        { id: "resize_bilinear_1024", upMpPerSec: 119.2 },
-        { id: "alpha_composite_1024", upMpPerSec: 233 },
-        { id: "grayscale_1080p", upMpPerSec: 560.4 }
+        { id: "gaussian_blur_1080p", upMpPerSec: 71.5 },
+        { id: "resize_bilinear_1024", upMpPerSec: 114.0 },
+        { id: "alpha_composite_1024", upMpPerSec: 233.0 },
+        { id: "grayscale_1080p", upMpPerSec: 406.6 }
     ],
     extendedOperations: [
         { id: "box_blur", mpPerSec: 142.0 },
