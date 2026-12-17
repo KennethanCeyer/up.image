@@ -84,7 +84,7 @@ up run -O3 main.up
 
 ## Feature Parity vs. Industry Image Libraries
 
-`up.image` achieves 1:1 API parity across everyday workflows from **Pillow (`PIL`)**, **OpenCV (`cv2.imgproc`)**, **Sharp**, **Skia**, **ImageMagick**, **Rust `image`**, and **Go `imaging`** in 18 pure `up` modules (see full [1:1 Parity Matrix](./docs/image_parity.md)):
+`up.image` achieves 1:1 API parity across everyday workflows from **Pillow (`PIL`)**, **OpenCV (`cv2.imgproc`)**, **Sharp**, **Skia**, **ImageMagick**, **Rust `image`**, and **Go `imaging`** in 19 pure `up` modules (see full [1:1 Parity Matrix](./docs/image_parity.md)):
 
 | Capability | `up.image` | ImageMagick | Pillow | Rust `image` | Go `imaging` |
 | --- | --- | --- | --- | --- | --- |
@@ -124,7 +124,7 @@ Browse all 10 runnable examples at [image.uplang.dev/examples](https://image.upl
 ## Benchmarks (vs. Industry Image Libraries)
 
 > [!NOTE]
-> **Benchmarking environment:** Collected on an isolated ephemeral **GCP `n2-standard-8` VM (Intel Ice Lake, 8 vCPU, 31.3 GB RAM, Ubuntu 24.04.5 LTS, Linux 7.0.0-1021-gcp x64, `us-central1-a`)** with OS page caches dropped before every suite ([GCP Benchmark Run `49956422977`](https://github.com/KennethanCeyer/up/actions/runs/49956422977)). Every run calls **in-process library APIs** (no CLI spawn overhead, 2 warmup runs + median of 7 measured runs with verified output checksums) comparing **`up.image` (`-O3`)** directly against **Pillow 13.0.0**, **ImageMagick 6.9.12-98 (MagickWand C API)**, **Rust `image` 0.25 (`--release LTO`)**, and **Go `disintegration/imaging` 1.6.2**. Reproduce locally with `node benchmarks/libraries/run_library_benchmarks.mjs` or on GCP via `gh workflow run bench-n2-gcp.yml -R KennethanCeyer/up --ref main -f ref=main -f suite=repo -f target_repo=up.image -f target_ref=main -f bench_profile=image-libs -f bench_script=benchmarks/libraries/run_library_benchmarks.mjs`.
+> **Benchmarking environment:** Collected on an isolated ephemeral **GCP `n2-standard-8` VM (Intel Ice Lake, 8 vCPU, 31.3 GB RAM, Ubuntu 24.04.5 LTS, Linux 7.0.0-1021-gcp x64, `us-central1-a`)** with OS page caches dropped before every suite ([GCP Benchmark Run `50118812634`](https://github.com/KennethanCeyer/up/actions/runs/50118812634)). Every run calls **in-process library APIs** (no CLI spawn overhead, 2 warmup runs + median of 7 measured runs with verified output checksums) comparing **`up.image` (`-O3`, `up 0.3.0`)** directly against **Pillow 13.0.0**, **ImageMagick 6.9.12-98 (MagickWand C API)**, **Rust `image` 0.25 (`--release LTO`)**, and **Go `disintegration/imaging` 1.6.2**. Reproduce locally with `node benchmarks/libraries/run_library_benchmarks.mjs` or on GCP via `gh workflow run bench-n2-gcp.yml -R KennethanCeyer/up --ref main -f ref=main -f suite=repo -f target_repo=up.image -f target_ref=main -f bench_profile=image-libs -f bench_script=benchmarks/libraries/run_library_benchmarks.mjs`.
 
 ![up.image library benchmarks](./docs/assets/bench_n2_dark.svg#gh-dark-mode-only)
 ![up.image library benchmarks](./docs/assets/bench_n2_light.svg#gh-light-mode-only)
@@ -134,12 +134,12 @@ Browse all 10 runnable examples at [image.uplang.dev/examples](https://image.upl
 
 | Workload | `up.image` (`-O3`) | Pillow 13.0.0 | ImageMagick 6.9.12-98 | Rust `image` 0.25 | Go `imaging` 1.6.2 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Separable Gaussian Blur (1080p, sigma=2.0) | **29.00 ms** | 55.91 ms *(1.93x)* | 138.78 ms *(4.79x)* | 58.54 ms *(2.02x)* | 46.52 ms *(1.60x)* |
-| Bilinear Resize (1024x1024 to 512x512) | **2.30 ms** | 10.59 ms *(4.60x)* | 4.40 ms *(1.91x)* | 16.13 ms *(7.01x)* | 4.87 ms *(2.12x)* |
-| Porter-Duff Alpha Composite (1024x1024) | **4.50 ms** | 5.97 ms *(1.33x)* | 5.27 ms *(1.17x)* | 16.75 ms *(3.72x)* | 4.31 ms *(0.96x)* |
-| Rec. 709 Grayscale (1080p RGBA8) | **5.10 ms** | 1.49 ms *(L8)* | 11.61 ms *(2.28x)* | 4.85 ms *(0.95x)* | 2.48 ms *(0.49x)* |
-| PNG Encode (512x512 RGBA8, lossless) | **8.40 ms** | 12.11 ms *(1.44x)* | 20.36 ms *(2.42x)* | 1.94 ms *(fast)* | 13.72 ms *(1.63x)* |
-| PNG Decode (512x512 RGBA8, lossless) | **7.20 ms** | 3.54 ms | 3.65 ms | 2.78 ms | 3.85 ms |
+| Separable Gaussian Blur (1080p, sigma=2.0) | **27.00 ms** | 54.02 ms *(2.00x)* | 135.43 ms *(5.02x)* | 56.57 ms *(2.10x)* | 46.17 ms *(1.71x)* |
+| Bilinear Resize (1024x1024 to 512x512) | **1.70 ms** | 10.21 ms *(6.01x)* | 4.26 ms *(2.51x)* | 14.79 ms *(8.70x)* | 4.71 ms *(2.77x)* |
+| Porter-Duff Alpha Composite (1024x1024) | **0.40 ms** | 5.93 ms *(14.82x)* | 4.84 ms *(12.10x)* | 16.75 ms *(41.88x)* | 4.06 ms *(10.15x)* |
+| Rec. 709 Grayscale (1080p RGBA8) | **1.70 ms** | 1.43 ms *(L8)* | 11.16 ms *(6.56x)* | 4.74 ms *(2.79x)* | 2.24 ms *(1.32x)* |
+| PNG Encode (512x512 RGBA8, lossless) | **1.40 ms** | 12.01 ms *(8.58x)* | 20.28 ms *(14.49x)* | 1.88 ms *(1.34x)* | 13.82 ms *(9.87x)* |
+| PNG Decode (512x512 RGBA8, lossless) | **1.40 ms** | 3.38 ms *(2.41x)* | 3.53 ms *(2.52x)* | 2.85 ms *(2.04x)* | 3.58 ms *(2.56x)* |
 
 </details>
 
@@ -149,7 +149,7 @@ Browse all 10 runnable examples at [image.uplang.dev/examples](https://image.upl
 | --- | --- |
 | [User Guide](./docs/GUIDE.md) | Pixel buffers, geometry/warps/UV/Camera3D, typography/glyphs, color curves/blends, filters, lazy fused pipelines, parallel/reactive engines, and all 11 codecs |
 | [1:1 Parity Matrix](./docs/image_parity.md) | Side-by-side API parity against Pillow, OpenCV, Sharp, and Skia plus lazy/parallel benchmarks and `up 0.3.0` compiler notes |
-| [API Reference](./docs/REFERENCE.md) | 100% documented public signatures across all 18 `up.image` modules (654 symbols) |
+| [API Reference](./docs/REFERENCE.md) | 100% documented public signatures across all 19 `up.image` modules (694 symbols) |
 | [Examples Gallery](./examples/README.md) | 10 runnable programs producing PNG and SVG visual outputs |
 | [Interactive Website](https://image.uplang.dev) | Live filter playground, library benchmarks, parity matrix, and docs at [image.uplang.dev](https://image.uplang.dev) |
 

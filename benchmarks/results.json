@@ -9,17 +9,17 @@
     "memoryGb": 31.3,
     "kernel": "7.0.0-1021-gcp",
     "os": "Ubuntu 24.04.5 LTS (x86_64)",
-    "upVersion": "up 0.2.0",
-    "upCommit": "ff466ad",
-    "runId": "49956422977",
-    "runUrl": "https://github.com/KennethanCeyer/up/actions/runs/49956422977",
-    "timestampUtc": "2026-12-17T02:11:36Z",
+    "upVersion": "up 0.3.0",
+    "upCommit": "ab5ddf4",
+    "runId": "50118812634",
+    "runUrl": "https://github.com/KennethanCeyer/up/actions/runs/50118812634",
+    "timestampUtc": "2026-12-17T17:54:46Z",
     "warmupRuns": 2,
     "measuredRuns": 7,
     "checksumsVerified": true,
     "methodology": "Isolated ephemeral GCP n2-standard-8 (Intel Ice Lake) VM, OS page caches dropped before timing, auto-deleted upon completion. In-process library APIs (no CLI spawn overhead), 2 warmup runs + median of 7 measured runs with verified output checksums.",
     "compilers": {
-      "up": "up 0.2.0 (-O3, embedded libLLVM 18 + SWAR + parallel upflows)",
+      "up": "up 0.3.0 (-O3, embedded libLLVM 18 + SWAR + parallel upflows)",
       "pillow": "Pillow 13.0.0",
       "imagemagick": "ImageMagick 6.9.12-98",
       "rust": "Rust image 0.25",
@@ -45,35 +45,35 @@
       "warmupRuns": 2,
       "measuredRuns": 7,
       "checksumVerified": true,
-      "note": "up.image relative speed: 1.60x vs Go imaging 1.6.2, 1.93x vs Pillow 13.0.0, 2.02x vs Rust image 0.25, 4.79x vs ImageMagick 6.9.12-98.",
+      "note": "up.image relative speed: 1.71x vs Go imaging 1.6.2, 2.00x vs Pillow 13.0.0, 2.10x vs Rust image 0.25, 5.02x vs ImageMagick 6.9.12-98.",
       "rows": [
         {
           "lang": "up.image (-O3)",
-          "value": 29,
+          "value": 27,
           "checksum": 160,
           "highlight": true
         },
         {
           "lang": "Go imaging 1.6.2",
-          "value": 46.52,
+          "value": 46.17,
           "checksum": 160,
           "peerLib": true
         },
         {
           "lang": "Pillow 13.0.0",
-          "value": 55.91,
+          "value": 54.02,
           "checksum": 160,
           "peerLib": true
         },
         {
           "lang": "Rust image 0.25",
-          "value": 58.54,
+          "value": 56.57,
           "checksum": 160,
           "peerLib": true
         },
         {
           "lang": "ImageMagick 6.9.12-98",
-          "value": 138.78,
+          "value": 135.43,
           "checksum": 160,
           "peerLib": true
         }
@@ -88,35 +88,35 @@
       "warmupRuns": 2,
       "measuredRuns": 7,
       "checksumVerified": true,
-      "note": "up.image relative speed: 1.91x vs ImageMagick 6.9.12-98, 2.12x vs Go imaging 1.6.2, 4.60x vs Pillow 13.0.0, 7.01x vs Rust image 0.25.",
+      "note": "up.image relative speed: 2.51x vs ImageMagick 6.9.12-98, 2.77x vs Go imaging 1.6.2, 6.01x vs Pillow 13.0.0, 8.70x vs Rust image 0.25.",
       "rows": [
         {
           "lang": "up.image (-O3)",
-          "value": 2.3,
+          "value": 1.7,
           "checksum": 132,
           "highlight": true
         },
         {
           "lang": "ImageMagick 6.9.12-98",
-          "value": 4.4,
+          "value": 4.26,
           "checksum": 132,
           "peerLib": true
         },
         {
           "lang": "Go imaging 1.6.2",
-          "value": 4.87,
+          "value": 4.71,
           "checksum": 133,
           "peerLib": true
         },
         {
           "lang": "Pillow 13.0.0",
-          "value": 10.59,
+          "value": 10.21,
           "checksum": 133,
           "peerLib": true
         },
         {
           "lang": "Rust image 0.25",
-          "value": 16.13,
+          "value": 14.79,
           "checksum": 132,
           "peerLib": true
         }
@@ -131,29 +131,29 @@
       "warmupRuns": 2,
       "measuredRuns": 7,
       "checksumVerified": true,
-      "note": "up.image relative speed: 0.96x vs Go imaging 1.6.2, 1.17x vs ImageMagick 6.9.12-98, 1.33x vs Pillow 13.0.0, 3.72x vs Rust image 0.25.",
+      "note": "up.image relative speed: 10.15x vs Go imaging 1.6.2, 12.10x vs ImageMagick 6.9.12-98, 14.82x vs Pillow 13.0.0, 41.88x vs Rust image 0.25.",
       "rows": [
         {
-          "lang": "Go imaging 1.6.2",
-          "value": 4.31,
-          "checksum": 93,
-          "peerLib": true
-        },
-        {
           "lang": "up.image (-O3)",
-          "value": 4.5,
+          "value": 0.4,
           "checksum": 93,
           "highlight": true
         },
         {
+          "lang": "Go imaging 1.6.2",
+          "value": 4.06,
+          "checksum": 93,
+          "peerLib": true
+        },
+        {
           "lang": "ImageMagick 6.9.12-98",
-          "value": 5.27,
+          "value": 4.84,
           "checksum": 93,
           "peerLib": true
         },
         {
           "lang": "Pillow 13.0.0",
-          "value": 5.97,
+          "value": 5.93,
           "checksum": 93,
           "peerLib": true
         },
@@ -174,35 +174,35 @@
       "warmupRuns": 2,
       "measuredRuns": 7,
       "checksumVerified": true,
-      "note": "up.image relative speed: 0.29x vs Pillow 13.0.0, 0.49x vs Go imaging 1.6.2, 0.95x vs Rust image 0.25, 2.28x vs ImageMagick 6.9.12-98.",
+      "note": "up.image relative speed: 0.84x vs Pillow 13.0.0, 1.32x vs Go imaging 1.6.2, 2.79x vs Rust image 0.25, 6.56x vs ImageMagick 6.9.12-98.",
       "rows": [
         {
           "lang": "Pillow 13.0.0",
-          "value": 1.49,
+          "value": 1.43,
           "checksum": 164,
           "peerLib": true
         },
         {
+          "lang": "up.image (-O3)",
+          "value": 1.7,
+          "checksum": 172,
+          "highlight": true
+        },
+        {
           "lang": "Go imaging 1.6.2",
-          "value": 2.48,
+          "value": 2.24,
           "checksum": 164,
           "peerLib": true
         },
         {
           "lang": "Rust image 0.25",
-          "value": 4.85,
+          "value": 4.74,
           "checksum": 171,
           "peerLib": true
         },
         {
-          "lang": "up.image (-O3)",
-          "value": 5.1,
-          "checksum": 172,
-          "highlight": true
-        },
-        {
           "lang": "ImageMagick 6.9.12-98",
-          "value": 11.61,
+          "value": 11.16,
           "checksum": 172,
           "peerLib": true
         }
@@ -217,35 +217,35 @@
       "warmupRuns": 2,
       "measuredRuns": 7,
       "checksumVerified": true,
-      "note": "up.image relative speed: 0.23x vs Rust image 0.25, 1.44x vs Pillow 13.0.0, 1.63x vs Go imaging 1.6.2, 2.42x vs ImageMagick 6.9.12-98.",
+      "note": "up.image relative speed: 1.34x vs Rust image 0.25, 8.58x vs Pillow 13.0.0, 9.87x vs Go imaging 1.6.2, 14.49x vs ImageMagick 6.9.12-98.",
       "rows": [
         {
+          "lang": "up.image (-O3)",
+          "value": 1.4,
+          "checksum": 13893,
+          "highlight": true
+        },
+        {
           "lang": "Rust image 0.25",
-          "value": 1.94,
+          "value": 1.88,
           "checksum": 624433,
           "peerLib": true
         },
         {
-          "lang": "up.image (-O3)",
-          "value": 8.4,
-          "checksum": 9817,
-          "highlight": true
-        },
-        {
           "lang": "Pillow 13.0.0",
-          "value": 12.11,
+          "value": 12.01,
           "checksum": 18661,
           "peerLib": true
         },
         {
           "lang": "Go imaging 1.6.2",
-          "value": 13.72,
+          "value": 13.82,
           "checksum": 16156,
           "peerLib": true
         },
         {
           "lang": "ImageMagick 6.9.12-98",
-          "value": 20.36,
+          "value": 20.28,
           "checksum": 16861,
           "peerLib": true
         }
@@ -260,37 +260,37 @@
       "warmupRuns": 2,
       "measuredRuns": 7,
       "checksumVerified": true,
-      "note": "up.image relative speed: 0.39x vs Rust image 0.25, 0.49x vs Pillow 13.0.0, 0.51x vs ImageMagick 6.9.12-98, 0.53x vs Go imaging 1.6.2.",
+      "note": "up.image relative speed: 2.04x vs Rust image 0.25, 2.41x vs Pillow 13.0.0, 2.52x vs ImageMagick 6.9.12-98, 2.56x vs Go imaging 1.6.2.",
       "rows": [
         {
+          "lang": "up.image (-O3)",
+          "value": 1.4,
+          "checksum": 32,
+          "highlight": true
+        },
+        {
           "lang": "Rust image 0.25",
-          "value": 2.78,
+          "value": 2.85,
           "checksum": 32,
           "peerLib": true
         },
         {
           "lang": "Pillow 13.0.0",
-          "value": 3.54,
+          "value": 3.38,
           "checksum": 32,
           "peerLib": true
         },
         {
           "lang": "ImageMagick 6.9.12-98",
-          "value": 3.65,
+          "value": 3.53,
           "checksum": 32,
           "peerLib": true
         },
         {
           "lang": "Go imaging 1.6.2",
-          "value": 3.85,
+          "value": 3.58,
           "checksum": 32,
           "peerLib": true
-        },
-        {
-          "lang": "up.image (-O3)",
-          "value": 7.2,
-          "checksum": 32,
-          "highlight": true
         }
       ]
     }

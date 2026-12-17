@@ -160,6 +160,7 @@ jobs:
           if up version --verbose | grep -q "libLLVM 18 in-process"; then
             export UP_BACKEND=embedded
           fi
+          up test tests/zlib_and_streaming_test.up
           up test --coverage --min-coverage 95 --no-cache tests/
 
       - name: Run full test suite with coverage gate (>= 95%) (Windows standalone)
@@ -169,6 +170,8 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $env:UP_BACKEND = "embedded"
+          & up.exe test tests/zlib_and_streaming_test.up
+          if ($LASTEXITCODE -ne 0) { throw "up.image CRT warmup failed on Windows (exit $LASTEXITCODE)" }
           & up.exe test --coverage --min-coverage 95 --no-cache tests/
           if ($LASTEXITCODE -ne 0) { throw "up.image test suite failed on Windows (exit $LASTEXITCODE)" }
 
@@ -304,6 +307,7 @@ jobs:
           fi
           chmod +x "$HOME/.local/bin/up"
           cd pkg
+          up test tests/zlib_and_streaming_test.up
           up test --coverage --min-coverage 95 --no-cache tests/
 
   website-ssr-build:

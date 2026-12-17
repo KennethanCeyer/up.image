@@ -15,64 +15,64 @@
 <text x="34" y="88" class="ctitle">Separable Gaussian Blur (1920x1080 RGBA8, sigma=2.0)</text>
 <text x="178" y="124" text-anchor="end" class="lblHi">up.image (-O3)</text>
 <rect x="184" y="114" width="180" height="14" rx="3" fill="#e4e4e7" />
-<rect x="184" y="114" width="38" height="14" rx="3" fill="#18181b" />
-<text x="372" y="124" class="valHi">29.00 ms</text>
+<rect x="184" y="114" width="36" height="14" rx="3" fill="#18181b" />
+<text x="372" y="124" class="valHi">27.00 ms</text>
 <text x="178" y="152" text-anchor="end" class="lbl">Go imaging 1.6.2</text>
 <rect x="184" y="142" width="180" height="14" rx="3" fill="#e4e4e7" />
-<rect x="184" y="142" width="60" height="14" rx="3" fill="#a1a1aa" />
-<text x="372" y="152" class="val">46.52 ms</text>
+<rect x="184" y="142" width="61" height="14" rx="3" fill="#a1a1aa" />
+<text x="372" y="152" class="val">46.17 ms</text>
 <text x="178" y="180" text-anchor="end" class="lbl">Pillow 13.0.0</text>
 <rect x="184" y="170" width="180" height="14" rx="3" fill="#e4e4e7" />
-<rect x="184" y="170" width="73" height="14" rx="3" fill="#a1a1aa" />
-<text x="372" y="180" class="val">55.91 ms</text>
+<rect x="184" y="170" width="72" height="14" rx="3" fill="#a1a1aa" />
+<text x="372" y="180" class="val">54.02 ms</text>
 <text x="178" y="208" text-anchor="end" class="lbl">Rust image 0.25</text>
 <rect x="184" y="198" width="180" height="14" rx="3" fill="#e4e4e7" />
-<rect x="184" y="198" width="76" height="14" rx="3" fill="#a1a1aa" />
-<text x="372" y="208" class="val">58.54 ms</text>
+<rect x="184" y="198" width="75" height="14" rx="3" fill="#a1a1aa" />
+<text x="372" y="208" class="val">56.57 ms</text>
 <text x="178" y="236" text-anchor="end" class="lbl">ImageMagick 6.9.12-98</text>
 <rect x="184" y="226" width="180" height="14" rx="3" fill="#e4e4e7" />
 <rect x="184" y="226" width="180" height="14" rx="3" fill="#a1a1aa" />
-<text x="372" y="236" class="val">138.78 ms</text>
+<text x="372" y="236" class="val">135.43 ms</text>
 <rect x="468" y="64" width="432" height="210" rx="8" fill="#f8f9fa" stroke="#e4e4e7" />
 <text x="482" y="88" class="ctitle">Bilinear Downscale (1024x1024 to 512x512 RGBA8)</text>
 <text x="626" y="124" text-anchor="end" class="lblHi">up.image (-O3)</text>
 <rect x="632" y="114" width="180" height="14" rx="3" fill="#e4e4e7" />
-<rect x="632" y="114" width="26" height="14" rx="3" fill="#18181b" />
-<text x="820" y="124" class="valHi">2.30 ms</text>
+<rect x="632" y="114" width="21" height="14" rx="3" fill="#18181b" />
+<text x="820" y="124" class="valHi">1.70 ms</text>
 <text x="626" y="152" text-anchor="end" class="lbl">ImageMagick 6.9.12-98</text>
 <rect x="632" y="142" width="180" height="14" rx="3" fill="#e4e4e7" />
-<rect x="632" y="142" width="49" height="14" rx="3" fill="#a1a1aa" />
-<text x="820" y="152" class="val">4.40 ms</text>
+<rect x="632" y="142" width="52" height="14" rx="3" fill="#a1a1aa" />
+<text x="820" y="152" class="val">4.26 ms</text>
 <text x="626" y="180" text-anchor="end" class="lbl">Go imaging 1.6.2</text>
 <rect x="632" y="170" width="180" height="14" rx="3" fill="#e4e4e7" />
-<rect x="632" y="170" width="54" height="14" rx="3" fill="#a1a1aa" />
-<text x="820" y="180" class="val">4.87 ms</text>
+<rect x="632" y="170" width="57" height="14" rx="3" fill="#a1a1aa" />
+<text x="820" y="180" class="val">4.71 ms</text>
 <text x="626" y="208" text-anchor="end" class="lbl">Pillow 13.0.0</text>
 <rect x="632" y="198" width="180" height="14" rx="3" fill="#e4e4e7" />
-<rect x="632" y="198" width="118" height="14" rx="3" fill="#a1a1aa" />
-<text x="820" y="208" class="val">10.59 ms</text>
+<rect x="632" y="198" width="124" height="14" rx="3" fill="#a1a1aa" />
+<text x="820" y="208" class="val">10.21 ms</text>
 <text x="626" y="236" text-anchor="end" class="lbl">Rust image 0.25</text>
 <rect x="632" y="226" width="180" height="14" rx="3" fill="#e4e4e7" />
 <rect x="632" y="226" width="180" height="14" rx="3" fill="#a1a1aa" />
-<text x="820" y="236" class="val">16.13 ms</text>
+<text x="820" y="236" class="val">14.79 ms</text>
 <rect x="20" y="290" width="432" height="210" rx="8" fill="#f8f9fa" stroke="#e4e4e7" />
 <text x="34" y="314" class="ctitle">Porter-Duff Alpha Composite (1024x1024 RGBA8)</text>
-<text x="178" y="350" text-anchor="end" class="lbl">Go imaging 1.6.2</text>
+<text x="178" y="350" text-anchor="end" class="lblHi">up.image (-O3)</text>
 <rect x="184" y="340" width="180" height="14" rx="3" fill="#e4e4e7" />
-<rect x="184" y="340" width="46" height="14" rx="3" fill="#a1a1aa" />
-<text x="372" y="350" class="val">4.31 ms</text>
-<text x="178" y="378" text-anchor="end" class="lblHi">up.image (-O3)</text>
+<rect x="184" y="340" width="6" height="14" rx="3" fill="#18181b" />
+<text x="372" y="350" class="valHi">0.40 ms</text>
+<text x="178" y="378" text-anchor="end" class="lbl">Go imaging 1.6.2</text>
 <rect x="184" y="368" width="180" height="14" rx="3" fill="#e4e4e7" />
-<rect x="184" y="368" width="48" height="14" rx="3" fill="#18181b" />
-<text x="372" y="378" class="valHi">4.50 ms</text>
+<rect x="184" y="368" width="44" height="14" rx="3" fill="#a1a1aa" />
+<text x="372" y="378" class="val">4.06 ms</text>
 <text x="178" y="406" text-anchor="end" class="lbl">ImageMagick 6.9.12-98</text>
 <rect x="184" y="396" width="180" height="14" rx="3" fill="#e4e4e7" />
-<rect x="184" y="396" width="57" height="14" rx="3" fill="#a1a1aa" />
-<text x="372" y="406" class="val">5.27 ms</text>
+<rect x="184" y="396" width="52" height="14" rx="3" fill="#a1a1aa" />
+<text x="372" y="406" class="val">4.84 ms</text>
 <text x="178" y="434" text-anchor="end" class="lbl">Pillow 13.0.0</text>
 <rect x="184" y="424" width="180" height="14" rx="3" fill="#e4e4e7" />
 <rect x="184" y="424" width="64" height="14" rx="3" fill="#a1a1aa" />
-<text x="372" y="434" class="val">5.97 ms</text>
+<text x="372" y="434" class="val">5.93 ms</text>
 <text x="178" y="462" text-anchor="end" class="lbl">Rust image 0.25</text>
 <rect x="184" y="452" width="180" height="14" rx="3" fill="#e4e4e7" />
 <rect x="184" y="452" width="180" height="14" rx="3" fill="#a1a1aa" />
@@ -82,65 +82,65 @@
 <text x="626" y="350" text-anchor="end" class="lbl">Pillow 13.0.0</text>
 <rect x="632" y="340" width="180" height="14" rx="3" fill="#e4e4e7" />
 <rect x="632" y="340" width="23" height="14" rx="3" fill="#a1a1aa" />
-<text x="820" y="350" class="val">1.49 ms</text>
-<text x="626" y="378" text-anchor="end" class="lbl">Go imaging 1.6.2</text>
+<text x="820" y="350" class="val">1.43 ms</text>
+<text x="626" y="378" text-anchor="end" class="lblHi">up.image (-O3)</text>
 <rect x="632" y="368" width="180" height="14" rx="3" fill="#e4e4e7" />
-<rect x="632" y="368" width="38" height="14" rx="3" fill="#a1a1aa" />
-<text x="820" y="378" class="val">2.48 ms</text>
-<text x="626" y="406" text-anchor="end" class="lbl">Rust image 0.25</text>
+<rect x="632" y="368" width="27" height="14" rx="3" fill="#18181b" />
+<text x="820" y="378" class="valHi">1.70 ms</text>
+<text x="626" y="406" text-anchor="end" class="lbl">Go imaging 1.6.2</text>
 <rect x="632" y="396" width="180" height="14" rx="3" fill="#e4e4e7" />
-<rect x="632" y="396" width="75" height="14" rx="3" fill="#a1a1aa" />
-<text x="820" y="406" class="val">4.85 ms</text>
-<text x="626" y="434" text-anchor="end" class="lblHi">up.image (-O3)</text>
+<rect x="632" y="396" width="36" height="14" rx="3" fill="#a1a1aa" />
+<text x="820" y="406" class="val">2.24 ms</text>
+<text x="626" y="434" text-anchor="end" class="lbl">Rust image 0.25</text>
 <rect x="632" y="424" width="180" height="14" rx="3" fill="#e4e4e7" />
-<rect x="632" y="424" width="79" height="14" rx="3" fill="#18181b" />
-<text x="820" y="434" class="valHi">5.10 ms</text>
+<rect x="632" y="424" width="76" height="14" rx="3" fill="#a1a1aa" />
+<text x="820" y="434" class="val">4.74 ms</text>
 <text x="626" y="462" text-anchor="end" class="lbl">ImageMagick 6.9.12-98</text>
 <rect x="632" y="452" width="180" height="14" rx="3" fill="#e4e4e7" />
 <rect x="632" y="452" width="180" height="14" rx="3" fill="#a1a1aa" />
-<text x="820" y="462" class="val">11.61 ms</text>
+<text x="820" y="462" class="val">11.16 ms</text>
 <rect x="20" y="516" width="432" height="210" rx="8" fill="#f8f9fa" stroke="#e4e4e7" />
 <text x="34" y="540" class="ctitle">Lossless PNG Encode (512x512 RGBA8, RFC 2083)</text>
-<text x="178" y="576" text-anchor="end" class="lbl">Rust image 0.25</text>
+<text x="178" y="576" text-anchor="end" class="lblHi">up.image (-O3)</text>
 <rect x="184" y="566" width="180" height="14" rx="3" fill="#e4e4e7" />
-<rect x="184" y="566" width="17" height="14" rx="3" fill="#a1a1aa" />
-<text x="372" y="576" class="val">1.94 ms</text>
-<text x="178" y="604" text-anchor="end" class="lblHi">up.image (-O3)</text>
+<rect x="184" y="566" width="12" height="14" rx="3" fill="#18181b" />
+<text x="372" y="576" class="valHi">1.40 ms</text>
+<text x="178" y="604" text-anchor="end" class="lbl">Rust image 0.25</text>
 <rect x="184" y="594" width="180" height="14" rx="3" fill="#e4e4e7" />
-<rect x="184" y="594" width="74" height="14" rx="3" fill="#18181b" />
-<text x="372" y="604" class="valHi">8.40 ms</text>
+<rect x="184" y="594" width="17" height="14" rx="3" fill="#a1a1aa" />
+<text x="372" y="604" class="val">1.88 ms</text>
 <text x="178" y="632" text-anchor="end" class="lbl">Pillow 13.0.0</text>
 <rect x="184" y="622" width="180" height="14" rx="3" fill="#e4e4e7" />
 <rect x="184" y="622" width="107" height="14" rx="3" fill="#a1a1aa" />
-<text x="372" y="632" class="val">12.11 ms</text>
+<text x="372" y="632" class="val">12.01 ms</text>
 <text x="178" y="660" text-anchor="end" class="lbl">Go imaging 1.6.2</text>
 <rect x="184" y="650" width="180" height="14" rx="3" fill="#e4e4e7" />
-<rect x="184" y="650" width="121" height="14" rx="3" fill="#a1a1aa" />
-<text x="372" y="660" class="val">13.72 ms</text>
+<rect x="184" y="650" width="123" height="14" rx="3" fill="#a1a1aa" />
+<text x="372" y="660" class="val">13.82 ms</text>
 <text x="178" y="688" text-anchor="end" class="lbl">ImageMagick 6.9.12-98</text>
 <rect x="184" y="678" width="180" height="14" rx="3" fill="#e4e4e7" />
 <rect x="184" y="678" width="180" height="14" rx="3" fill="#a1a1aa" />
-<text x="372" y="688" class="val">20.36 ms</text>
+<text x="372" y="688" class="val">20.28 ms</text>
 <rect x="468" y="516" width="432" height="210" rx="8" fill="#f8f9fa" stroke="#e4e4e7" />
 <text x="482" y="540" class="ctitle">Lossless PNG Decode (512x512 RGBA8)</text>
-<text x="626" y="576" text-anchor="end" class="lbl">Rust image 0.25</text>
+<text x="626" y="576" text-anchor="end" class="lblHi">up.image (-O3)</text>
 <rect x="632" y="566" width="180" height="14" rx="3" fill="#e4e4e7" />
-<rect x="632" y="566" width="70" height="14" rx="3" fill="#a1a1aa" />
-<text x="820" y="576" class="val">2.78 ms</text>
-<text x="626" y="604" text-anchor="end" class="lbl">Pillow 13.0.0</text>
+<rect x="632" y="566" width="70" height="14" rx="3" fill="#18181b" />
+<text x="820" y="576" class="valHi">1.40 ms</text>
+<text x="626" y="604" text-anchor="end" class="lbl">Rust image 0.25</text>
 <rect x="632" y="594" width="180" height="14" rx="3" fill="#e4e4e7" />
-<rect x="632" y="594" width="89" height="14" rx="3" fill="#a1a1aa" />
-<text x="820" y="604" class="val">3.54 ms</text>
-<text x="626" y="632" text-anchor="end" class="lbl">ImageMagick 6.9.12-98</text>
+<rect x="632" y="594" width="143" height="14" rx="3" fill="#a1a1aa" />
+<text x="820" y="604" class="val">2.85 ms</text>
+<text x="626" y="632" text-anchor="end" class="lbl">Pillow 13.0.0</text>
 <rect x="632" y="622" width="180" height="14" rx="3" fill="#e4e4e7" />
-<rect x="632" y="622" width="91" height="14" rx="3" fill="#a1a1aa" />
-<text x="820" y="632" class="val">3.65 ms</text>
-<text x="626" y="660" text-anchor="end" class="lbl">Go imaging 1.6.2</text>
+<rect x="632" y="622" width="170" height="14" rx="3" fill="#a1a1aa" />
+<text x="820" y="632" class="val">3.38 ms</text>
+<text x="626" y="660" text-anchor="end" class="lbl">ImageMagick 6.9.12-98</text>
 <rect x="632" y="650" width="180" height="14" rx="3" fill="#e4e4e7" />
-<rect x="632" y="650" width="96" height="14" rx="3" fill="#a1a1aa" />
-<text x="820" y="660" class="val">3.85 ms</text>
-<text x="626" y="688" text-anchor="end" class="lblHi">up.image (-O3)</text>
+<rect x="632" y="650" width="177" height="14" rx="3" fill="#a1a1aa" />
+<text x="820" y="660" class="val">3.53 ms</text>
+<text x="626" y="688" text-anchor="end" class="lbl">Go imaging 1.6.2</text>
 <rect x="632" y="678" width="180" height="14" rx="3" fill="#e4e4e7" />
-<rect x="632" y="678" width="180" height="14" rx="3" fill="#18181b" />
-<text x="820" y="688" class="valHi">7.20 ms</text>
+<rect x="632" y="678" width="180" height="14" rx="3" fill="#a1a1aa" />
+<text x="820" y="688" class="val">3.58 ms</text>
 </svg>
