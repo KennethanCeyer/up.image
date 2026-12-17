@@ -1838,7 +1838,7 @@ func main() {
 ### `Image.fit`
 
 ```up
-func Image.fit(w: int, h: int, mode: int = FitMode.Cover, bg: Color = Color(0, 0, 0, 0)
+func Image.fit(w: int, h: int, mode: int = FitMode.Cover, bg: Color = Color(0, 0, 0, 0), filter: int = ResampleFilter.Lanczos) -> Image
 ```
 
 Resize and frame this Image to (w, h) using Sharp-style FitMode semantics (Cover, Contain, Fill, Inside, Outside).
@@ -1926,7 +1926,7 @@ Sample a pixel with bilinear interpolation using BorderMode for out-of-bounds co
 ### `Image.affineTransform`
 
 ```up
-func Image.affineTransform(m: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)
+func Image.affineTransform(m: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0), border: int = BorderMode.Constant) -> Image
 ```
 
 Apply a 2x3 forward affine transformation matrix [a, b, tx, c, d, ty] using bilinear inverse mapping.
@@ -1953,7 +1953,7 @@ func main() {
 ### `Image.perspectiveWarp`
 
 ```up
-func Image.perspectiveWarp(hMat: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)
+func Image.perspectiveWarp(hMat: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)) -> Image
 ```
 
 Apply a 3x3 projective homography warp [h0..h8] mapping source coordinates to destination coordinates via bilinear inverse projection.
@@ -1979,7 +1979,7 @@ func main() {
 ### `Image.shear`
 
 ```up
-func Image.shear(sx: float = 0.0, sy: float = 0.0, bg: Color = Color(0, 0, 0, 0)
+func Image.shear(sx: float = 0.0, sy: float = 0.0, bg: Color = Color(0, 0, 0, 0)) -> Image
 ```
 
 Shear this Image horizontally by sx and vertically by sy around the image center.
@@ -2590,7 +2590,7 @@ func main() {
 ### `Image.rotateExpand`
 
 ```up
-func Image.rotateExpand(deg: float, bg: Color = Color(0, 0, 0, 0)
+func Image.rotateExpand(deg: float, bg: Color = Color(0, 0, 0, 0)) -> Image
 ```
 
 Rotate this Image around its center by an arbitrary angle in degrees, expanding canvas dimensions so no corners are clipped.
@@ -2636,7 +2636,7 @@ func main() {
 ### `Image.quadWarp`
 
 ```up
-func Image.quadWarp(srcQuad: List<float>, dstQuad: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)
+func Image.quadWarp(srcQuad: List<float>, dstQuad: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)) -> Image
 ```
 
 Warp a quadrilateral region srcQuad of this Image onto dstQuad using an exact projective homography.
@@ -2665,7 +2665,7 @@ func main() {
 ### `Image.freeTransform`
 
 ```up
-func Image.freeTransform(dstQuad: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)
+func Image.freeTransform(dstQuad: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)) -> Image
 ```
 
 Free-form 4 corner perspective transform mapping the entire Image onto arbitrary destination corners [tlX, tlY, trX, trY, brX, brY, blX, blY].
@@ -2691,7 +2691,7 @@ func main() {
 ### `Image.meshWarp`
 
 ```up
-func Image.meshWarp(cols: int, rows: int, dxGrid: List<float>, dyGrid: List<float>, bg: Color = Color(0, 0, 0, 0)
+func Image.meshWarp(cols: int, rows: int, dxGrid: List<float>, dyGrid: List<float>, bg: Color = Color(0, 0, 0, 0)) -> Image
 ```
 
 Apply a free-form grid/cage mesh deformation defined by displacement offsets (dxGrid, dyGrid) on a (cols+1) x (rows+1) control lattice.
@@ -2720,7 +2720,7 @@ func main() {
 ### `Image.barrelDistort`
 
 ```up
-func Image.barrelDistort(k1: float, k2: float = 0.0, bg: Color = Color(0, 0, 0, 0)
+func Image.barrelDistort(k1: float, k2: float = 0.0, bg: Color = Color(0, 0, 0, 0)) -> Image
 ```
 
 Apply Brown-Conrady radial barrel (k1 > 0) or pincushion (k1 < 0) lens distortion around the image center.
@@ -2860,7 +2860,7 @@ func main() {
 ### `Image.projectCamera`
 
 ```up
-func Image.projectCamera(cam: Camera3D, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)
+func Image.projectCamera(cam: Camera3D, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)) -> Image
 ```
 
 Project this 2D Image in 3D space through a pinhole Camera3D (yaw/pitch/roll/FOV/distance perspective projection).
@@ -3965,7 +3965,7 @@ Draw a single anti-aliased line segment honoring the active LineCap style.
 ### `Canvas.fillPath`
 
 ```up
-Canvas.fillPath(c: Color, build: (Path2D) -> nil)
+Canvas.fillPath(c: Color, build: (Path2D) -> nil) -> Canvas
 ```
 
 Fill a vector Path2D constructed via a trailing block, respecting the active 2D transform stack and clip mask.
@@ -3989,7 +3989,7 @@ func main() {
 ### `Canvas.strokePath`
 
 ```up
-Canvas.strokePath(c: Color, thickness: float = 1.5, build: (Path2D) -> nil)
+Canvas.strokePath(c: Color, thickness: float = 1.5, build: (Path2D) -> nil) -> Canvas
 ```
 
 Stroke a vector Path2D constructed via a trailing block, honoring the active transform stack, LineCap, LineJoin, and LineDash pattern.
@@ -4014,7 +4014,7 @@ func main() {
 ### `Canvas.clipPath`
 
 ```up
-Canvas.clipPath(build: (Path2D) -> nil)
+Canvas.clipPath(build: (Path2D) -> nil) -> Canvas
 ```
 
 Activate an anti-aliased clipping mask from a vector Path2D constructed via a trailing block.
@@ -4052,7 +4052,7 @@ Wrap an existing Image in a Canvas without clearing its pixels.
 ### `Image.draw`
 
 ```up
-func Image.draw(fn: (Canvas) -> nil)
+func Image.draw(fn: (Canvas) -> nil) -> Image
 ```
 
 Declaratively draw onto a cloned copy of this Image using a trailing Canvas block and return the rendered Image.
@@ -4322,7 +4322,7 @@ Enable a drop shadow behind rendered glyphs.
 ### `textStyle`
 
 ```up
-func textStyle(scale: int = 2, color: Color = Color(255, 255, 255, 255)
+func textStyle(scale: int = 2, color: Color = Color(255, 255, 255, 255)) -> TextStyle
 ```
 
 Construct a TextStyle with default typographic settings.
@@ -4403,7 +4403,7 @@ func main() {
 ### `glyphBitmap`
 
 ```up
-func glyphBitmap(code: int, scale: int = 2, color: Color = Color(255, 255, 255, 255)
+func glyphBitmap(code: int, scale: int = 2, color: Color = Color(255, 255, 255, 255), strokeWidth: float = 0.0, strokeColor: Color = Color(0, 0, 0, 0)) -> Image
 ```
 
 Rasterize a single character glyph into a tight RGBA8 Image with optional anti-aliased stroke outline.
@@ -6487,7 +6487,7 @@ Record a radial vignette darkening stage.
 ### `ImagePipeline.mapPixel`
 
 ```up
-ImagePipeline.mapPixel(fn: (Color) -> Color)
+ImagePipeline.mapPixel(fn: (Color) -> Color) -> ImagePipeline
 ```
 
 Record a custom per-pixel Color closure fused into the single evaluation pass.
@@ -7261,7 +7261,8 @@ func main() {
     p1 = path.join(file.tempDir(), "up_img_async_1.ppm")
     p2 = path.join(file.tempDir(), "up_img_async_2.ppm")
     counts = asyncSaveImagesPpm([p1, p2], [imgNew(8, 8, rgb(255, 0, 0)), imgNew(8, 8, rgb(0, 255, 0))])
-    file.remove(p1); file.remove(p2)
+    file.remove(p1)
+    file.remove(p2)
     print(len(counts), counts[0] > 0)
 }
 ```
@@ -7697,7 +7698,7 @@ Parallel row-strip worker for inverse affine transformation with bilinear interp
 ### `affineTransformParallel`
 
 ```up
-func affineTransformParallel(img: Image, m: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)
+func affineTransformParallel(img: Image, m: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0), border: int = BorderMode.Constant, workers: int = 4) -> Image
 ```
 
 Apply a 2x3 inverse affine transform distributed across parallel upflow workers.
@@ -7740,7 +7741,7 @@ Parallel row-strip worker for 3x3 homography perspective warp.
 ### `perspectiveWarpParallel`
 
 ```up
-func perspectiveWarpParallel(img: Image, hMat: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)
+func perspectiveWarpParallel(img: Image, hMat: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0), workers: int = 4) -> Image
 ```
 
 Apply a 3x3 homography perspective warp distributed across parallel upflow workers.
@@ -7844,7 +7845,7 @@ Multi-core upflow Canny edge detection receiver.
 ### `Image.affineTransformParallel`
 
 ```up
-func Image.affineTransformParallel(m: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)
+func Image.affineTransformParallel(m: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0), border: int = BorderMode.Constant, workers: int = 4) -> Image
 ```
 
 Multi-core upflow 2x3 affine transform receiver.
@@ -7863,7 +7864,7 @@ Multi-core upflow 2x3 affine transform receiver.
 ### `Image.perspectiveWarpParallel`
 
 ```up
-func Image.perspectiveWarpParallel(hMat: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)
+func Image.perspectiveWarpParallel(hMat: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0), workers: int = 4) -> Image
 ```
 
 Multi-core upflow 3x3 homography perspective warp receiver.
@@ -7945,7 +7946,7 @@ Emit a BatchProgressEvent to all registered subscribers synchronously.
 ### `BatchProgressStream.subscribe`
 
 ```up
-BatchProgressStream.subscribe(cb: (BatchProgressEvent) -> nil)
+BatchProgressStream.subscribe(cb: (BatchProgressEvent) -> nil) -> BatchProgressStream
 ```
 
 Subscribe a callback invoked for every completed batch image.
@@ -7959,7 +7960,7 @@ Subscribe a callback invoked for every completed batch image.
 ### `BatchProgressStream.filter`
 
 ```up
-BatchProgressStream.filter(pred: (BatchProgressEvent) -> bool)
+BatchProgressStream.filter(pred: (BatchProgressEvent) -> bool) -> BatchProgressStream
 ```
 
 Derive a filtered BatchProgressStream passing only events matching pred.
@@ -8117,7 +8118,7 @@ Configure the number of parallel upflow workers used by this batch.
 ### `ImageBatch.map`
 
 ```up
-ImageBatch.map(fn: (Image) -> Image)
+ImageBatch.map(fn: (Image) -> Image) -> ImageBatch
 ```
 
 Append an image transform stage applied to every image in the batch.
@@ -8131,7 +8132,7 @@ Append an image transform stage applied to every image in the batch.
 ### `ImageBatch.filter`
 
 ```up
-ImageBatch.filter(pred: (Image) -> bool)
+ImageBatch.filter(pred: (Image) -> bool) -> ImageBatch
 ```
 
 Append a filter predicate keeping only images for which pred returns true.
@@ -8155,7 +8156,7 @@ Access the reactive BatchProgressStream that emits a BatchProgressEvent after ev
 ### `ImageBatch.onProgress`
 
 ```up
-ImageBatch.onProgress(cb: (BatchProgressEvent) -> nil)
+ImageBatch.onProgress(cb: (BatchProgressEvent) -> nil) -> ImageBatch
 ```
 
 Convenience helper to subscribe a progress callback directly on this batch.
@@ -8292,7 +8293,7 @@ Emit a float64 update to all downstream listeners synchronously.
 ### `ParamStream.subscribe`
 
 ```up
-ParamStream.subscribe(cb: (float) -> nil)
+ParamStream.subscribe(cb: (float) -> nil) -> ParamStream
 ```
 
 Subscribe a callback invoked whenever a value arrives on this stream.
@@ -8306,7 +8307,7 @@ Subscribe a callback invoked whenever a value arrives on this stream.
 ### `ParamStream.filter`
 
 ```up
-ParamStream.filter(pred: (float) -> bool)
+ParamStream.filter(pred: (float) -> bool) -> ParamStream
 ```
 
 Derive a downstream ParamStream passing only values matching pred.
@@ -8320,7 +8321,7 @@ Derive a downstream ParamStream passing only values matching pred.
 ### `ParamStream.map`
 
 ```up
-ParamStream.map(f: (float) -> float)
+ParamStream.map(f: (float) -> float) -> ParamStream
 ```
 
 Derive a downstream ParamStream transforming each incoming value via f.
@@ -8388,7 +8389,7 @@ Update the watched value and broadcast (oldVal, nextVal) and .stream() notificat
 ### `WatchFloat.subscribe`
 
 ```up
-WatchFloat.subscribe(cb: (float, float) -> nil)
+WatchFloat.subscribe(cb: (float, float) -> nil) -> WatchFloat
 ```
 
 Subscribe to (oldVal, newVal) transitions.
@@ -8480,7 +8481,7 @@ Update the watched integer and notify subscribers.
 ### `WatchInt.subscribe`
 
 ```up
-WatchInt.subscribe(cb: (int, int) -> nil)
+WatchInt.subscribe(cb: (int, int) -> nil) -> WatchInt
 ```
 
 Subscribe to (oldVal, newVal) integer transitions.
@@ -8552,7 +8553,7 @@ Update the watched Color and notify all subscribers.
 ### `WatchColor.subscribe`
 
 ```up
-WatchColor.subscribe(cb: (Color, Color) -> nil)
+WatchColor.subscribe(cb: (Color, Color) -> nil) -> WatchColor
 ```
 
 Subscribe to (oldColor, newColor) transitions.
@@ -8610,7 +8611,7 @@ Emit an Image frame to all attached subscribers synchronously.
 ### `ImageStream.subscribe`
 
 ```up
-ImageStream.subscribe(cb: (Image) -> nil)
+ImageStream.subscribe(cb: (Image) -> nil) -> ImageStream
 ```
 
 Subscribe a callback invoked whenever a new Image frame is emitted.
@@ -8624,7 +8625,7 @@ Subscribe a callback invoked whenever a new Image frame is emitted.
 ### `ImageStream.map`
 
 ```up
-ImageStream.map(fn: (Image) -> Image)
+ImageStream.map(fn: (Image) -> Image) -> ImageStream
 ```
 
 Derive a downstream ImageStream transforming each emitted frame via fn.
@@ -8638,7 +8639,7 @@ Derive a downstream ImageStream transforming each emitted frame via fn.
 ### `ImageStream.filter`
 
 ```up
-ImageStream.filter(pred: (Image) -> bool)
+ImageStream.filter(pred: (Image) -> bool) -> ImageStream
 ```
 
 Derive a downstream ImageStream passing only frames satisfying pred.
@@ -8971,7 +8972,7 @@ Resume automatic recomputation and trigger a single fused evaluation if any para
 ### `ReactiveFilterGraph.addStage`
 
 ```up
-ReactiveFilterGraph.addStage(fn: (Image) -> Image)
+ReactiveFilterGraph.addStage(fn: (Image) -> Image) -> ReactiveFilterGraph
 ```
 
 Attach an additional custom Image transform stage executed after the fused lazy pipeline.
@@ -10111,7 +10112,7 @@ Encode and save all frames as an animated GIF89a file at path.
 ### `ImageFrames.toFilmstrip`
 
 ```up
-ImageFrames.toFilmstrip(gap: int = 2, bg: Color = Color(0, 0, 0, 255)
+ImageFrames.toFilmstrip(gap: int = 2, bg: Color = Color(0, 0, 0, 255)) -> Image
 ```
 
 Stitch all frames horizontally into a single filmstrip Image.

@@ -126,6 +126,36 @@ function collectUpFiles(dir) {
   return found;
 }
 
+function matchFuncHeader(trimmed, allowDots) {
+  const m = trimmed.match(allowDots ? /^func\s+([A-Za-z_][A-Za-z0-9_<>,.\s]*?)\s*\(/ : /^func\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/);
+  if (!m) return null;
+  const openIdx = trimmed.indexOf("(", m[0].length - 1);
+  if (openIdx < 0) return null;
+  let depth = 0;
+  let closeIdx = -1;
+  let inStr = null;
+  for (let k = openIdx; k < trimmed.length; k++) {
+    const ch = trimmed[k];
+    if (inStr) {
+      if (ch === "\\") { k++; continue; }
+      if (ch === inStr) inStr = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") { inStr = ch; continue; }
+    if (ch === "(") depth++;
+    else if (ch === ")") {
+      depth--;
+      if (depth === 0) { closeIdx = k; break; }
+    }
+  }
+  if (closeIdx < 0) return null;
+  const params = trimmed.slice(openIdx, closeIdx + 1);
+  const rest = trimmed.slice(closeIdx + 1);
+  const retM = rest.match(/^\s*->\s*([^\s{=]+)/);
+  const sigTail = retM ? `${params} -> ${retM[1]}` : params;
+  return [m[0], m[1].trim(), sigTail];
+}
+
 function parseDocLines(rawLines) {
   const summaryParts = [];
   const params = [];
@@ -195,8 +225,8 @@ function parseModule(relPath) {
     const enumMatch = braceDepth === 0 && trimmed.match(/^enum\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{?/);
     const classMatch = braceDepth === 0 && trimmed.match(/^(class|struct)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{?/);
     const constMatch = braceDepth === 0 && trimmed.match(/^const\s+([A-Za-z_][A-Za-z0-9_]*)(.*)$/);
-    const topFuncMatch = braceDepth === 0 && trimmed.match(/^func\s+([A-Za-z_][A-Za-z0-9_<>,.\s]*?)\s*(\([^)]*\)(?:\s*->\s*[^\s{=]+)?)/);
-    const methodMatch = currentType && currentType.kind !== "enum" && braceDepth === typeStartDepth + 1 && trimmed.match(/^func\s+([A-Za-z_][A-Za-z0-9_]*)\s*(\([^)]*\)(?:\s*->\s*[^\s{=]+)?)/);
+    const topFuncMatch = braceDepth === 0 ? matchFuncHeader(trimmed, true) : null;
+    const methodMatch = currentType && currentType.kind !== "enum" && braceDepth === typeStartDepth + 1 ? matchFuncHeader(trimmed, false) : null;
 
     if (enumMatch) {
       const name = enumMatch[1];
