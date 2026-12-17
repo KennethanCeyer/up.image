@@ -11,7 +11,7 @@ const cacheDir = path.join(rootDir, ".cache");
 const SITE_URL = "https://image.uplang.dev";
 const UPTRANS_URL =
   process.env.UPTRANS_DOWNLOAD_URL ||
-  "https://github.com/KennethanCeyer/uptrans/releases/download/v0.1.0/uptrans-linux-x86_64";
+  "https://github.com/KennethanCeyer/uptrans/releases/download/v0.2.0/uptrans-linux-x86_64";
 
 function isExecutable(p) {
   try { fs.accessSync(p, fs.constants.X_OK); return true; } catch { return false; }
