@@ -1,10 +1,14 @@
-import { useState } from 'react'
-import { CodeBlock, Tabs, highlightCode } from 'wrapup'
+import { useEffect, useState } from 'react'
+import { CodeBlock, HeadingAnchor, Tabs, highlightCode, scrollToCurrentHash } from 'wrapup'
 import { API_MODULES, API_STATS } from '../data/reference.upx'
 
 export func ReferencePage() {
     const [activeMod, setActiveMod] = useState("all")
     const [query, setQuery] = useState("")
+
+    useEffect(() => {
+        setTimeout(() => { scrollToCurrentHash(88) }, 40)
+    }, [])
 
     const q = query.trim().toLowerCase()
     const modTabs = [{ id: "all", label: "All (" + API_STATS.total + ")" }]
@@ -73,17 +77,17 @@ export func ReferencePage() {
             {visibleModules.map((mod) => <div key={mod.id} className="ref-module-block">
                 <div className="ref-module-head">
                     <div>
-                        <h2 className="ref-module-title">{mod.title}</h2>
+                        <HeadingAnchor id={"mod-" + mod.id} as="h2" title={mod.title} className="ref-module-title">{mod.title}</HeadingAnchor>
                         <p className="ref-module-desc">{mod.description}</p>
                     </div>
                     <code className="mono-badge">{mod.file}</code>
                 </div>
 
                 <div className="ref-symbol-list">
-                    {mod.symbols.map((sym) => <article key={sym.id} id={sym.id} className="ref-symbol-card">
+                    {mod.symbols.map((sym) => <article key={sym.id} className="ref-symbol-card">
                         <div className="ref-symbol-top">
                             <span className="ref-kind-tag">{sym.kind}</span>
-                            <h3 className="ref-symbol-name">{sym.name}</h3>
+                            <HeadingAnchor id={sym.id} as="h3" title={sym.name} className="ref-symbol-name">{sym.name}</HeadingAnchor>
                             <span className="ref-line-num tnum">{sym.file}:{sym.line}</span>
                         </div>
                         <pre className="ref-sig"><code>{highlightCode(sym.signature, "up")}</code></pre>

@@ -33,7 +33,7 @@ export func Footer({ navigate }) {
             { label: "Sponsor", href: "https://github.com/sponsors/KennethanCeyer", external: true },
             { label: "GitHub", href: "https://github.com/KennethanCeyer/up.image", external: true }
         ]}
-        ecosystemSites={ECOSYSTEM_SITES}
+        ecosystemCurrent="up.image"
         ecosystemLabel="Ecosystem"
         navigate={navigate}
     />
