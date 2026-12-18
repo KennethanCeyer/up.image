@@ -3,12 +3,14 @@
 import bytes
 import file
 import Image from image
-import rasterizeSvg from canvas
+import rasterizeSvg from canvas.svg
 import pngEncode, pngDecode, pngProbeHeader from codec_png
 import bmpEncode, bmpDecode, ppmEncode, ppmDecode, pgmEncode, pgmDecode, tgaEncode, tgaDecode, qoiEncode, qoiDecode from codec_formats
-import jpegEncode, jpegDecode, jpegParseExifOrientation from codec_jpeg
+import jpegEncode, jpegParseExifOrientation from codec_jpeg
+import jpegDecode from codec_jpeg_ext
 import gifEncode, gifDecode, gifDecodeAnimated, ImageFrames from codec_gif
 import webpEncode, webpDecode, icoEncode, icoDecode from codec_webp_ico
+import TiffCompression, tiffEncode, tiffDecode, tiffParseIfd from codec_tiff
 
 ## Image container format identifiers supported by up.image's unified open/decode/save API.
 enum ImageFormat {
@@ -24,6 +26,7 @@ enum ImageFormat {
     Pgm
     Ico
     Svg
+    Tiff
 }
 
 ## Lightweight container header summary probed without full pixel decompression.
@@ -93,6 +96,7 @@ func formatName(fmt: int) -> str {
     if fmt == ImageFormat.Pgm { return "pgm" }
     if fmt == ImageFormat.Ico { return "ico" }
     if fmt == ImageFormat.Svg { return "svg" }
+    if fmt == ImageFormat.Tiff { return "tiff" }
     return "unknown"
 }
 
@@ -124,6 +128,11 @@ func detectImageFormat(data: Bytes) -> int {
     # GIF87a / GIF89a
     if n >= 6 && b0 == 0x47 && b1 == 0x49 && data.get(2) == 0x46 && data.get(3) == 0x38 {
         return ImageFormat.Gif
+    }
+    # TIFF: "II\x2A\x00" (little-endian) or "MM\x00\x2A" (big-endian)
+    if n >= 8 && ((b0 == 0x49 && b1 == 0x49 && data.get(2) == 42 && data.get(3) == 0) ||
+                  (b0 == 0x4D && b1 == 0x4D && data.get(2) == 0 && data.get(3) == 42)) {
+        return ImageFormat.Tiff
     }
     # BMP: "BM"
     if b0 == 0x42 && b1 == 0x4D {
@@ -180,6 +189,7 @@ func formatFromPath(path: str) -> int {
     if low.endsWith(".pgm") { return ImageFormat.Pgm }
     if low.endsWith(".ico") { return ImageFormat.Ico }
     if low.endsWith(".svg") { return ImageFormat.Svg }
+    if low.endsWith(".tif") || low.endsWith(".tiff") { return ImageFormat.Tiff }
     return ImageFormat.Unknown
 }
 
@@ -272,13 +282,24 @@ func probeImageInfo(data: Bytes) -> ImageInfo {
     if fmt == ImageFormat.Webp && n >= 25 {
         chunkTag = data.readU32Be(12)
         if chunkTag == 0x5650384C {
-            # VP8L lossless bitstream: 14-bit width-1, 14-bit height-1
             bits = data.readU32Le(21)
             w = (bits & 16383) + 1
             h = ((bits >> 14) & 16383) + 1
             hasA = ((bits >> 28) & 1) != 0
             return ImageInfo(fmt, w, h, hasA ? 4 : 3, hasA, false, 1)
         }
+        if chunkTag == 0x56503858 && n >= 30 {
+            flags = data.get(20)
+            w = (data.get(24) | (data.get(25) << 8) | (data.get(26) << 16)) + 1
+            h = (data.get(27) | (data.get(28) << 8) | (data.get(29) << 16)) + 1
+            hasA = (flags & 16) != 0
+            hasIcc = (flags & 32) != 0
+            return ImageInfo(fmt, w, h, hasA ? 4 : 3, hasA, hasIcc, 1)
+        }
+    }
+    if fmt == ImageFormat.Tiff && n >= 16 {
+        th = tiffParseIfd(data)
+        return ImageInfo(fmt, th.width, th.height, th.samplesPerPixel, th.samplesPerPixel == 4, false, 1)
     }
     return ImageInfo(fmt, 0, 0, 4, true, false, 1)
 }
@@ -304,6 +325,7 @@ func decodeImage(data: Bytes) -> Image {
     if fmt == ImageFormat.Pgm { return pgmDecode(data) }
     if fmt == ImageFormat.Ico { return icoDecode(data) }
     if fmt == ImageFormat.Svg { return rasterizeSvg(data.toStr()) }
+    if fmt == ImageFormat.Tiff { return tiffDecode(data) }
     if fmt == ImageFormat.Tga { return tgaDecode(data) }
     throw Error("decodeImage: unrecognized image format")
 }
@@ -344,6 +366,7 @@ func encodeImage(img: Image, fmt: int, quality: int = 85) -> Bytes {
     if fmt == ImageFormat.Ppm { return ppmEncode(img) }
     if fmt == ImageFormat.Pgm { return pgmEncode(img) }
     if fmt == ImageFormat.Ico { return icoEncode(img) }
+    if fmt == ImageFormat.Tiff { return tiffEncode(img, TiffCompression.Deflate) }
     throw Error("encodeImage: unsupported output format " + formatName(fmt))
 }
 
@@ -426,6 +449,11 @@ func Image.encodePgm() -> Bytes => pgmEncode(this)
 ## Encode this Image as Windows ICO bytes.
 ## @return ICO Bytes.
 func Image.encodeIco() -> Bytes => icoEncode(this)
+
+## Encode this Image as lossless Deflate-compressed TIFF 6.0 bytes.
+## @param compression TiffCompression enum (default TiffCompression.Deflate).
+## @return TIFF Bytes.
+func Image.encodeTiff(compression: int = TiffCompression.Deflate) -> Bytes => tiffEncode(this, compression)
 
 ## Save this Image to disk, auto-selecting the codec from the file extension (.png, .jpg, .webp, .gif, .bmp, .tga, .qoi, .ppm, .pgm, .ico).
 ## @param path Destination file path.

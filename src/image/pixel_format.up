@@ -1,0 +1,559 @@
+# up.image: 16-bit (RGBA16 / Gray16) and HDR 32-bit linear float (RGBA32F) pixel format pipelines
+
+import math
+import Color, BlendMode, clampByte, clamp01, srgbToLinear, linearToSrgb, blendChannel from color
+import acesFilmicChannel, reinhardChannel from color_spaces
+import Image, imgFromData, validateImageDimensions, lanczosWeight from image
+
+## Pixel sample format identifiers for 8-bit, 16-bit, and 32-bit HDR image buffers.
+enum PixelFormat {
+    RGBA8 = 0
+    RGBA16 = 1
+    Gray16 = 2
+    RGBA32F = 3
+}
+
+## HDR-to-LDR tone-mapping operators used when converting linear RGBA32F buffers to 8-bit or 16-bit sRGB.
+enum ToneMap {
+    Clamp = 0
+    Reinhard = 1
+    AcesFilmic = 2
+}
+
+## Clamp an integer sample into the unsigned 16-bit range [0, 65535].
+## @param v Signed integer sample value.
+## @return Clamped uint16 value in [0, 65535].
+func clampU16(v: int) -> int {
+    if v < 0 { return 0 }
+    if v > 65535 { return 65535 }
+    return v
+}
+
+## 16-bit per channel raster buffer supporting RGBA16 (4 channels) and Gray16 (1 channel).
+## @example import { img16New } from up.image
+## @example func main() {
+## @example     im = img16New(32, 24, 65535, 32768, 0, 65535)
+## @example     print(im.width, im.height, im.channels)
+## @example }
+class Image16 {
+    width: int
+    height: int
+    channels: int
+    format: int
+    data: List<int>
+
+    ## Wrap a pre-allocated 16-bit sample list of length width * height * channels.
+    ## @param w Image width in pixels.
+    ## @param h Image height in pixels.
+    ## @param channels Channel count (4 for RGBA16, 1 for Gray16).
+    ## @param data Interleaved uint16 sample list [0..65535].
+    func init(w: int, h: int, channels: int, data: List<int>) {
+        this.width = w
+        this.height = h
+        this.channels = channels
+        this.format = PixelFormat.RGBA16
+        if channels == 1 { this.format = PixelFormat.Gray16 }
+        this.data = data
+    }
+
+    ## Read a 16-bit RGBA pixel at (x, y) as [r, g, b, a] in [0, 65535].
+    ## @param x Horizontal pixel coordinate.
+    ## @param y Vertical pixel coordinate.
+    ## @return 4 element uint16 list [r, g, b, a].
+    func getPixel16(x: int, y: int) -> List<int> {
+        if x < 0 || y < 0 || x >= this.width || y >= this.height { return [0, 0, 0, 0] }
+        if this.channels == 1 {
+            v = this.data[y * this.width + x]
+            return [v, v, v, 65535]
+        }
+        off = (y * this.width + x) * 4
+        return [this.data[off], this.data[off + 1], this.data[off + 2], this.data[off + 3]]
+    }
+
+    ## Write a 16-bit RGBA pixel at (x, y) (or Rec. 709 luminance when channels == 1).
+    ## @param x Horizontal pixel coordinate.
+    ## @param y Vertical pixel coordinate.
+    ## @param r Red sample in [0, 65535].
+    ## @param g Green sample in [0, 65535].
+    ## @param b Blue sample in [0, 65535].
+    ## @param a Alpha sample in [0, 65535].
+    func setPixel16(x: int, y: int, r: int, g: int, b: int, a: int = 65535) -> nil {
+        if x < 0 || y < 0 || x >= this.width || y >= this.height { return }
+        if this.channels == 1 {
+            lum = clampU16(int(round(0.2126 * float(r) + 0.7152 * float(g) + 0.0722 * float(b))))
+            this.data[y * this.width + x] = lum
+            return
+        }
+        off = (y * this.width + x) * 4
+        this.data[off] = clampU16(r)
+        this.data[off + 1] = clampU16(g)
+        this.data[off + 2] = clampU16(b)
+        this.data[off + 3] = clampU16(a)
+    }
+
+    ## Convert this 16-bit buffer down to a standard 8-bit RGBA8 Image with proper rounding.
+    ## @return Quantized RGBA8 Image.
+    func toImage8() -> Image {
+        n = this.width * this.height
+        dst = listFill(n, 0)
+        d = this.data
+        if this.channels == 1 {
+            for i in range(n) {
+                v = clampByte((d[i] + 128) / 257)
+                dst[i] = v | (v << 8) | (v << 16) | (255 << 24)
+            }
+            return imgFromData(this.width, this.height, dst)
+        }
+        for i in range(n) {
+            off = i * 4
+            r = clampByte((d[off] + 128) / 257)
+            g = clampByte((d[off + 1] + 128) / 257)
+            b = clampByte((d[off + 2] + 128) / 257)
+            a = clampByte((d[off + 3] + 128) / 257)
+            dst[i] = r | (g << 8) | (b << 16) | (a << 24)
+        }
+        return imgFromData(this.width, this.height, dst)
+    }
+
+    ## Promote this 16-bit image to a linear-light RGBA32F HDR buffer.
+    ## @param srgbInput When true (default), decodes sRGB transfer curve into linear light.
+    ## @return Promoted RGBA32F Image32F buffer.
+    func toImage32F(srgbInput: bool = true) -> Image32F {
+        n = this.width * this.height
+        out = listFill(n * 4, 0.0)
+        d = this.data
+        inv65535 = 1.0 / 65535.0
+        if this.channels == 1 {
+            for i in range(n) {
+                v = float(d[i]) * inv65535
+                if srgbInput { v = srgbToLinear(v) }
+                off = i * 4
+                out[off] = v; out[off + 1] = v; out[off + 2] = v; out[off + 3] = 1.0
+            }
+            return Image32F(this.width, this.height, out)
+        }
+        for i in range(n) {
+            off = i * 4
+            rf = float(d[off]) * inv65535
+            gf = float(d[off + 1]) * inv65535
+            bf = float(d[off + 2]) * inv65535
+            af = float(d[off + 3]) * inv65535
+            if srgbInput {
+                rf = srgbToLinear(rf); gf = srgbToLinear(gf); bf = srgbToLinear(bf)
+            }
+            out[off] = rf; out[off + 1] = gf; out[off + 2] = bf; out[off + 3] = af
+        }
+        return Image32F(this.width, this.height, out)
+    }
+
+    ## Crop a rectangular sub-region (x, y, w, h) out of this 16-bit image.
+    ## @param x Left offset in pixels.
+    ## @param y Top offset in pixels.
+    ## @param w Target width.
+    ## @param h Target height.
+    ## @return Cropped Image16 preserving channel layout.
+    func crop(x: int, y: int, w: int, h: int) -> Image16 {
+        validateImageDimensions(w, h, "Image16.crop")
+        ch = this.channels
+        dst = listFill(w * h * ch, 0)
+        src = this.data
+        sw = this.width; sh = this.height
+        for dy in range(h) {
+            sy = y + dy
+            if sy < 0 || sy >= sh { continue }
+            for dx in range(w) {
+                sx = x + dx
+                if sx < 0 || sx >= sw { continue }
+                sOff = (sy * sw + sx) * ch
+                dOff = (dy * w + dx) * ch
+                for cIdx in range(ch) { dst[dOff + cIdx] = src[sOff + cIdx] }
+            }
+        }
+        return Image16(w, h, ch, dst)
+    }
+
+    ## Resize this 16-bit image in linear light via Lanczos3 filtering, returning an Image16.
+    ## @param nw Target width in pixels.
+    ## @param nh Target height in pixels.
+    ## @return High-precision linear-light resized Image16.
+    func resizeLinear(nw: int, nh: int) -> Image16 {
+        hdr = this.toImage32F(true).resizeLinear(nw, nh)
+        res = hdr.toImage16(ToneMap.Clamp)
+        if this.channels == 1 {
+            n = nw * nh
+            g = listFill(n, 0)
+            for i in range(n) { g[i] = res.data[i * 4] }
+            return Image16(nw, nh, 1, g)
+        }
+        return res
+    }
+}
+
+## Linear-light 32-bit floating point RGBA32F HDR image buffer supporting unbounded radiance, linear resampling, and tone mapping.
+## @example import { img32fNew, ToneMap } from up.image
+## @example func main() {
+## @example     hdr = img32fNew(16, 16, 2.5, 1.2, 0.4, 1.0)
+## @example     ldr = hdr.toImage8(ToneMap.AcesFilmic)
+## @example     print(ldr.width, ldr.height)
+## @example }
+class Image32F {
+    width: int
+    height: int
+    format: int
+    data: List<float>
+
+    ## Wrap a contiguous RGBA32F float list of length width * height * 4.
+    ## @param w Image width in pixels.
+    ## @param h Image height in pixels.
+    ## @param data Interleaved linear RGBA float values.
+    func init(w: int, h: int, data: List<float>) {
+        this.width = w
+        this.height = h
+        this.format = PixelFormat.RGBA32F
+        this.data = data
+    }
+
+    ## Read linear RGBA float pixel at (x, y) as [r, g, b, a].
+    ## @param x Horizontal pixel coordinate.
+    ## @param y Vertical pixel coordinate.
+    ## @return 4 element float list [r, g, b, a].
+    func getPixelF(x: int, y: int) -> List<float> {
+        if x < 0 || y < 0 || x >= this.width || y >= this.height { return [0.0, 0.0, 0.0, 0.0] }
+        off = (y * this.width + x) * 4
+        return [this.data[off], this.data[off + 1], this.data[off + 2], this.data[off + 3]]
+    }
+
+    ## Write linear RGBA float pixel at (x, y).
+    ## @param x Horizontal pixel coordinate.
+    ## @param y Vertical pixel coordinate.
+    ## @param r Linear red value (may exceed 1.0 in HDR).
+    ## @param g Linear green value.
+    ## @param b Linear blue value.
+    ## @param a Linear alpha in [0.0, 1.0].
+    func setPixelF(x: int, y: int, r: float, g: float, b: float, a: float = 1.0) -> nil {
+        if x < 0 || y < 0 || x >= this.width || y >= this.height { return }
+        off = (y * this.width + x) * 4
+        this.data[off] = r
+        this.data[off + 1] = g
+        this.data[off + 2] = b
+        this.data[off + 3] = clamp01(a)
+    }
+
+    ## Scale linear radiance by photographic exposure stops (2^ev).
+    ## @param ev Exposure adjustment in stops (e.g. +1.0 doubles brightness, -1.0 halves).
+    ## @return Exposure-adjusted Image32F.
+    func adjustExposure(ev: float) -> Image32F {
+        gain = pow(2.0, ev)
+        n = this.width * this.height
+        src = this.data
+        dst = listFill(n * 4, 0.0)
+        for i in range(n) {
+            off = i * 4
+            dst[off] = src[off] * gain
+            dst[off + 1] = src[off + 1] * gain
+            dst[off + 2] = src[off + 2] * gain
+            dst[off + 3] = src[off + 3]
+        }
+        return Image32F(this.width, this.height, dst)
+    }
+
+    ## Apply ACES Filmic tone mapping in-place-style, returning a display-referred [0, 1] linear Image32F.
+    ## @return Tone-mapped Image32F.
+    func toneMapAcesFilmic() -> Image32F {
+        n = this.width * this.height
+        src = this.data
+        dst = listFill(n * 4, 0.0)
+        for i in range(n) {
+            off = i * 4
+            dst[off] = acesFilmicChannel(src[off])
+            dst[off + 1] = acesFilmicChannel(src[off + 1])
+            dst[off + 2] = acesFilmicChannel(src[off + 2])
+            dst[off + 3] = clamp01(src[off + 3])
+        }
+        return Image32F(this.width, this.height, dst)
+    }
+
+    ## Apply extended Reinhard tone mapping, returning a display-referred [0, 1] linear Image32F.
+    ## @param whitePoint Linear radiance mapped to 1.0 (<= 0 uses classic x/(1+x)).
+    ## @return Tone-mapped Image32F.
+    func toneMapReinhard(whitePoint: float = 1.5) -> Image32F {
+        n = this.width * this.height
+        src = this.data
+        dst = listFill(n * 4, 0.0)
+        for i in range(n) {
+            off = i * 4
+            dst[off] = reinhardChannel(src[off], whitePoint)
+            dst[off + 1] = reinhardChannel(src[off + 1], whitePoint)
+            dst[off + 2] = reinhardChannel(src[off + 2], whitePoint)
+            dst[off + 3] = clamp01(src[off + 3])
+        }
+        return Image32F(this.width, this.height, dst)
+    }
+
+    ## Convert this linear HDR Image32F to a 16-bit sRGB RGBA16 Image16 using the chosen ToneMap operator.
+    ## @param toneMap ToneMap enum (Clamp, Reinhard, AcesFilmic).
+    ## @param whitePoint White point used when toneMap == ToneMap.Reinhard.
+    ## @return Display-referred RGBA16 Image16.
+    func toImage16(toneMap: int = ToneMap.Clamp, whitePoint: float = 1.5) -> Image16 {
+        n = this.width * this.height
+        src = this.data
+        dst = listFill(n * 4, 0)
+        for i in range(n) {
+            off = i * 4
+            r = src[off]; g = src[off + 1]; b = src[off + 2]; a = clamp01(src[off + 3])
+            if toneMap == ToneMap.AcesFilmic {
+                r = acesFilmicChannel(r); g = acesFilmicChannel(g); b = acesFilmicChannel(b)
+            } else if toneMap == ToneMap.Reinhard {
+                r = reinhardChannel(r, whitePoint); g = reinhardChannel(g, whitePoint); b = reinhardChannel(b, whitePoint)
+            } else {
+                r = clamp01(r); g = clamp01(g); b = clamp01(b)
+            }
+            dst[off] = clampU16(int(round(linearToSrgb(r) * 65535.0)))
+            dst[off + 1] = clampU16(int(round(linearToSrgb(g) * 65535.0)))
+            dst[off + 2] = clampU16(int(round(linearToSrgb(b) * 65535.0)))
+            dst[off + 3] = clampU16(int(round(a * 65535.0)))
+        }
+        return Image16(this.width, this.height, 4, dst)
+    }
+
+    ## Convert this linear HDR Image32F to an 8-bit sRGB RGBA8 Image using the chosen ToneMap operator.
+    ## @param toneMap ToneMap enum (Clamp, Reinhard, AcesFilmic).
+    ## @param whitePoint White point used when toneMap == ToneMap.Reinhard.
+    ## @return Display-referred RGBA8 Image.
+    func toImage8(toneMap: int = ToneMap.Clamp, whitePoint: float = 1.5) -> Image {
+        n = this.width * this.height
+        src = this.data
+        dst = listFill(n, 0)
+        for i in range(n) {
+            off = i * 4
+            r = src[off]; g = src[off + 1]; b = src[off + 2]; a = clamp01(src[off + 3])
+            if toneMap == ToneMap.AcesFilmic {
+                r = acesFilmicChannel(r); g = acesFilmicChannel(g); b = acesFilmicChannel(b)
+            } else if toneMap == ToneMap.Reinhard {
+                r = reinhardChannel(r, whitePoint); g = reinhardChannel(g, whitePoint); b = reinhardChannel(b, whitePoint)
+            } else {
+                r = clamp01(r); g = clamp01(g); b = clamp01(b)
+            }
+            ri = clampByte(int(round(linearToSrgb(r) * 255.0)))
+            gi = clampByte(int(round(linearToSrgb(g) * 255.0)))
+            bi = clampByte(int(round(linearToSrgb(b) * 255.0)))
+            ai = clampByte(int(round(a * 255.0)))
+            dst[i] = ri | (gi << 8) | (bi << 16) | (ai << 24)
+        }
+        return imgFromData(this.width, this.height, dst)
+    }
+
+    ## Resize this linear RGBA32F buffer using separable 2-pass Lanczos3 filtering with premultiplied alpha.
+    ## @param nw Target width in pixels.
+    ## @param nh Target height in pixels.
+    ## @return Linear-light Lanczos3 resampled Image32F.
+    func resizeLinear(nw: int, nh: int) -> Image32F {
+        validateImageDimensions(nw, nh, "Image32F.resizeLinear")
+        sw = this.width; sh = this.height
+        src = this.data
+        a = 3.0
+        # Horizontal pass
+        tmp = listFill(nw * sh * 4, 0.0)
+        scaleX = float(sw) / float(nw)
+        supX = a * max(1.0, scaleX)
+        invSX = 1.0 / max(1.0, scaleX)
+        for x in range(nw) {
+            cx = (float(x) + 0.5) * scaleX - 0.5
+            x0 = max(0, int(floor(cx - supX)))
+            x1 = min(sw - 1, int(ceil(cx + supX)))
+            cnt = x1 - x0 + 1
+            wgts = listFill(cnt, 0.0)
+            wSum = 0.0
+            for k in range(cnt) {
+                w = lanczosWeight((float(x0 + k) - cx) * invSX, a)
+                wgts[k] = w; wSum += w
+            }
+            invW = 1.0
+            if abs(wSum) > 1e-9 { invW = 1.0 / wSum }
+            for y in range(sh) {
+                sr = 0.0; sg = 0.0; sb = 0.0; sa = 0.0
+                for k in range(cnt) {
+                    w = wgts[k] * invW
+                    sOff = (y * sw + x0 + k) * 4
+                    sr += src[sOff] * w; sg += src[sOff + 1] * w
+                    sb += src[sOff + 2] * w; sa += src[sOff + 3] * w
+                }
+                dOff = (y * nw + x) * 4
+                tmp[dOff] = sr; tmp[dOff + 1] = sg; tmp[dOff + 2] = sb; tmp[dOff + 3] = sa
+            }
+        }
+        # Vertical pass
+        dst = listFill(nw * nh * 4, 0.0)
+        scaleY = float(sh) / float(nh)
+        supY = a * max(1.0, scaleY)
+        invSY = 1.0 / max(1.0, scaleY)
+        for y in range(nh) {
+            cy = (float(y) + 0.5) * scaleY - 0.5
+            y0 = max(0, int(floor(cy - supY)))
+            y1 = min(sh - 1, int(ceil(cy + supY)))
+            cnt = y1 - y0 + 1
+            wgts = listFill(cnt, 0.0)
+            wSum = 0.0
+            for k in range(cnt) {
+                w = lanczosWeight((float(y0 + k) - cy) * invSY, a)
+                wgts[k] = w; wSum += w
+            }
+            invW = 1.0
+            if abs(wSum) > 1e-9 { invW = 1.0 / wSum }
+            for x in range(nw) {
+                sr = 0.0; sg = 0.0; sb = 0.0; sa = 0.0
+                for k in range(cnt) {
+                    w = wgts[k] * invW
+                    sOff = ((y0 + k) * nw + x) * 4
+                    sr += tmp[sOff] * w; sg += tmp[sOff + 1] * w
+                    sb += tmp[sOff + 2] * w; sa += tmp[sOff + 3] * w
+                }
+                dOff = (y * nw + x) * 4
+                dst[dOff] = sr; dst[dOff + 1] = sg; dst[dOff + 2] = sb; dst[dOff + 3] = clamp01(sa)
+            }
+        }
+        return Image32F(nw, nh, dst)
+    }
+
+    ## Composite another linear Image32F onto this buffer at (ox, oy) in physically linear light.
+    ## @param overlay Overlay Image32F.
+    ## @param ox Horizontal destination offset.
+    ## @param oy Vertical destination offset.
+    ## @param mode BlendMode enum value (default BlendMode.Normal).
+    ## @return Newly composited linear Image32F.
+    func compositeLinear(overlay: Image32F, ox: int = 0, oy: int = 0, mode: int = BlendMode.Normal) -> Image32F {
+        dw = this.width; dh = this.height
+        sw = overlay.width; sh = overlay.height
+        dst = listFill(dw * dh * 4, 0.0)
+        for i in range(dw * dh * 4) { dst[i] = this.data[i] }
+        x0 = max(0, -ox); y0 = max(0, -oy)
+        x1 = min(sw, dw - ox); y1 = min(sh, dh - oy)
+        for y in range(y0, y1) {
+            for x in range(x0, x1) {
+                sOff = (y * sw + x) * 4
+                dOff = ((oy + y) * dw + ox + x) * 4
+                sa = clamp01(overlay.data[sOff + 3])
+                if sa <= 0.0 { continue }
+                da = clamp01(dst[dOff + 3])
+                outA = sa + da * (1.0 - sa)
+                if outA <= 1e-9 { continue }
+                br = overlay.data[sOff]; bg = overlay.data[sOff + 1]; bb = overlay.data[sOff + 2]
+                if mode != BlendMode.Normal {
+                    br = blendChannel(clamp01(dst[dOff]), clamp01(br), mode)
+                    bg = blendChannel(clamp01(dst[dOff + 1]), clamp01(bg), mode)
+                    bb = blendChannel(clamp01(dst[dOff + 2]), clamp01(bb), mode)
+                }
+                dst[dOff] = (br * sa + dst[dOff] * da * (1.0 - sa)) / outA
+                dst[dOff + 1] = (bg * sa + dst[dOff + 1] * da * (1.0 - sa)) / outA
+                dst[dOff + 2] = (bb * sa + dst[dOff + 2] * da * (1.0 - sa)) / outA
+                dst[dOff + 3] = outA
+            }
+        }
+        return Image32F(dw, dh, dst)
+    }
+}
+
+## Allocate a new 16-bit RGBA16 Image16 filled with (r, g, b, a) in [0, 65535].
+## @param w Image width in pixels.
+## @param h Image height in pixels.
+## @param r Initial red value in [0, 65535].
+## @param g Initial green value in [0, 65535].
+## @param b Initial blue value in [0, 65535].
+## @param a Initial alpha value in [0, 65535].
+## @return Newly allocated RGBA16 Image16.
+func img16New(w: int, h: int, r: int = 0, g: int = 0, b: int = 0, a: int = 65535) -> Image16 {
+    validateImageDimensions(w, h, "img16New")
+    n = w * h
+    buf = listFill(n * 4, 0)
+    rc = clampU16(r); gc = clampU16(g); bc = clampU16(b); ac = clampU16(a)
+    for i in range(n) {
+        off = i * 4
+        buf[off] = rc; buf[off + 1] = gc; buf[off + 2] = bc; buf[off + 3] = ac
+    }
+    return Image16(w, h, 4, buf)
+}
+
+## Allocate a new 16-bit single-channel Gray16 Image16 filled with gray value v in [0, 65535].
+## @param w Image width in pixels.
+## @param h Image height in pixels.
+## @param v Initial grayscale intensity in [0, 65535].
+## @return Newly allocated Gray16 Image16.
+func imgGray16New(w: int, h: int, v: int = 0) -> Image16 {
+    validateImageDimensions(w, h, "imgGray16New")
+    return Image16(w, h, 1, listFill(w * h, clampU16(v)))
+}
+
+## Allocate a new 32-bit linear HDR RGBA32F Image32F filled with (r, g, b, a).
+## @param w Image width in pixels.
+## @param h Image height in pixels.
+## @param r Linear red value.
+## @param g Linear green value.
+## @param b Linear blue value.
+## @param a Linear alpha value in [0.0, 1.0].
+## @return Newly allocated RGBA32F Image32F.
+func img32fNew(w: int, h: int, r: float = 0.0, g: float = 0.0, b: float = 0.0, a: float = 1.0) -> Image32F {
+    validateImageDimensions(w, h, "img32fNew")
+    n = w * h
+    buf = listFill(n * 4, 0.0)
+    ac = clamp01(a)
+    for i in range(n) {
+        off = i * 4
+        buf[off] = r; buf[off + 1] = g; buf[off + 2] = b; buf[off + 3] = ac
+    }
+    return Image32F(w, h, buf)
+}
+
+## Promote an 8-bit RGBA8 Image to a 16-bit RGBA16 Image16 (exact x257 scaling).
+## @return Promoted RGBA16 Image16.
+func Image.toImage16() -> Image16 {
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n * 4, 0)
+    for i in range(n) {
+        p = src[i]
+        off = i * 4
+        dst[off] = (p & 255) * 257
+        dst[off + 1] = ((p >> 8) & 255) * 257
+        dst[off + 2] = ((p >> 16) & 255) * 257
+        dst[off + 3] = ((p >> 24) & 255) * 257
+    }
+    return Image16(this.width, this.height, 4, dst)
+}
+
+## Promote an 8-bit sRGB RGBA8 Image to a 32-bit linear HDR RGBA32F Image32F.
+## @param srgbInput When true (default), linearizes sRGB channels into physical light.
+## @return Promoted RGBA32F Image32F.
+func Image.toImage32F(srgbInput: bool = true) -> Image32F {
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n * 4, 0.0)
+    inv255 = 1.0 / 255.0
+    for i in range(n) {
+        p = src[i]
+        rf = float(p & 255) * inv255
+        gf = float((p >> 8) & 255) * inv255
+        bf = float((p >> 16) & 255) * inv255
+        af = float((p >> 24) & 255) * inv255
+        if srgbInput {
+            rf = srgbToLinear(rf); gf = srgbToLinear(gf); bf = srgbToLinear(bf)
+        }
+        off = i * 4
+        dst[off] = rf; dst[off + 1] = gf; dst[off + 2] = bf; dst[off + 3] = af
+    }
+    return Image32F(this.width, this.height, dst)
+}
+
+## Apply ACES Filmic tone mapping with optional exposure shift (in EV stops) to an 8-bit Image in linear light.
+## @param exposureEv Exposure adjustment in stops before tone mapping (default 0.0).
+## @return Tone-mapped RGBA8 Image.
+func Image.toneMapAces(exposureEv: float = 0.0) -> Image {
+    return this.toImage32F(true).adjustExposure(exposureEv).toImage8(ToneMap.AcesFilmic)
+}
+
+## Apply extended Reinhard tone mapping with optional exposure shift to an 8-bit Image in linear light.
+## @param whitePoint Linear luminance mapped to 1.0 (default 1.5).
+## @param exposureEv Exposure adjustment in stops before tone mapping (default 0.0).
+## @return Tone-mapped RGBA8 Image.
+func Image.toneMapReinhard(whitePoint: float = 1.5, exposureEv: float = 0.0) -> Image {
+    return this.toImage32F(true).adjustExposure(exposureEv).toImage8(ToneMap.Reinhard, whitePoint)
+}

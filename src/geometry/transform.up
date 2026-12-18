@@ -1,0 +1,537 @@
+# up.image: Affine, perspective homography, quad/mesh warps, lens distortion, UV sampling, and 3D camera projection
+
+import math
+import Color, clamp01, clampByte from color
+import Image, imgFromData, packRgba from image
+import BorderMode, WrapMode, borderCoord from geometry.resize
+
+## Pinhole 3D perspective camera parameters for projecting 2D image planes and 3D points.
+## @example import { camera3d } from up.image
+## @example func main() {
+## @example     cam = camera3d(45.0, 20.0, -10.0, 0.0, 2.2)
+## @example     print(cam.fovDeg, cam.yawDeg)
+## @example }
+class Camera3D {
+    fovDeg: float
+    yawDeg: float
+    pitchDeg: float
+    rollDeg: float
+    distance: float
+    tx: float
+    ty: float
+    tz: float
+
+    ## Initialize a 3D perspective camera with field of view, Euler angles, distance, and translation.
+    ## @param fovDeg Vertical field of view in degrees (typically 30..90).
+    ## @param yawDeg Rotation around the vertical Y axis in degrees.
+    ## @param pitchDeg Rotation around the horizontal X axis in degrees.
+    ## @param rollDeg Rotation around the optical Z axis in degrees.
+    ## @param distance Camera distance from the image plane along Z (> 0.2).
+    ## @param tx Normalized horizontal translation offset.
+    ## @param ty Normalized vertical translation offset.
+    ## @param tz Normalized depth translation offset.
+    func init(fovDeg: float, yawDeg: float, pitchDeg: float, rollDeg: float, distance: float, tx: float = 0.0, ty: float = 0.0, tz: float = 0.0) {
+        this.fovDeg = fovDeg
+        this.yawDeg = yawDeg
+        this.pitchDeg = pitchDeg
+        this.rollDeg = rollDeg
+        this.distance = distance
+        this.tx = tx
+        this.ty = ty
+        this.tz = tz
+    }
+}
+
+## Construct a Camera3D with convenient defaults for 3D perspective card/plane projection.
+## @param fovDeg Vertical field of view in degrees (default 45.0).
+## @param yawDeg Y-axis yaw rotation in degrees (default 0.0).
+## @param pitchDeg X-axis pitch rotation in degrees (default 0.0).
+## @param rollDeg Z-axis roll rotation in degrees (default 0.0).
+## @param distance Camera distance from the plane (default 2.0).
+## @return Configured Camera3D instance.
+## @example import { camera3d } from up.image
+## @example func main() {
+## @example     cam = camera3d(50.0, 15.0, 10.0, 0.0, 2.0)
+## @example     print(cam.distance)
+## @example }
+func camera3d(fovDeg: float = 45.0, yawDeg: float = 0.0, pitchDeg: float = 0.0, rollDeg: float = 0.0, distance: float = 2.0) -> Camera3D {
+    return Camera3D(fovDeg, yawDeg, pitchDeg, rollDeg, distance, 0.0, 0.0, 0.0)
+}
+
+## Sample a pixel with bilinear interpolation using BorderMode for out-of-bounds coordinates.
+## @param img Source Image.
+## @param fx Floating-point X coordinate.
+## @param fy Floating-point Y coordinate.
+## @param bg Fallback Color for BorderMode.Constant.
+## @param border BorderMode enum value.
+## @return Packed RGBA32 pixel value.
+func sampleBilinearBorder(img: Image, fx: float, fy: float, bg: Color, border: int) -> int {
+    sw = img.width; sh = img.height
+    if border == BorderMode.Constant && (fx < -0.5 || fy < -0.5 || fx > float(sw) - 0.5 || fy > float(sh) - 0.5) {
+        return packRgba(bg.r, bg.g, bg.b, bg.a)
+    }
+    x0 = int(floor(fx)); y0 = int(floor(fy))
+    tx = fx - float(x0); ty = fy - float(y0)
+    ix = 1.0 - tx; iy = 1.0 - ty
+    xs = [borderCoord(x0, sw, border), borderCoord(x0 + 1, sw, border)]
+    ys = [borderCoord(y0, sh, border), borderCoord(y0 + 1, sh, border)]
+    bgP = packRgba(bg.r, bg.g, bg.b, bg.a)
+    src = img.data
+    rAcc = 0.0; gAcc = 0.0; bAcc = 0.0; aAcc = 0.0
+    for j in range(2) {
+        wy = iy
+        if j == 1 { wy = ty }
+        yy = ys[j]
+        for i in range(2) {
+            wx = ix
+            if i == 1 { wx = tx }
+            xx = xs[i]
+            p = bgP
+            if xx >= 0 && yy >= 0 { p = src[yy * sw + xx] }
+            w = wx * wy
+            rAcc += float(p & 255) * w
+            gAcc += float((p >> 8) & 255) * w
+            bAcc += float((p >> 16) & 255) * w
+            aAcc += float((p >> 24) & 255) * w
+        }
+    }
+    return packRgba(clampByte(int(round(rAcc))), clampByte(int(round(gAcc))), clampByte(int(round(bAcc))), clampByte(int(round(aAcc))))
+}
+
+## Apply a 2x3 forward affine transformation matrix [a, b, tx, c, d, ty] using bilinear inverse mapping.
+## @param m 6 element affine matrix [a, b, tx, c, d, ty] mapping source (x, y) to dst (a*x+b*y+tx, c*x+d*y+ty).
+## @param outW Output width in pixels (0 keeps source width).
+## @param outH Output height in pixels (0 keeps source height).
+## @param bg Fill Color for BorderMode.Constant pixels outside source bounds.
+## @param border BorderMode enum value (default BorderMode.Constant).
+## @return Affine-transformed Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     img = imgNew(16, 16, rgb(40, 200, 120))
+## @example     moved = img.affineTransform([1.0, 0.0, 2.0, 0.0, 1.0, 1.0])
+## @example     print(moved.width, moved.height)
+## @example }
+func Image.affineTransform(m: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0), border: int = BorderMode.Constant) -> Image {
+    if len(m) < 6 { throw Error("affineTransform requires 6 matrix elements [a, b, tx, c, d, ty]") }
+    w = outW; h = outH
+    if w <= 0 { w = this.width }
+    if h <= 0 { h = this.height }
+    a = m[0]; b = m[1]; tx = m[2]
+    c = m[3]; d = m[4]; ty = m[5]
+    det = a * d - b * c
+    if abs(det) < 1e-12 { throw Error("affineTransform matrix is singular") }
+    invDet = 1.0 / det
+    ia = d * invDet; ib = -b * invDet
+    ic = -c * invDet; id = a * invDet
+    dst = listFill(w * h, 0)
+    for y in range(h) {
+        dy = float(y) - ty; row = y * w
+        for x in range(w) {
+            dx = float(x) - tx
+            dst[row + x] = sampleBilinearBorder(this, ia * dx + ib * dy, ic * dx + id * dy, bg, border)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Apply a 3x3 projective homography warp [h0..h8] mapping source coordinates to destination coordinates via bilinear inverse projection.
+## @param hMat 9 element row-major 3x3 homography matrix.
+## @param outW Output width in pixels (0 keeps source width).
+## @param outH Output height in pixels (0 keeps source height).
+## @param bg Fill Color for out-of-bounds pixels.
+## @return Perspective-warped Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     img = imgNew(16, 16, rgb(255, 160, 40))
+## @example     warped = img.perspectiveWarp([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.002, 0.0, 1.0])
+## @example     print(warped.width, warped.height)
+## @example }
+func Image.perspectiveWarp(hMat: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)) -> Image {
+    if len(hMat) < 9 { throw Error("perspectiveWarp requires 9 elements for 3x3 homography") }
+    w = outW; h = outH
+    if w <= 0 { w = this.width }
+    if h <= 0 { h = this.height }
+    a = hMat[0]; b = hMat[1]; c = hMat[2]
+    d = hMat[3]; e = hMat[4]; f = hMat[5]
+    g = hMat[6]; k = hMat[7]; l = hMat[8]
+    c00 = e * l - f * k; c01 = -(d * l - f * g); c02 = d * k - e * g
+    c10 = -(b * l - c * k); c11 = a * l - c * g; c12 = -(a * k - b * g)
+    c20 = b * f - c * e; c21 = -(a * f - c * d); c22 = a * e - b * d
+    det = a * c00 + b * c01 + c * c02
+    if abs(det) < 1e-12 { throw Error("perspectiveWarp homography is singular") }
+    invD = 1.0 / det
+    m0 = c00 * invD; m1 = c10 * invD; m2 = c20 * invD
+    m3 = c01 * invD; m4 = c11 * invD; m5 = c21 * invD
+    m6 = c02 * invD; m7 = c12 * invD; m8 = c22 * invD
+    dst = listFill(w * h, 0)
+    bgP = packRgba(bg.r, bg.g, bg.b, bg.a)
+    for y in range(h) {
+        fy = float(y); row = y * w
+        for x in range(w) {
+            fx = float(x)
+            denom = m6 * fx + m7 * fy + m8
+            if abs(denom) < 1e-9 {
+                dst[row + x] = bgP
+            } else {
+                sx = (m0 * fx + m1 * fy + m2) / denom
+                sy = (m3 * fx + m4 * fy + m5) / denom
+                dst[row + x] = sampleBilinearBorder(this, sx, sy, bg, BorderMode.Constant)
+            }
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Shear this Image horizontally by sx and vertically by sy around the image center.
+## @param sx Horizontal shear factor (default 0.0).
+## @param sy Vertical shear factor (default 0.0).
+## @param bg Fill Color for exposed regions.
+## @return Sheared Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     sheared = imgNew(16, 16, rgb(80, 120, 240)).shear(sx = 0.25)
+## @example     print(sheared.width, sheared.height)
+## @example }
+func Image.shear(sx: float = 0.0, sy: float = 0.0, bg: Color = Color(0, 0, 0, 0)) -> Image {
+    cx = float(this.width) * 0.5
+    cy = float(this.height) * 0.5
+    return this.affineTransform([1.0, sx, -sx * cy, sy, 1.0, -sy * cx], this.width, this.height, bg, BorderMode.Constant)
+}
+
+## Rotate this Image around its center by an arbitrary angle in degrees, expanding canvas dimensions so no corners are clipped.
+## @param deg Clockwise rotation angle in degrees.
+## @param bg Background fill Color for exposed corner triangles (default transparent black).
+## @return Expanded rotated Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     rot = imgNew(24, 12, rgb(255, 140, 40)).rotateExpand(45.0)
+## @example     print(rot.width > 24, rot.height > 12)
+## @example }
+func Image.rotateExpand(deg: float, bg: Color = Color(0, 0, 0, 0)) -> Image {
+    rad = deg * 3.14159265358979323846 / 180.0
+    cs = math.cos(rad); sn = math.sin(rad)
+    acs = abs(cs); asn = abs(sn)
+    sw = float(this.width); sh = float(this.height)
+    nw = max(1, int(ceil(sw * acs + sh * asn)))
+    nh = max(1, int(ceil(sw * asn + sh * acs)))
+    scx = (sw - 1.0) * 0.5; scy = (sh - 1.0) * 0.5
+    dcx = float(nw - 1) * 0.5; dcy = float(nh - 1) * 0.5
+    bgP = packRgba(bg.r, bg.g, bg.b, bg.a)
+    dst = listFill(nw * nh, bgP)
+    for y in range(nh) {
+        dy = float(y) - dcy; row = y * nw
+        for x in range(nw) {
+            dx = float(x) - dcx
+            sx = scx + dx * cs + dy * sn
+            sy = scy - dx * sn + dy * cs
+            if sx >= -0.5 && sy >= -0.5 && sx <= sw - 0.5 && sy <= sh - 0.5 {
+                dst[row + x] = sampleBilinearBorder(this, sx, sy, bg, BorderMode.Constant)
+            }
+        }
+    }
+    return imgFromData(nw, nh, dst)
+}
+
+## Solve an exact 3x3 projective homography matrix mapping 4 source 2D points to 4 destination 2D points via DLT Gaussian elimination.
+## @param srcPts 8 element list [x0, y0, x1, y1, x2, y2, x3, y3] of source quad corners.
+## @param dstPts 8 element list [u0, v0, u1, v1, u2, v2, u3, v3] of destination quad corners.
+## @return 9 element row-major 3x3 homography matrix [h0..h7, 1.0].
+## @example import { solveHomography } from up.image
+## @example func main() {
+## @example     h = solveHomography([0.0, 0.0, 10.0, 0.0, 10.0, 10.0, 0.0, 10.0], [1.0, 0.0, 9.0, 1.0, 10.0, 10.0, 0.0, 9.0])
+## @example     print(len(h))
+## @example }
+func solveHomography(srcPts: List<float>, dstPts: List<float>) -> List<float> {
+    if len(srcPts) < 8 || len(dstPts) < 8 {
+        throw Error("solveHomography requires 8 floats (4 xy pairs) for both srcPts and dstPts")
+    }
+    mat = listFill(72, 0.0)
+    for k in range(4) {
+        x = srcPts[k * 2]; y = srcPts[k * 2 + 1]
+        u = dstPts[k * 2]; v = dstPts[k * 2 + 1]
+        r1 = (k * 2) * 9
+        mat[r1] = x; mat[r1 + 1] = y; mat[r1 + 2] = 1.0
+        mat[r1 + 6] = -u * x; mat[r1 + 7] = -u * y; mat[r1 + 8] = u
+        r2 = (k * 2 + 1) * 9
+        mat[r2 + 3] = x; mat[r2 + 4] = y; mat[r2 + 5] = 1.0
+        mat[r2 + 6] = -v * x; mat[r2 + 7] = -v * y; mat[r2 + 8] = v
+    }
+    for col in range(8) {
+        piv = col; best = abs(mat[col * 9 + col])
+        for r in range(col + 1, 8) {
+            val = abs(mat[r * 9 + col])
+            if val > best { best = val; piv = r }
+        }
+        if best < 1e-12 { throw Error("solveHomography points are degenerate/collinear") }
+        if piv != col {
+            for c in range(col, 9) {
+                tmp = mat[col * 9 + c]; mat[col * 9 + c] = mat[piv * 9 + c]; mat[piv * 9 + c] = tmp
+            }
+        }
+        diag = mat[col * 9 + col]
+        for c in range(col, 9) { mat[col * 9 + c] /= diag }
+        for r in range(8) {
+            if r == col { continue }
+            fac = mat[r * 9 + col]
+            if abs(fac) > 1e-15 {
+                for c in range(col, 9) { mat[r * 9 + c] -= fac * mat[col * 9 + c] }
+            }
+        }
+    }
+    return [mat[8], mat[17], mat[26], mat[35], mat[44], mat[53], mat[62], mat[71], 1.0]
+}
+
+## Warp a quadrilateral region srcQuad of this Image onto dstQuad using an exact projective homography.
+## @param srcQuad 8 element source corner list [x0, y0, x1, y1, x2, y2, x3, y3].
+## @param dstQuad 8 element destination corner list [u0, v0, u1, v1, u2, v2, u3, v3].
+## @param outW Output width in pixels (0 keeps source width).
+## @param outH Output height in pixels (0 keeps source height).
+## @param bg Fill Color for pixels outside the warped quad.
+## @return Projectively warped Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     img = imgNew(20, 20, rgb(60, 180, 255))
+## @example     sq = [0.0, 0.0, 19.0, 0.0, 19.0, 19.0, 0.0, 19.0]
+## @example     dq = [2.0, 1.0, 17.0, 2.0, 19.0, 19.0, 0.0, 18.0]
+## @example     w = img.quadWarp(sq, dq)
+## @example     print(w.width, w.height)
+## @example }
+func Image.quadWarp(srcQuad: List<float>, dstQuad: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)) -> Image {
+    hMat = solveHomography(srcQuad, dstQuad)
+    return this.perspectiveWarp(hMat, outW = outW, outH = outH, bg = bg)
+}
+
+## Free-form 4 corner perspective transform mapping the entire Image onto arbitrary destination corners [tlX, tlY, trX, trY, brX, brY, blX, blY].
+## @param dstQuad 8 element destination corner coordinates (top-left, top-right, bottom-right, bottom-left).
+## @param outW Output width in pixels (0 keeps source width).
+## @param outH Output height in pixels (0 keeps source height).
+## @param bg Fill Color for background pixels outside the quad.
+## @return Free-transformed Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     img = imgNew(24, 24, rgb(255, 90, 90))
+## @example     ft = img.freeTransform([3.0, 2.0, 20.0, 0.0, 23.0, 22.0, 1.0, 20.0])
+## @example     print(ft.width, ft.height)
+## @example }
+func Image.freeTransform(dstQuad: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)) -> Image {
+    sw = float(this.width - 1); sh = float(this.height - 1)
+    srcQuad = [0.0, 0.0, sw, 0.0, sw, sh, 0.0, sh]
+    return this.quadWarp(srcQuad, dstQuad, outW = outW, outH = outH, bg = bg)
+}
+
+## Apply a free-form grid/cage mesh deformation defined by displacement offsets (dxGrid, dyGrid) on a (cols+1) x (rows+1) control lattice.
+## @param cols Number of horizontal mesh cells (>= 1).
+## @param rows Number of vertical mesh cells (>= 1).
+## @param dxGrid Horizontal displacement offsets (length (cols+1)*(rows+1)) in source pixels.
+## @param dyGrid Vertical displacement offsets (length (cols+1)*(rows+1)) in source pixels.
+## @param bg Fill Color for pixels outside source bounds.
+## @return Mesh-warped Image.
+## @example import { genCheckerboard, rgb } from up.image
+## @example func main() {
+## @example     img = genCheckerboard(16, 16, 4, rgb(255, 255, 255), rgb(20, 20, 20))
+## @example     dx = [0.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0]
+## @example     dy = [0.0, 0.0, 0.0, 0.0, -2.0, 0.0, 0.0, 0.0, 0.0]
+## @example     w = img.meshWarp(2, 2, dx, dy)
+## @example     print(w.width, w.height)
+## @example }
+func Image.meshWarp(cols: int, rows: int, dxGrid: List<float>, dyGrid: List<float>, bg: Color = Color(0, 0, 0, 0)) -> Image {
+    gc = max(1, cols); gr = max(1, rows)
+    gw = gc + 1; need = gw * (gr + 1)
+    if len(dxGrid) < need || len(dyGrid) < need {
+        throw Error("meshWarp requires (cols+1)*(rows+1) control point offsets")
+    }
+    w = this.width; h = this.height
+    dst = listFill(w * h, 0)
+    invW = 1.0 / float(max(1, w - 1)); invH = 1.0 / float(max(1, h - 1))
+    for y in range(h) {
+        gv = float(y) * invH * float(gr)
+        r0 = min(gr - 1, int(floor(gv)))
+        ty = gv - float(r0); iy = 1.0 - ty
+        row = y * w
+        for x in range(w) {
+            gu = float(x) * invW * float(gc)
+            c0 = min(gc - 1, int(floor(gu)))
+            tx = gu - float(c0); ix = 1.0 - tx
+            i00 = r0 * gw + c0; i10 = i00 + 1; i01 = i00 + gw; i11 = i01 + 1
+            w00 = ix * iy; w10 = tx * iy; w01 = ix * ty; w11 = tx * ty
+            ox = dxGrid[i00] * w00 + dxGrid[i10] * w10 + dxGrid[i01] * w01 + dxGrid[i11] * w11
+            oy = dyGrid[i00] * w00 + dyGrid[i10] * w10 + dyGrid[i01] * w01 + dyGrid[i11] * w11
+            dst[row + x] = sampleBilinearBorder(this, float(x) - ox, float(y) - oy, bg, BorderMode.Constant)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Apply Brown-Conrady radial barrel (k1 > 0) or pincushion (k1 < 0) lens distortion around the image center.
+## @param k1 Primary radial distortion coefficient (e.g. 0.25 barrel, -0.25 pincushion).
+## @param k2 Secondary quartic radial distortion coefficient (default 0.0).
+## @param bg Fill Color for exposed edges.
+## @return Lens-distorted Image.
+## @example import { genCheckerboard, rgb } from up.image
+## @example func main() {
+## @example     d = genCheckerboard(16, 16, 4, rgb(255, 255, 255), rgb(30, 30, 40)).barrelDistort(0.25)
+## @example     print(d.width, d.height)
+## @example }
+func Image.barrelDistort(k1: float, k2: float = 0.0, bg: Color = Color(0, 0, 0, 0)) -> Image {
+    w = this.width; h = this.height
+    cx = float(w - 1) * 0.5; cy = float(h - 1) * 0.5
+    normR = max(1.0, max(cx, cy))
+    dst = listFill(w * h, 0)
+    for y in range(h) {
+        ny = (float(y) - cy) / normR; row = y * w
+        for x in range(w) {
+            nx = (float(x) - cx) / normR
+            r2 = nx * nx + ny * ny
+            scale = 1.0 + k1 * r2 + k2 * r2 * r2
+            dst[row + x] = sampleBilinearBorder(this, cx + nx * scale * normR, cy + ny * scale * normR, bg, BorderMode.Constant)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Wrap a normalized UV coordinate into [0.0, 1.0] using WrapMode (Clamp, Repeat, or Mirror).
+## @param t Input texture coordinate.
+## @param wrap WrapMode enum value.
+## @return Wrapped coordinate in [0.0, 1.0].
+func wrapUvCoord(t: float, wrap: int) -> float {
+    if wrap == WrapMode.Repeat {
+        f = t - floor(t)
+        if f < 0.0 { f += 1.0 }
+        return f
+    }
+    if wrap == WrapMode.Mirror {
+        period = t - floor(t * 0.5) * 2.0
+        if period < 0.0 { period += 2.0 }
+        if period > 1.0 { return 2.0 - period }
+        return period
+    }
+    return clamp01(t)
+}
+
+## Sample this Image as a normalized 2D texture at coordinates (u, v) in [0.0, 1.0] using bilinear interpolation and WrapMode.
+## @param u Normalized horizontal UV coordinate.
+## @param v Normalized vertical UV coordinate.
+## @param wrap WrapMode enum value (Clamp, Repeat, Mirror; default WrapMode.Clamp).
+## @return Bilinearly sampled RGBA8 Color.
+## @example import { WrapMode, genCheckerboard, rgb } from up.image
+## @example func main() {
+## @example     tex = genCheckerboard(16, 16, 4, rgb(255, 255, 255), rgb(0, 0, 0))
+## @example     c = tex.sampleUv(1.25, 0.5, wrap = WrapMode.Repeat)
+## @example     print(c.r, c.g, c.b)
+## @example }
+func Image.sampleUv(u: float, v: float, wrap: int = WrapMode.Clamp) -> Color {
+    wu = wrapUvCoord(u, wrap); wv = wrapUvCoord(v, wrap)
+    return this.sampleBilinear(wu * float(max(0, this.width - 1)), wv * float(max(0, this.height - 1)))
+}
+
+## Remap this texture Image using a UV pass Image where Red encodes U in [0, 255] and Green encodes V in [0, 255].
+## @param uvMap UV map Image whose R and G channels provide normalized (u, v) lookup coordinates.
+## @param wrap WrapMode enum value (default WrapMode.Clamp).
+## @return UV-remapped Image matching uvMap dimensions.
+## @example import { genPlasma, imgNew, rgb } from up.image
+## @example func main() {
+## @example     tex = genPlasma(16, 16, 3.0)
+## @example     uv = imgNew(16, 16, rgb(128, 128, 0))
+## @example     out = tex.remapUv(uv)
+## @example     print(out.width, out.height)
+## @example }
+func Image.remapUv(uvMap: Image, wrap: int = WrapMode.Clamp) -> Image {
+    uw = uvMap.width; uh = uvMap.height
+    uvData = uvMap.data
+    dst = listFill(uw * uh, 0)
+    for i in range(uw * uh) {
+        uvPix = uvData[i]
+        ua = (uvPix >> 24) & 255
+        if ua == 0 { dst[i] = 0; continue }
+        u = float(uvPix & 255) / 255.0
+        v = float((uvPix >> 8) & 255) / 255.0
+        c = this.sampleUv(u, v, wrap = wrap)
+        dst[i] = packRgba(c.r, c.g, c.b, (c.a * ua + 127) / 255)
+    }
+    return imgFromData(uw, uh, dst)
+}
+
+## Compute the 3x3 planar perspective projection homography for a 2D image plane viewed through Camera3D.
+## @param cam Camera3D viewing parameters (fovDeg, yawDeg, pitchDeg, rollDeg, distance, tx, ty, tz).
+## @param w Viewport width in pixels.
+## @param h Viewport height in pixels.
+## @return 9 element row-major 3x3 homography matrix suitable for Image.perspectiveWarp.
+## @example import { camera3d, cameraProjectionMatrix } from up.image
+## @example func main() {
+## @example     hMat = cameraProjectionMatrix(camera3d(45.0, 25.0, -10.0, 0.0, 2.2), 64, 64)
+## @example     print(len(hMat))
+## @example }
+func cameraProjectionMatrix(cam: Camera3D, w: int, h: int) -> List<float> {
+    pi = 3.14159265358979323846
+    fovRad = max(5.0, min(160.0, cam.fovDeg)) * pi / 180.0
+    f = (float(h) * 0.5) / math.tan(fovRad * 0.5)
+    cx = float(w) * 0.5; cy = float(h) * 0.5
+    scaleNorm = max(1.0, float(max(w, h)) * 0.5)
+    yaw = cam.yawDeg * pi / 180.0; pitch = cam.pitchDeg * pi / 180.0; roll = cam.rollDeg * pi / 180.0
+    cyw = math.cos(yaw); syw = math.sin(yaw)
+    cpt = math.cos(pitch); spt = math.sin(pitch)
+    crl = math.cos(roll); srl = math.sin(roll)
+    r00 = crl * cyw - srl * spt * syw; r01 = -srl * cpt
+    r10 = srl * cyw + crl * spt * syw; r11 = crl * cpt
+    r20 = -cpt * syw; r21 = spt
+    dist = max(0.25, cam.distance) + cam.tz
+    invS = 1.0 / scaleNorm
+    m00 = (f * r00 + cx * r20) * invS; m01 = (f * r01 + cx * r21) * invS
+    m02 = f * cam.tx + cx * dist - m00 * cx - m01 * cy
+    m10 = (f * r10 + cy * r20) * invS; m11 = (f * r11 + cy * r21) * invS
+    m12 = f * cam.ty + cy * dist - m10 * cx - m11 * cy
+    m20 = r20 * invS; m21 = r21 * invS
+    m22 = dist - m20 * cx - m21 * cy
+    return [m00, m01, m02, m10, m11, m12, m20, m21, m22]
+}
+
+## Project a 3D world point (x, y, z) through Camera3D onto a (w, h) viewport, returning [screenX, screenY, cameraDepth].
+## @param x World X coordinate (normalized plane units).
+## @param y World Y coordinate (normalized plane units).
+## @param z World Z coordinate (depth offset from plane).
+## @param cam Camera3D parameters.
+## @param w Viewport width in pixels.
+## @param h Viewport height in pixels.
+## @return 3 element list [screenX, screenY, depthZ].
+## @example import { camera3d, projectPoint3D } from up.image
+## @example func main() {
+## @example     pt = projectPoint3D(0.5, -0.5, 0.0, camera3d(45.0, 20.0, 0.0, 0.0, 2.0), 100, 100)
+## @example     print(len(pt), pt[2] > 0.0)
+## @example }
+func projectPoint3D(x: float, y: float, z: float, cam: Camera3D, w: int, h: int) -> List<float> {
+    pi = 3.14159265358979323846
+    fovRad = max(5.0, min(160.0, cam.fovDeg)) * pi / 180.0
+    f = (float(h) * 0.5) / math.tan(fovRad * 0.5)
+    cx = float(w) * 0.5; cy = float(h) * 0.5
+    yaw = cam.yawDeg * pi / 180.0; pitch = cam.pitchDeg * pi / 180.0; roll = cam.rollDeg * pi / 180.0
+    cyw = math.cos(yaw); syw = math.sin(yaw)
+    cpt = math.cos(pitch); spt = math.sin(pitch)
+    crl = math.cos(roll); srl = math.sin(roll)
+    r00 = crl * cyw - srl * spt * syw; r01 = -srl * cpt; r02 = crl * syw + srl * spt * cyw
+    r10 = srl * cyw + crl * spt * syw; r11 = crl * cpt; r12 = srl * syw - crl * spt * cyw
+    r20 = -cpt * syw; r21 = spt; r22 = cpt * cyw
+    xc = r00 * x + r01 * y + r02 * z + cam.tx
+    yc = r10 * x + r11 * y + r12 * z + cam.ty
+    zc = r20 * x + r21 * y + r22 * z + max(0.25, cam.distance) + cam.tz
+    if abs(zc) < 1e-6 { zc = 1e-6 }
+    return [f * xc / zc + cx, f * yc / zc + cy, zc]
+}
+
+## Project this 2D Image in 3D space through a pinhole Camera3D (yaw/pitch/roll/FOV/distance perspective projection).
+## @param cam Camera3D configuration.
+## @param outW Output width in pixels (0 keeps source width).
+## @param outH Output height in pixels (0 keeps source height).
+## @param bg Fill Color for empty background regions.
+## @return 3D camera-projected Image.
+## @example import { camera3d, genCheckerboard, rgb } from up.image
+## @example func main() {
+## @example     card = genCheckerboard(32, 32, 8, rgb(255, 255, 255), rgb(40, 120, 220))
+## @example     proj = card.projectCamera(camera3d(45.0, 25.0, -15.0, 5.0, 2.2))
+## @example     print(proj.width, proj.height)
+## @example }
+func Image.projectCamera(cam: Camera3D, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)) -> Image {
+    w = outW; h = outH
+    if w <= 0 { w = this.width }
+    if h <= 0 { h = this.height }
+    return this.perspectiveWarp(cameraProjectionMatrix(cam, w, h), outW = w, outH = h, bg = bg)
+}

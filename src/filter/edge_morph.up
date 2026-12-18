@@ -1,0 +1,827 @@
+# up.image: Edge detection, mathematical morphology, exact 2D Euclidean distance transform, CLAHE, adaptive/Otsu thresholding, and connected components
+
+import math
+import Color, clampByte from color
+import Image, imgFromData, packRgba from image
+import image.blend
+import convolve3x3, gaussianBlur from filter.blur_sharpen
+
+## Structuring element kernel shapes for morphological operations (erode, dilate, open, close, gradient).
+enum StructElem {
+    Rect
+    Ellipse
+    Cross
+}
+
+## Apply a directional 3x3 emboss relief filter biased around mid-gray (128).
+## @param img Source Image.
+## @return Embossed Image.
+func emboss(img: Image) -> Image {
+    return convolve3x3(img, [-2.0, -1.0, 0.0, -1.0, 1.0, 1.0, 0.0, 1.0, 2.0], 1.0, 128.0)
+}
+
+## Detect edges by computing the 3x3 Sobel gradient magnitude on Rec. 709 pixel luminance.
+## @param img Source Image.
+## @return Opaque grayscale edge magnitude Image.
+## @example import { genMandelbrot, sobelEdges } from up.image
+## @example func main() {
+## @example     img = genMandelbrot(64, 48, 32)
+## @example     edges = sobelEdges(img)
+## @example     print(edges.width, edges.height)
+## @example }
+func sobelEdges(img: Image) -> Image {
+    w = img.width; h = img.height; n = w * h
+    src = img.data
+    luma = listFill(n, 0)
+    for i in range(n) {
+        p = src[i]
+        luma[i] = (55732 * (p & 255) + 187485 * ((p >> 8) & 255) + 18927 * ((p >> 16) & 255) + 131072) >> 18
+    }
+    dst = listFill(n, 255 << 24)
+    alphaOpaque = 255 << 24
+    if w > 2 && h > 2 {
+        for y in range(1, h - 1) {
+            r0 = (y - 1) * w; r1 = y * w; r2 = (y + 1) * w
+            p00 = luma[r0]; p10 = luma[r0 + 1]
+            p01 = luma[r1]; p11 = luma[r1 + 1]
+            p02 = luma[r2]; p12 = luma[r2 + 1]
+            for x in range(1, w - 1) {
+                p20 = luma[r0 + x + 1]; p21 = luma[r1 + x + 1]; p22 = luma[r2 + x + 1]
+                gx = (p20 - p00) + ((p21 - p01) << 1) + (p22 - p02)
+                gy = (p02 - p00) + ((p12 - p10) << 1) + (p22 - p20)
+                sq = gx * gx + gy * gy
+                if sq >= 65025 { dst[r1 + x] = 16777215 | alphaOpaque }
+                else {
+                    mag = int(sqrt(float(sq)) + 0.5)
+                    if mag > 255 { mag = 255 }
+                    dst[r1 + x] = mag | (mag << 8) | (mag << 16) | alphaOpaque
+                }
+                p00 = p10; p10 = p20; p01 = p11; p11 = p21; p02 = p12; p12 = p22
+            }
+        }
+    }
+    for y in range(h) {
+        ym = max(0, y - 1); yp = min(h - 1, y + 1)
+        r0 = ym * w; r1 = y * w; r2 = yp * w
+        if y == 0 || y == h - 1 {
+            for x in range(w) {
+                xm = max(0, x - 1); xp = min(w - 1, x + 1)
+                gx = (luma[r0 + xp] - luma[r0 + xm]) + ((luma[r1 + xp] - luma[r1 + xm]) << 1) + (luma[r2 + xp] - luma[r2 + xm])
+                gy = (luma[r2 + xm] - luma[r0 + xm]) + ((luma[r2 + x] - luma[r0 + x]) << 1) + (luma[r2 + xp] - luma[r0 + xp])
+                mag = clampByte(int(round(sqrt(float(gx * gx + gy * gy)))))
+                dst[r1 + x] = mag | (mag << 8) | (mag << 16) | alphaOpaque
+            }
+        } else if w > 0 {
+            xp = min(w - 1, 1)
+            gx0 = (luma[r0 + xp] - luma[r0]) + ((luma[r1 + xp] - luma[r1]) << 1) + (luma[r2 + xp] - luma[r2])
+            gy0 = (luma[r2] - luma[r0]) + ((luma[r2] - luma[r0]) << 1) + (luma[r2 + xp] - luma[r0 + xp])
+            m0 = clampByte(int(round(sqrt(float(gx0 * gx0 + gy0 * gy0)))))
+            dst[r1] = m0 | (m0 << 8) | (m0 << 16) | alphaOpaque
+            if w > 1 {
+                x = w - 1; xm = x - 1
+                gx1 = (luma[r0 + x] - luma[r0 + xm]) + ((luma[r1 + x] - luma[r1 + xm]) << 1) + (luma[r2 + x] - luma[r2 + xm])
+                gy1 = (luma[r2 + xm] - luma[r0 + xm]) + ((luma[r2 + x] - luma[r0 + x]) << 1) + (luma[r2 + x] - luma[r0 + x])
+                m1 = clampByte(int(round(sqrt(float(gx1 * gx1 + gy1 * gy1)))))
+                dst[r1 + x] = m1 | (m1 << 8) | (m1 << 16) | alphaOpaque
+            }
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Detect edges using a 4 neighbor 3x3 Laplacian operator on the grayscale image.
+## @param img Source Image.
+## @return Grayscale Laplacian edge response Image.
+func laplacianEdges(img: Image) -> Image {
+    return convolve3x3(img.toGrayscale(), [0.0, -1.0, 0.0, -1.0, 4.0, -1.0, 0.0, -1.0, 0.0], 1.0, 0.0)
+}
+
+## Compute Scharr gradient edge magnitude using the 3x3 rotationally symmetric Scharr kernels.
+## @param img Source Image.
+## @return Grayscale edge-magnitude Image.
+## @example import { genCheckerboard, rgb } from up.image
+## @example func main() {
+## @example     edges = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).scharr()
+## @example     print(edges.width, edges.height)
+## @example }
+func scharrEdges(img: Image) -> Image {
+    w = img.width; h = img.height; src = img.data
+    luma = listFill(w * h, 0.0)
+    for i in range(w * h) {
+        p = src[i]
+        luma[i] = 0.2126 * float(p & 255) + 0.7152 * float((p >> 8) & 255) + 0.0722 * float((p >> 16) & 255)
+    }
+    dst = listFill(w * h, 255 << 24)
+    for y in range(h) {
+        y0 = max(0, y - 1); y2 = min(h - 1, y + 1)
+        r0 = y0 * w; r1 = y * w; r2 = y2 * w
+        for x in range(w) {
+            x0 = max(0, x - 1); x2 = min(w - 1, x + 1)
+            gx = -3.0 * luma[r0 + x0] + 3.0 * luma[r0 + x2] - 10.0 * luma[r1 + x0] + 10.0 * luma[r1 + x2] - 3.0 * luma[r2 + x0] + 3.0 * luma[r2 + x2]
+            gy = -3.0 * luma[r0 + x0] - 10.0 * luma[r0 + x] - 3.0 * luma[r0 + x2] + 3.0 * luma[r2 + x0] + 10.0 * luma[r2 + x] + 3.0 * luma[r2 + x2]
+            mag = clampByte(int(round(sqrt(gx * gx + gy * gy) * 0.25)))
+            dst[r1 + x] = packRgba(mag, mag, mag, 255)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Compute Prewitt 3x3 gradient edge magnitude.
+## @param img Source Image.
+## @return Grayscale edge-magnitude Image.
+## @example import { genCheckerboard, rgb } from up.image
+## @example func main() {
+## @example     edges = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).prewitt()
+## @example     print(edges.width, edges.height)
+## @example }
+func prewittEdges(img: Image) -> Image {
+    w = img.width; h = img.height; src = img.data
+    luma = listFill(w * h, 0.0)
+    for i in range(w * h) {
+        p = src[i]
+        luma[i] = 0.2126 * float(p & 255) + 0.7152 * float((p >> 8) & 255) + 0.0722 * float((p >> 16) & 255)
+    }
+    dst = listFill(w * h, 255 << 24)
+    for y in range(h) {
+        y0 = max(0, y - 1); y2 = min(h - 1, y + 1)
+        r0 = y0 * w; r1 = y * w; r2 = y2 * w
+        for x in range(w) {
+            x0 = max(0, x - 1); x2 = min(w - 1, x + 1)
+            gx = -luma[r0 + x0] + luma[r0 + x2] - luma[r1 + x0] + luma[r1 + x2] - luma[r2 + x0] + luma[r2 + x2]
+            gy = -luma[r0 + x0] - luma[r0 + x] - luma[r0 + x2] + luma[r2 + x0] + luma[r2 + x] + luma[r2 + x2]
+            mag = clampByte(int(round(sqrt(gx * gx + gy * gy))))
+            dst[r1 + x] = packRgba(mag, mag, mag, 255)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Detect crisp 1 pixel wide edges using the 4 stage Canny edge detector (Gaussian smooth, Sobel gradients, non-maximum suppression, and double-threshold hysteresis).
+## @param img Source Image.
+## @param lowThresh Weak edge gradient threshold (typically 25.0 to 50.0).
+## @param highThresh Strong edge gradient threshold (typically 70.0 to 140.0).
+## @return Opaque binary grayscale edge map Image (0 or 255).
+## @example import { cannyEdges, genMandelbrot } from up.image
+## @example func main() {
+## @example     img = genMandelbrot(64, 48, 32)
+## @example     edges = cannyEdges(img, 30.0, 90.0)
+## @example     print(edges.width, edges.height)
+## @example }
+func cannyEdges(img: Image, lowThresh: float, highThresh: float) -> Image {
+    smooth = gaussianBlur(img, 1.0)
+    w = smooth.width; h = smooth.height; n = w * h
+    src = smooth.data
+    luma = listFill(n, 0.0)
+    for i in range(n) {
+        p = src[i]
+        luma[i] = 0.2126 * float(p & 255) + 0.7152 * float((p >> 8) & 255) + 0.0722 * float((p >> 16) & 255)
+    }
+    mag = listFill(n, 0.0); dir = listFill(n, 0)
+    for y in range(1, h - 1) {
+        r0 = (y - 1) * w; r1 = y * w; r2 = (y + 1) * w
+        for x in range(1, w - 1) {
+            p00 = luma[r0 + x - 1]; p10 = luma[r0 + x]; p20 = luma[r0 + x + 1]
+            p01 = luma[r1 + x - 1]; p21 = luma[r1 + x + 1]
+            p02 = luma[r2 + x - 1]; p12 = luma[r2 + x]; p22 = luma[r2 + x + 1]
+            gx = -p00 + p20 - 2.0 * p01 + 2.0 * p21 - p02 + p22
+            gy = -p00 - 2.0 * p10 - p20 + p02 + 2.0 * p12 + p22
+            idx = r1 + x
+            mag[idx] = sqrt(gx * gx + gy * gy)
+            ang = math.atan2(gy, gx) * 180.0 / 3.14159265358979323846
+            if ang < 0.0 { ang += 180.0 }
+            if ang < 22.5 || ang >= 157.5 { dir[idx] = 0 }
+            else if ang < 67.5 { dir[idx] = 45 }
+            else if ang < 112.5 { dir[idx] = 90 }
+            else { dir[idx] = 135 }
+        }
+    }
+    state = listFill(n, 0)
+    for y in range(1, h - 1) {
+        row = y * w
+        for x in range(1, w - 1) {
+            idx = row + x; m = mag[idx]
+            if m < lowThresh { continue }
+            d = dir[idx]; n1 = 0.0; n2 = 0.0
+            if d == 0 { n1 = mag[idx - 1]; n2 = mag[idx + 1] }
+            else if d == 45 { n1 = mag[idx - w + 1]; n2 = mag[idx + w - 1] }
+            else if d == 90 { n1 = mag[idx - w]; n2 = mag[idx + w] }
+            else { n1 = mag[idx - w - 1]; n2 = mag[idx + w + 1] }
+            if m >= n1 && m >= n2 {
+                if m >= highThresh { state[idx] = 2 } else { state[idx] = 1 }
+            }
+        }
+    }
+    dst = listFill(n, 255 << 24)
+    white = 16777215 | (255 << 24)
+    for y in range(1, h - 1) {
+        row = y * w
+        for x in range(1, w - 1) {
+            idx = row + x; st = state[idx]
+            if st == 2 { dst[idx] = white }
+            else if st == 1 {
+                if state[idx - w - 1] == 2 || state[idx - w] == 2 || state[idx - w + 1] == 2 || state[idx - 1] == 2 || state[idx + 1] == 2 || state[idx + w - 1] == 2 || state[idx + w] == 2 || state[idx + w + 1] == 2 {
+                    dst[idx] = white
+                }
+            }
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Perform morphological erosion with a square kernel of half-width radius, shrinking bright structures.
+## @param img Source Image.
+## @param radius Neighborhood half-width in pixels (minimum 1).
+## @return Eroded Image preserving original alpha.
+## @example import { erode, genPlasma } from up.image
+## @example func main() {
+## @example     img = genPlasma(64, 48, 3.0)
+## @example     shrunk = erode(img, 2)
+## @example     print(shrunk.width, shrunk.height)
+## @example }
+func erode(img: Image, radius: int) -> Image {
+    rad = max(1, radius)
+    w = img.width; h = img.height; src = img.data
+    tmp = listFill(w * h, 0); dst = listFill(w * h, 0)
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            mr = 255; mg = 255; mb = 255
+            for dx in range(-rad, rad + 1) {
+                p = src[row + clamp(x + dx, 0, w - 1)]
+                r = p & 255; g = (p >> 8) & 255; b = (p >> 16) & 255
+                if r < mr { mr = r }; if g < mg { mg = g }; if b < mb { mb = b }
+            }
+            tmp[row + x] = mr | (mg << 8) | (mb << 16) | (src[row + x] & (255 << 24))
+        }
+    }
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            mr = 255; mg = 255; mb = 255
+            for dy in range(-rad, rad + 1) {
+                p = tmp[clamp(y + dy, 0, h - 1) * w + x]
+                r = p & 255; g = (p >> 8) & 255; b = (p >> 16) & 255
+                if r < mr { mr = r }; if g < mg { mg = g }; if b < mb { mb = b }
+            }
+            dst[row + x] = mr | (mg << 8) | (mb << 16) | (src[row + x] & (255 << 24))
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Perform morphological dilation with a square kernel of half-width radius, expanding bright structures.
+## @param img Source Image.
+## @param radius Neighborhood half-width in pixels (minimum 1).
+## @return Dilated Image preserving original alpha.
+## @example import { dilate, genPlasma } from up.image
+## @example func main() {
+## @example     img = genPlasma(64, 48, 3.0)
+## @example     expanded = dilate(img, 2)
+## @example     print(expanded.width, expanded.height)
+## @example }
+func dilate(img: Image, radius: int) -> Image {
+    rad = max(1, radius)
+    w = img.width; h = img.height; src = img.data
+    tmp = listFill(w * h, 0); dst = listFill(w * h, 0)
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            mr = 0; mg = 0; mb = 0
+            for dx in range(-rad, rad + 1) {
+                p = src[row + clamp(x + dx, 0, w - 1)]
+                r = p & 255; g = (p >> 8) & 255; b = (p >> 16) & 255
+                if r > mr { mr = r }; if g > mg { mg = g }; if b > mb { mb = b }
+            }
+            tmp[row + x] = mr | (mg << 8) | (mb << 16) | (src[row + x] & (255 << 24))
+        }
+    }
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            mr = 0; mg = 0; mb = 0
+            for dy in range(-rad, rad + 1) {
+                p = tmp[clamp(y + dy, 0, h - 1) * w + x]
+                r = p & 255; g = (p >> 8) & 255; b = (p >> 16) & 255
+                if r > mr { mr = r }; if g > mg { mg = g }; if b > mb { mb = b }
+            }
+            dst[row + x] = mr | (mg << 8) | (mb << 16) | (src[row + x] & (255 << 24))
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Perform 3x3 morphological erosion (per-channel neighborhood minimum), shrinking bright structures.
+## @param img Source Image.
+## @return Eroded Image preserving original alpha.
+func erode3x3(img: Image) -> Image { return erode(img, 1) }
+
+## Perform 3x3 morphological dilation (per-channel neighborhood maximum), expanding bright structures.
+## @param img Source Image.
+## @return Dilated Image preserving original alpha.
+func dilate3x3(img: Image) -> Image { return dilate(img, 1) }
+
+## Internal helper returning flat (dx, dy) offsets for a morphological structuring element of given radius and StructElem shape.
+## @param radius Positive kernel radius.
+## @param shape StructElem enum value (Rect, Ellipse, Cross).
+## @return Flat list [dx0, dy0, dx1, dy1, ...].
+func structElemOffsets(radius: int, shape: int) -> List<int> {
+    r = max(1, radius)
+    out = List<int>()
+    r2 = float(r) * float(r)
+    for dy in range(-r, r + 1) {
+        for dx in range(-r, r + 1) {
+            keep = true
+            if shape == StructElem.Cross { keep = (dx == 0 || dy == 0) }
+            else if shape == StructElem.Ellipse { keep = (float(dx * dx + dy * dy) <= r2 + 0.25) }
+            if keep { out.push(dx); out.push(dy) }
+        }
+    }
+    return out
+}
+
+## Apply morphological erosion (local minimum) with configurable StructElem shape (Rect, Ellipse, Cross).
+## @param img Source Image.
+## @param radius Structuring element radius (default 1).
+## @param shape StructElem enum value (default StructElem.Rect).
+## @return Eroded Image.
+## @example import { StructElem, genCheckerboard, rgb } from up.image
+## @example func main() {
+## @example     out = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).erode(1, StructElem.Cross)
+## @example     print(out.width, out.height)
+## @example }
+func morphErode(img: Image, radius: int = 1, shape: int = StructElem.Rect) -> Image {
+    if shape == StructElem.Rect { return erode(img, radius) }
+    w = img.width; h = img.height; src = img.data
+    dst = listFill(w * h, 0)
+    offs = structElemOffsets(radius, shape); cnt = len(offs) / 2
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            mr = 255; mg = 255; mb = 255
+            for k in range(cnt) {
+                p = src[min(h - 1, max(0, y + offs[k * 2 + 1])) * w + min(w - 1, max(0, x + offs[k * 2]))]
+                pr = p & 255; pg = (p >> 8) & 255; pb = (p >> 16) & 255
+                if pr < mr { mr = pr }; if pg < mg { mg = pg }; if pb < mb { mb = pb }
+            }
+            dst[row + x] = packRgba(mr, mg, mb, (src[row + x] >> 24) & 255)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Apply morphological dilation (local maximum) with configurable StructElem shape (Rect, Ellipse, Cross).
+## @param img Source Image.
+## @param radius Structuring element radius (default 1).
+## @param shape StructElem enum value (default StructElem.Rect).
+## @return Dilated Image.
+## @example import { StructElem, genCheckerboard, rgb } from up.image
+## @example func main() {
+## @example     out = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).dilate(1, StructElem.Ellipse)
+## @example     print(out.width, out.height)
+## @example }
+func morphDilate(img: Image, radius: int = 1, shape: int = StructElem.Rect) -> Image {
+    if shape == StructElem.Rect { return dilate(img, radius) }
+    w = img.width; h = img.height; src = img.data
+    dst = listFill(w * h, 0)
+    offs = structElemOffsets(radius, shape); cnt = len(offs) / 2
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            mr = 0; mg = 0; mb = 0
+            for k in range(cnt) {
+                p = src[min(h - 1, max(0, y + offs[k * 2 + 1])) * w + min(w - 1, max(0, x + offs[k * 2]))]
+                pr = p & 255; pg = (p >> 8) & 255; pb = (p >> 16) & 255
+                if pr > mr { mr = pr }; if pg > mg { mg = pg }; if pb > mb { mb = pb }
+            }
+            dst[row + x] = packRgba(mr, mg, mb, (src[row + x] >> 24) & 255)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Apply morphological opening (erode followed by dilate) to remove small bright noise specks.
+## @param img Source Image.
+## @param radius Structuring element radius (default 1).
+## @param shape StructElem enum value (default StructElem.Rect).
+## @return Morphologically opened Image.
+func morphOpen(img: Image, radius: int = 1, shape: int = StructElem.Rect) -> Image {
+    return morphDilate(morphErode(img, radius, shape), radius, shape)
+}
+
+## Apply morphological closing (dilate followed by erode) to fill small dark holes.
+## @param img Source Image.
+## @param radius Structuring element radius (default 1).
+## @param shape StructElem enum value (default StructElem.Rect).
+## @return Morphologically closed Image.
+func morphClose(img: Image, radius: int = 1, shape: int = StructElem.Rect) -> Image {
+    return morphErode(morphDilate(img, radius, shape), radius, shape)
+}
+
+## Compute morphological gradient (dilate minus erode) highlighting object outlines.
+## @param img Source Image.
+## @param radius Structuring element radius (default 1).
+## @param shape StructElem enum value (default StructElem.Rect).
+## @return Morphological gradient Image.
+func morphGradient(img: Image, radius: int = 1, shape: int = StructElem.Rect) -> Image {
+    d = morphDilate(img, radius, shape); e = morphErode(img, radius, shape)
+    n = img.width * img.height; dd = d.data; ed = e.data; src = img.data
+    dst = listFill(n, 0)
+    for i in range(n) {
+        dp = dd[i]; ep = ed[i]
+        dst[i] = packRgba(clampByte((dp & 255) - (ep & 255)), clampByte(((dp >> 8) & 255) - ((ep >> 8) & 255)), clampByte(((dp >> 16) & 255) - ((ep >> 16) & 255)), (src[i] >> 24) & 255)
+    }
+    return imgFromData(img.width, img.height, dst)
+}
+
+## 1D exact squared Euclidean distance transform via Felzenszwalb-Huttenlocher lower envelope of parabolas.
+## @param f Input 1D squared-distance values of length n.
+## @param n Length of slice.
+## @return Exact 1D squared distance transform of length n.
+func edt1d(f: List<float>, n: int) -> List<float> {
+    v = listFill(n, 0)
+    z = listFill(n + 1, 0.0)
+    k = 0
+    v[0] = 0
+    z[0] = -1e20
+    z[1] = 1e20
+    for q in range(1, n) {
+        fq = f[q]
+        s = ((fq + float(q * q)) - (f[v[k]] + float(v[k] * v[k]))) / float(2 * q - 2 * v[k])
+        while s <= z[k] {
+            k -= 1
+            s = ((fq + float(q * q)) - (f[v[k]] + float(v[k] * v[k]))) / float(2 * q - 2 * v[k])
+        }
+        k += 1
+        v[k] = q
+        z[k] = s
+        z[k + 1] = 1e20
+    }
+    d = listFill(n, 0.0)
+    k = 0
+    for q in range(n) {
+        while z[k + 1] < float(q) { k += 1 }
+        diff = float(q - v[k])
+        d[q] = diff * diff + f[v[k]]
+    }
+    return d
+}
+
+## Compute exact O(W*H) 2D Euclidean Distance Transform from every foreground pixel (luminance >= thresholdVal) to the nearest background pixel.
+## @param img Source Image.
+## @param thresholdVal Luminance cutoff separating foreground (>= thresholdVal) from background (default 128).
+## @return Row-major List<float> of exact Euclidean distances in pixels.
+## @example import { distanceTransform, imgNew, rgb } from up.image
+## @example func main() {
+## @example     im = imgNew(9, 9, rgb(0, 0, 0))
+## @example     for y in range(2, 7) { for x in range(2, 7) { im.setPixel(x, y, rgb(255, 255, 255)) } }
+## @example     dt = distanceTransform(im, 128)
+## @example     print(dt[4 * 9 + 4])
+## @example }
+func distanceTransform(img: Image, thresholdVal: int = 128) -> List<float> {
+    w = img.width; h = img.height; n = w * h
+    src = img.data
+    infVal = 1e12
+    grid = listFill(n, 0.0)
+    for i in range(n) {
+        p = src[i]
+        luma = (54 * (p & 255) + 183 * ((p >> 8) & 255) + 19 * ((p >> 16) & 255)) >> 8
+        if luma >= thresholdVal { grid[i] = infVal }
+        else { grid[i] = 0.0 }
+    }
+    # Pass 1: columns
+    colBuf = listFill(h, 0.0)
+    for x in range(w) {
+        for y in range(h) { colBuf[y] = grid[y * w + x] }
+        colOut = edt1d(colBuf, h)
+        for y in range(h) { grid[y * w + x] = colOut[y] }
+    }
+    # Pass 2: rows + sqrt
+    rowBuf = listFill(w, 0.0)
+    out = listFill(n, 0.0)
+    for y in range(h) {
+        rOff = y * w
+        for x in range(w) { rowBuf[x] = grid[rOff + x] }
+        rowOut = edt1d(rowBuf, w)
+        for x in range(w) {
+            sq = rowOut[x]
+            if sq >= infVal * 0.5 { out[rOff + x] = 0.0 }
+            else { out[rOff + x] = sqrt(max(0.0, sq)) }
+        }
+    }
+    return out
+}
+
+## Render the exact 2D Euclidean Distance Transform normalized to a grayscale [0, 255] visualization Image.
+## @param img Source Image.
+## @param thresholdVal Luminance cutoff separating foreground from background (default 128).
+## @return Grayscale Image where brightness represents distance to the nearest background pixel.
+func distanceTransformImage(img: Image, thresholdVal: int = 128) -> Image {
+    dt = distanceTransform(img, thresholdVal)
+    n = img.width * img.height
+    mx = 0.0
+    for i in range(n) { if dt[i] > mx { mx = dt[i] } }
+    dst = listFill(n, 255 << 24)
+    if mx > 1e-9 {
+        inv = 255.0 / mx
+        for i in range(n) {
+            v = clampByte(int(round(dt[i] * inv)))
+            dst[i] = packRgba(v, v, v, 255)
+        }
+    }
+    return imgFromData(img.width, img.height, dst)
+}
+
+## Apply Contrast Limited Adaptive Histogram Equalization (CLAHE) on luminance with bilinear tile interpolation.
+## @param img Source Image.
+## @param tileGrid Number of tiles along each axis (default 4).
+## @param clipLimit Histogram bin clip multiplier relative to uniform average (default 2.5).
+## @return Locally contrast-enhanced Image.
+## @example import { genPlasma } from up.image
+## @example func main() {
+## @example     eq = genPlasma(32, 32, 2.0).clahe(tileGrid = 4, clipLimit = 2.5)
+## @example     print(eq.width, eq.height)
+## @example }
+func clahe(img: Image, tileGrid: int = 4, clipLimit: float = 2.5) -> Image {
+    w = img.width; h = img.height
+    gx = max(1, min(tileGrid, w)); gy = max(1, min(tileGrid, h))
+    src = img.data
+    tileCdfs = listFill(gx * gy * 256, 0.0)
+    for ty in range(gy) {
+        y0 = (ty * h) / gy; y1 = ((ty + 1) * h) / gy
+        for tx in range(gx) {
+            x0 = (tx * w) / gx; x1 = ((tx + 1) * w) / gx
+            hist = listFill(256, 0); cnt = 0
+            for y in range(y0, y1) {
+                row = y * w
+                for x in range(x0, x1) {
+                    p = src[row + x]
+                    hist[clampByte((54 * (p & 255) + 183 * ((p >> 8) & 255) + 19 * ((p >> 16) & 255)) >> 8)] += 1
+                    cnt += 1
+                }
+            }
+            if cnt <= 0 { cnt = 1 }
+            limit = max(1, int(round(clipLimit * float(cnt) / 256.0)))
+            excess = 0
+            for i in range(256) {
+                if hist[i] > limit { excess += hist[i] - limit; hist[i] = limit }
+            }
+            addEach = excess / 256; rem = excess % 256
+            for i in range(256) { hist[i] += addEach; if i < rem { hist[i] += 1 } }
+            acc = 0; baseOff = (ty * gx + tx) * 256
+            for i in range(256) { acc += hist[i]; tileCdfs[baseOff + i] = float(acc) * 255.0 / float(cnt) }
+        }
+    }
+    dst = listFill(w * h, 0)
+    for y in range(h) {
+        fy = (float(y) + 0.5) * float(gy) / float(h) - 0.5
+        ty0 = int(floor(fy)); ty1 = ty0 + 1; wy = fy - float(ty0)
+        if ty0 < 0 { ty0 = 0; ty1 = 0; wy = 0.0 }
+        if ty1 >= gy { ty1 = gy - 1; if ty0 >= gy { ty0 = gy - 1 } }
+        row = y * w
+        for x in range(w) {
+            fx = (float(x) + 0.5) * float(gx) / float(w) - 0.5
+            tx0 = int(floor(fx)); tx1 = tx0 + 1; wx = fx - float(tx0)
+            if tx0 < 0 { tx0 = 0; tx1 = 0; wx = 0.0 }
+            if tx1 >= gx { tx1 = gx - 1; if tx0 >= gx { tx0 = gx - 1 } }
+            p = src[row + x]
+            r = p & 255; g = (p >> 8) & 255; b = (p >> 16) & 255; a = (p >> 24) & 255
+            yL = clampByte((54 * r + 183 * g + 19 * b) >> 8)
+            c00 = tileCdfs[(ty0 * gx + tx0) * 256 + yL]; c10 = tileCdfs[(ty0 * gx + tx1) * 256 + yL]
+            c01 = tileCdfs[(ty1 * gx + tx0) * 256 + yL]; c11 = tileCdfs[(ty1 * gx + tx1) * 256 + yL]
+            newY = (c00 * (1.0 - wx) + c10 * wx) * (1.0 - wy) + (c01 * (1.0 - wx) + c11 * wx) * wy
+            scale = 1.0
+            if yL > 0 { scale = newY / float(yL) }
+            dst[row + x] = packRgba(clampByte(int(round(float(r) * scale))), clampByte(int(round(float(g) * scale))), clampByte(int(round(float(b) * scale))), a)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Apply local-mean adaptive thresholding using an O(1)-per-pixel integral image.
+## @param img Source Image.
+## @param blockSize Odd window size (rounded up to odd >= 3, default 11).
+## @param cOffset Constant subtracted from the local mean threshold (default 4.0).
+## @return Binary black/white Image.
+## @example import { genPlasma } from up.image
+## @example func main() {
+## @example     bw = genPlasma(24, 24, 2.0).adaptiveThreshold(blockSize = 7, cOffset = 2.0)
+## @example     print(bw.width, bw.height)
+## @example }
+func adaptiveThreshold(img: Image, blockSize: int = 11, cOffset: float = 4.0) -> Image {
+    w = img.width; h = img.height
+    bs = max(3, blockSize)
+    if bs % 2 == 0 { bs += 1 }
+    rad = bs / 2
+    src = img.data
+    integ = listFill((w + 1) * (h + 1), 0)
+    luma = listFill(w * h, 0)
+    for y in range(h) {
+        rowSum = 0; sRow = y * w; iRow = (y + 1) * (w + 1); pRow = y * (w + 1)
+        for x in range(w) {
+            p = src[sRow + x]
+            yL = (54 * (p & 255) + 183 * ((p >> 8) & 255) + 19 * ((p >> 16) & 255)) >> 8
+            luma[sRow + x] = yL; rowSum += yL
+            integ[iRow + x + 1] = integ[pRow + x + 1] + rowSum
+        }
+    }
+    dst = listFill(w * h, 0)
+    for y in range(h) {
+        y0 = max(0, y - rad); y1 = min(h - 1, y + rad)
+        r0 = y0 * (w + 1); r1 = (y1 + 1) * (w + 1); sRow = y * w
+        for x in range(w) {
+            x0 = max(0, x - rad); x1 = min(w - 1, x + rad)
+            area = (x1 - x0 + 1) * (y1 - y0 + 1)
+            tot = integ[r1 + x1 + 1] - integ[r0 + x1 + 1] - integ[r1 + x0] + integ[r0 + x0]
+            v = 0
+            if float(luma[sRow + x]) > float(tot) / float(area) - cOffset { v = 255 }
+            dst[sRow + x] = packRgba(v, v, v, (src[sRow + x] >> 24) & 255)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Automatically binarize an Image using Otsu's optimal global threshold (background <= T, foreground > T).
+## @param img Source Image.
+## @return Binary black/white Image thresholded at img.otsuThreshold() + 1.
+func otsuBinarize(img: Image) -> Image {
+    return img.threshold(min(255, img.otsuThreshold() + 1))
+}
+
+## Internal disjoint-set root finder with path compression for connectedComponents.
+## @param parent Union-find parent array.
+## @param x Node index.
+## @return Root representative index.
+func ufFind(parent: List<int>, x: int) -> int {
+    r = x
+    while parent[r] != r { r = parent[r] }
+    cur = x
+    while parent[cur] != r { nxt = parent[cur]; parent[cur] = r; cur = nxt }
+    return r
+}
+
+## Label 4 connected foreground components (pixels with luminance >= thresholdVal) using a 2 pass union-find.
+## @param img Source Image.
+## @param thresholdVal Luminance threshold separating foreground from background (default 128).
+## @return Row-major List<int> of length width * height where 0 is background and 1..K are contiguous component IDs.
+## @example import { connectedComponents, countConnectedComponents, imgNew, rgb } from up.image
+## @example func main() {
+## @example     img = imgNew(12, 12, rgb(0, 0, 0))
+## @example     img.setPixel(2, 2, rgb(255, 255, 255))
+## @example     img.setPixel(9, 9, rgb(255, 255, 255))
+## @example     labels = connectedComponents(img, 128)
+## @example     print(countConnectedComponents(labels))
+## @example }
+func connectedComponents(img: Image, thresholdVal: int = 128) -> List<int> {
+    w = img.width; h = img.height; n = w * h
+    src = img.data
+    labels = listFill(n, 0)
+    parent = [0]; nextLabel = 1
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            p = src[row + x]
+            luma = (54 * (p & 255) + 183 * ((p >> 8) & 255) + 19 * ((p >> 16) & 255)) >> 8
+            if luma < thresholdVal { continue }
+            left = 0; if x > 0 { left = labels[row + x - 1] }
+            upL = 0; if y > 0 { upL = labels[row - w + x] }
+            if left == 0 && upL == 0 {
+                labels[row + x] = nextLabel; parent.push(nextLabel); nextLabel += 1
+            } else if left != 0 && upL == 0 { labels[row + x] = left }
+            else if left == 0 && upL != 0 { labels[row + x] = upL }
+            else {
+                rl = ufFind(parent, left); ru = ufFind(parent, upL)
+                if rl < ru { parent[ru] = rl; labels[row + x] = rl }
+                else { parent[rl] = ru; labels[row + x] = ru }
+            }
+        }
+    }
+    remap = listFill(nextLabel, 0); compact = 0
+    for i in range(n) {
+        lb = labels[i]
+        if lb > 0 {
+            rt = ufFind(parent, lb)
+            if remap[rt] == 0 { compact += 1; remap[rt] = compact }
+            labels[i] = remap[rt]
+        }
+    }
+    return labels
+}
+
+## Count the number of distinct foreground components in a label map returned by connectedComponents.
+## @param labels Label list returned by connectedComponents.
+## @return Highest component label (0 when no foreground pixels exist).
+func countConnectedComponents(labels: List<int>) -> int {
+    mx = 0
+    for i in range(len(labels)) { if labels[i] > mx { mx = labels[i] } }
+    return mx
+}
+
+## Compute per-component bounding boxes [x, y, w, h] for components 1..K in a connectedComponents label map.
+## @param labels Label map returned by connectedComponents.
+## @param w Image width in pixels.
+## @param h Image height in pixels.
+## @return List of [x, y, w, h] boxes ordered by component ID 1..K.
+func componentBoundingBoxes(labels: List<int>, w: int, h: int) -> List<List<int>> {
+    k = countConnectedComponents(labels)
+    minX = listFill(k, w); minY = listFill(k, h); maxX = listFill(k, -1); maxY = listFill(k, -1)
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            lb = labels[row + x]
+            if lb > 0 {
+                idx = lb - 1
+                if x < minX[idx] { minX[idx] = x }; if x > maxX[idx] { maxX[idx] = x }
+                if y < minY[idx] { minY[idx] = y }; if y > maxY[idx] { maxY[idx] = y }
+            }
+        }
+    }
+    boxes = List<List<int>>()
+    for i in range(k) { boxes.push([minX[i], minY[i], maxX[i] - minX[i] + 1, maxY[i] - minY[i] + 1]) }
+    return boxes
+}
+
+## Apply a directional 3x3 emboss filter to this Image via a fluent receiver extension.
+## @return Embossed Image.
+func Image.emboss() -> Image => emboss(this)
+
+## Detect Sobel gradient edges on this Image.
+## @return Edge-magnitude Image.
+func Image.sobel() -> Image => sobelEdges(this)
+
+## Detect Scharr gradient edges on this Image.
+## @return Edge-magnitude Image.
+func Image.scharr() -> Image => scharrEdges(this)
+
+## Detect Prewitt gradient edges on this Image.
+## @return Edge-magnitude Image.
+func Image.prewitt() -> Image => prewittEdges(this)
+
+## Detect Laplacian second-derivative edges on this Image.
+## @return Edge-response Image.
+func Image.laplacian() -> Image => laplacianEdges(this)
+
+## Detect Canny hysteresis edges on this Image.
+## @param low Weak edge threshold (default 30.0).
+## @param high Strong edge threshold (default 90.0).
+## @return Binary Canny edge map Image.
+func Image.canny(low: float = 30.0, high: float = 90.0) -> Image => cannyEdges(this, low, high)
+
+## Apply morphological erosion to this Image with optional structuring element shape.
+## @param radius Structuring element radius (default 1).
+## @param shape StructElem enum value (default StructElem.Rect).
+## @return Eroded Image.
+func Image.erode(radius: int = 1, shape: int = StructElem.Rect) -> Image => morphErode(this, radius, shape)
+
+## Apply morphological dilation to this Image with optional structuring element shape.
+## @param radius Structuring element radius (default 1).
+## @param shape StructElem enum value (default StructElem.Rect).
+## @return Dilated Image.
+func Image.dilate(radius: int = 1, shape: int = StructElem.Rect) -> Image => morphDilate(this, radius, shape)
+
+## Apply morphological opening (erode then dilate) to this Image.
+## @param radius Structuring element radius (default 1).
+## @param shape StructElem enum value (default StructElem.Rect).
+## @return Opened Image.
+func Image.morphOpen(radius: int = 1, shape: int = StructElem.Rect) -> Image => morphOpen(this, radius, shape)
+
+## Apply morphological closing (dilate then erode) to this Image.
+## @param radius Structuring element radius (default 1).
+## @param shape StructElem enum value (default StructElem.Rect).
+## @return Closed Image.
+func Image.morphClose(radius: int = 1, shape: int = StructElem.Rect) -> Image => morphClose(this, radius, shape)
+
+## Compute the morphological gradient (dilate minus erode) of this Image.
+## @param radius Structuring element radius (default 1).
+## @param shape StructElem enum value (default StructElem.Rect).
+## @return Morphological gradient Image.
+func Image.morphGradient(radius: int = 1, shape: int = StructElem.Rect) -> Image => morphGradient(this, radius, shape)
+
+## Compute the exact 2D Euclidean Distance Transform of this Image.
+## @param thresholdVal Luminance threshold (default 128).
+## @return Row-major Euclidean distance float map.
+func Image.distanceTransform(thresholdVal: int = 128) -> List<float> => distanceTransform(this, thresholdVal)
+
+## Equalize global luminance histogram of this Image (alias for equalizeHistogram).
+## @return Histogram-equalized Image.
+func Image.histogramEqualize() -> Image => this.equalizeHistogram()
+
+## Apply Contrast Limited Adaptive Histogram Equalization (CLAHE) to this Image.
+## @param tileGrid Tile grid count per axis (default 4).
+## @param clipLimit Clipping factor (default 2.5).
+## @return Locally contrast-equalized Image.
+func Image.clahe(tileGrid: int = 4, clipLimit: float = 2.5) -> Image => clahe(this, tileGrid, clipLimit)
+
+## Apply local-mean adaptive thresholding to this Image.
+## @param blockSize Odd window size (default 11).
+## @param cOffset Mean offset constant (default 4.0).
+## @return Binary thresholded Image.
+func Image.adaptiveThreshold(blockSize: int = 11, cOffset: float = 4.0) -> Image => adaptiveThreshold(this, blockSize, cOffset)
+
+## Automatically binarize this Image using Otsu's optimal global threshold.
+## @return Binary black/white Image.
+func Image.otsuBinarize() -> Image => otsuBinarize(this)
+
+## Label 4 connected foreground components of this Image above thresholdVal.
+## @param thresholdVal Luminance threshold (default 128).
+## @return Label map of length width * height.
+func Image.connectedComponents(thresholdVal: int = 128) -> List<int> => connectedComponents(this, thresholdVal)

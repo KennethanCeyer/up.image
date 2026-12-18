@@ -13,12 +13,21 @@ const refChunksDir = path.join(repoRoot, "website", "public", "reference-data");
 const MODULE_ORDER = [
   "mod.up",
   "color.up",
+  "color_spaces.up",
   "image.up",
-  "geometry.up",
+  "image/blend.up",
+  "image/pixel_format.up",
+  "geometry/resize.up",
+  "geometry/transform.up",
+  "geometry/crop_pad.up",
   "canvas.up",
+  "canvas/paths.up",
+  "canvas/svg.up",
   "gradient.up",
   "text.up",
-  "filter.up",
+  "filter/blur_sharpen.up",
+  "filter/edge_morph.up",
+  "filter/dither_art.up",
   "color_adjust.up",
   "palette.up",
   "noise.up",
@@ -32,10 +41,14 @@ const MODULE_ORDER = [
   "reactive.up",
   "zlib_fast.up",
   "codec_png.up",
+  "codec_png_ext.up",
   "codec_formats.up",
   "codec_jpeg.up",
+  "codec_jpeg_ext.up",
   "codec_gif.up",
   "codec_webp_ico.up",
+  "codec_webp_ext.up",
+  "codec_tiff.up",
   "codec_io.up",
 ];
 
@@ -48,17 +61,45 @@ const MODULE_META = {
     title: "Color & Blending",
     description: "Convert between RGBA8, HSL, HSV, CIE Lab, YCbCr, CMYK, and Linear RGB, work with premultiplied alpha, and blend pixels across 23 Photoshop and Porter-Duff modes.",
   },
+  color_spaces: {
+    title: "Perceptual Color Spaces & HDR Tone Mapping",
+    description: "Convert between sRGB, OKLab, and OKLCH (< 1e-4 round-trip precision), compute Sharma-Wu-Dalal CIEDE2000 perceptual color difference, and evaluate ACES Filmic and extended Reinhard HDR tone-mapping curves.",
+  },
   image: {
     title: "Image Buffer",
-    description: "Create, crop, pad, rotate, resize (Nearest, Bilinear, Bicubic, Lanczos3), inspect histograms, and composite RGBA images backed by contiguous packed pixel buffers.",
+    description: "Create, crop, pad, rotate, resize (Nearest, Bilinear, Bicubic, Lanczos3), inspect histograms, and compute Otsu thresholds on contiguous RGBA8 pixel buffers.",
   },
-  geometry: {
-    title: "Geometry, Warps, UV, Camera3D & Color Curves",
-    description: "Resize with fit, cover, contain, and thumbnail modes, auto-orient from EXIF, apply affine, quad, mesh, UV, and 3D camera warps, adjust opacity, replace colors, grade tones with spline curves and levels, and convert to FloatTensor.",
+  "image.blend": {
+    title: "SIMD Compositing & Tone Kernels",
+    description: "Multi-core L1-tiled SWAR compositing, Porter-Duff Source-Over blending, opacity blending, grayscale conversion, brightness, contrast, gamma, saturation, hue shift, and thresholding.",
+  },
+  "image.pixel_format": {
+    title: "16-bit & 32-bit Linear HDR Pixel Formats",
+    description: "Work with RGBA16, Gray16, and linear-light RGBA32F HDR buffers with photographic exposure compensation, ACES Filmic and Reinhard tone mapping, linear Lanczos3 resampling, and linear compositing.",
+  },
+  "geometry.resize": {
+    title: "Linear-Light Resampling, Fit Modes & Smart Crop",
+    description: "Resize in gamma-correct linear light with Lanczos3, Mitchell-Netravali, Catmull-Rom, and exact Area box filters, frame with Cover/Contain/Fill/Inside/Outside/Thumbnail, auto-orient from EXIF, and find salient regions with Smart Crop.",
+  },
+  "geometry.transform": {
+    title: "Geometric Warps, Homography, UV & Camera3D",
+    description: "Apply 2x3 affine transforms, 3x3 projective homography and quad warps, cage mesh deformations, radial barrel/pincushion distortion, wrapped UV texture remapping, and 3D pinhole camera projections.",
+  },
+  "geometry.crop_pad": {
+    title: "Channels, Alpha Masking, Color Curves & FloatTensor",
+    description: "Extract/split/merge RGBA planes, premultiply/unpremultiply alpha, mask and trim borders, grade tones with Fritsch-Carlson spline curves, levels, exposure, 1D LUTs, color matrices, chroma key, and convert to FloatTensor.",
   },
   canvas: {
     title: "2D Vector Canvas",
-    description: "Draw anti-aliased shapes, triangles, stars, arcs, Bezier and Catmull-Rom curves, gradients, and SVG scenes with transform and clip stacks.",
+    description: "Draw anti-aliased SDF rectangles, rounded rects, circles, ellipses, lines, Bezier curves, and polygons with transform and clip stacks.",
+  },
+  "canvas.paths": {
+    title: "Canvas Shapes, Splines, Gradients & Path2D",
+    description: "Render stars, regular polygons, arcs, Catmull-Rom splines, linear and radial gradients, bitmap text, and Path2D fill, dashed stroke, and anti-aliased clip masks.",
+  },
+  "canvas.svg": {
+    title: "SVG Rasterizer & Anti-Aliased Watermarks",
+    description: "Rasterize SVG documents with viewBox scaling, shapes, paths, and text, and stamp 2x-supersampled rotated/tiled text and scaled logo watermarks.",
   },
   gradient: {
     title: "Gradients & Mesh Gradients",
@@ -68,9 +109,17 @@ const MODULE_META = {
     title: "Typography & Glyph Processing",
     description: "Render styled text with strokes, underlines, strikethroughs, drop shadows, gradient fills, texture masking, pair kerning, word wrap, and glyph outline contours.",
   },
-  filter: {
-    title: "Image Filters",
-    description: "Blur, pixelate, sharpen, detect edges (Sobel, Scharr, Prewitt, Laplacian, Canny), denoise, apply morphology, equalize local contrast with CLAHE, dither, label connected components, and generate procedural test images.",
+  "filter.blur_sharpen": {
+    title: "Blurs, Convolution & Sharpening",
+    description: "Apply 3x3 and arbitrary 2D convolutions, SWAR separable Gaussian blur, O(1) sliding box blur, motion blur, radial zoom blur, sharpening, unsharp masking, median denoising, and bilateral filtering.",
+  },
+  "filter.edge_morph": {
+    title: "Edge Detection, Morphology & Computer Vision",
+    description: "Detect Sobel, Scharr, Prewitt, Laplacian, and Canny edges, run Rect/Ellipse/Cross morphology (erode, dilate, open, close, gradient), exact O(W*H) 2D Euclidean Distance Transform, CLAHE, Otsu/adaptive thresholding, and connected component labeling.",
+  },
+  "filter.dither_art": {
+    title: "Dithering, Stylization & Procedural Generators",
+    description: "Apply Floyd-Steinberg dithering, mosaic pixelation, posterize, and solarize effects, and generate checkerboard, Mandelbrot fractal, and plasma textures.",
   },
   color_adjust: {
     title: "Color Grading, Selective Color & Channel Operations",
@@ -98,7 +147,7 @@ const MODULE_META = {
   },
   zlib_fast: {
     title: "Pure-up Zlib/DEFLATE Engine",
-    description: "High-speed RFC 1950/1951 hash-chain LZ77 compressor, canonical 10-bit Huffman decompressor, Adler-32, and slicing-by-4 CRC-32 used by PNG, APNG, and indexed PNG codecs.",
+    description: "High-speed RFC 1950/1951 hash-chain LZ77 compressor, canonical 10-bit Huffman decompressor, Adler-32, and slicing-by-4 CRC-32 used by PNG, APNG, TIFF, and indexed PNG codecs.",
   },
   pipeline: {
     title: "Lazy Fused Pipelines",
@@ -122,27 +171,43 @@ const MODULE_META = {
   },
   codec_png: {
     title: "PNG Codec",
-    description: "Encode and decode lossless RFC 2083 PNG images in pure up with Sub, Up, Average, and Paeth scanline filters and built-in zlib compression.",
+    description: "High-speed RFC 2083 PNG encoder and strict CRC-32 validated decoder with Sub/Up/Average/Paeth filters, streaming scanline I/O, and iCCP/tEXt metadata.",
+  },
+  codec_png_ext: {
+    title: "Extended PNG (1/2/4/16-bit & Adam7)",
+    description: "Full 1/2/4/8/16-bit depth PNG decoding, 7-pass Adam7 interlaced encoding and decoding, tRNS transparency, and lossless 16-bit RGBA16/Gray16 PNG I/O.",
   },
   codec_formats: {
     title: "BMP, PPM, PGM, TGA, QOI & SVG Codecs",
     description: "Encode and decode lossless BMP, Netpbm PPM and PGM, TGA, and QOI images, compose filmstrips, and build SVG vector documents.",
   },
   codec_jpeg: {
-    title: "JPEG Codec & EXIF",
-    description: "Pure up Baseline DCT JPEG encoder and decoder supporting YCbCr 4:4:4/4:2:2/4:2:0, quality-scaled quantization, and EXIF APP1 orientation tag reading and writing.",
+    title: "JPEG Core Codec & EXIF",
+    description: "Pure up Baseline DCT JPEG encoder/decoder, DCT/IDCT kernels, validated Huffman/DQT tables, and EXIF APP1 orientation tag parsing and generation.",
+  },
+  codec_jpeg_ext: {
+    title: "Extended JPEG (Progressive SOF2, 4:2:0 & ICC/XMP)",
+    description: "YCbCr 4:4:4/4:2:2/4:2:0 subsampling, multi-scan Progressive JPEG (SOF2) encoding and decoding, EXIF auto-orient, and APP2 ICC / APP1 XMP metadata preservation.",
   },
   codec_gif: {
     title: "GIF89a & Animated ImageFrames Codec",
     description: "Pure up single-frame and animated multi-frame GIF89a LZW encoder and decoder with 256 color quantization, transparency, frame delays, and filmstrip export.",
   },
   codec_webp_ico: {
-    title: "WebP (VP8L) & Windows ICO Codecs",
-    description: "Pure up RFC 9649 RIFF WebP VP8L lossless encoder and decoder plus multi-resolution Windows ICO container encoder and decoder.",
+    title: "WebP (VP8L/ALPH) & Windows ICO Codecs",
+    description: "Pure up RFC 9649 RIFF WebP VP8L lossless encoder/decoder with LZ77/color cache/ALPH support plus multi-resolution Windows ICO container codec.",
+  },
+  codec_webp_ext: {
+    title: "Extended & Animated WebP (VP8X/ANIM/ANMF)",
+    description: "Extended VP8X WebP container with ALPH alpha planes, Animated WebP (ANIM/ANMF) multi-frame encoding and decoding, and ICCP/EXIF/XMP metadata.",
+  },
+  codec_tiff: {
+    title: "TIFF 6.0 Codec (Uncompressed, Deflate & PackBits)",
+    description: "Little-endian and big-endian Baseline & Extended TIFF 6.0 encoder/decoder supporting Uncompressed, Deflate, and PackBits compression across 8-bit and 16-bit Gray/RGB/RGBA.",
   },
   codec_io: {
     title: "Unified Auto-Detecting Image I/O",
-    description: "Magic-byte format detection, EXIF metadata extraction, openImage/decodeImage/saveImage, and fluent Bytes and Image receiver extensions for all 11 formats.",
+    description: "Magic-byte format detection, header probing, EXIF metadata extraction, openImage/decodeImage/saveImage, and fluent Bytes and Image receiver extensions for all 12 formats.",
   },
 };
 

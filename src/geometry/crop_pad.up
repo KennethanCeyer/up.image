@@ -1,0 +1,859 @@
+# up.image: Content trimming, channel ops, alpha masking, color grading curves/levels, and FloatTensor interop
+
+import math
+import Color, ColorSpace, BlendMode, clamp01, clampByte, fmodPos, fromHsl, linearToSrgb, srgbToLinear from color
+import Image, imgFromData, packRgba from image
+import image.blend
+
+## Lightweight H x W x C float64 tensor compatible with up.num NdArray memory layout.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     img = imgNew(4, 4, rgb(128, 64, 32))
+## @example     t = img.toNdArray()
+## @example     print(t.shape[0], t.shape[1], t.shape[2])
+## @example }
+class FloatTensor {
+    shape: List<int>
+    data: List<float>
+    size: int
+
+    ## Construct a FloatTensor with explicit shape dimensions and contiguous float64 values.
+    ## @param shape Dimension sizes such as [height, width, 4].
+    ## @param data Flattened row-major float64 samples.
+    func init(shape: List<int>, data: List<float>) {
+        this.shape = shape
+        this.data = data
+        this.size = len(data)
+    }
+}
+
+## Extract a single RGBA channel (0=R, 1=G, 2=B, 3=A) as an opaque grayscale Image.
+## @param ch Channel index in 0..3.
+## @return Grayscale Image containing the selected channel in R, G, B with alpha = 255.
+## @example import { imgNew, rgba } from up.image
+## @example func main() {
+## @example     red = imgNew(8, 8, rgba(200, 100, 50, 255)).extractChannel(0)
+## @example     print(red.getPixel(0, 0).r)
+## @example }
+func Image.extractChannel(ch: int) -> Image {
+    if ch < 0 || ch > 3 { throw Error("extractChannel index must be 0..3") }
+    shift = ch * 8
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n, 0)
+    for i in range(n) {
+        v = (src[i] >> shift) & 255
+        dst[i] = v | (v << 8) | (v << 16) | (255 << 24)
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Split this Image into 4 single-channel grayscale Images [R, G, B, A].
+## @return 4 element List<Image> for Red, Green, Blue, and Alpha planes.
+## @example import { imgNew, rgba } from up.image
+## @example func main() {
+## @example     planes = imgNew(4, 4, rgba(10, 20, 30, 40)).splitChannels()
+## @example     print(planes[0].getPixel(0, 0).r, planes[3].getPixel(0, 0).r)
+## @example }
+func Image.splitChannels() -> List<Image> {
+    return [this.extractChannel(0), this.extractChannel(1), this.extractChannel(2), this.extractChannel(3)]
+}
+
+## Merge 4 same-sized channel Images (reading the red byte of each) into a single RGBA8 Image.
+## @param r Red channel Image.
+## @param g Green channel Image.
+## @param b Blue channel Image.
+## @param a Alpha channel Image.
+## @return Combined RGBA8 Image.
+## @example import { imgNew, mergeChannels, rgba } from up.image
+## @example func main() {
+## @example     ch = imgNew(4, 4, rgba(10, 20, 30, 255)).splitChannels()
+## @example     rebuilt = mergeChannels(ch[0], ch[1], ch[2], ch[3])
+## @example     print(rebuilt.getPixel(0, 0).g)
+## @example }
+func mergeChannels(r: Image, g: Image, b: Image, a: Image) -> Image {
+    w = r.width; h = r.height
+    if g.width != w || g.height != h || b.width != w || b.height != h || a.width != w || a.height != h {
+        throw Error("mergeChannels requires all 4 channel images to share identical dimensions")
+    }
+    n = w * h
+    rd = r.data; gd = g.data; bd = b.data; ad = a.data
+    dst = listFill(n, 0)
+    for i in range(n) {
+        dst[i] = (rd[i] & 255) | ((gd[i] & 255) << 8) | ((bd[i] & 255) << 16) | ((ad[i] & 255) << 24)
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Premultiply RGB channels by alpha across the entire Image.
+## @return Premultiplied-alpha Image.
+## @example import { imgNew, rgba } from up.image
+## @example func main() {
+## @example     pm = imgNew(4, 4, rgba(200, 100, 50, 128)).premultiplyAlpha()
+## @example     print(pm.getPixel(0, 0).r)
+## @example }
+func Image.premultiplyAlpha() -> Image {
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n, 0)
+    for i in range(n) {
+        p = src[i]
+        a = (p >> 24) & 255
+        if a >= 255 { dst[i] = p }
+        else if a <= 0 { dst[i] = 0 }
+        else {
+            r = ((p & 255) * a + 127) / 255
+            g = (((p >> 8) & 255) * a + 127) / 255
+            b = (((p >> 16) & 255) * a + 127) / 255
+            dst[i] = r | (g << 8) | (b << 16) | (a << 24)
+        }
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Unpremultiply RGB channels by alpha across the entire Image.
+## @return Straight-alpha Image.
+## @example import { imgNew, rgba } from up.image
+## @example func main() {
+## @example     st = imgNew(4, 4, rgba(100, 50, 25, 128)).unpremultiplyAlpha()
+## @example     print(st.getPixel(0, 0).r)
+## @example }
+func Image.unpremultiplyAlpha() -> Image {
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n, 0)
+    for i in range(n) {
+        p = src[i]
+        a = (p >> 24) & 255
+        if a <= 0 { dst[i] = 0 }
+        else if a >= 255 { dst[i] = p }
+        else {
+            r = clampByte(((p & 255) * 255 + a / 2) / a)
+            g = clampByte((((p >> 8) & 255) * 255 + a / 2) / a)
+            b = clampByte((((p >> 16) & 255) * 255 + a / 2) / a)
+            dst[i] = r | (g << 8) | (b << 16) | (a << 24)
+        }
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Multiply this Image's alpha channel by the luminance of a grayscale mask Image.
+## @param mask Mask Image (same size or larger/smaller; out-of-bounds treated as 0).
+## @return Masked Image copy.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     img = imgNew(8, 8, rgb(255, 80, 40))
+## @example     mask = imgNew(8, 8, rgb(128, 128, 128))
+## @example     print(img.applyMask(mask).getPixel(0, 0).a)
+## @example }
+func Image.applyMask(mask: Image) -> Image {
+    w = this.width; h = this.height
+    src = this.data; md = mask.data
+    mw = mask.width; mh = mask.height
+    dst = listFill(w * h, 0)
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            p = src[row + x]
+            ma = 0
+            if x < mw && y < mh {
+                mp = md[y * mw + x]
+                ma = (54 * (mp & 255) + 183 * ((mp >> 8) & 255) + 19 * ((mp >> 16) & 255)) >> 8
+            }
+            na = (((p >> 24) & 255) * ma + 127) / 255
+            dst[row + x] = (p & 16777215) | (na << 24)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Return a new Image with overlay composited over this Image at (ox, oy) using any BlendMode and opacity (fluent non-mutating variant).
+## @param overlay Foreground Image.
+## @param ox Horizontal destination offset (default 0).
+## @param oy Vertical destination offset (default 0).
+## @param mode BlendMode enum value (default BlendMode.Normal).
+## @param opacity Global overlay opacity in [0.0, 1.0] (default 1.0).
+## @return Newly composited Image.
+## @example import { BlendMode, imgNew, rgb } from up.image
+## @example func main() {
+## @example     out = imgNew(16, 16, rgb(30, 30, 40)).compositeOver(imgNew(8, 8, rgb(255, 120, 40)), ox = 4, oy = 4, mode = BlendMode.Screen)
+## @example     print(out.width, out.height)
+## @example }
+func Image.compositeOver(overlay: Image, ox: int = 0, oy: int = 0, mode: int = BlendMode.Normal, opacity: float = 1.0) -> Image {
+    out = this.clone()
+    if opacity >= 0.9999 { out.composite(overlay, ox, oy, mode) }
+    else { out.compositeWithOpacity(overlay, ox, oy, mode, opacity) }
+    return out
+}
+
+## Composite overlay onto a copy of this Image modulated by a grayscale matte mask Image.
+## @param overlay Foreground Image.
+## @param mask Grayscale matte Image modulating overlay alpha.
+## @param ox Horizontal offset (default 0).
+## @param oy Vertical offset (default 0).
+## @param mode BlendMode enum value (default BlendMode.Normal).
+## @return Newly composited Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     base = imgNew(12, 12, rgb(20, 20, 30))
+## @example     fg = imgNew(12, 12, rgb(255, 200, 40))
+## @example     matte = imgNew(12, 12, rgb(128, 128, 128))
+## @example     out = base.compositeWithMask(fg, matte)
+## @example     print(out.getPixel(0, 0).r > 20)
+## @example }
+func Image.compositeWithMask(overlay: Image, mask: Image, ox: int = 0, oy: int = 0, mode: int = BlendMode.Normal) -> Image {
+    return this.compositeOver(overlay.applyMask(mask), ox = ox, oy = oy, mode = mode)
+}
+
+## Compute the tight content bounding box [x, y, w, h] ignoring border pixels within tolerance of the top-left pixel.
+## @param tolerance Per-channel difference tolerance in [0, 255] (default 0).
+## @return 4 element list [x, y, w, h] of the trimmed bounding box.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     img = imgNew(16, 16, rgb(0, 0, 0))
+## @example     img.setPixel(5, 6, rgb(255, 255, 255))
+## @example     bb = img.boundingBox()
+## @example     print(bb[0], bb[1], bb[2], bb[3])
+## @example }
+func Image.boundingBox(tolerance: int = 0) -> List<int> {
+    w = this.width; h = this.height
+    if w <= 0 || h <= 0 { return [0, 0, 0, 0] }
+    ref = this.data[0]
+    rr = ref & 255; rg = (ref >> 8) & 255; rb = (ref >> 16) & 255; ra = (ref >> 24) & 255
+    minX = w; minY = h; maxX = -1; maxY = -1
+    src = this.data
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            p = src[row + x]
+            if abs((p & 255) - rr) > tolerance || abs(((p >> 8) & 255) - rg) > tolerance || abs(((p >> 16) & 255) - rb) > tolerance || abs(((p >> 24) & 255) - ra) > tolerance {
+                if x < minX { minX = x }
+                if x > maxX { maxX = x }
+                if y < minY { minY = y }
+                if y > maxY { maxY = y }
+            }
+        }
+    }
+    if maxX < minX || maxY < minY { return [0, 0, w, h] }
+    return [minX, minY, maxX - minX + 1, maxY - minY + 1]
+}
+
+## Trim uniform border margins matching the top-left corner within tolerance (Sharp.trim / Pillow.getbbox parity).
+## @param tolerance Per-channel tolerance in [0, 255] (default 0).
+## @return Trimmed Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     img = imgNew(16, 16, rgb(0, 0, 0))
+## @example     img.setPixel(4, 4, rgb(255, 0, 0))
+## @example     img.setPixel(7, 8, rgb(255, 0, 0))
+## @example     t = img.trim()
+## @example     print(t.width, t.height)
+## @example }
+func Image.trim(tolerance: int = 0) -> Image {
+    bb = this.boundingBox(tolerance)
+    return this.crop(bb[0], bb[1], bb[2], bb[3])
+}
+
+## Alias for Image.trim(tolerance) removing uniform margins automatically.
+## @param tolerance Per-channel tolerance in [0, 255] (default 0).
+## @return Auto-cropped Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     img = imgNew(12, 12, rgb(0, 0, 0))
+## @example     img.setPixel(3, 3, rgb(255, 255, 255))
+## @example     print(img.autoCrop().width)
+## @example }
+func Image.autoCrop(tolerance: int = 0) -> Image {
+    bb = this.boundingBox(tolerance)
+    return this.crop(bb[0], bb[1], bb[2], bb[3])
+}
+
+## Convert every pixel of this sRGB Image into linear-light RGB stored in 8 bit channels.
+## @return Linear-light Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     lin = imgNew(4, 4, rgb(186, 186, 186)).toLinearRgbImage()
+## @example     print(lin.getPixel(0, 0).r)
+## @example }
+func Image.toLinearRgbImage() -> Image {
+    lut = listFill(256, 0)
+    for i in range(256) { lut[i] = clampByte(int(round(srgbToLinear(float(i) / 255.0) * 255.0))) }
+    return this.applyLut1d(lut, lut, lut)
+}
+
+## Convert every pixel of a linear-light RGB Image back into gamma-encoded sRGB.
+## @return sRGB Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     srgb = imgNew(4, 4, rgb(128, 128, 128)).toSrgbImage()
+## @example     print(srgb.getPixel(0, 0).r)
+## @example }
+func Image.toSrgbImage() -> Image {
+    lut = listFill(256, 0)
+    for i in range(256) { lut[i] = clampByte(int(round(linearToSrgb(float(i) / 255.0) * 255.0))) }
+    return this.applyLut1d(lut, lut, lut)
+}
+
+## Convert this Image into a target ColorSpace representation encoded in RGBA8 channels.
+## @param space ColorSpace enum value (Gray, GrayA, Rgb, Rgba, LinearRgb, Hsv, Hsl, Lab, YCbCr, Cmyk).
+## @return Converted Image.
+## @example import { ColorSpace, imgNew, rgb } from up.image
+## @example func main() {
+## @example     g = imgNew(4, 4, rgb(100, 150, 200)).convertColorSpace(ColorSpace.Gray)
+## @example     print(g.getPixel(0, 0).r)
+## @example }
+func Image.convertColorSpace(space: int) -> Image {
+    if space == ColorSpace.Rgba { return this.clone() }
+    if space == ColorSpace.GrayA { return this.toGrayscale() }
+    if space == ColorSpace.LinearRgb { return this.toLinearRgbImage() }
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n, 0)
+    for i in range(n) {
+        p = src[i]
+        c = Color(p & 255, (p >> 8) & 255, (p >> 16) & 255, (p >> 24) & 255)
+        if space == ColorSpace.Rgb {
+            dst[i] = packRgba(c.r, c.g, c.b, 255)
+        } else if space == ColorSpace.Gray {
+            y = clampByte(int(round(c.luminance())))
+            dst[i] = packRgba(y, y, y, 255)
+        } else if space == ColorSpace.Hsv {
+            hsv = c.toHsv()
+            dst[i] = packRgba(clampByte(int(round(hsv[0] * 255.0 / 360.0))), clampByte(int(round(hsv[1] * 255.0))), clampByte(int(round(hsv[2] * 255.0))), c.a)
+        } else if space == ColorSpace.Hsl {
+            hsl = c.toHsl()
+            dst[i] = packRgba(clampByte(int(round(hsl[0] * 255.0 / 360.0))), clampByte(int(round(hsl[1] * 255.0))), clampByte(int(round(hsl[2] * 255.0))), c.a)
+        } else if space == ColorSpace.Lab {
+            lab = c.toLab()
+            dst[i] = packRgba(clampByte(int(round(lab[0] * 2.55))), clampByte(int(round(lab[1] + 128.0))), clampByte(int(round(lab[2] + 128.0))), c.a)
+        } else if space == ColorSpace.YCbCr {
+            ycc = c.toYCbCr()
+            dst[i] = packRgba(clampByte(int(round(ycc[0]))), clampByte(int(round(ycc[1]))), clampByte(int(round(ycc[2]))), c.a)
+        } else if space == ColorSpace.Cmyk {
+            cmyk = c.toCmyk()
+            dst[i] = packRgba(clampByte(int(round(cmyk[0] * 255.0))), clampByte(int(round(cmyk[1] * 255.0))), clampByte(int(round(cmyk[2] * 255.0))), clampByte(int(round((1.0 - cmyk[3]) * 255.0))))
+        } else {
+            dst[i] = p
+        }
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Adjust photographic exposure in EV stops (multiplying intensity by 2^ev).
+## @param ev Exposure compensation in stops (e.g. +0.5 brightens, -0.5 darkens).
+## @return Exposure-adjusted Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     bright = imgNew(8, 8, rgb(100, 100, 100)).adjustExposure(0.5)
+## @example     print(bright.getPixel(0, 0).r > 100)
+## @example }
+func Image.adjustExposure(ev: float = 0.0) -> Image {
+    gain = pow(2.0, ev)
+    lut = listFill(256, 0)
+    for i in range(256) { lut[i] = clampByte(int(round(float(i) * gain))) }
+    return this.applyLut1d(lut, lut, lut)
+}
+
+## Apply separate 256 entry 1D lookup tables to the R, G, and B channels while preserving alpha.
+## @param lutR 256 entry red LUT.
+## @param lutG 256 entry green LUT.
+## @param lutB 256 entry blue LUT.
+## @return Tone-mapped Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     lut = listFill(256, 0)
+## @example     for i in range(256) { lut[i] = 255 - i }
+## @example     inv = imgNew(4, 4, rgb(10, 20, 30)).applyLut1d(lut, lut, lut)
+## @example     print(inv.getPixel(0, 0).r)
+## @example }
+func Image.applyLut1d(lutR: List<int>, lutG: List<int>, lutB: List<int>) -> Image {
+    if len(lutR) < 256 || len(lutG) < 256 || len(lutB) < 256 {
+        throw Error("applyLut1d requires 256 entries per channel")
+    }
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n, 0)
+    for i in range(n) {
+        p = src[i]
+        r = lutR[p & 255] & 255; g = lutG[(p >> 8) & 255] & 255; b = lutB[(p >> 16) & 255] & 255
+        dst[i] = r | (g << 8) | (b << 16) | (p & -16777216)
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Apply a 4x5 RGBA color matrix (20 floats, SVG/Skia ColorMatrix convention: rows for R, G, B, A with offset in column 4 scaled to [0, 255]).
+## @param m 20 element color matrix [r0..r4, g0..g4, b0..b4, a0..a4].
+## @return Color-transformed Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     id = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]
+## @example     out = imgNew(4, 4, rgb(100, 120, 140)).applyColorMatrix(id)
+## @example     print(out.getPixel(0, 0).r)
+## @example }
+func Image.applyColorMatrix(m: List<float>) -> Image {
+    if len(m) < 20 { throw Error("applyColorMatrix requires 20 floats (4x5 matrix)") }
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n, 0)
+    for i in range(n) {
+        p = src[i]
+        r = float(p & 255); g = float((p >> 8) & 255); b = float((p >> 16) & 255); a = float((p >> 24) & 255)
+        nr = clampByte(int(round(m[0] * r + m[1] * g + m[2] * b + m[3] * a + m[4])))
+        ng = clampByte(int(round(m[5] * r + m[6] * g + m[7] * b + m[8] * a + m[9])))
+        nb = clampByte(int(round(m[10] * r + m[11] * g + m[12] * b + m[13] * a + m[14])))
+        na = clampByte(int(round(m[15] * r + m[16] * g + m[17] * b + m[18] * a + m[19])))
+        dst[i] = packRgba(nr, ng, nb, na)
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Apply a warm photographic sepia tone blend with strength in [0.0, 1.0].
+## @param amount Sepia blend strength in [0.0, 1.0] (default 1.0).
+## @return Sepia-toned Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     s = imgNew(8, 8, rgb(100, 140, 200)).sepia(0.8)
+## @example     print(s.getPixel(0, 0).r >= s.getPixel(0, 0).b)
+## @example }
+func Image.sepia(amount: float = 1.0) -> Image {
+    t = clamp01(amount); u = 1.0 - t
+    m = [
+        u + 0.393 * t, 0.769 * t, 0.189 * t, 0.0, 0.0,
+        0.349 * t, u + 0.686 * t, 0.168 * t, 0.0, 0.0,
+        0.272 * t, 0.534 * t, u + 0.131 * t, 0.0, 0.0,
+        0.0, 0.0, 0.0, 1.0, 0.0
+    ]
+    return this.applyColorMatrix(m)
+}
+
+## Apply a smooth radial edge-darkening vignette filter.
+## @param strength Edge darkening intensity in [0.0, 1.0] (default 0.5).
+## @param radius Normalized inner radius where darkening begins (default 0.75).
+## @return Vignetted Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     v = imgNew(16, 16, rgb(200, 200, 200)).vignette(strength = 0.6, radius = 0.5)
+## @example     print(v.getPixel(8, 8).r > v.getPixel(0, 0).r)
+## @example }
+func Image.vignette(strength: float = 0.5, radius: float = 0.75) -> Image {
+    w = this.width; h = this.height
+    cx = float(w) * 0.5; cy = float(h) * 0.5
+    maxR = sqrt(cx * cx + cy * cy)
+    if maxR < 1e-6 { maxR = 1.0 }
+    st = clamp01(strength); rad = clamp01(radius)
+    src = this.data
+    dst = listFill(w * h, 0)
+    for y in range(h) {
+        dy = (float(y) + 0.5 - cy) / maxR; row = y * w
+        for x in range(w) {
+            dx = (float(x) + 0.5 - cx) / maxR
+            d = sqrt(dx * dx + dy * dy)
+            att = 1.0
+            if d > rad {
+                k = clamp01((d - rad) / max(1e-6, 1.0 - rad))
+                att = 1.0 - st * k * k
+            }
+            p = src[row + x]
+            r = clampByte(int(round(float(p & 255) * att)))
+            g = clampByte(int(round(float((p >> 8) & 255) * att)))
+            b = clampByte(int(round(float((p >> 16) & 255) * att)))
+            dst[row + x] = r | (g << 8) | (b << 16) | (p & -16777216)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Perform green/blue-screen chroma keying in RGB distance space with smooth alpha feathering.
+## @param key Key background Color to remove (e.g. rgb(0, 255, 0)).
+## @param threshold Euclidean RGB distance below which alpha becomes 0 (default 45.0).
+## @param softness Feather transition width beyond threshold (default 15.0).
+## @return Keyed Image with transparent background.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     img = imgNew(8, 8, rgb(0, 255, 0))
+## @example     img.setPixel(4, 4, rgb(255, 40, 40))
+## @example     keyed = img.chromaKey(rgb(0, 255, 0))
+## @example     print(keyed.getPixel(0, 0).a, keyed.getPixel(4, 4).a)
+## @example }
+func Image.chromaKey(key: Color, threshold: float = 45.0, softness: float = 15.0) -> Image {
+    n = this.width * this.height
+    src = this.data; dst = listFill(n, 0)
+    kr = float(key.r); kg = float(key.g); kb = float(key.b)
+    soft = max(1e-6, softness)
+    for i in range(n) {
+        p = src[i]
+        r = p & 255; g = (p >> 8) & 255; b = (p >> 16) & 255; a = (p >> 24) & 255
+        dr = float(r) - kr; dg = float(g) - kg; db = float(b) - kb
+        dist = sqrt(dr * dr + dg * dg + db * db)
+        na = a
+        if dist <= threshold { na = 0 }
+        else if dist < threshold + soft { na = int(round(float(a) * ((dist - threshold) / soft))) }
+        dst[i] = r | (g << 8) | (b << 16) | (na << 24)
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Return an immutable frozen snapshot of this Image using up's native freeze() barrier.
+## @return Deeply cloned, frozen Image snapshot.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     snap = imgNew(8, 8, rgb(56, 189, 248)).frozen()
+## @example     print(snap.width, snap.height)
+## @example }
+func Image.frozen() -> Image {
+    return freeze(this.clone())
+}
+
+## Export this Image to a flat row-major List<float> in H x W x 4 RGBA order.
+## @param normalize Scale channel bytes into [0.0, 1.0] when true, or [0.0, 255.0] when false (default true).
+## @return Flat List<float> of length width * height * 4.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     arr = imgNew(2, 2, rgb(255, 0, 128)).toFloatList()
+## @example     print(len(arr))
+## @example }
+func Image.toFloatList(normalize: bool = true) -> List<float> {
+    n = this.width * this.height
+    out = listFill(n * 4, 0.0)
+    src = this.data
+    scale = 1.0
+    if normalize { scale = 1.0 / 255.0 }
+    for i in range(n) {
+        p = src[i]; off = i * 4
+        out[off] = float(p & 255) * scale
+        out[off + 1] = float((p >> 8) & 255) * scale
+        out[off + 2] = float((p >> 16) & 255) * scale
+        out[off + 3] = float((p >> 24) & 255) * scale
+    }
+    return out
+}
+
+## Export this Image to a FloatTensor with shape [height, width, 4] matching up.num NdArray layout.
+## @param normalize Scale channel values into [0.0, 1.0] when true (default true).
+## @return FloatTensor with shape [height, width, 4].
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     t = imgNew(4, 3, rgb(100, 150, 200)).toNdArray()
+## @example     print(t.shape[0], t.shape[1], t.shape[2])
+## @example }
+func Image.toNdArray(normalize: bool = true) -> FloatTensor {
+    return FloatTensor([this.height, this.width, 4], this.toFloatList(normalize))
+}
+
+## Convert a flat List<float> with layout [H, W, channels] (1, 3, or 4 channels) back into an RGBA8 Image.
+## @param w Target width in pixels.
+## @param h Target height in pixels.
+## @param channels Number of channels per pixel: 1 (Gray), 3 (RGB), or 4 (RGBA) (default 4).
+## @param normalized Treat input floats as [0.0, 1.0] when true or [0.0, 255.0] when false (default true).
+## @return Reconstructed RGBA8 Image.
+## @example import { imgNew, rgb, toImage } from up.image
+## @example func main() {
+## @example     raw = imgNew(4, 4, rgb(120, 180, 240)).toFloatList()
+## @example     rebuilt = raw.toImage(4, 4)
+## @example     print(rebuilt.getPixel(0, 0).g)
+## @example }
+func List<float>.toImage(w: int, h: int, channels: int = 4, normalized: bool = true) -> Image {
+    if channels != 1 && channels != 3 && channels != 4 {
+        throw Error("List<float>.toImage channels must be 1, 3, or 4")
+    }
+    n = w * h
+    if len(it) < n * channels { throw Error("List<float>.toImage buffer too small") }
+    dst = listFill(n, 0)
+    scale = 1.0
+    if normalized { scale = 255.0 }
+    for i in range(n) {
+        off = i * channels
+        if channels == 1 {
+            v = clampByte(int(round(it[off] * scale)))
+            dst[i] = packRgba(v, v, v, 255)
+        } else if channels == 3 {
+            dst[i] = packRgba(clampByte(int(round(it[off] * scale))), clampByte(int(round(it[off + 1] * scale))), clampByte(int(round(it[off + 2] * scale))), 255)
+        } else {
+            dst[i] = packRgba(clampByte(int(round(it[off] * scale))), clampByte(int(round(it[off + 1] * scale))), clampByte(int(round(it[off + 2] * scale))), clampByte(int(round(it[off + 3] * scale))))
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Convert a [H, W, C] FloatTensor back into an RGBA8 Image.
+## @param normalized Treat tensor values as [0.0, 1.0] when true (default true).
+## @return Reconstructed RGBA8 Image.
+## @example import { imgNew, rgb, toImage } from up.image
+## @example func main() {
+## @example     t = imgNew(4, 4, rgb(50, 100, 150)).toNdArray()
+## @example     rebuilt = t.toImage()
+## @example     print(rebuilt.getPixel(0, 0).b)
+## @example }
+func FloatTensor.toImage(normalized: bool = true) -> Image {
+    if len(this.shape) < 2 { throw Error("FloatTensor.toImage requires shape [H, W] or [H, W, C]") }
+    c = 1
+    if len(this.shape) >= 3 { c = this.shape[2] }
+    return this.data.toImage(this.shape[1], this.shape[0], channels = c, normalized = normalized)
+}
+
+## Scale the alpha channel of every pixel by a global opacity factor in [0.0, 1.0].
+## @param opacity Opacity multiplier in [0.0, 1.0].
+## @return Image with scaled alpha channel.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     semi = imgNew(8, 8, rgb(255, 100, 50)).setOpacity(0.5)
+## @example     print(semi.getPixel(0, 0).a)
+## @example }
+func Image.setOpacity(opacity: float) -> Image {
+    op = clamp01(opacity)
+    n = this.width * this.height
+    src = this.data; dst = listFill(n, 0)
+    opFixed = int(round(op * 256.0))
+    for i in range(n) {
+        p = src[i]
+        na = (((p >> 24) & 255) * opFixed + 128) >> 8
+        dst[i] = (p & 16777215) | (na << 24)
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Set every pixel's alpha channel to a uniform byte value in [0, 255].
+## @param alpha Constant alpha byte in [0, 255].
+## @return Image with uniform alpha channel.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     out = imgNew(4, 4, rgb(40, 180, 90)).withAlpha(180)
+## @example     print(out.getPixel(0, 0).a)
+## @example }
+func Image.withAlpha(alpha: int) -> Image {
+    a = clampByte(alpha) << 24
+    n = this.width * this.height
+    src = this.data; dst = listFill(n, 0)
+    for i in range(n) { dst[i] = (src[i] & 16777215) | a }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Multiply this Image's alpha channel by a smooth linear opacity gradient from startOpacity to endOpacity.
+## @param startOpacity Starting opacity in [0.0, 1.0].
+## @param endOpacity Ending opacity in [0.0, 1.0].
+## @param horizontal Fade left-to-right when true, or top-to-bottom when false (default true).
+## @return Opacity-faded Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     faded = imgNew(16, 8, rgb(255, 255, 255)).fadeAlpha(1.0, 0.0, horizontal = true)
+## @example     print(faded.getPixel(0, 0).a > faded.getPixel(15, 0).a)
+## @example }
+func Image.fadeAlpha(startOpacity: float, endOpacity: float, horizontal: bool = true) -> Image {
+    s0 = clamp01(startOpacity); s1 = clamp01(endOpacity)
+    w = this.width; h = this.height
+    src = this.data; dst = listFill(w * h, 0)
+    denom = float(max(1, w - 1))
+    if !horizontal { denom = float(max(1, h - 1)) }
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            t = float(x) / denom
+            if !horizontal { t = float(y) / denom }
+            fac = s0 + (s1 - s0) * t
+            p = src[row + x]
+            na = clampByte(int(round(float((p >> 24) & 255) * fac)))
+            dst[row + x] = (p & 16777215) | (na << 24)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Replace pixels matching target Color within RGB Euclidean distance tolerance with replacement Color (smooth feathered transition).
+## @param target Source Color to match.
+## @param replacement Destination Color to substitute.
+## @param tolerance Full-replacement RGB Euclidean distance threshold (default 32.0).
+## @param softness Feather transition width beyond tolerance (default 12.0).
+## @param preserveLuminance Preserve the original pixel luminance ratio when replacing (default false).
+## @return Color-replaced Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     img = imgNew(8, 8, rgb(240, 30, 30))
+## @example     recolored = img.replaceColor(rgb(240, 30, 30), rgb(30, 140, 255))
+## @example     print(recolored.getPixel(0, 0).b)
+## @example }
+func Image.replaceColor(target: Color, replacement: Color, tolerance: float = 32.0, softness: float = 12.0, preserveLuminance: bool = false) -> Image {
+    n = this.width * this.height
+    src = this.data; dst = listFill(n, 0)
+    tr = float(target.r); tg = float(target.g); tb = float(target.b)
+    rr = float(replacement.r); rg = float(replacement.g); rb = float(replacement.b)
+    repLuma = max(1.0, 0.2126 * rr + 0.7152 * rg + 0.0722 * rb)
+    soft = max(1e-6, softness)
+    for i in range(n) {
+        p = src[i]
+        r = p & 255; g = (p >> 8) & 255; b = (p >> 16) & 255; a = (p >> 24) & 255
+        dr = float(r) - tr; dg = float(g) - tg; db = float(b) - tb
+        dist = sqrt(dr * dr + dg * dg + db * db)
+        if dist >= tolerance + soft { dst[i] = p; continue }
+        w = 1.0
+        if dist > tolerance { w = 1.0 - (dist - tolerance) / soft }
+        nr = rr; ng = rg; nb = rb
+        if preserveLuminance {
+            ratio = (0.2126 * float(r) + 0.7152 * float(g) + 0.0722 * float(b)) / repLuma
+            nr = rr * ratio; ng = rg * ratio; nb = rb * ratio
+        }
+        or = clampByte(int(round(float(r) + (nr - float(r)) * w)))
+        og = clampByte(int(round(float(g) + (ng - float(g)) * w)))
+        ob = clampByte(int(round(float(b) + (nb - float(b)) * w)))
+        dst[i] = packRgba(or, og, ob, a)
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Selectively shift hue, saturation, and lightness only for pixels whose HSL hue falls in [minHue, maxHue] degrees.
+## @param minHue Lower hue bound in degrees [0, 360].
+## @param maxHue Upper hue bound in degrees [0, 360] (supports wrap-around when minHue > maxHue).
+## @param hueShiftDeg Hue rotation delta in degrees applied to matched pixels.
+## @param satScale Saturation multiplier applied to matched pixels (default 1.0).
+## @param lightDelta Lightness offset in [-1.0, 1.0] applied to matched pixels (default 0.0).
+## @return Selectively recolored Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     img = imgNew(8, 8, rgb(255, 40, 40))
+## @example     blue = img.replaceHueRange(330.0, 30.0, 210.0)
+## @example     print(blue.getPixel(0, 0).b > blue.getPixel(0, 0).r)
+## @example }
+func Image.replaceHueRange(minHue: float, maxHue: float, hueShiftDeg: float, satScale: float = 1.0, lightDelta: float = 0.0) -> Image {
+    lo = fmodPos(minHue, 360.0); hi = fmodPos(maxHue, 360.0)
+    wraps = lo > hi
+    n = this.width * this.height
+    src = this.data; dst = listFill(n, 0)
+    for i in range(n) {
+        p = src[i]
+        c = Color(p & 255, (p >> 8) & 255, (p >> 16) & 255, (p >> 24) & 255)
+        hsl = c.toHsl(); h = hsl[0]
+        matched = false
+        if hsl[1] > 0.02 {
+            if wraps { matched = (h >= lo || h <= hi) }
+            else { matched = (h >= lo && h <= hi) }
+        }
+        if matched {
+            nc = fromHsl(h + hueShiftDeg, clamp01(hsl[1] * satScale), clamp01(hsl[2] + lightDelta), c.a)
+            dst[i] = packRgba(nc.r, nc.g, nc.b, nc.a)
+        } else {
+            dst[i] = p
+        }
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Adjust hue (degrees), saturation delta [-1, 1], and lightness delta [-1, 1] in a single HSL pass.
+## @param hueDeg Hue rotation in degrees (default 0.0).
+## @param satDelta Additive saturation offset in [-1.0, 1.0] (default 0.0).
+## @param lightDelta Additive lightness offset in [-1.0, 1.0] (default 0.0).
+## @return HSL-adjusted Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     out = imgNew(8, 8, rgb(220, 80, 60)).adjustHsl(120.0, 0.1, 0.05)
+## @example     print(out.getPixel(0, 0).g > out.getPixel(0, 0).r)
+## @example }
+func Image.adjustHsl(hueDeg: float = 0.0, satDelta: float = 0.0, lightDelta: float = 0.0) -> Image {
+    n = this.width * this.height
+    src = this.data; dst = listFill(n, 0)
+    for i in range(n) {
+        p = src[i]
+        c = Color(p & 255, (p >> 8) & 255, (p >> 16) & 255, (p >> 24) & 255)
+        hsl = c.toHsl()
+        nc = fromHsl(hsl[0] + hueDeg, clamp01(hsl[1] + satDelta), clamp01(hsl[2] + lightDelta), c.a)
+        dst[i] = packRgba(nc.r, nc.g, nc.b, nc.a)
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Build a smooth 256 entry tone curve lookup table from control points [x0, y0, x1, y1, ...] in [0, 255] using Fritsch-Carlson monotone cubic Hermite interpolation.
+## @param points Flat list of (x, y) curve control points sorted by ascending x (minimum 2 points / 4 floats).
+## @return 256 entry integer LUT clamped to [0, 255].
+## @example import { buildCurveLut } from up.image
+## @example func main() {
+## @example     lut = buildCurveLut([0.0, 0.0, 128.0, 165.0, 255.0, 255.0])
+## @example     print(len(lut), lut[128])
+## @example }
+func buildCurveLut(points: List<float>) -> List<int> {
+    lut = listFill(256, 0)
+    for i in range(256) { lut[i] = i }
+    np = len(points) / 2
+    if np < 2 { return lut }
+    xs = listFill(np, 0.0); ys = listFill(np, 0.0)
+    for i in range(np) { xs[i] = points[i * 2]; ys[i] = points[i * 2 + 1] }
+    for i in range(1, np) {
+        kx = xs[i]; ky = ys[i]; j = i - 1
+        while j >= 0 && xs[j] > kx { xs[j + 1] = xs[j]; ys[j + 1] = ys[j]; j -= 1 }
+        xs[j + 1] = kx; ys[j + 1] = ky
+    }
+    dx = listFill(np - 1, 1.0); sec = listFill(np - 1, 0.0)
+    for i in range(np - 1) {
+        d = max(1e-6, xs[i + 1] - xs[i])
+        dx[i] = d; sec[i] = (ys[i + 1] - ys[i]) / d
+    }
+    m = listFill(np, 0.0)
+    m[0] = sec[0]; m[np - 1] = sec[np - 2]
+    for i in range(1, np - 1) {
+        if sec[i - 1] * sec[i] > 0.0 { m[i] = (sec[i - 1] + sec[i]) * 0.5 }
+    }
+    for i in range(np - 1) {
+        if abs(sec[i]) < 1e-9 { m[i] = 0.0; m[i + 1] = 0.0 }
+        else {
+            a = m[i] / sec[i]; b = m[i + 1] / sec[i]; s = a * a + b * b
+            if s > 9.0 { t = 3.0 / sqrt(s); m[i] = t * a * sec[i]; m[i + 1] = t * b * sec[i] }
+        }
+    }
+    seg = 0
+    for i in range(256) {
+        x = float(i)
+        if x <= xs[0] { lut[i] = clampByte(int(round(ys[0]))) }
+        else if x >= xs[np - 1] { lut[i] = clampByte(int(round(ys[np - 1]))) }
+        else {
+            while seg < np - 2 && x > xs[seg + 1] { seg += 1 }
+            h = dx[seg]; t = (x - xs[seg]) / h; t2 = t * t; t3 = t2 * t
+            val = (2.0 * t3 - 3.0 * t2 + 1.0) * ys[seg] + (t3 - 2.0 * t2 + t) * h * m[seg] + (-2.0 * t3 + 3.0 * t2) * ys[seg + 1] + (t3 - t2) * h * m[seg + 1]
+            lut[i] = clampByte(int(round(val)))
+        }
+    }
+    return lut
+}
+
+## Apply Photoshop/GIMP-style smooth tone curves using master RGB control points and optional per-channel R, G, B curves.
+## @param masterPts Master RGB spline curve points [x0, y0, ...] (empty list leaves master identity).
+## @param rPts Optional Red channel curve points (default empty).
+## @param gPts Optional Green channel curve points (default empty).
+## @param bPts Optional Blue channel curve points (default empty).
+## @return Curve-graded Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     sCurve = [0.0, 0.0, 64.0, 48.0, 192.0, 212.0, 255.0, 255.0]
+## @example     graded = imgNew(8, 8, rgb(128, 128, 128)).adjustCurves(sCurve)
+## @example     print(graded.getPixel(0, 0).r)
+## @example }
+func Image.adjustCurves(masterPts: List<float>, rPts: List<float> = [], gPts: List<float> = [], bPts: List<float> = []) -> Image {
+    mLut = buildCurveLut(masterPts)
+    rRaw = buildCurveLut(rPts); gRaw = buildCurveLut(gPts); bRaw = buildCurveLut(bPts)
+    rLut = listFill(256, 0); gLut = listFill(256, 0); bLut = listFill(256, 0)
+    for i in range(256) {
+        rLut[i] = mLut[rRaw[i]]; gLut[i] = mLut[gRaw[i]]; bLut[i] = mLut[bRaw[i]]
+    }
+    return this.applyLut1d(rLut, gLut, bLut)
+}
+
+## Adjust black point, white point, midtone gamma, and output range (Photoshop Levels / ImageMagick -level parity).
+## @param inBlack Input black cutoff in [0, 254] (default 0).
+## @param inWhite Input white cutoff in [1, 255] (default 255).
+## @param gamma Midtone gamma exponent (> 0.01, default 1.0).
+## @param outBlack Output black floor in [0, 255] (default 0).
+## @param outWhite Output white ceiling in [0, 255] (default 255).
+## @return Levels-adjusted Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     out = imgNew(8, 8, rgb(128, 128, 128)).adjustLevels(20, 235, 1.2)
+## @example     print(out.getPixel(0, 0).r > 128)
+## @example }
+func Image.adjustLevels(inBlack: int = 0, inWhite: int = 255, gamma: float = 1.0, outBlack: int = 0, outWhite: int = 255) -> Image {
+    ib = float(clampByte(inBlack)); iw = float(clampByte(inWhite))
+    if iw <= ib { iw = ib + 1.0 }
+    invG = 1.0 / max(0.01, gamma)
+    ob = float(clampByte(outBlack)); ow = float(clampByte(outWhite))
+    lut = listFill(256, 0)
+    for i in range(256) {
+        t = clamp01((float(i) - ib) / (iw - ib))
+        lut[i] = clampByte(int(round(ob + pow(t, invG) * (ow - ob))))
+    }
+    return this.applyLut1d(lut, lut, lut)
+}

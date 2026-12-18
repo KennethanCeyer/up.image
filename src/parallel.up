@@ -8,7 +8,8 @@ import os
 import math
 import Color, BlendMode, clampByte, clamp01 from color
 import Image, imgFromData, packRgba from image
-import gaussianKernel1D from filter
+import image.blend
+import gaussianKernel1D from filter.blur_sharpen
 import ppmEncode from codec_formats
 
 ## Execution backend identifiers for hardware acceleration and parallel dispatch.

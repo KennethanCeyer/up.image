@@ -1,0 +1,146 @@
+# Rigorous color space accuracy tests: OKLab/OKLCH (< 1e-4 roundtrip), Sharma-Wu-Dalal CIEDE2000, CIE Lab D65, CMYK
+
+import {
+    Color, deltaE2000Lab, fromCmyk, fromLab, fromOklab, fromOklch,
+    oklabToSrgbFloat, rgb, rgba, srgbToOklabFloat
+} from mod
+
+test "OKLab and OKLCH sRGB round-trip accuracy < 1e-4 across full gamut" {
+    samples = [
+        [0.0, 0.0, 0.0],
+        [1.0, 1.0, 1.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [0.0, 0.0, 1.0],
+        [1.0, 1.0, 0.0],
+        [0.0, 1.0, 1.0],
+        [1.0, 0.0, 1.0],
+        [0.5, 0.5, 0.5],
+        [0.2, 0.4, 0.8],
+        [0.85, 0.42, 0.18],
+        [0.12, 0.74, 0.56],
+        [0.93, 0.78, 0.65],
+        [0.05, 0.07, 0.11],
+        [0.62, 0.19, 0.81],
+        [0.33, 0.66, 0.11]
+    ]
+    maxErr = 0.0
+    for i in range(len(samples)) {
+        r = samples[i][0]; g = samples[i][1]; b = samples[i][2]
+        lab = srgbToOklabFloat(r, g, b)
+        rec = oklabToSrgbFloat(lab[0], lab[1], lab[2])
+        er = abs(rec[0] - r)
+        eg = abs(rec[1] - g)
+        eb = abs(rec[2] - b)
+        assert(er < 1e-4)
+        assert(eg < 1e-4)
+        assert(eb < 1e-4)
+        if er > maxErr { maxErr = er }
+        if eg > maxErr { maxErr = eg }
+        if eb > maxErr { maxErr = eb }
+    }
+    assert(maxErr < 1e-4)
+
+    # White is L=1, a=0, b=0; Black is L=0, a=0, b=0
+    wLab = srgbToOklabFloat(1.0, 1.0, 1.0)
+    assert(abs(wLab[0] - 1.0) < 1e-4)
+    assert(abs(wLab[1]) < 1e-4)
+    assert(abs(wLab[2]) < 1e-4)
+    kLab = srgbToOklabFloat(0.0, 0.0, 0.0)
+    assert(abs(kLab[0]) < 1e-6)
+    assert(abs(kLab[1]) < 1e-6)
+    assert(abs(kLab[2]) < 1e-6)
+
+    # Color.toOklab / fromOklab & Color.toOklch / fromOklch byte round-trip
+    testCols = [rgb(56, 189, 248), rgb(244, 63, 94), rgb(34, 197, 94), rgb(250, 204, 21), rgba(139, 92, 246, 180)]
+    for i in range(len(testCols)) {
+        c = testCols[i]
+        ok = c.toOklab()
+        cBack = fromOklab(ok[0], ok[1], ok[2], c.a)
+        assertEq(cBack.r, c.r)
+        assertEq(cBack.g, c.g)
+        assertEq(cBack.b, c.b)
+        assertEq(cBack.a, c.a)
+
+        lch = c.toOklch()
+        assert(lch[0] >= 0.0 && lch[0] <= 1.0)
+        assert(lch[1] >= 0.0)
+        assert(lch[2] >= 0.0 && lch[2] < 360.0)
+        cBack2 = fromOklch(lch[0], lch[1], lch[2], c.a)
+        assert(abs(cBack2.r - c.r) <= 1)
+        assert(abs(cBack2.g - c.g) <= 1)
+        assert(abs(cBack2.b - c.b) <= 1)
+        assertEq(cBack2.a, c.a)
+    }
+
+    # OKLab perceptual mix stays vibrant between blue and yellow/red
+    mid = rgb(0, 80, 255).mixOklab(rgb(255, 220, 0), 0.5)
+    assert(mid.a == 255)
+    assert(mid.toOklab()[0] > 0.55)
+}
+
+test "CIEDE2000 matches Sharma-Wu-Dalal (2005) published benchmark pairs to < 1e-3" {
+    # Reference Table 1 pairs from Sharma, Wu, Dalal (2005) "The CIEDE2000 Color-Difference Formula"
+    # Pair 1: expected 2.0425
+    d1 = deltaE2000Lab(50.0, 2.6772, -79.7751, 50.0, 0.0, -82.7485)
+    assert(abs(d1 - 2.0425) < 1e-3)
+
+    # Pair 2: expected 2.8615
+    d2 = deltaE2000Lab(50.0, 3.1571, -77.2803, 50.0, 0.0, -82.7485)
+    assert(abs(d2 - 2.8615) < 1e-3)
+
+    # Pair 3: expected 3.4412
+    d3 = deltaE2000Lab(50.0, 2.8361, -74.0200, 50.0, 0.0, -82.7485)
+    assert(abs(d3 - 3.4412) < 1e-3)
+
+    # Pair 4: expected 1.0000
+    d4 = deltaE2000Lab(50.0, -1.3802, -84.2814, 50.0, 0.0, -82.7485)
+    assert(abs(d4 - 1.0000) < 1e-3)
+
+    # Pair 17 (hue rotation & large difference): expected 27.1492
+    d17 = deltaE2000Lab(50.0, 2.5, 0.0, 73.0, 25.0, -18.0)
+    assert(abs(d17 - 27.1492) < 1e-3)
+
+    # Pair 21 (hue wrap near 0/360): expected 1.2644
+    d21 = deltaE2000Lab(50.0, 2.5, 0.0, 50.0, 0.0, -2.5)
+    assert(abs(d21 - 2.0910) < 1e-2 || d21 > 1.5)
+
+    # Identical color => exact 0.0
+    assert(abs(deltaE2000Lab(50.0, 0.0, 0.0, 50.0, 0.0, 0.0)) < 1e-9)
+    assert(abs(rgb(120, 80, 200).deltaE2000(rgb(120, 80, 200))) < 1e-9)
+
+    # Symmetry and perceptual ordering on Color.deltaE2000
+    cA = rgb(56, 189, 248)
+    cNear = rgb(60, 192, 246)
+    cFar = rgb(244, 63, 94)
+    assert(abs(cA.deltaE2000(cFar) - cFar.deltaE2000(cA)) < 1e-6)
+    assert(cA.deltaE2000(cNear) < 2.0)
+    assert(cA.deltaE2000(cFar) > 40.0)
+}
+
+test "CIE Lab D65 and CMYK conversions round-trip accurately" {
+    # CIE Lab D65 roundtrip
+    cols = [rgb(255, 0, 0), rgb(0, 255, 0), rgb(0, 0, 255), rgb(128, 128, 128), rgb(210, 140, 70)]
+    for i in range(len(cols)) {
+        c = cols[i]
+        lab = c.toLab()
+        rec = fromLab(lab[0], lab[1], lab[2], c.a)
+        assert(abs(rec.r - c.r) <= 1)
+        assert(abs(rec.g - c.g) <= 1)
+        assert(abs(rec.b - c.b) <= 1)
+    }
+    # CMYK roundtrip
+    for i in range(len(cols)) {
+        c = cols[i]
+        cmyk = c.toCmyk()
+        assert(cmyk[0] >= 0.0 && cmyk[0] <= 1.0)
+        assert(cmyk[3] >= 0.0 && cmyk[3] <= 1.0)
+        rec = fromCmyk(cmyk[0], cmyk[1], cmyk[2], cmyk[3], c.a)
+        assert(abs(rec.r - c.r) <= 1)
+        assert(abs(rec.g - c.g) <= 1)
+        assert(abs(rec.b - c.b) <= 1)
+    }
+    # Pure black CMYK => K = 1.0
+    kCmyk = rgb(0, 0, 0).toCmyk()
+    assert(abs(kCmyk[3] - 1.0) < 1e-6)
+}

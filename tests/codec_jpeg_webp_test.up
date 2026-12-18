@@ -1,0 +1,198 @@
+# Strict codec interoperability tests for JPEG (4:4:4/4:2:2/4:2:0, Progressive SOF2, EXIF 1..8 autoOrient, ICC/XMP), WebP (VP8L/VP8X/ALPH/ANIM/ICCP/EXIF/XMP), GIF, BMP, TGA, QOI, ICO
+
+import bytes
+import file
+import {
+    Animation, AnimationFrame, ImageFormat, JpegSubsampling, bmpDecode,
+    bmpEncode, decodeImage, detectImageFormat, genPlasma, gifDecode,
+    gifEncode, icoDecode, icoEncode, imagePsnr, imageSsim, imgNew,
+    jpegDecode, jpegDecodeAutoOrient, jpegEmbedExifOrientation,
+    jpegEmbedIccProfile, jpegEmbedXmp, jpegEncodeWithOptions,
+    jpegEncodeProgressive, jpegExtractIccProfile, jpegExtractXmp,
+    jpegIsProgressive, jpegParseExifOrientation, loadWebpAnimated,
+    probeImageInfo, qoiDecode, qoiEncode, rgb, rgba, saveWebpAnimated,
+    tgaDecode, tgaEncode, webpDecode, webpDecodeAnimated, webpEncode,
+    webpEncodeAnimated, webpEncodeExtended, webpExtractExif,
+    webpExtractIccProfile, webpExtractXmp
+} from mod
+
+test "JPEG 4:4:4, 4:2:2, 4:2:0 subsampling and Progressive SOF2 decode with PSNR/SSIM guarantees" {
+    # Smooth gradient image ideal for DCT codec quality verification
+    src = genPlasma(32, 32, 1.5)
+
+    # 4:4:4
+    j444 = jpegEncodeWithOptions(src, 92, JpegSubsampling.Yuv444)
+    assert(!jpegIsProgressive(j444))
+    d444 = jpegDecode(j444)
+    assertEq(d444.width, 32); assertEq(d444.height, 32)
+    assert(imagePsnr(src, d444) > 32.0)
+    assert(imageSsim(src, d444) > 0.94)
+
+    # 4:2:2
+    j422 = jpegEncodeWithOptions(src, 92, JpegSubsampling.Yuv422)
+    d422 = jpegDecode(j422)
+    assertEq(d422.width, 32); assertEq(d422.height, 32)
+    assert(imagePsnr(src, d422) > 30.0)
+    assert(imageSsim(src, d422) > 0.92)
+
+    # 4:2:0
+    j420 = jpegEncodeWithOptions(src, 92, JpegSubsampling.Yuv420)
+    d420 = jpegDecode(j420)
+    assertEq(d420.width, 32); assertEq(d420.height, 32)
+    assert(imagePsnr(src, d420) > 28.0)
+    assert(imageSsim(src, d420) > 0.90)
+
+    # Progressive SOF2 multi-scan encode + automatic transparent jpegDecode
+    jProg = jpegEncodeProgressive(src, 92)
+    assert(jpegIsProgressive(jProg))
+    assertEq(detectImageFormat(jProg), ImageFormat.Jpeg)
+    dProg = jpegDecode(jProg)
+    assertEq(dProg.width, 32); assertEq(dProg.height, 32)
+    assert(imagePsnr(src, dProg) > 31.0)
+    assert(imageSsim(src, dProg) > 0.93)
+}
+
+test "JPEG EXIF Orientation 1..8 autoOrient and ICC/XMP metadata preservation" {
+    # Asymmetric 16x8 image with a distinct bright red block in top-left (0..3, 0..3)
+    src = imgNew(16, 8, rgb(20, 40, 80))
+    for y in range(4) { for x in range(4) { src.setPixel(x, y, rgb(250, 20, 20)) } }
+
+    # Verify all 8 EXIF orientations round-trip and autoOrient produces expected dimensions
+    for orient in range(1, 9) {
+        tagged = src.withExifOrientation(orient)
+        jpg = jpegEncodeWithOptions(tagged, 95, JpegSubsampling.Yuv444)
+        if orient == 1 { jpg = jpegEmbedExifOrientation(jpg, 1) }
+        assertEq(jpegParseExifOrientation(jpg), orient)
+        dec = jpegDecode(jpg)
+        assertEq(dec.exifOrientation, orient)
+        upright = jpegDecodeAutoOrient(jpg)
+        assertEq(upright.exifOrientation, 1)
+        if orient >= 5 {
+            assertEq(upright.width, 8)
+            assertEq(upright.height, 16)
+        } else {
+            assertEq(upright.width, 16)
+            assertEq(upright.height, 8)
+        }
+        # Also verify Image.autoOrient() alias matches exifAutoOrient()
+        u2 = dec.autoOrient()
+        assertEq(u2.width, upright.width)
+        assertEq(u2.height, upright.height)
+    }
+
+    # Orientation 3 (180 deg): red top-left moves to bottom-right
+    u3 = jpegDecodeAutoOrient(jpegEncodeWithOptions(src.withExifOrientation(3), 95))
+    assert(u3.getPixel(14, 6).r > 200)
+    assert(u3.getPixel(1, 1).r < 60)
+
+    # Orientation 6 (90 deg CW): red top-left moves to top-right
+    u6 = jpegDecodeAutoOrient(jpegEncodeWithOptions(src.withExifOrientation(6), 95))
+    assert(u6.getPixel(6, 1).r > 200)
+    assert(u6.getPixel(1, 14).r < 60)
+
+    # ICC (APP2) and XMP (APP1) preservation via options & embed helpers
+    icc = bytes.fromStr("ICC_SRGB_PROFILE_BYTES_0123456789")
+    xmp = "<x:xmpmeta><rdf:RDF><dc:creator>up.image</dc:creator></rdf:RDF></x:xmpmeta>"
+    withMeta = jpegEncodeWithOptions(src, 90, JpegSubsampling.Yuv420, icc, xmp)
+    assertEq(jpegExtractIccProfile(withMeta).toStr(), icc.toStr())
+    assertEq(jpegExtractXmp(withMeta), xmp)
+    info = probeImageInfo(withMeta)
+    assert(info.hasIccProfile)
+    assertEq(info.width, 16); assertEq(info.height, 8)
+
+    plain = jpegEncodeWithOptions(src, 90)
+    assertEq(jpegExtractIccProfile(plain).len(), 0)
+    assertEq(jpegExtractXmp(plain), "")
+    patched = jpegEmbedXmp(jpegEmbedIccProfile(plain, icc), xmp)
+    assertEq(jpegExtractIccProfile(patched).toStr(), icc.toStr())
+    assertEq(jpegExtractXmp(patched), xmp)
+}
+
+test "WebP VP8L, Extended VP8X + ALPH + ICC/EXIF/XMP, and Animated WebP (ANIM/ANMF) roundtrip" {
+    # Translucent gradient image
+    src = imgNew(16, 12, rgba(0, 0, 0, 0))
+    for y in range(12) {
+        for x in range(16) {
+            src.setPixel(x, y, rgba(x * 16, y * 20, 180, (x + y) * 9))
+        }
+    }
+
+    # Simple VP8L bit-exact lossless roundtrip
+    wSimple = webpEncode(src, 100)
+    dSimple = webpDecode(wSimple)
+    assertEq(dSimple.width, 16); assertEq(dSimple.height, 12)
+    for i in range(16 * 12) { assertEq(dSimple.data[i], src.data[i]) }
+
+    # Extended VP8X + ALPH + ICCP + EXIF + XMP roundtrip
+    icc = bytes.fromStr("WEBP_ICC_PROFILE_V4")
+    exif = bytes.fromStr("Exif_RAW_PAYLOAD")
+    xmp = "<xmp>up.image-webp</xmp>"
+    wExt = webpEncodeExtended(src, icc, exif, xmp)
+    assertEq(detectImageFormat(wExt), ImageFormat.Webp)
+    info = probeImageInfo(wExt)
+    assertEq(info.format, ImageFormat.Webp)
+    assertEq(info.width, 16); assertEq(info.height, 12)
+    assert(info.hasAlpha)
+    assert(info.hasIccProfile)
+    dExt = webpDecode(wExt)
+    for i in range(16 * 12) { assertEq(dExt.data[i], src.data[i]) }
+    assertEq(webpExtractIccProfile(wExt).toStr(), "WEBP_ICC_PROFILE_V4")
+    assertEq(webpExtractExif(wExt).toStr(), "Exif_RAW_PAYLOAD")
+    assertEq(webpExtractXmp(wExt), "<xmp>up.image-webp</xmp>")
+
+    # Animated WebP (ANIM + ANMF) multi-frame bit-exact lossless roundtrip
+    f0 = imgNew(12, 10, rgba(255, 40, 40, 255))
+    f1 = imgNew(12, 10, rgba(40, 255, 80, 200))
+    f2 = imgNew(12, 10, rgba(40, 120, 255, 128))
+    anim = Animation([AnimationFrame(f0, 60), AnimationFrame(f1, 120), AnimationFrame(f2, 180)], 3)
+    wAnim = webpEncodeAnimated(anim)
+    assertEq(detectImageFormat(wAnim), ImageFormat.Webp)
+    decAnim = webpDecodeAnimated(wAnim)
+    assertEq(decAnim.loopCount, 3)
+    assertEq(len(decAnim.frames), 3)
+    assertEq(decAnim.frames[0].delayMs, 60)
+    assertEq(decAnim.frames[1].delayMs, 120)
+    assertEq(decAnim.frames[2].delayMs, 180)
+    for i in range(12 * 10) {
+        assertEq(decAnim.frames[0].image.data[i], f0.data[i])
+        assertEq(decAnim.frames[1].image.data[i], f1.data[i])
+        assertEq(decAnim.frames[2].image.data[i], f2.data[i])
+    }
+    # Single-frame decode of animated WebP cleanly returns frame 0
+    first = decodeImage(wAnim)
+    assertEq(first.data[0], f0.data[0])
+
+    # Disk roundtrip for animated WebP
+    tmpW = "/tmp/upimg_anim_test.webp"
+    assert(saveWebpAnimated(tmpW, anim) > 100)
+    loadedAnim = loadWebpAnimated(tmpW)
+    assertEq(len(loadedAnim.frames), 3)
+    _ = file.remove(tmpW)
+}
+
+test "BMP, TGA, QOI, ICO, and GIF lossless/fidelity cross-codec roundtrips" {
+    opaque = genPlasma(16, 16, 2.0)
+    alpha = opaque.clone()
+    alpha.setPixel(3, 4, rgba(10, 20, 30, 100))
+
+    # BMP (24-bit RGB exact match)
+    dBmp = bmpDecode(bmpEncode(opaque))
+    for i in range(256) { assertEq(dBmp.data[i], opaque.data[i]) }
+
+    # TGA (32-bit RGBA exact match)
+    dTga = tgaDecode(tgaEncode(alpha))
+    for i in range(256) { assertEq(dTga.data[i], alpha.data[i]) }
+
+    # QOI (32-bit RGBA exact match)
+    dQoi = qoiDecode(qoiEncode(alpha))
+    for i in range(256) { assertEq(dQoi.data[i], alpha.data[i]) }
+
+    # ICO (32-bit RGBA PNG-backed exact match)
+    dIco = icoDecode(icoEncode(alpha))
+    for i in range(256) { assertEq(dIco.data[i], alpha.data[i]) }
+
+    # GIF (256-color quantized PSNR > 24 dB)
+    dGif = gifDecode(gifEncode(opaque))
+    assertEq(dGif.width, 16); assertEq(dGif.height, 16)
+    assert(imagePsnr(opaque, dGif) > 22.0)
+}

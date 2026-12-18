@@ -6,8 +6,10 @@ import file
 import math
 import Color, BlendMode, clampByte, clamp01 from color
 import Image, imgFromData, packRgba, validateImageDimensions from image
+import image.blend
 import fastZlibCompressPtr, fastZlibDecompressInto from zlib_fast
-import PngFilter, pngWriteChunkPtr, pngFilterScanlinesPtr, pngUnfilterRgbaRowPtr from codec_png
+import PngFilter, pngFilterScanlinesPtr, pngUnfilterRgbaRowPtr from codec_png
+import pngWriteChunkPtr from codec_png_ext
 import GifFrame, ImageFrames, gifLzwCompress from codec_gif
 import DitherMode, extractPalette, quantizeWithPalette from palette
 

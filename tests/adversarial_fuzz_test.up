@@ -1,0 +1,187 @@
+# Adversarial security & fuzzing tests: decompression bombs, truncated prefixes, CRC corruption, integer overflow dims, malformed Huffman/TIFF/WebP, 0x0 images
+
+import bytes
+import {
+    Animation, AnimationFrame, TiffCompression, bmpDecode, bmpEncode,
+    gifDecode, gifEncode, icoDecode, icoEncode, img16New, img32fNew,
+    imgGray16New, imgNew, jpegDecode, jpegEncode, jpegEncodeProgressive,
+    pngDecode, pngDecode16, pngEncode, pngEncode16, qoiDecode, qoiEncode,
+    rgb, tgaDecode, tgaEncode, tiffDecode, tiffDecode16, tiffEncode,
+    webpDecode, webpDecodeAnimated, webpEncode, webpEncodeAnimated
+} from mod
+
+func setU32Be(b: Bytes, off: int, v: int) -> nil {
+    _ = b.set(off, (v >> 24) & 255); _ = b.set(off + 1, (v >> 16) & 255)
+    _ = b.set(off + 2, (v >> 8) & 255); _ = b.set(off + 3, v & 255)
+}
+
+func setU32Le(b: Bytes, off: int, v: int) -> nil {
+    _ = b.set(off, v & 255); _ = b.set(off + 1, (v >> 8) & 255)
+    _ = b.set(off + 2, (v >> 16) & 255); _ = b.set(off + 3, (v >> 24) & 255)
+}
+
+func takePrefix(b: Bytes, n: int) -> Bytes {
+    out = bytes.alloc(n)
+    if n > 0 { _ = out.copyFrom(0, b, 0, n) }
+    return out
+}
+
+test "PNG strict CRC-32 corruption rejection and decompression bomb / overflow guards" {
+    valid = pngEncode(imgNew(8, 8, rgb(100, 150, 200)))
+
+    # Flip 1 bit in IHDR payload -> CRC mismatch MUST throw
+    badIhdr = bytes.alloc(valid.len())
+    _ = badIhdr.copyFrom(0, valid, 0, valid.len())
+    _ = badIhdr.set(16, badIhdr.get(16) ^ 1)
+    crcCaught = 0
+    try { _ = pngDecode(badIhdr) } catch e { crcCaught += 1 }
+    try { _ = pngDecode16(badIhdr) } catch e { crcCaught += 1 }
+
+    # Flip 1 bit in stored IHDR CRC trailer -> MUST throw
+    badCrc = bytes.alloc(valid.len())
+    _ = badCrc.copyFrom(0, valid, 0, valid.len())
+    _ = badCrc.set(31, badCrc.get(31) ^ 0x80)
+    try { _ = pngDecode(badCrc) } catch e { crcCaught += 1 }
+
+    # Flip 1 bit in IDAT payload -> MUST throw
+    badIdat = bytes.alloc(valid.len())
+    _ = badIdat.copyFrom(0, valid, 0, valid.len())
+    _ = badIdat.set(42, badIdat.get(42) ^ 1)
+    try { _ = pngDecode(badIdat) } catch e { crcCaught += 1 }
+    assertEq(crcCaught, 4)
+
+    # PNG dimension bomb (100000x100000 and 0x7FFFFFFF x 0x7FFFFFFF)
+    bomb = bytes.alloc(valid.len())
+    _ = bomb.copyFrom(0, valid, 0, valid.len())
+    setU32Be(bomb, 16, 100000); setU32Be(bomb, 20, 100000)
+    bombCaught = 0
+    try { _ = pngDecode(bomb) } catch e { bombCaught += 1 }
+    setU32Be(bomb, 16, 0x7FFFFFFF); setU32Be(bomb, 20, 0x7FFFFFFF)
+    try { _ = pngDecode(bomb) } catch e { bombCaught += 1 }
+    setU32Be(bomb, 16, 0); setU32Be(bomb, 20, 0)
+    try { _ = pngDecode(bomb) } catch e { bombCaught += 1 }
+    assertEq(bombCaught, 3)
+}
+
+test "Malformed JPEG Huffman tables, zero sampling factors, bad SOF2 spectral ranges, and dimension bombs" {
+    caught = 0
+    # 1. Oversubscribed Huffman table (3 codes of length 1 exceeds 2^1 = 2)
+    badHuff = bytes.alloc(40)
+    _ = badHuff.set(0, 0xFF); _ = badHuff.set(1, 0xD8)
+    _ = badHuff.set(2, 0xFF); _ = badHuff.set(3, 0xC4)
+    _ = badHuff.set(4, 0x00); _ = badHuff.set(5, 22)
+    _ = badHuff.set(6, 0x00) # DC table 0
+    _ = badHuff.set(7, 3)    # 3 codes of 1-bit length -> impossible!
+    try { _ = jpegDecode(badHuff) } catch e { caught += 1 }
+
+    # 2. SOF0 with 0x00 sampling factor
+    badSamp = bytes.alloc(32)
+    _ = badSamp.set(0, 0xFF); _ = badSamp.set(1, 0xD8)
+    _ = badSamp.set(2, 0xFF); _ = badSamp.set(3, 0xC0)
+    _ = badSamp.set(4, 0x00); _ = badSamp.set(5, 11)
+    _ = badSamp.set(6, 8); _ = badSamp.set(7, 0); _ = badSamp.set(8, 16)
+    _ = badSamp.set(9, 0); _ = badSamp.set(10, 16); _ = badSamp.set(11, 1)
+    _ = badSamp.set(12, 1); _ = badSamp.set(13, 0x00); _ = badSamp.set(14, 0)
+    try { _ = jpegDecode(badSamp) } catch e { caught += 1 }
+
+    # 3. SOF2 Progressive dimension bomb (65535 x 65535)
+    progBomb = bytes.alloc(32)
+    _ = progBomb.set(0, 0xFF); _ = progBomb.set(1, 0xD8)
+    _ = progBomb.set(2, 0xFF); _ = progBomb.set(3, 0xC2)
+    _ = progBomb.set(4, 0x00); _ = progBomb.set(5, 11)
+    _ = progBomb.set(6, 8); _ = progBomb.set(7, 0xFF); _ = progBomb.set(8, 0xFF)
+    _ = progBomb.set(9, 0xFF); _ = progBomb.set(10, 0xFF); _ = progBomb.set(11, 1)
+    _ = progBomb.set(12, 1); _ = progBomb.set(13, 0x11); _ = progBomb.set(14, 0)
+    try { _ = jpegDecode(progBomb) } catch e { caught += 1 }
+
+    # 4. SOF2 with invalid Ss > Se spectral selection
+    badSpec = bytes.alloc(48)
+    _ = badSpec.set(0, 0xFF); _ = badSpec.set(1, 0xD8)
+    _ = badSpec.set(2, 0xFF); _ = badSpec.set(3, 0xC2)
+    _ = badSpec.set(4, 0x00); _ = badSpec.set(5, 11)
+    _ = badSpec.set(6, 8); _ = badSpec.set(7, 0); _ = badSpec.set(8, 8)
+    _ = badSpec.set(9, 0); _ = badSpec.set(10, 8); _ = badSpec.set(11, 1)
+    _ = badSpec.set(12, 1); _ = badSpec.set(13, 0x11); _ = badSpec.set(14, 0)
+    _ = badSpec.set(15, 0xFF); _ = badSpec.set(16, 0xDA)
+    _ = badSpec.set(17, 0x00); _ = badSpec.set(18, 8); _ = badSpec.set(19, 1)
+    _ = badSpec.set(20, 1); _ = badSpec.set(21, 0x00)
+    _ = badSpec.set(22, 20); _ = badSpec.set(23, 5); _ = badSpec.set(24, 0) # Ss=20 > Se=5!
+    try { _ = jpegDecode(badSpec) } catch e { caught += 1 }
+
+    assertEq(caught, 4)
+}
+
+test "Adversarial TIFF, WebP, and prefix truncation fuzzing across all 9 binary codecs" {
+    caught = 0
+    # Malformed TIFF: bad BOM, bad magic, out-of-bounds IFD, 100000x100000 bomb
+    badTiff1 = bytes.fromStr("XX\x2A\x00\x08\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00")
+    try { _ = tiffDecode(badTiff1) } catch e { caught += 1 }
+
+    badTiff2 = bytes.alloc(24)
+    _ = badTiff2.set(0, 0x49); _ = badTiff2.set(1, 0x49); _ = badTiff2.set(2, 99)
+    try { _ = tiffDecode(badTiff2) } catch e { caught += 1 }
+
+    badTiff3 = bytes.alloc(24)
+    _ = badTiff3.set(0, 0x49); _ = badTiff3.set(1, 0x49); _ = badTiff3.set(2, 42)
+    setU32Le(badTiff3, 4, 999999) # IFD offset far past EOF
+    try { _ = tiffDecode(badTiff3) } catch e { caught += 1 }
+    try { _ = tiffDecode16(badTiff3) } catch e { caught += 1 }
+
+    # TIFF 100000x100000 dimension bomb crafted from valid TIFF
+    validTiff = tiffEncode(imgNew(4, 4, rgb(10, 20, 30)), TiffCompression.None, false)
+    bombTiff = bytes.alloc(validTiff.len())
+    _ = bombTiff.copyFrom(0, validTiff, 0, validTiff.len())
+    # First tag (256=ImageWidth) value is at offset 8 + 2 + 8 = 18; second tag (257=ImageLength) at 30
+    setU32Le(bombTiff, 18, 100000); setU32Le(bombTiff, 30, 100000)
+    try { _ = tiffDecode(bombTiff) } catch e { caught += 1 }
+
+    # Malformed WebP: truncated RIFF, bogus VP8X 100000x100000 canvas, empty animated WebP
+    badWebp = bytes.fromStr("RIFF\x14\x00\x00\x00WEBPVP8X\x0A\x00\x00\x00\x02\x00\x00\x00\xFF\xFF\x0F\xFF\xFF\x0F")
+    try { _ = webpDecode(badWebp) } catch e { caught += 1 }
+    try { _ = webpDecodeAnimated(badWebp) } catch e { caught += 1 }
+    assertEq(caught, 7)
+
+    # Prefix truncation sweep across valid files from ALL binary codecs: must NEVER crash/panic
+    im = imgNew(8, 8, rgb(40, 120, 200))
+    pPng = pngEncode(im)
+    pJpg = jpegEncode(im, 85)
+    pProg = jpegEncodeProgressive(im, 85)
+    pWebp = webpEncode(im, 100)
+    pWAnim = webpEncodeAnimated(Animation([AnimationFrame(im, 50)], 0))
+    pTiff = tiffEncode(im, TiffCompression.Deflate)
+    pGif = gifEncode(im)
+    pBmp = bmpEncode(im)
+    pQoi = qoiEncode(im)
+    pTga = tgaEncode(im)
+    pIco = icoEncode(im)
+
+    prefixes = [0, 1, 2, 4, 8, 12, 16, 24, 32]
+    truncRejects = 0
+    for k in range(len(prefixes)) {
+        plen = prefixes[k]
+        if plen < pPng.len() { try { _ = pngDecode(takePrefix(pPng, plen)) } catch e { truncRejects += 1 } }
+        if plen < pJpg.len() { try { _ = jpegDecode(takePrefix(pJpg, plen)) } catch e { truncRejects += 1 } }
+        if plen < pProg.len() { try { _ = jpegDecode(takePrefix(pProg, plen)) } catch e { truncRejects += 1 } }
+        if plen < pWebp.len() { try { _ = webpDecode(takePrefix(pWebp, plen)) } catch e { truncRejects += 1 } }
+        if plen < pWAnim.len() { try { _ = webpDecodeAnimated(takePrefix(pWAnim, plen)) } catch e { truncRejects += 1 } }
+        if plen < pTiff.len() { try { _ = tiffDecode(takePrefix(pTiff, plen)) } catch e { truncRejects += 1 } }
+        if plen < pGif.len() { try { _ = gifDecode(takePrefix(pGif, plen)) } catch e { truncRejects += 1 } }
+        if plen < pBmp.len() { try { _ = bmpDecode(takePrefix(pBmp, plen)) } catch e { truncRejects += 1 } }
+        if plen < pQoi.len() { try { _ = qoiDecode(takePrefix(pQoi, plen)) } catch e { truncRejects += 1 } }
+        if plen < pTga.len() { try { _ = tgaDecode(takePrefix(pTga, plen)) } catch e { truncRejects += 1 } }
+        if plen < pIco.len() { try { _ = icoDecode(takePrefix(pIco, plen)) } catch e { truncRejects += 1 } }
+    }
+    assert(truncRejects >= 80)
+
+    # 0x0 and negative dimensions rejected across new 16-bit, 32F, and smartCrop APIs
+    dimErr = 0
+    try { _ = img16New(0, 8) } catch e { dimErr += 1 }
+    try { _ = img16New(100000, 100000) } catch e { dimErr += 1 }
+    try { _ = imgGray16New(-4, 4) } catch e { dimErr += 1 }
+    try { _ = img32fNew(0, 0) } catch e { dimErr += 1 }
+    try { _ = img32fNew(50000, 50000) } catch e { dimErr += 1 }
+    try { _ = im.smartCrop(0, 8) } catch e { dimErr += 1 }
+    try { _ = im.resizeLinear(-1, 8) } catch e { dimErr += 1 }
+    try { _ = im.resizeArea(0, 0) } catch e { dimErr += 1 }
+    assertEq(dimErr, 8)
+}

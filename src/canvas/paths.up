@@ -1,0 +1,365 @@
+# up.image: Extended 2D Canvas shapes, splines, gradients, bitmap text, and Path2D fill/stroke/clip operations
+
+import math
+import Color, BlendMode from color
+import Canvas, Path2D, LineCap, LineJoin, glyphBits5x7 from canvas
+
+## Stroke the outline of an anti-aliased ellipse centered at (cx, cy) with semi-axes (rx, ry).
+## @param cx Center x coordinate.
+## @param cy Center y coordinate.
+## @param rx Horizontal semi-axis radius.
+## @param ry Vertical semi-axis radius.
+## @param c Stroke Color.
+## @param thickness Stroke width in pixels.
+func Canvas.strokeEllipse(cx: float, cy: float, rx: float, ry: float, c: Color, thickness: float) -> nil {
+    if rx <= 0.0 || ry <= 0.0 { return }
+    steps = 64
+    twoPi = 6.28318530717958647692
+    px = cx + rx; py = cy
+    for i in range(1, steps + 1) {
+        a = twoPi * float(i) / float(steps)
+        nx = cx + math.cos(a) * rx; ny = cy + math.sin(a) * ry
+        this.drawLine(px, py, nx, ny, c, thickness)
+        px = nx; py = ny
+    }
+}
+
+## Fill an anti-aliased triangle defined by 3 2D vertices.
+## @param x0 First vertex x coordinate.
+## @param y0 First vertex y coordinate.
+## @param x1 Second vertex x coordinate.
+## @param y1 Second vertex y coordinate.
+## @param x2 Third vertex x coordinate.
+## @param y2 Third vertex y coordinate.
+## @param c Fill Color.
+func Canvas.fillTriangle(x0: float, y0: float, x1: float, y1: float, x2: float, y2: float, c: Color) -> nil {
+    this.fillPolygon([x0, x1, x2], [y0, y1, y2], c)
+}
+
+## Stroke the outline of an anti-aliased triangle defined by 3 2D vertices.
+## @param x0 First vertex x coordinate.
+## @param y0 First vertex y coordinate.
+## @param x1 Second vertex x coordinate.
+## @param y1 Second vertex y coordinate.
+## @param x2 Third vertex x coordinate.
+## @param y2 Third vertex y coordinate.
+## @param c Stroke Color.
+## @param thickness Stroke width in pixels.
+func Canvas.strokeTriangle(x0: float, y0: float, x1: float, y1: float, x2: float, y2: float, c: Color, thickness: float) -> nil {
+    this.strokePolygon([x0, x1, x2], [y0, y1, y2], c, thickness)
+}
+
+## Fill a regular n-sided polygon centered at (cx, cy) with circumradius r and rotation rotRad.
+## @param cx Center x coordinate.
+## @param cy Center y coordinate.
+## @param r Circumradius in pixels.
+## @param sides Number of sides (>= 3).
+## @param rotRad Rotation offset in radians.
+## @param c Fill Color.
+func Canvas.fillRegularPolygon(cx: float, cy: float, r: float, sides: int, rotRad: float, c: Color) -> nil {
+    n = max(3, sides)
+    xs = listFill(n, 0.0); ys = listFill(n, 0.0)
+    twoPi = 6.28318530717958647692
+    for i in range(n) {
+        a = rotRad + twoPi * float(i) / float(n)
+        xs[i] = cx + math.cos(a) * r; ys[i] = cy + math.sin(a) * r
+    }
+    this.fillPolygon(xs, ys, c)
+}
+
+## Fill an anti-aliased star polygon centered at (cx, cy) alternating between outerR and innerR.
+## @param cx Center x coordinate.
+## @param cy Center y coordinate.
+## @param outerR Outer tip radius in pixels.
+## @param innerR Inner valley radius in pixels.
+## @param points Number of star points (>= 3).
+## @param rotRad Starting rotation angle in radians.
+## @param c Fill Color.
+func Canvas.fillStar(cx: float, cy: float, outerR: float, innerR: float, points: int, rotRad: float, c: Color) -> nil {
+    np = max(3, points); total = np * 2
+    xs = listFill(total, 0.0); ys = listFill(total, 0.0)
+    twoPi = 6.28318530717958647692
+    for i in range(total) {
+        a = rotRad + twoPi * float(i) / float(total)
+        rad = innerR
+        if (i & 1) == 0 { rad = outerR }
+        xs[i] = cx + math.cos(a) * rad; ys[i] = cy + math.sin(a) * rad
+    }
+    this.fillPolygon(xs, ys, c)
+}
+
+## Draw an anti-aliased circular arc centered at (cx, cy) from startRad to endRad.
+## @param cx Center x coordinate.
+## @param cy Center y coordinate.
+## @param r Arc radius in pixels.
+## @param startRad Starting angle in radians.
+## @param endRad Ending angle in radians.
+## @param c Stroke Color.
+## @param thickness Stroke width in pixels.
+## @param steps Polyline subdivision steps (default 32).
+func Canvas.drawArc(cx: float, cy: float, r: float, startRad: float, endRad: float, c: Color, thickness: float, steps: int = 32) -> nil {
+    n = max(4, steps)
+    px = cx + math.cos(startRad) * r; py = cy + math.sin(startRad) * r
+    for i in range(1, n + 1) {
+        a = startRad + (endRad - startRad) * float(i) / float(n)
+        nx = cx + math.cos(a) * r; ny = cy + math.sin(a) * r
+        this.drawLine(px, py, nx, ny, c, thickness)
+        px = nx; py = ny
+    }
+}
+
+## Draw an open anti-aliased polyline connecting sequential points (xs[i], ys[i]).
+## @param xs List of x coordinates (length >= 2).
+## @param ys List of y coordinates matching len(xs).
+## @param c Stroke Color.
+## @param thickness Stroke width in pixels.
+func Canvas.drawPolyline(xs: List<float>, ys: List<float>, c: Color, thickness: float) -> nil {
+    n = len(xs)
+    if n < 2 || len(ys) != n { return }
+    for i in range(n - 1) { this.drawLine(xs[i], ys[i], xs[i + 1], ys[i + 1], c, thickness) }
+}
+
+## Draw a smooth Catmull-Rom cubic spline passing directly through all control points (xs[i], ys[i]).
+## @param xs List of x coordinates (length >= 2).
+## @param ys List of y coordinates matching len(xs).
+## @param c Stroke Color.
+## @param thickness Stroke width in pixels.
+## @param stepsPerSeg Subdivision steps per spline segment (default 16).
+func Canvas.drawSpline(xs: List<float>, ys: List<float>, c: Color, thickness: float, stepsPerSeg: int = 16) -> nil {
+    n = len(xs)
+    if n < 2 || len(ys) != n { return }
+    if n == 2 { this.drawLine(xs[0], ys[0], xs[1], ys[1], c, thickness); return }
+    steps = max(4, stepsPerSeg)
+    for i in range(n - 1) {
+        i0 = max(0, i - 1); i1 = i; i2 = i + 1; i3 = min(n - 1, i + 2)
+        p0x = xs[i0]; p0y = ys[i0]; p1x = xs[i1]; p1y = ys[i1]
+        p2x = xs[i2]; p2y = ys[i2]; p3x = xs[i3]; p3y = ys[i3]
+        px = p1x; py = p1y
+        for s in range(1, steps + 1) {
+            t = float(s) / float(steps); t2 = t * t; t3 = t2 * t
+            nx = 0.5 * ((2.0 * p1x) + (-p0x + p2x) * t + (2.0 * p0x - 5.0 * p1x + 4.0 * p2x - p3x) * t2 + (-p0x + 3.0 * p1x - 3.0 * p2x + p3x) * t3)
+            ny = 0.5 * ((2.0 * p1y) + (-p0y + p2y) * t + (2.0 * p0y - 5.0 * p1y + 4.0 * p2y - p3y) * t2 + (-p0y + 3.0 * p1y - 3.0 * p2y + p3y) * t3)
+            this.drawLine(px, py, nx, ny, c, thickness)
+            px = nx; py = ny
+        }
+    }
+}
+
+## Stroke the closed outline of an arbitrary polygon defined by vertex coordinate lists xs and ys.
+## @param xs List of vertex x coordinates (length >= 3).
+## @param ys List of vertex y coordinates matching len(xs).
+## @param c Stroke Color.
+## @param thickness Stroke width in pixels.
+func Canvas.strokePolygon(xs: List<float>, ys: List<float>, c: Color, thickness: float) -> nil {
+    n = len(xs)
+    if n < 3 || len(ys) != n { return }
+    for i in range(n) {
+        j = (i + 1) % n
+        this.drawLine(xs[i], ys[i], xs[j], ys[j], c, thickness)
+    }
+}
+
+## Fill a rectangle (x, y, w, h) with a horizontal or vertical linear gradient from c0 to c1.
+## @param x Left edge in pixels.
+## @param y Top edge in pixels.
+## @param w Rectangle width in pixels.
+## @param h Rectangle height in pixels.
+## @param c0 Start Color.
+## @param c1 End Color.
+## @param horizontal When true, interpolates left to right; when false, top to bottom.
+func Canvas.fillLinearGradient(x: int, y: int, w: int, h: int, c0: Color, c1: Color, horizontal: bool) -> nil {
+    x0 = max(this.clipX, x); y0 = max(this.clipY, y)
+    x1 = min(this.clipX + this.clipW, x + w); y1 = min(this.clipY + this.clipH, y + h)
+    denom = float(max(1, h - 1))
+    if horizontal { denom = float(max(1, w - 1)) }
+    for py in range(y0, y1) {
+        for px in range(x0, x1) {
+            t = float(py - y) / denom
+            if horizontal { t = float(px - x) / denom }
+            this.img.blendAt(px, py, c0.lerp(c1, t), BlendMode.Normal)
+        }
+    }
+}
+
+## Fill a circular radial gradient centered at (cx, cy) with radius r transitioning from cInner to cOuter.
+## @param cx Center x coordinate.
+## @param cy Center y coordinate.
+## @param r Outer radius in pixels.
+## @param cInner Center Color at distance 0.
+## @param cOuter Perimeter Color at distance r.
+func Canvas.fillRadialGradient(cx: float, cy: float, r: float, cInner: Color, cOuter: Color) -> nil {
+    if r <= 0.0 { return }
+    x0 = max(this.clipX, int(floor(cx - r))); y0 = max(this.clipY, int(floor(cy - r)))
+    x1 = min(this.clipX + this.clipW - 1, int(ceil(cx + r))); y1 = min(this.clipY + this.clipH - 1, int(ceil(cy + r)))
+    for py in range(y0, y1 + 1) {
+        dy = float(py) + 0.5 - cy
+        for px in range(x0, x1 + 1) {
+            dx = float(px) + 0.5 - cx
+            d = sqrt(dx * dx + dy * dy) / r
+            if d <= 1.0 { this.img.blendAt(px, py, cInner.lerp(cOuter, d), BlendMode.Normal) }
+        }
+    }
+}
+
+## Measure the pixel width of a string rendered with the built-in 5x7 bitmap font at integer scale.
+## @param text Input ASCII string.
+## @param scale Integer pixel scale factor (minimum 1).
+## @return Rendered width in pixels.
+func Canvas.measureTextWidth(text: str, scale: int) -> int {
+    sc = max(1, scale)
+    if len(text) == 0 { return 0 }
+    return len(text) * 6 * sc - sc
+}
+
+## Render ASCII text at top-left coordinate (x, y) using the built-in 5x7 bitmap font.
+## @param text Input ASCII string.
+## @param x Left coordinate in pixels.
+## @param y Top coordinate in pixels.
+## @param scale Integer pixel scale factor (minimum 1).
+## @param c Text Color.
+## @example import { Canvas, rgb } from up.image
+## @example func main() {
+## @example     cv = Canvas(240, 80, rgb(12, 14, 18))
+## @example     cv.drawText("UP.IMAGE", 24, 24, 3, rgb(255, 255, 255))
+## @example     print(cv.measureTextWidth("UP.IMAGE", 3))
+## @example }
+func Canvas.drawText(text: str, x: int, y: int, scale: int, c: Color) -> nil {
+    sc = max(1, scale)
+    curX = x
+    for i in range(len(text)) {
+        bits = glyphBits5x7(text.byteAt(i))
+        for row in range(7) {
+            mask = bits[row]
+            if mask == 0 { continue }
+            for col in range(5) {
+                if ((mask >> (4 - col)) & 1) != 0 {
+                    this.fillRect(curX + col * sc, y + row * sc, sc, sc, c)
+                }
+            }
+        }
+        curX += 6 * sc
+    }
+}
+
+## Measure the height in pixels of a single line of text rendered with the built-in 5x7 font at scale.
+## @param scale Integer pixel scale factor (default 1).
+## @return Height in pixels (7 * max(1, scale)).
+func Canvas.measureTextHeight(scale: int = 1) -> int { return 7 * max(1, scale) }
+
+## Measure both width and height [w, h] of text rendered at the given integer scale.
+## @param text Input string.
+## @param scale Integer pixel scale factor (default 1).
+## @return 2 element list [widthPx, heightPx].
+func Canvas.measureTextBox(text: str, scale: int = 1) -> List<int> {
+    return [this.measureTextWidth(text, scale), this.measureTextHeight(scale)]
+}
+
+## Draw a single anti-aliased line segment honoring the active LineCap style.
+## @param x0 Start X in device coordinates.
+## @param y0 Start Y in device coordinates.
+## @param x1 End X in device coordinates.
+## @param y1 End Y in device coordinates.
+## @param c Stroke Color.
+## @param thickness Stroke width in pixels.
+func Canvas.drawStyledSegment(x0: float, y0: float, x1: float, y1: float, c: Color, thickness: float) -> nil {
+    hw = max(0.5, thickness * 0.5)
+    dx = x1 - x0; dy = y1 - y0
+    segLen = sqrt(dx * dx + dy * dy)
+    if segLen < 1e-6 { this.fillCircle(x0, y0, hw, c); return }
+    if this.lineCap == LineCap.Round { this.drawLine(x0, y0, x1, y1, c, thickness); return }
+    ux = dx / segLen; uy = dy / segLen
+    sx0 = x0; sy0 = y0; sx1 = x1; sy1 = y1
+    if this.lineCap == LineCap.Square { sx0 -= ux * hw; sy0 -= uy * hw; sx1 += ux * hw; sy1 += uy * hw }
+    nx = -uy; ny = ux
+    this.fillPolygon([sx0 + nx * hw, sx1 + nx * hw, sx1 - nx * hw, sx0 - nx * hw], [sy0 + ny * hw, sy1 + ny * hw, sy1 - ny * hw, sy0 - ny * hw], c)
+}
+
+## Fill a vector Path2D constructed via a trailing block, respecting the active 2D transform stack and clip mask.
+## @param c Fill Color.
+## @param build Trailing-block path builder (Path2D) -> nil.
+## @return This Canvas for fluent chaining.
+## @example import { Canvas, rgb } from up.image
+## @example func main() {
+## @example     cv = Canvas(48, 48, rgb(12, 14, 18))
+## @example     _ = cv.fillPath(rgb(56, 189, 248)) { p => p.moveTo(8.0, 8.0).lineTo(40.0, 8.0).lineTo(24.0, 40.0).close() }
+## @example     print(cv.img.getPixel(24, 20).b > 100)
+## @example }
+func Canvas.fillPath(c: Color, build: (Path2D) -> nil) -> Canvas {
+    p = Path2D()
+    build(p)
+    n = len(p.xs)
+    if n < 3 { return this }
+    txs = listFill(n, 0.0); tys = listFill(n, 0.0)
+    for i in range(n) { txs[i] = this.transformX(p.xs[i], p.ys[i]); tys[i] = this.transformY(p.xs[i], p.ys[i]) }
+    this.fillPolygon(txs, tys, c)
+    return this
+}
+
+## Stroke a vector Path2D constructed via a trailing block, honoring the active transform stack, LineCap, LineJoin, and LineDash pattern.
+## @param c Stroke Color.
+## @param thickness Stroke width in pixels (default 1.5).
+## @param build Trailing-block path builder (Path2D) -> nil.
+## @return This Canvas for fluent chaining.
+## @example import { Canvas, rgb } from up.image
+## @example func main() {
+## @example     cv = Canvas(48, 48, rgb(12, 14, 18))
+## @example     _ = cv.strokePath(rgb(255, 255, 255), thickness = 2.0) { p => p.moveTo(4.0, 24.0).cubicTo(16.0, 4.0, 32.0, 44.0, 44.0, 24.0) }
+## @example     print(cv.img.width)
+## @example }
+func Canvas.strokePath(c: Color, thickness: float = 1.5, build: (Path2D) -> nil) -> Canvas {
+    p = Path2D()
+    build(p)
+    n = len(p.xs)
+    if n < 2 { return this }
+    txs = listFill(n, 0.0); tys = listFill(n, 0.0)
+    for i in range(n) { txs[i] = this.transformX(p.xs[i], p.ys[i]); tys[i] = this.transformY(p.xs[i], p.ys[i]) }
+    segCount = n - 1
+    if p.closed { segCount = n }
+    hasDash = len(this.lineDash) >= 2
+    dashIdx = 0; dashRem = 0.0
+    if hasDash { dashRem = max(0.5, this.lineDash[0]) }
+    for i in range(segCount) {
+        j = (i + 1) % n
+        x0 = txs[i]; y0 = tys[i]; x1 = txs[j]; y1 = tys[j]
+        if !hasDash {
+            this.drawStyledSegment(x0, y0, x1, y1, c, thickness)
+            if this.lineJoin == LineJoin.Round && i > 0 { this.fillCircle(x0, y0, max(0.5, thickness * 0.5), c) }
+        } else {
+            dx = x1 - x0; dy = y1 - y0; segLen = sqrt(dx * dx + dy * dy)
+            if segLen < 1e-6 { continue }
+            pos = 0.0
+            while pos < segLen {
+                step = min(dashRem, segLen - pos)
+                t0 = pos / segLen; t1 = (pos + step) / segLen
+                if dashIdx % 2 == 0 { this.drawStyledSegment(x0 + dx * t0, y0 + dy * t0, x0 + dx * t1, y0 + dy * t1, c, thickness) }
+                pos += step; dashRem -= step
+                if dashRem <= 1e-6 { dashIdx = (dashIdx + 1) % len(this.lineDash); dashRem = max(0.5, this.lineDash[dashIdx]) }
+            }
+        }
+    }
+    return this
+}
+
+## Activate an anti-aliased clipping mask from a vector Path2D constructed via a trailing block.
+## @param build Trailing-block path builder (Path2D) -> nil.
+## @return This Canvas for fluent chaining.
+## @example import { Canvas, rgb } from up.image
+## @example func main() {
+## @example     cv = Canvas(32, 32, rgb(0, 0, 0))
+## @example     _ = cv.clipPath { p => p.roundedRect(4.0, 4.0, 24.0, 24.0, 6.0) }
+## @example     cv.fillRect(0, 0, 32, 32, rgb(255, 80, 40))
+## @example     print(cv.img.getPixel(0, 0).r, cv.img.getPixel(16, 16).r)
+## @example }
+func Canvas.clipPath(build: (Path2D) -> nil) -> Canvas {
+    w = this.img.width; h = this.img.height
+    maskCv = Canvas(w, h, Color(0, 0, 0, 0))
+    maskCv.txA = this.txA; maskCv.txB = this.txB; maskCv.txC = this.txC
+    maskCv.txD = this.txD; maskCv.txE = this.txE; maskCv.txF = this.txF
+    _ = maskCv.fillPath(Color(255, 255, 255, 255), build)
+    mask = listFill(w * h, 0)
+    md = maskCv.img.data
+    for i in range(w * h) { mask[i] = (md[i] >> 24) & 255 }
+    this.clipMask = mask
+    this.hasClipMask = true
+    return this
+}

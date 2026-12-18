@@ -1,17 +1,26 @@
 # up.image API Reference
 
-Complete API reference for `up.image` across 26 modules (884 public symbols).
+Complete API reference for `up.image` across 39 modules (1035 public symbols).
 
 ## Modules
 
 - [Module Entry (`src/mod.up`)](#mod): 1 symbols
 - [Color & Blending (`src/color.up`)](#color): 51 symbols
-- [Image Buffer (`src/image.up`)](#image): 53 symbols
-- [Geometry, Warps, UV, Camera3D & Color Curves (`src/geometry.up`)](#geometry): 66 symbols
-- [2D Vector Canvas (`src/canvas.up`)](#canvas): 66 symbols
+- [Perceptual Color Spaces & HDR Tone Mapping (`src/color_spaces.up`)](#color-spaces): 12 symbols
+- [Image Buffer (`src/image.up`)](#image): 36 symbols
+- [SIMD Compositing & Tone Kernels (`src/image/blend.up`)](#image-blend): 18 symbols
+- [16-bit & 32-bit Linear HDR Pixel Formats (`src/image/pixel_format.up`)](#image-pixel-format): 29 symbols
+- [Linear-Light Resampling, Fit Modes & Smart Crop (`src/geometry/resize.up`)](#geometry-resize): 27 symbols
+- [Geometric Warps, Homography, UV & Camera3D (`src/geometry/transform.up`)](#geometry-transform): 19 symbols
+- [Channels, Alpha Masking, Color Curves & FloatTensor (`src/geometry/crop_pad.up`)](#geometry-crop-pad): 36 symbols
+- [2D Vector Canvas (`src/canvas.up`)](#canvas): 42 symbols
+- [Canvas Shapes, Splines, Gradients & Path2D (`src/canvas/paths.up`)](#canvas-paths): 19 symbols
+- [SVG Rasterizer & Anti-Aliased Watermarks (`src/canvas/svg.up`)](#canvas-svg): 11 symbols
 - [Gradients & Mesh Gradients (`src/gradient.up`)](#gradient): 28 symbols
 - [Typography & Glyph Processing (`src/text.up`)](#text): 25 symbols
-- [Image Filters (`src/filter.up`)](#filter): 71 symbols
+- [Blurs, Convolution & Sharpening (`src/filter/blur_sharpen.up`)](#filter-blur-sharpen): 22 symbols
+- [Edge Detection, Morphology & Computer Vision (`src/filter/edge_morph.up`)](#filter-edge-morph): 44 symbols
+- [Dithering, Stylization & Procedural Generators (`src/filter/dither_art.up`)](#filter-dither-art): 13 symbols
 - [Color Grading, Selective Color & Channel Operations (`src/color_adjust.up`)](#color-adjust): 33 symbols
 - [Color Indexing, Quantization & Dithering (`src/palette.up`)](#palette): 23 symbols
 - [Noise Filters, Film Grain & Procedural Noise (`src/noise.up`)](#noise): 23 symbols
@@ -24,12 +33,16 @@ Complete API reference for `up.image` across 26 modules (884 public symbols).
 - [Parallel Batch Processor & FlowPool (`src/batch.up`)](#batch): 27 symbols
 - [Reactive Watch & Stream Filter Graphs (`src/reactive.up`)](#reactive): 64 symbols
 - [Pure-up Zlib/DEFLATE Engine (`src/zlib_fast.up`)](#zlib-fast): 9 symbols
-- [PNG Codec (`src/codec_png.up`)](#codec-png): 29 symbols
+- [PNG Codec (`src/codec_png.up`)](#codec-png): 27 symbols
+- [Extended PNG (1/2/4/16-bit & Adam7) (`src/codec_png_ext.up`)](#codec-png-ext): 18 symbols
 - [BMP, PPM, PGM, TGA, QOI & SVG Codecs (`src/codec_formats.up`)](#codec-formats): 29 symbols
-- [JPEG Codec & EXIF (`src/codec_jpeg.up`)](#codec-jpeg): 22 symbols
+- [JPEG Core Codec & EXIF (`src/codec_jpeg.up`)](#codec-jpeg): 25 symbols
+- [Extended JPEG (Progressive SOF2, 4:2:0 & ICC/XMP) (`src/codec_jpeg_ext.up`)](#codec-jpeg-ext): 20 symbols
 - [GIF89a & Animated ImageFrames Codec (`src/codec_gif.up`)](#codec-gif): 24 symbols
-- [WebP (VP8L) & Windows ICO Codecs (`src/codec_webp_ico.up`)](#codec-webp-ico): 19 symbols
-- [Unified Auto-Detecting Image I/O (`src/codec_io.up`)](#codec-io): 32 symbols
+- [WebP (VP8L/ALPH) & Windows ICO Codecs (`src/codec_webp_ico.up`)](#codec-webp-ico): 23 symbols
+- [Extended & Animated WebP (VP8X/ANIM/ANMF) (`src/codec_webp_ext.up`)](#codec-webp-ext): 12 symbols
+- [TIFF 6.0 Codec (Uncompressed, Deflate & PackBits) (`src/codec_tiff.up`)](#codec-tiff): 23 symbols
+- [Unified Auto-Detecting Image I/O (`src/codec_io.up`)](#codec-io): 33 symbols
 
 ## Module Entry
 
@@ -994,11 +1007,218 @@ func main() {
 }
 ```
 
+## Perceptual Color Spaces & HDR Tone Mapping
+
+Source: `src/color_spaces.up`
+
+Convert between sRGB, OKLab, and OKLCH (< 1e-4 round-trip precision), compute Sharma-Wu-Dalal CIEDE2000 perceptual color difference, and evaluate ACES Filmic and extended Reinhard HDR tone-mapping curves.
+
+### `signedCbrt`
+
+```up
+func signedCbrt(x: float) -> float
+```
+
+Compute the real cube root of any signed floating point value.
+
+**Parameters**
+
+- `x`: Input floating point value.
+
+**Returns**: Real cube root preserving sign.
+
+### `srgbToOklabFloat`
+
+```up
+func srgbToOklabFloat(r: float, g: float, b: float) -> List<float>
+```
+
+Convert normalized sRGB floats [0, 1] to perceptual OKLab coordinates [L, a, b].
+
+**Parameters**
+
+- `r`: Normalized red channel in [0.0, 1.0].
+- `g`: Normalized green channel in [0.0, 1.0].
+- `b`: Normalized blue channel in [0.0, 1.0].
+
+**Returns**: 3 element list [L, a, b] in OKLab space.
+
+### `oklabToSrgbFloat`
+
+```up
+func oklabToSrgbFloat(l: float, a: float, b: float) -> List<float>
+```
+
+Convert perceptual OKLab coordinates (L, a, b) to normalized sRGB floats [r, g, b] in [0, 1].
+
+**Parameters**
+
+- `l`: OKLab lightness in [0.0, 1.0].
+- `a`: OKLab green-red axis.
+- `b`: OKLab blue-yellow axis.
+
+**Returns**: 3 element list [r, g, b] in normalized sRGB [0.0, 1.0].
+
+### `fromOklab`
+
+```up
+func fromOklab(l: float, a: float, b: float, alpha: int = 255) -> Color
+```
+
+Construct an RGBA8 Color from perceptual OKLab coordinates (L, a, b).
+
+**Parameters**
+
+- `l`: OKLab lightness in [0.0, 1.0].
+- `a`: OKLab green-red axis.
+- `b`: OKLab blue-yellow axis.
+- `alpha`: Optional alpha byte in [0, 255] (default 255).
+
+**Returns**: Converted RGBA8 Color.
+
+```up
+import { fromOklab } from up.image
+func main() {
+    c = fromOklab(0.7, 0.08, 0.05)
+    print(c.toHex())
+}
+```
+
+### `fromOklch`
+
+```up
+func fromOklch(l: float, c: float, hDeg: float, alpha: int = 255) -> Color
+```
+
+Construct an RGBA8 Color from cylindrical perceptual OKLCH coordinates (L, C, H degrees).
+
+**Parameters**
+
+- `l`: OKLCH lightness in [0.0, 1.0].
+- `c`: OKLCH chroma >= 0.0.
+- `hDeg`: OKLCH hue angle in degrees [0.0, 360.0).
+- `alpha`: Optional alpha byte in [0, 255] (default 255).
+
+**Returns**: Converted RGBA8 Color.
+
+```up
+import { fromOklch } from up.image
+func main() {
+    c = fromOklch(0.68, 0.14, 220.0)
+    print(c.toHex())
+}
+```
+
+### `Color.toOklab`
+
+```up
+func Color.toOklab() -> List<float>
+```
+
+Convert this RGBA8 Color to perceptual OKLab coordinates [L, a, b].
+
+**Returns**: 3 element list [L, a, b].
+
+### `Color.toOklch`
+
+```up
+func Color.toOklch() -> List<float>
+```
+
+Convert this RGBA8 Color to cylindrical perceptual OKLCH coordinates [L, C, H_deg].
+
+**Returns**: 3 element list [L, C, H] where H is in [0.0, 360.0).
+
+### `Color.mixOklab`
+
+```up
+func Color.mixOklab(other: Color, t: float = 0.5) -> Color
+```
+
+Interpolate between two RGBA8 Colors smoothly in perceptual OKLab space.
+
+**Parameters**
+
+- `other`: Target Color.
+- `t`: Interpolation factor in [0.0, 1.0].
+
+**Returns**: Perceptually blended Color.
+
+### `deltaE2000Lab`
+
+```up
+func deltaE2000Lab(l1: float, a1: float, b1: float, l2: float, a2: float, b2: float) -> float
+```
+
+Compute the exact CIEDE2000 perceptual color difference (Sharma-Wu-Dalal 2005) between two CIE Lab triplets.
+
+**Parameters**
+
+- `l1`: First color L* in [0, 100].
+- `a1`: First color a*.
+- `b1`: First color b*.
+- `l2`: Second color L* in [0, 100].
+- `a2`: Second color a*.
+- `b2`: Second color b*.
+
+**Returns**: CIEDE2000 perceptual distance (values < 1.0 are imperceptible).
+
+```up
+import { deltaE2000Lab } from up.image
+func main() {
+    d = deltaE2000Lab(50.0, 2.6772, -79.7751, 50.0, 0.0, -82.7485)
+    print(d)
+}
+```
+
+### `Color.deltaE2000`
+
+```up
+func Color.deltaE2000(other: Color) -> float
+```
+
+Compute the perceptual CIEDE2000 color difference between this Color and another Color.
+
+**Parameters**
+
+- `other`: Comparison Color.
+
+**Returns**: CIEDE2000 perceptual distance.
+
+### `acesFilmicChannel`
+
+```up
+func acesFilmicChannel(x: float) -> float
+```
+
+Apply the ACES Filmic (Narkowicz 2015) HDR tone-mapping curve to a linear light channel value.
+
+**Parameters**
+
+- `x`: Linear light luminance/radiance >= 0.0.
+
+**Returns**: Display-referred linear value in [0.0, 1.0].
+
+### `reinhardChannel`
+
+```up
+func reinhardChannel(x: float, whitePoint: float = 1.0) -> float
+```
+
+Apply the extended Reinhard HDR tone-mapping curve to a linear light channel value.
+
+**Parameters**
+
+- `x`: Linear light luminance/radiance >= 0.0.
+- `whitePoint`: Linear luminance mapped to 1.0 (<= 0 uses classic x / (1 + x)).
+
+**Returns**: Display-referred linear value in [0.0, 1.0].
+
 ## Image Buffer
 
 Source: `src/image.up`
 
-Create, crop, pad, rotate, resize (Nearest, Bilinear, Bicubic, Lanczos3), inspect histograms, and composite RGBA images backed by contiguous packed pixel buffers.
+Create, crop, pad, rotate, resize (Nearest, Bilinear, Bicubic, Lanczos3), inspect histograms, and compute Otsu thresholds on contiguous RGBA8 pixel buffers.
 
 ### `MAX_IMAGE_DIM`
 
@@ -1029,125 +1249,6 @@ Validate image dimensions against non-positive values and decompression/allocati
 - `w`: Requested width in pixels.
 - `h`: Requested height in pixels.
 - `ctx`: Caller context label included in thrown Error messages.
-
-### `grayscaleListStrip`
-
-```up
-func grayscaleListStrip(sp: Ptr, dp: Ptr, start: int, end: int) -> int
-```
-
-Worker kernel: L1-tiled LLVM auto-vectorized Rec. 709 grayscale over List<int> raw pointers [start, end).
-
-**Parameters**
-
-- `sp`: Source List<int> raw pointer.
-- `dp`: Destination List<int> raw pointer.
-- `start`: Inclusive pixel index.
-- `end`: Exclusive pixel index.
-
-**Returns**: Number of pixels converted.
-
-### `lutSingleListStrip`
-
-```up
-func lutSingleListStrip(sp: Ptr, dp: Ptr, lutPtr: Ptr, start: int, end: int) -> int
-```
-
-Worker kernel: L1-tiled single-LUT RGB transform over List<int> raw pointers [start, end).
-
-**Parameters**
-
-- `sp`: Source List<int> raw pointer.
-- `dp`: Destination List<int> raw pointer.
-- `lutPtr`: 256 entry LUT pointer.
-- `start`: Inclusive pixel index.
-- `end`: Exclusive pixel index.
-
-**Returns**: Number of pixels processed.
-
-### `applySingleLutImage`
-
-```up
-func applySingleLutImage(img: Image, lut: List<int>) -> Image
-```
-
-Apply a single 256-entry RGB LUT across an Image with automatic multi-core L1-tiled dispatch.
-
-**Parameters**
-
-- `img`: Source RGBA8 Image.
-- `lut`: 256 entry byte lookup table.
-
-**Returns**: Transformed RGBA8 Image.
-
-### `hslToPackedRgb`
-
-```up
-func hslToPackedRgb(hDeg: float, s: float, l: float) -> int
-```
-
-Zero-allocation inline HSL helper converting (h in [0, 360), s in [0, 1], l in [0, 1]) to packed RGB24.
-
-**Parameters**
-
-- `hDeg`: Hue in degrees.
-- `s`: Saturation in [0, 1].
-- `l`: Lightness in [0, 1].
-
-**Returns**: Packed RGB24 integer (r | (g << 8) | (b << 16)).
-
-### `hslScaleListStrip`
-
-```up
-func hslScaleListStrip(sp: Ptr, dp: Ptr, hueDelta: float, satScale: float, start: int, end: int) -> int
-```
-
-Worker kernel: zero-allocation inline HSL saturation/hue strip over [start, end).
-
-**Parameters**
-
-- `sp`: Source List<int> raw pointer.
-- `dp`: Destination List<int> raw pointer.
-- `hueDelta`: Hue shift in degrees.
-- `satScale`: Saturation multiplier.
-- `start`: Inclusive pixel index.
-- `end`: Exclusive pixel index.
-
-**Returns**: Number of pixels processed.
-
-### `compositeNormalScalarRange`
-
-```up
-func compositeNormalScalarRange(dp: Ptr, sp: Ptr, start: int, end: int) -> int
-```
-
-Scalar fallback helper for Porter-Duff Source-Over when destination pixels have non-opaque alpha.
-
-**Parameters**
-
-- `dp`: Destination List<int> raw pointer (mutated in-place).
-- `sp`: Overlay List<int> raw pointer.
-- `start`: Inclusive pixel index.
-- `end`: Exclusive pixel index.
-
-**Returns**: Number of pixels composited.
-
-### `compositeNormalListStrip`
-
-```up
-func compositeNormalListStrip(dp: Ptr, sp: Ptr, start: int, end: int) -> int
-```
-
-Worker kernel: L1-tiled LLVM auto-vectorized branchless 3-channel 64-bit SWAR Porter-Duff Source-Over over [start, end).
-
-**Parameters**
-
-- `dp`: Destination List<int> raw pointer (mutated in-place).
-- `sp`: Overlay List<int> raw pointer.
-- `start`: Inclusive pixel index.
-- `end`: Exclusive pixel index.
-
-**Returns**: Number of pixels composited.
 
 ### `resizeBilinearListStrip`
 
@@ -1559,128 +1660,6 @@ Rotate the image around its center by an arbitrary angle in degrees using biline
 
 **Returns**: Rotated Image with original dimensions.
 
-### `Image.toGrayscale`
-
-```up
-Image.toGrayscale() -> Image
-```
-
-Convert the image to grayscale using Rec. 709 luminance while preserving the alpha channel.
-
-**Returns**: Grayscale Image.
-
-### `Image.invert`
-
-```up
-Image.invert() -> Image
-```
-
-Invert RGB channels (255 - channel) while preserving alpha.
-
-**Returns**: Color-inverted Image.
-
-### `Image.adjustBrightness`
-
-```up
-Image.adjustBrightness(delta: int) -> Image
-```
-
-Shift RGB channel brightness by a signed integer offset, clamping to [0, 255].
-
-**Parameters**
-
-- `delta`: Signed brightness offset in [-255, 255].
-
-**Returns**: Brightness-adjusted Image.
-
-### `Image.adjustContrast`
-
-```up
-Image.adjustContrast(factor: float) -> Image
-```
-
-Scale RGB contrast around midpoint 128 by a multiplicative factor using a 256 entry LUT.
-
-**Parameters**
-
-- `factor`: Contrast multiplier (1.0 leaves contrast unchanged, > 1.0 increases contrast).
-
-**Returns**: Contrast-adjusted Image.
-
-### `Image.adjustGamma`
-
-```up
-Image.adjustGamma(gamma: float) -> Image
-```
-
-Apply gamma correction using a precomputed 256 entry lookup table.
-
-**Parameters**
-
-- `gamma`: Positive gamma exponent (values > 1.0 brighten midtones, < 1.0 darken midtones).
-
-**Returns**: Gamma-corrected Image.
-
-### `Image.adjustSaturation`
-
-```up
-Image.adjustSaturation(factor: float) -> Image
-```
-
-Scale HSL color saturation across all pixels while preserving hue, lightness, and alpha.
-
-**Parameters**
-
-- `factor`: Saturation multiplier (0.0 desaturates to gray, 1.0 leaves unchanged, > 1.0 boosts chroma).
-
-**Returns**: Saturation-adjusted Image.
-
-```up
-import { genPlasma } from up.image
-func main() {
-    img = genPlasma(64, 48, 3.0)
-    vivid = img.adjustSaturation(1.35)
-    print(vivid.width, vivid.height)
-}
-```
-
-### `Image.hueShift`
-
-```up
-Image.hueShift(degrees: float) -> Image
-```
-
-Rotate the HSL hue of every pixel by degrees while preserving saturation, lightness, and alpha.
-
-**Parameters**
-
-- `degrees`: Hue rotation in degrees (positive or negative).
-
-**Returns**: Hue-shifted Image.
-
-```up
-import { genPlasma } from up.image
-func main() {
-    img = genPlasma(64, 48, 3.0)
-    shifted = img.hueShift(90.0)
-    print(shifted.width, shifted.height)
-}
-```
-
-### `Image.threshold`
-
-```up
-Image.threshold(level: int) -> Image
-```
-
-Binarize the image to black (0) or white (255) by comparing luminance against a threshold level.
-
-**Parameters**
-
-- `level`: Luminance cutoff in [0, 255].
-
-**Returns**: Binary thresholded Image preserving original alpha.
-
 ### `Image.histogramLuma`
 
 ```up
@@ -1730,47 +1709,6 @@ Compute the optimal global binarization threshold using Otsu between-class varia
 
 **Returns**: Optimal luminance threshold in [0, 255].
 
-### `Image.composite`
-
-```up
-Image.composite(overlay: Image, ox: int, oy: int, mode: int) -> nil
-```
-
-Composite an overlay Image onto this image at offset (ox, oy) using the specified BlendMode.
-
-**Parameters**
-
-- `overlay`: Source Image to draw on top.
-- `ox`: Horizontal destination offset in pixels.
-- `oy`: Vertical destination offset in pixels.
-- `mode`: BlendMode enum value.
-
-### `Image.compositeWithOpacity`
-
-```up
-Image.compositeWithOpacity(overlay: Image, ox: int, oy: int, mode: int, opacity: float) -> nil
-```
-
-Composite an overlay Image onto this image at offset (ox, oy) with a global opacity multiplier in [0.0, 1.0].
-
-**Parameters**
-
-- `overlay`: Source Image to draw on top.
-- `ox`: Horizontal destination offset in pixels.
-- `oy`: Vertical destination offset in pixels.
-- `mode`: BlendMode enum value.
-- `opacity`: Global opacity multiplier clamped to [0.0, 1.0].
-
-```up
-import { BlendMode, imgNew, rgb } from up.image
-func main() {
-    base = imgNew(64, 64, rgb(24, 24, 27))
-    badge = imgNew(32, 32, rgb(255, 255, 255))
-    base.compositeWithOpacity(badge, 16, 16, BlendMode.Screen, 0.75)
-    print(base.getPixel(20, 20).toHex())
-}
-```
-
 ### `imgFromData`
 
 ```up
@@ -1811,11 +1749,749 @@ func main() {
 }
 ```
 
-## Geometry, Warps, UV, Camera3D & Color Curves
+## SIMD Compositing & Tone Kernels
 
-Source: `src/geometry.up`
+Source: `src/image/blend.up`
 
-Resize with fit, cover, contain, and thumbnail modes, auto-orient from EXIF, apply affine, quad, mesh, UV, and 3D camera warps, adjust opacity, replace colors, grade tones with spline curves and levels, and convert to FloatTensor.
+Multi-core L1-tiled SWAR compositing, Porter-Duff Source-Over blending, opacity blending, grayscale conversion, brightness, contrast, gamma, saturation, hue shift, and thresholding.
+
+### `grayscaleListStrip`
+
+```up
+func grayscaleListStrip(sp: Ptr, dp: Ptr, start: int, end: int) -> int
+```
+
+Worker kernel: L1-tiled LLVM auto-vectorized Rec. 709 grayscale over List<int> raw pointers [start, end).
+
+**Parameters**
+
+- `sp`: Source List<int> raw pointer.
+- `dp`: Destination List<int> raw pointer.
+- `start`: Inclusive pixel index.
+- `end`: Exclusive pixel index.
+
+**Returns**: Number of pixels converted.
+
+### `lutSingleListStrip`
+
+```up
+func lutSingleListStrip(sp: Ptr, dp: Ptr, lutPtr: Ptr, start: int, end: int) -> int
+```
+
+Worker kernel: L1-tiled single-LUT RGB transform over List<int> raw pointers [start, end).
+
+**Parameters**
+
+- `sp`: Source List<int> raw pointer.
+- `dp`: Destination List<int> raw pointer.
+- `lutPtr`: 256 entry LUT pointer.
+- `start`: Inclusive pixel index.
+- `end`: Exclusive pixel index.
+
+**Returns**: Number of pixels processed.
+
+### `applySingleLutImage`
+
+```up
+func applySingleLutImage(img: Image, lut: List<int>) -> Image
+```
+
+Apply a single 256-entry RGB LUT across an Image with automatic multi-core L1-tiled dispatch.
+
+**Parameters**
+
+- `img`: Source RGBA8 Image.
+- `lut`: 256 entry byte lookup table.
+
+**Returns**: Transformed RGBA8 Image.
+
+### `hslToPackedRgb`
+
+```up
+func hslToPackedRgb(hDeg: float, s: float, l: float) -> int
+```
+
+Zero-allocation inline HSL helper converting (h in [0, 360), s in [0, 1], l in [0, 1]) to packed RGB24.
+
+**Parameters**
+
+- `hDeg`: Hue in degrees.
+- `s`: Saturation in [0, 1].
+- `l`: Lightness in [0, 1].
+
+**Returns**: Packed RGB24 integer (r | (g << 8) | (b << 16)).
+
+### `hslScaleListStrip`
+
+```up
+func hslScaleListStrip(sp: Ptr, dp: Ptr, hueDelta: float, satScale: float, start: int, end: int) -> int
+```
+
+Worker kernel: zero-allocation inline HSL saturation/hue strip over [start, end).
+
+**Parameters**
+
+- `sp`: Source List<int> raw pointer.
+- `dp`: Destination List<int> raw pointer.
+- `hueDelta`: Hue shift in degrees.
+- `satScale`: Saturation multiplier.
+- `start`: Inclusive pixel index.
+- `end`: Exclusive pixel index.
+
+**Returns**: Number of pixels processed.
+
+### `compositeNormalScalarRange`
+
+```up
+func compositeNormalScalarRange(dp: Ptr, sp: Ptr, start: int, end: int) -> int
+```
+
+Scalar fallback helper for Porter-Duff Source-Over when destination pixels have non-opaque alpha.
+
+**Parameters**
+
+- `dp`: Destination List<int> raw pointer (mutated in-place).
+- `sp`: Overlay List<int> raw pointer.
+- `start`: Inclusive pixel index.
+- `end`: Exclusive pixel index.
+
+**Returns**: Number of pixels composited.
+
+### `compositeNormalListStrip`
+
+```up
+func compositeNormalListStrip(dp: Ptr, sp: Ptr, start: int, end: int) -> int
+```
+
+Worker kernel: L1-tiled LLVM auto-vectorized branchless 3-channel 64-bit SWAR Porter-Duff Source-Over over [start, end).
+
+**Parameters**
+
+- `dp`: Destination List<int> raw pointer (mutated in-place).
+- `sp`: Overlay List<int> raw pointer.
+- `start`: Inclusive pixel index.
+- `end`: Exclusive pixel index.
+
+**Returns**: Number of pixels composited.
+
+### `Image.toGrayscale`
+
+```up
+func Image.toGrayscale() -> Image
+```
+
+Convert the image to grayscale using Rec. 709 luminance while preserving the alpha channel.
+
+**Returns**: Grayscale Image.
+
+### `Image.invert`
+
+```up
+func Image.invert() -> Image
+```
+
+Invert RGB channels (255 - channel) while preserving alpha.
+
+**Returns**: Color-inverted Image.
+
+### `Image.adjustBrightness`
+
+```up
+func Image.adjustBrightness(delta: int) -> Image
+```
+
+Shift RGB channel brightness by a signed integer offset, clamping to [0, 255].
+
+**Parameters**
+
+- `delta`: Signed brightness offset in [-255, 255].
+
+**Returns**: Brightness-adjusted Image.
+
+### `Image.adjustContrast`
+
+```up
+func Image.adjustContrast(factor: float) -> Image
+```
+
+Scale RGB contrast around midpoint 128 by a multiplicative factor using a 256 entry LUT.
+
+**Parameters**
+
+- `factor`: Contrast multiplier (1.0 leaves contrast unchanged, > 1.0 increases contrast).
+
+**Returns**: Contrast-adjusted Image.
+
+### `Image.adjustGamma`
+
+```up
+func Image.adjustGamma(gamma: float) -> Image
+```
+
+Apply gamma correction using a precomputed 256 entry lookup table.
+
+**Parameters**
+
+- `gamma`: Positive gamma exponent (values > 1.0 brighten midtones, < 1.0 darken midtones).
+
+**Returns**: Gamma-corrected Image.
+
+### `Image.adjustSaturation`
+
+```up
+func Image.adjustSaturation(factor: float) -> Image
+```
+
+Scale HSL color saturation across all pixels while preserving hue, lightness, and alpha.
+
+**Parameters**
+
+- `factor`: Saturation multiplier (0.0 desaturates to gray, 1.0 leaves unchanged, > 1.0 boosts chroma).
+
+**Returns**: Saturation-adjusted Image.
+
+```up
+import { genPlasma } from up.image
+func main() {
+    img = genPlasma(64, 48, 3.0)
+    vivid = img.adjustSaturation(1.35)
+    print(vivid.width, vivid.height)
+}
+```
+
+### `Image.hueShift`
+
+```up
+func Image.hueShift(degrees: float) -> Image
+```
+
+Rotate the HSL hue of every pixel by degrees while preserving saturation, lightness, and alpha.
+
+**Parameters**
+
+- `degrees`: Hue rotation in degrees (positive or negative).
+
+**Returns**: Hue-shifted Image.
+
+```up
+import { genPlasma } from up.image
+func main() {
+    img = genPlasma(64, 48, 3.0)
+    shifted = img.hueShift(90.0)
+    print(shifted.width, shifted.height)
+}
+```
+
+### `Image.threshold`
+
+```up
+func Image.threshold(level: int) -> Image
+```
+
+Binarize the image to black (0) or white (255) by comparing luminance against a threshold level.
+
+**Parameters**
+
+- `level`: Luminance cutoff in [0, 255].
+
+**Returns**: Binary thresholded Image preserving original alpha.
+
+### `Image.composite`
+
+```up
+func Image.composite(overlay: Image, ox: int, oy: int, mode: int) -> nil
+```
+
+Composite an overlay Image onto this image at offset (ox, oy) using the specified BlendMode.
+
+**Parameters**
+
+- `overlay`: Source Image to draw on top.
+- `ox`: Horizontal destination offset in pixels.
+- `oy`: Vertical destination offset in pixels.
+- `mode`: BlendMode enum value.
+
+### `compositeNormalRect`
+
+```up
+func compositeNormalRect(dst: List<int>, src: List<int>, dw: int, sw: int, ox: int, oy: int, x0: int, y0: int, x1: int, y1: int) -> nil
+```
+
+Internal helper for Porter-Duff Source-Over compositing over a sub-rectangle.
+
+**Parameters**
+
+- `dst`: Destination packed RGBA32 pixel list.
+- `src`: Source packed RGBA32 pixel list.
+- `dw`: Destination width.
+- `sw`: Source width.
+- `ox`: Horizontal destination offset.
+- `oy`: Vertical destination offset.
+- `x0`: Source start x.
+- `y0`: Source start y.
+- `x1`: Source end x.
+- `y1`: Source end y.
+
+### `Image.compositeWithOpacity`
+
+```up
+func Image.compositeWithOpacity(overlay: Image, ox: int, oy: int, mode: int, opacity: float) -> nil
+```
+
+Composite an overlay Image onto this image at offset (ox, oy) with a global opacity multiplier in [0.0, 1.0].
+
+**Parameters**
+
+- `overlay`: Source Image to draw on top.
+- `ox`: Horizontal destination offset in pixels.
+- `oy`: Vertical destination offset in pixels.
+- `mode`: BlendMode enum value.
+- `opacity`: Global opacity multiplier clamped to [0.0, 1.0].
+
+```up
+import { BlendMode, imgNew, rgb } from up.image
+func main() {
+    base = imgNew(64, 64, rgb(24, 24, 27))
+    badge = imgNew(32, 32, rgb(255, 255, 255))
+    base.compositeWithOpacity(badge, 16, 16, BlendMode.Screen, 0.75)
+    print(base.getPixel(20, 20).toHex())
+}
+```
+
+## 16-bit & 32-bit Linear HDR Pixel Formats
+
+Source: `src/image/pixel_format.up`
+
+Work with RGBA16, Gray16, and linear-light RGBA32F HDR buffers with photographic exposure compensation, ACES Filmic and Reinhard tone mapping, linear Lanczos3 resampling, and linear compositing.
+
+### `PixelFormat`
+
+```up
+enum PixelFormat
+```
+
+Pixel sample format identifiers for 8-bit, 16-bit, and 32-bit HDR image buffers.
+
+### `ToneMap`
+
+```up
+enum ToneMap
+```
+
+HDR-to-LDR tone-mapping operators used when converting linear RGBA32F buffers to 8-bit or 16-bit sRGB.
+
+### `clampU16`
+
+```up
+func clampU16(v: int) -> int
+```
+
+Clamp an integer sample into the unsigned 16-bit range [0, 65535].
+
+**Parameters**
+
+- `v`: Signed integer sample value.
+
+**Returns**: Clamped uint16 value in [0, 65535].
+
+### `Image16`
+
+```up
+class Image16
+```
+
+16-bit per channel raster buffer supporting RGBA16 (4 channels) and Gray16 (1 channel).
+
+**Fields**: `width: int`, `height: int`, `channels: int`, `format: int`, `data: List<int>`
+
+```up
+import { img16New } from up.image
+func main() {
+    im = img16New(32, 24, 65535, 32768, 0, 65535)
+    print(im.width, im.height, im.channels)
+}
+```
+
+### `Image16.init`
+
+```up
+Image16.init(w: int, h: int, channels: int, data: List<int>)
+```
+
+Wrap a pre-allocated 16-bit sample list of length width * height * channels.
+
+**Parameters**
+
+- `w`: Image width in pixels.
+- `h`: Image height in pixels.
+- `channels`: Channel count (4 for RGBA16, 1 for Gray16).
+- `data`: Interleaved uint16 sample list [0..65535].
+
+### `Image16.getPixel16`
+
+```up
+Image16.getPixel16(x: int, y: int) -> List<int>
+```
+
+Read a 16-bit RGBA pixel at (x, y) as [r, g, b, a] in [0, 65535].
+
+**Parameters**
+
+- `x`: Horizontal pixel coordinate.
+- `y`: Vertical pixel coordinate.
+
+**Returns**: 4 element uint16 list [r, g, b, a].
+
+### `Image16.setPixel16`
+
+```up
+Image16.setPixel16(x: int, y: int, r: int, g: int, b: int, a: int = 65535) -> nil
+```
+
+Write a 16-bit RGBA pixel at (x, y) (or Rec. 709 luminance when channels == 1).
+
+**Parameters**
+
+- `x`: Horizontal pixel coordinate.
+- `y`: Vertical pixel coordinate.
+- `r`: Red sample in [0, 65535].
+- `g`: Green sample in [0, 65535].
+- `b`: Blue sample in [0, 65535].
+- `a`: Alpha sample in [0, 65535].
+
+### `Image16.toImage8`
+
+```up
+Image16.toImage8() -> Image
+```
+
+Convert this 16-bit buffer down to a standard 8-bit RGBA8 Image with proper rounding.
+
+**Returns**: Quantized RGBA8 Image.
+
+### `Image16.toImage32F`
+
+```up
+Image16.toImage32F(srgbInput: bool = true) -> Image32F
+```
+
+Promote this 16-bit image to a linear-light RGBA32F HDR buffer.
+
+**Parameters**
+
+- `srgbInput`: When true (default), decodes sRGB transfer curve into linear light.
+
+**Returns**: Promoted RGBA32F Image32F buffer.
+
+### `Image16.crop`
+
+```up
+Image16.crop(x: int, y: int, w: int, h: int) -> Image16
+```
+
+Crop a rectangular sub-region (x, y, w, h) out of this 16-bit image.
+
+**Parameters**
+
+- `x`: Left offset in pixels.
+- `y`: Top offset in pixels.
+- `w`: Target width.
+- `h`: Target height.
+
+**Returns**: Cropped Image16 preserving channel layout.
+
+### `Image16.resizeLinear`
+
+```up
+Image16.resizeLinear(nw: int, nh: int) -> Image16
+```
+
+Resize this 16-bit image in linear light via Lanczos3 filtering, returning an Image16.
+
+**Parameters**
+
+- `nw`: Target width in pixels.
+- `nh`: Target height in pixels.
+
+**Returns**: High-precision linear-light resized Image16.
+
+### `Image32F`
+
+```up
+class Image32F
+```
+
+Linear-light 32-bit floating point RGBA32F HDR image buffer supporting unbounded radiance, linear resampling, and tone mapping.
+
+**Fields**: `width: int`, `height: int`, `format: int`, `data: List<float>`
+
+```up
+import { img32fNew, ToneMap } from up.image
+func main() {
+    hdr = img32fNew(16, 16, 2.5, 1.2, 0.4, 1.0)
+    ldr = hdr.toImage8(ToneMap.AcesFilmic)
+    print(ldr.width, ldr.height)
+}
+```
+
+### `Image32F.init`
+
+```up
+Image32F.init(w: int, h: int, data: List<float>)
+```
+
+Wrap a contiguous RGBA32F float list of length width * height * 4.
+
+**Parameters**
+
+- `w`: Image width in pixels.
+- `h`: Image height in pixels.
+- `data`: Interleaved linear RGBA float values.
+
+### `Image32F.getPixelF`
+
+```up
+Image32F.getPixelF(x: int, y: int) -> List<float>
+```
+
+Read linear RGBA float pixel at (x, y) as [r, g, b, a].
+
+**Parameters**
+
+- `x`: Horizontal pixel coordinate.
+- `y`: Vertical pixel coordinate.
+
+**Returns**: 4 element float list [r, g, b, a].
+
+### `Image32F.setPixelF`
+
+```up
+Image32F.setPixelF(x: int, y: int, r: float, g: float, b: float, a: float = 1.0) -> nil
+```
+
+Write linear RGBA float pixel at (x, y).
+
+**Parameters**
+
+- `x`: Horizontal pixel coordinate.
+- `y`: Vertical pixel coordinate.
+- `r`: Linear red value (may exceed 1.0 in HDR).
+- `g`: Linear green value.
+- `b`: Linear blue value.
+- `a`: Linear alpha in [0.0, 1.0].
+
+### `Image32F.adjustExposure`
+
+```up
+Image32F.adjustExposure(ev: float) -> Image32F
+```
+
+Scale linear radiance by photographic exposure stops (2^ev).
+
+**Parameters**
+
+- `ev`: Exposure adjustment in stops (e.g. +1.0 doubles brightness, -1.0 halves).
+
+**Returns**: Exposure-adjusted Image32F.
+
+### `Image32F.toneMapAcesFilmic`
+
+```up
+Image32F.toneMapAcesFilmic() -> Image32F
+```
+
+Apply ACES Filmic tone mapping in-place-style, returning a display-referred [0, 1] linear Image32F.
+
+**Returns**: Tone-mapped Image32F.
+
+### `Image32F.toneMapReinhard`
+
+```up
+Image32F.toneMapReinhard(whitePoint: float = 1.5) -> Image32F
+```
+
+Apply extended Reinhard tone mapping, returning a display-referred [0, 1] linear Image32F.
+
+**Parameters**
+
+- `whitePoint`: Linear radiance mapped to 1.0 (<= 0 uses classic x/(1+x)).
+
+**Returns**: Tone-mapped Image32F.
+
+### `Image32F.toImage16`
+
+```up
+Image32F.toImage16(toneMap: int = ToneMap.Clamp, whitePoint: float = 1.5) -> Image16
+```
+
+Convert this linear HDR Image32F to a 16-bit sRGB RGBA16 Image16 using the chosen ToneMap operator.
+
+**Parameters**
+
+- `toneMap`: ToneMap enum (Clamp, Reinhard, AcesFilmic).
+- `whitePoint`: White point used when toneMap == ToneMap.Reinhard.
+
+**Returns**: Display-referred RGBA16 Image16.
+
+### `Image32F.toImage8`
+
+```up
+Image32F.toImage8(toneMap: int = ToneMap.Clamp, whitePoint: float = 1.5) -> Image
+```
+
+Convert this linear HDR Image32F to an 8-bit sRGB RGBA8 Image using the chosen ToneMap operator.
+
+**Parameters**
+
+- `toneMap`: ToneMap enum (Clamp, Reinhard, AcesFilmic).
+- `whitePoint`: White point used when toneMap == ToneMap.Reinhard.
+
+**Returns**: Display-referred RGBA8 Image.
+
+### `Image32F.resizeLinear`
+
+```up
+Image32F.resizeLinear(nw: int, nh: int) -> Image32F
+```
+
+Resize this linear RGBA32F buffer using separable 2-pass Lanczos3 filtering with premultiplied alpha.
+
+**Parameters**
+
+- `nw`: Target width in pixels.
+- `nh`: Target height in pixels.
+
+**Returns**: Linear-light Lanczos3 resampled Image32F.
+
+### `Image32F.compositeLinear`
+
+```up
+Image32F.compositeLinear(overlay: Image32F, ox: int = 0, oy: int = 0, mode: int = BlendMode.Normal) -> Image32F
+```
+
+Composite another linear Image32F onto this buffer at (ox, oy) in physically linear light.
+
+**Parameters**
+
+- `overlay`: Overlay Image32F.
+- `ox`: Horizontal destination offset.
+- `oy`: Vertical destination offset.
+- `mode`: BlendMode enum value (default BlendMode.Normal).
+
+**Returns**: Newly composited linear Image32F.
+
+### `img16New`
+
+```up
+func img16New(w: int, h: int, r: int = 0, g: int = 0, b: int = 0, a: int = 65535) -> Image16
+```
+
+Allocate a new 16-bit RGBA16 Image16 filled with (r, g, b, a) in [0, 65535].
+
+**Parameters**
+
+- `w`: Image width in pixels.
+- `h`: Image height in pixels.
+- `r`: Initial red value in [0, 65535].
+- `g`: Initial green value in [0, 65535].
+- `b`: Initial blue value in [0, 65535].
+- `a`: Initial alpha value in [0, 65535].
+
+**Returns**: Newly allocated RGBA16 Image16.
+
+### `imgGray16New`
+
+```up
+func imgGray16New(w: int, h: int, v: int = 0) -> Image16
+```
+
+Allocate a new 16-bit single-channel Gray16 Image16 filled with gray value v in [0, 65535].
+
+**Parameters**
+
+- `w`: Image width in pixels.
+- `h`: Image height in pixels.
+- `v`: Initial grayscale intensity in [0, 65535].
+
+**Returns**: Newly allocated Gray16 Image16.
+
+### `img32fNew`
+
+```up
+func img32fNew(w: int, h: int, r: float = 0.0, g: float = 0.0, b: float = 0.0, a: float = 1.0) -> Image32F
+```
+
+Allocate a new 32-bit linear HDR RGBA32F Image32F filled with (r, g, b, a).
+
+**Parameters**
+
+- `w`: Image width in pixels.
+- `h`: Image height in pixels.
+- `r`: Linear red value.
+- `g`: Linear green value.
+- `b`: Linear blue value.
+- `a`: Linear alpha value in [0.0, 1.0].
+
+**Returns**: Newly allocated RGBA32F Image32F.
+
+### `Image.toImage16`
+
+```up
+func Image.toImage16() -> Image16
+```
+
+Promote an 8-bit RGBA8 Image to a 16-bit RGBA16 Image16 (exact x257 scaling).
+
+**Returns**: Promoted RGBA16 Image16.
+
+### `Image.toImage32F`
+
+```up
+func Image.toImage32F(srgbInput: bool = true) -> Image32F
+```
+
+Promote an 8-bit sRGB RGBA8 Image to a 32-bit linear HDR RGBA32F Image32F.
+
+**Parameters**
+
+- `srgbInput`: When true (default), linearizes sRGB channels into physical light.
+
+**Returns**: Promoted RGBA32F Image32F.
+
+### `Image.toneMapAces`
+
+```up
+func Image.toneMapAces(exposureEv: float = 0.0) -> Image
+```
+
+Apply ACES Filmic tone mapping with optional exposure shift (in EV stops) to an 8-bit Image in linear light.
+
+**Parameters**
+
+- `exposureEv`: Exposure adjustment in stops before tone mapping (default 0.0).
+
+**Returns**: Tone-mapped RGBA8 Image.
+
+### `Image.toneMapReinhard`
+
+```up
+func Image.toneMapReinhard(whitePoint: float = 1.5, exposureEv: float = 0.0) -> Image
+```
+
+Apply extended Reinhard tone mapping with optional exposure shift to an 8-bit Image in linear light.
+
+**Parameters**
+
+- `whitePoint`: Linear luminance mapped to 1.0 (default 1.5).
+- `exposureEv`: Exposure adjustment in stops before tone mapping (default 0.0).
+
+**Returns**: Tone-mapped RGBA8 Image.
+
+## Linear-Light Resampling, Fit Modes & Smart Crop
+
+Source: `src/geometry/resize.up`
+
+Resize in gamma-correct linear light with Lanczos3, Mitchell-Netravali, Catmull-Rom, and exact Area box filters, frame with Cover/Contain/Fill/Inside/Outside/Thumbnail, auto-orient from EXIF, and find salient regions with Smart Crop.
 
 ### `FitMode`
 
@@ -1835,7 +2511,7 @@ enum ResampleFilter
 
 Resampling interpolation kernel choices for Image.resize, Image.fit, and Image.thumbnail.
 
-**Variants**: `Nearest`, `Bilinear`, `Bicubic`, `Lanczos`
+**Variants**: `Nearest`, `Bilinear`, `Bicubic`, `Lanczos`, `Mitchell`, `CatmullRom`, `Area`
 
 ### `BorderMode`
 
@@ -1856,6 +2532,412 @@ enum WrapMode
 Texture coordinate wrapping modes for normalized UV sampling and UV remapping.
 
 **Variants**: `Clamp`, `Repeat`, `Mirror`
+
+### `borderCoord`
+
+```up
+func borderCoord(i: int, limit: int, border: int) -> int
+```
+
+Map a potentially out-of-bounds integer coordinate into [0, limit - 1] according to BorderMode, or return -1 when BorderMode.Constant is selected and i is outside [0, limit - 1].
+
+**Parameters**
+
+- `i`: Input integer coordinate.
+- `limit`: Positive axis dimension.
+- `border`: BorderMode enum value.
+
+**Returns**: Mapped coordinate in [0, limit - 1], or -1 for constant border fallback.
+
+### `mitchellWeight`
+
+```up
+func mitchellWeight(t: float) -> float
+```
+
+Evaluate the Mitchell-Netravali (B = 1/3, C = 1/3) cubic filter weight at distance t.
+
+**Parameters**
+
+- `t`: Distance from sample center in pixels.
+
+**Returns**: Mitchell-Netravali kernel weight.
+
+### `catmullRomWeight`
+
+```up
+func catmullRomWeight(t: float) -> float
+```
+
+Evaluate the Catmull-Rom (B = 0, C = 1/2) cubic filter weight at distance t.
+
+**Parameters**
+
+- `t`: Distance from sample center in pixels.
+
+**Returns**: Catmull-Rom kernel weight.
+
+### `evalResampleKernel`
+
+```up
+func evalResampleKernel(t: float, filter: int) -> float
+```
+
+Evaluate a separable resampling filter weight and return the support radius for the selected ResampleFilter.
+
+**Parameters**
+
+- `t`: Normalized distance from tap center.
+- `filter`: ResampleFilter enum value.
+
+**Returns**: Kernel weight at distance t.
+
+### `resampleSupportRadius`
+
+```up
+func resampleSupportRadius(filter: int) -> float
+```
+
+Return the base filter support half-width for a ResampleFilter enum value.
+
+**Parameters**
+
+- `filter`: ResampleFilter enum value.
+
+**Returns**: Base support radius in source pixels.
+
+### `buildSrgbToLinearLut`
+
+```up
+func buildSrgbToLinearLut() -> List<float>
+```
+
+Build a 256-entry sRGB byte to linear float [0, 1] lookup table.
+
+**Returns**: 256 entry float LUT.
+
+### `buildLinearToSrgbLut`
+
+```up
+func buildLinearToSrgbLut() -> List<int>
+```
+
+Build a 4096-entry linear float [0, 1] to sRGB byte lookup table for fast gamma encoding.
+
+**Returns**: 4096 entry int LUT.
+
+### `ResamplePlan`
+
+```up
+class ResamplePlan
+```
+
+Precompute 1D separable tap bounds and normalized weights for resampling from srcLen to dstLen.
+
+**Fields**: `starts: List<int>`, `counts: List<int>`, `weights: List<float>`, `stride: int`
+
+**Parameters**
+
+- `srcLen`: Source axis length.
+- `dstLen`: Target axis length.
+- `filter`: ResampleFilter enum value.
+
+**Returns**: 4 element tuple packed as [starts, counts, weights, stride] via helper class.
+
+### `ResamplePlan.init`
+
+```up
+ResamplePlan.init(starts: List<int>, counts: List<int>, weights: List<float>, stride: int)
+```
+
+Construct a 1D separable resampling tap plan.
+
+**Parameters**
+
+- `starts`: Starting source index per output coordinate.
+- `counts`: Tap count per output coordinate.
+- `weights`: Flattened normalized tap weights.
+- `stride`: Maximum taps per output coordinate.
+
+### `buildResamplePlan`
+
+```up
+func buildResamplePlan(srcLen: int, dstLen: int, filter: int) -> ResamplePlan
+```
+
+Compute a 1D separable resampling tap plan (exact box-overlap for Area downscaling, windowed filter otherwise).
+
+**Parameters**
+
+- `srcLen`: Source axis length.
+- `dstLen`: Target axis length.
+- `filter`: ResampleFilter enum value.
+
+**Returns**: ResamplePlan with normalized tap weights.
+
+### `resizeSeparableSrgb`
+
+```up
+func resizeSeparableSrgb(img: Image, nw: int, nh: int, filter: int) -> Image
+```
+
+Separable 2-pass gamma-encoded RGBA8 resampling using any ResampleFilter plan.
+
+**Parameters**
+
+- `img`: Source Image.
+- `nw`: Target width.
+- `nh`: Target height.
+- `filter`: ResampleFilter enum value.
+
+**Returns**: Resampled Image.
+
+### `Image.resize`
+
+```up
+func Image.resize(w: int, h: int, filter: int = ResampleFilter.Lanczos, linear: bool = false) -> Image
+```
+
+Resize this Image to (w, h) using the chosen ResampleFilter, optionally in gamma-correct linear-light RGB.
+
+**Parameters**
+
+- `w`: Target width in pixels.
+- `h`: Target height in pixels.
+- `filter`: ResampleFilter enum value (default ResampleFilter.Lanczos).
+- `linear`: Perform resampling in linear-light RGB space when true (default false).
+
+**Returns**: Resized Image.
+
+```up
+import { ResampleFilter, imgNew, rgb } from up.image
+func main() {
+    img = imgNew(32, 32, rgb(40, 120, 220)).resize(16, 16, filter = ResampleFilter.Bilinear)
+    print(img.width, img.height)
+}
+```
+
+### `Image.resizeLinear`
+
+```up
+func Image.resizeLinear(nw: int, nh: int, filter: int = ResampleFilter.Lanczos) -> Image
+```
+
+Resize this Image in gamma-correct premultiplied linear-light RGB space using any ResampleFilter (default Lanczos3). Eliminates dark-halo energy loss when shrinking high-contrast edges or checkerboards.
+
+**Parameters**
+
+- `nw`: Target width in pixels.
+- `nh`: Target height in pixels.
+- `filter`: ResampleFilter enum value (default ResampleFilter.Lanczos).
+
+**Returns**: Gamma-correct linear-light resized Image.
+
+```up
+import { imgNew, rgb } from up.image
+func main() {
+    img = imgNew(16, 16, rgb(255, 128, 0)).resizeLinear(8, 8)
+    print(img.width, img.height)
+}
+```
+
+### `Image.resizeMitchell`
+
+```up
+func Image.resizeMitchell(nw: int, nh: int, linear: bool = false) -> Image
+```
+
+Resize this Image using Mitchell-Netravali (B=1/3, C=1/3) cubic resampling.
+
+**Parameters**
+
+- `nw`: Target width in pixels.
+- `nh`: Target height in pixels.
+- `linear`: Perform resampling in linear light when true (default false).
+
+**Returns**: Resampled Image.
+
+### `Image.resizeCatmullRom`
+
+```up
+func Image.resizeCatmullRom(nw: int, nh: int, linear: bool = false) -> Image
+```
+
+Resize this Image using Catmull-Rom (B=0, C=1/2) cubic resampling.
+
+**Parameters**
+
+- `nw`: Target width in pixels.
+- `nh`: Target height in pixels.
+- `linear`: Perform resampling in linear light when true (default false).
+
+**Returns**: Resampled Image.
+
+### `Image.resizeArea`
+
+```up
+func Image.resizeArea(nw: int, nh: int, linear: bool = true) -> Image
+```
+
+Resize this Image using exact box-area averaging (ideal for alias-free downscaling).
+
+**Parameters**
+
+- `nw`: Target width in pixels.
+- `nh`: Target height in pixels.
+- `linear`: Perform area averaging in linear light when true (default true).
+
+**Returns**: Area-resampled Image.
+
+### `Image.resizeLanczosLinear`
+
+```up
+func Image.resizeLanczosLinear(nw: int, nh: int) -> Image
+```
+
+Resize this Image using Lanczos3 in gamma-correct linear-light RGB space.
+
+**Parameters**
+
+- `nw`: Target width in pixels.
+- `nh`: Target height in pixels.
+
+**Returns**: Linear-light Lanczos3 resampled Image.
+
+### `Image.fit`
+
+```up
+func Image.fit(w: int, h: int, mode: int = FitMode.Cover, bg: Color = Color(0, 0, 0, 0), filter: int = ResampleFilter.Lanczos) -> Image
+```
+
+Resize and frame this Image to (w, h) using Sharp-style FitMode semantics (Cover, Contain, Fill, Inside, Outside).
+
+**Parameters**
+
+- `w`: Target box width in pixels.
+- `h`: Target box height in pixels.
+- `mode`: FitMode enum value (default FitMode.Cover).
+- `bg`: Letterbox background Color used by FitMode.Contain (default transparent black).
+- `filter`: ResampleFilter enum value (default ResampleFilter.Lanczos).
+
+**Returns**: Fitted Image.
+
+```up
+import { FitMode, imgNew, rgb } from up.image
+func main() {
+    img = imgNew(40, 20, rgb(30, 144, 255)).fit(20, 20, mode = FitMode.Cover)
+    print(img.width, img.height)
+}
+```
+
+### `Image.thumbnail`
+
+```up
+func Image.thumbnail(maxW: int, maxH: int, filter: int = ResampleFilter.Lanczos) -> Image
+```
+
+Aspect-preserving downscale thumbnail (never upscales beyond the source dimensions).
+
+**Parameters**
+
+- `maxW`: Maximum output width in pixels.
+- `maxH`: Maximum output height in pixels.
+- `filter`: ResampleFilter enum value (default ResampleFilter.Lanczos).
+
+**Returns**: Aspect-preserving thumbnail Image.
+
+```up
+import { imgNew, rgb } from up.image
+func main() {
+    thumb = imgNew(64, 32, rgb(100, 180, 255)).thumbnail(32, 32)
+    print(thumb.width, thumb.height)
+}
+```
+
+### `Image.scale`
+
+```up
+func Image.scale(sx: float, sy: float, filter: int = ResampleFilter.Bilinear) -> Image
+```
+
+Scale this Image by floating-point factors (sx, sy) using the chosen ResampleFilter.
+
+**Parameters**
+
+- `sx`: Horizontal scale multiplier (> 0.0).
+- `sy`: Vertical scale multiplier (> 0.0).
+- `filter`: ResampleFilter enum value (default ResampleFilter.Bilinear).
+
+**Returns**: Scaled Image.
+
+```up
+import { imgNew, rgb } from up.image
+func main() {
+    s = imgNew(20, 10, rgb(90, 180, 240)).scale(1.5, 2.0)
+    print(s.width, s.height)
+}
+```
+
+### `Image.exifAutoOrient`
+
+```up
+func Image.exifAutoOrient() -> Image
+```
+
+Apply the stored EXIF Orientation tag (1..8) to normalize pixel orientation and reset exifOrientation to 1.
+
+**Returns**: Upright oriented Image with exifOrientation = 1.
+
+```up
+import { imgNew, rgb } from up.image
+func main() {
+    img = imgNew(12, 8, rgb(255, 0, 0))
+    img.exifOrientation = 6
+    upright = img.exifAutoOrient()
+    print(upright.width, upright.height)
+}
+```
+
+### `Image.autoOrient`
+
+```up
+func Image.autoOrient() -> Image
+```
+
+Alias for Image.exifAutoOrient() matching Sharp/Pillow autoOrient naming.
+
+**Returns**: Upright oriented Image with exifOrientation = 1.
+
+### `Image.smartCrop`
+
+```up
+func Image.smartCrop(targetW: int, targetH: int) -> Image
+```
+
+Smart attention-guided crop (Sharp-style) selecting the (targetW x targetH) sub-window with highest combined edge energy, color saturation, and gentle center-prior bias using a 2D summed-area integral table.
+
+**Parameters**
+
+- `targetW`: Desired crop width in pixels.
+- `targetH`: Desired crop height in pixels.
+
+**Returns**: Smart-cropped Image of size targetW x targetH.
+
+```up
+import { imgNew, rgb } from up.image
+func main() {
+    img = imgNew(40, 20, rgb(10, 10, 10))
+    for y in range(5, 15) { for x in range(25, 35) { img.setPixel(x, y, rgb(255, 80, 40)) } }
+    c = img.smartCrop(16, 16)
+    print(c.width, c.height)
+}
+```
+
+## Geometric Warps, Homography, UV & Camera3D
+
+Source: `src/geometry/transform.up`
+
+Apply 2x3 affine transforms, 3x3 projective homography and quad warps, cage mesh deformations, radial barrel/pincushion distortion, wrapped UV texture remapping, and 3D pinhole camera projections.
 
 ### `Camera3D`
 
@@ -1917,172 +2999,6 @@ import { camera3d } from up.image
 func main() {
     cam = camera3d(50.0, 15.0, 10.0, 0.0, 2.0)
     print(cam.distance)
-}
-```
-
-### `FloatTensor`
-
-```up
-class FloatTensor
-```
-
-Lightweight H x W x C float64 tensor compatible with up.num NdArray memory layout.
-
-**Fields**: `shape: List<int>`, `data: List<float>`, `size: int`
-
-```up
-import { imgNew, rgb } from up.image
-func main() {
-    img = imgNew(4, 4, rgb(128, 64, 32))
-    t = img.toNdArray()
-    print(t.shape[0], t.shape[1], t.shape[2])
-}
-```
-
-### `FloatTensor.init`
-
-```up
-FloatTensor.init(shape: List<int>, data: List<float>)
-```
-
-Construct a FloatTensor with explicit shape dimensions and contiguous float64 values.
-
-**Parameters**
-
-- `shape`: Dimension sizes such as [height, width, 4].
-- `data`: Flattened row-major float64 samples.
-
-### `borderCoord`
-
-```up
-func borderCoord(i: int, limit: int, border: int) -> int
-```
-
-Map a potentially out-of-bounds integer coordinate into [0, limit - 1] according to BorderMode, or return -1 when BorderMode.Constant is selected and i is outside [0, limit - 1].
-
-**Parameters**
-
-- `i`: Input integer coordinate.
-- `limit`: Positive axis dimension.
-- `border`: BorderMode enum value.
-
-**Returns**: Mapped coordinate in [0, limit - 1], or -1 for constant border fallback.
-
-### `Image.resize`
-
-```up
-func Image.resize(w: int, h: int, filter: int = ResampleFilter.Lanczos, linear: bool = false) -> Image
-```
-
-Resize this Image to (w, h) using the chosen ResampleFilter, optionally in gamma-correct linear-light RGB.
-
-**Parameters**
-
-- `w`: Target width in pixels.
-- `h`: Target height in pixels.
-- `filter`: ResampleFilter enum value (default ResampleFilter.Lanczos).
-- `linear`: Perform resampling in linear-light RGB space when true (default false).
-
-**Returns**: Resized Image.
-
-```up
-import { ResampleFilter, imgNew, rgb } from up.image
-func main() {
-    img = imgNew(32, 32, rgb(40, 120, 220)).resize(16, 16, filter = ResampleFilter.Bilinear)
-    print(img.width, img.height)
-}
-```
-
-### `Image.resizeLinear`
-
-```up
-func Image.resizeLinear(nw: int, nh: int) -> Image
-```
-
-Resize this Image using bilinear resampling in gamma-correct premultiplied linear-light RGB space.
-
-**Parameters**
-
-- `nw`: Target width in pixels.
-- `nh`: Target height in pixels.
-
-**Returns**: Gamma-correct resized Image.
-
-```up
-import { imgNew, rgb } from up.image
-func main() {
-    img = imgNew(16, 16, rgb(255, 128, 0)).resizeLinear(8, 8)
-    print(img.width, img.height)
-}
-```
-
-### `Image.fit`
-
-```up
-func Image.fit(w: int, h: int, mode: int = FitMode.Cover, bg: Color = Color(0, 0, 0, 0), filter: int = ResampleFilter.Lanczos) -> Image
-```
-
-Resize and frame this Image to (w, h) using Sharp-style FitMode semantics (Cover, Contain, Fill, Inside, Outside).
-
-**Parameters**
-
-- `w`: Target box width in pixels.
-- `h`: Target box height in pixels.
-- `mode`: FitMode enum value (default FitMode.Cover).
-- `bg`: Letterbox background Color used by FitMode.Contain (default transparent black).
-- `filter`: ResampleFilter enum value (default ResampleFilter.Lanczos).
-
-**Returns**: Fitted Image.
-
-```up
-import { FitMode, imgNew, rgb } from up.image
-func main() {
-    img = imgNew(40, 20, rgb(30, 144, 255)).fit(20, 20, mode = FitMode.Cover)
-    print(img.width, img.height)
-}
-```
-
-### `Image.thumbnail`
-
-```up
-func Image.thumbnail(maxW: int, maxH: int, filter: int = ResampleFilter.Lanczos) -> Image
-```
-
-Aspect-preserving downscale thumbnail (never upscales beyond the source dimensions).
-
-**Parameters**
-
-- `maxW`: Maximum output width in pixels.
-- `maxH`: Maximum output height in pixels.
-- `filter`: ResampleFilter enum value (default ResampleFilter.Lanczos).
-
-**Returns**: Aspect-preserving thumbnail Image.
-
-```up
-import { imgNew, rgb } from up.image
-func main() {
-    thumb = imgNew(64, 32, rgb(100, 180, 255)).thumbnail(32, 32)
-    print(thumb.width, thumb.height)
-}
-```
-
-### `Image.exifAutoOrient`
-
-```up
-func Image.exifAutoOrient() -> Image
-```
-
-Apply the stored EXIF Orientation tag (1..8) to normalize pixel orientation and reset exifOrientation to 1.
-
-**Returns**: Upright oriented Image with exifOrientation = 1.
-
-```up
-import { imgNew, rgb } from up.image
-func main() {
-    img = imgNew(12, 8, rgb(255, 0, 0))
-    img.exifOrientation = 6
-    upright = img.exifAutoOrient()
-    print(upright.width, upright.height)
 }
 ```
 
@@ -2180,6 +3096,340 @@ func main() {
     print(sheared.width, sheared.height)
 }
 ```
+
+### `Image.rotateExpand`
+
+```up
+func Image.rotateExpand(deg: float, bg: Color = Color(0, 0, 0, 0)) -> Image
+```
+
+Rotate this Image around its center by an arbitrary angle in degrees, expanding canvas dimensions so no corners are clipped.
+
+**Parameters**
+
+- `deg`: Clockwise rotation angle in degrees.
+- `bg`: Background fill Color for exposed corner triangles (default transparent black).
+
+**Returns**: Expanded rotated Image.
+
+```up
+import { imgNew, rgb } from up.image
+func main() {
+    rot = imgNew(24, 12, rgb(255, 140, 40)).rotateExpand(45.0)
+    print(rot.width > 24, rot.height > 12)
+}
+```
+
+### `solveHomography`
+
+```up
+func solveHomography(srcPts: List<float>, dstPts: List<float>) -> List<float>
+```
+
+Solve an exact 3x3 projective homography matrix mapping 4 source 2D points to 4 destination 2D points via DLT Gaussian elimination.
+
+**Parameters**
+
+- `srcPts`: 8 element list [x0, y0, x1, y1, x2, y2, x3, y3] of source quad corners.
+- `dstPts`: 8 element list [u0, v0, u1, v1, u2, v2, u3, v3] of destination quad corners.
+
+**Returns**: 9 element row-major 3x3 homography matrix [h0..h7, 1.0].
+
+```up
+import { solveHomography } from up.image
+func main() {
+    h = solveHomography([0.0, 0.0, 10.0, 0.0, 10.0, 10.0, 0.0, 10.0], [1.0, 0.0, 9.0, 1.0, 10.0, 10.0, 0.0, 9.0])
+    print(len(h))
+}
+```
+
+### `Image.quadWarp`
+
+```up
+func Image.quadWarp(srcQuad: List<float>, dstQuad: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)) -> Image
+```
+
+Warp a quadrilateral region srcQuad of this Image onto dstQuad using an exact projective homography.
+
+**Parameters**
+
+- `srcQuad`: 8 element source corner list [x0, y0, x1, y1, x2, y2, x3, y3].
+- `dstQuad`: 8 element destination corner list [u0, v0, u1, v1, u2, v2, u3, v3].
+- `outW`: Output width in pixels (0 keeps source width).
+- `outH`: Output height in pixels (0 keeps source height).
+- `bg`: Fill Color for pixels outside the warped quad.
+
+**Returns**: Projectively warped Image.
+
+```up
+import { imgNew, rgb } from up.image
+func main() {
+    img = imgNew(20, 20, rgb(60, 180, 255))
+    sq = [0.0, 0.0, 19.0, 0.0, 19.0, 19.0, 0.0, 19.0]
+    dq = [2.0, 1.0, 17.0, 2.0, 19.0, 19.0, 0.0, 18.0]
+    w = img.quadWarp(sq, dq)
+    print(w.width, w.height)
+}
+```
+
+### `Image.freeTransform`
+
+```up
+func Image.freeTransform(dstQuad: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)) -> Image
+```
+
+Free-form 4 corner perspective transform mapping the entire Image onto arbitrary destination corners [tlX, tlY, trX, trY, brX, brY, blX, blY].
+
+**Parameters**
+
+- `dstQuad`: 8 element destination corner coordinates (top-left, top-right, bottom-right, bottom-left).
+- `outW`: Output width in pixels (0 keeps source width).
+- `outH`: Output height in pixels (0 keeps source height).
+- `bg`: Fill Color for background pixels outside the quad.
+
+**Returns**: Free-transformed Image.
+
+```up
+import { imgNew, rgb } from up.image
+func main() {
+    img = imgNew(24, 24, rgb(255, 90, 90))
+    ft = img.freeTransform([3.0, 2.0, 20.0, 0.0, 23.0, 22.0, 1.0, 20.0])
+    print(ft.width, ft.height)
+}
+```
+
+### `Image.meshWarp`
+
+```up
+func Image.meshWarp(cols: int, rows: int, dxGrid: List<float>, dyGrid: List<float>, bg: Color = Color(0, 0, 0, 0)) -> Image
+```
+
+Apply a free-form grid/cage mesh deformation defined by displacement offsets (dxGrid, dyGrid) on a (cols+1) x (rows+1) control lattice.
+
+**Parameters**
+
+- `cols`: Number of horizontal mesh cells (>= 1).
+- `rows`: Number of vertical mesh cells (>= 1).
+- `dxGrid`: Horizontal displacement offsets (length (cols+1)*(rows+1)) in source pixels.
+- `dyGrid`: Vertical displacement offsets (length (cols+1)*(rows+1)) in source pixels.
+- `bg`: Fill Color for pixels outside source bounds.
+
+**Returns**: Mesh-warped Image.
+
+```up
+import { genCheckerboard, rgb } from up.image
+func main() {
+    img = genCheckerboard(16, 16, 4, rgb(255, 255, 255), rgb(20, 20, 20))
+    dx = [0.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0]
+    dy = [0.0, 0.0, 0.0, 0.0, -2.0, 0.0, 0.0, 0.0, 0.0]
+    w = img.meshWarp(2, 2, dx, dy)
+    print(w.width, w.height)
+}
+```
+
+### `Image.barrelDistort`
+
+```up
+func Image.barrelDistort(k1: float, k2: float = 0.0, bg: Color = Color(0, 0, 0, 0)) -> Image
+```
+
+Apply Brown-Conrady radial barrel (k1 > 0) or pincushion (k1 < 0) lens distortion around the image center.
+
+**Parameters**
+
+- `k1`: Primary radial distortion coefficient (e.g. 0.25 barrel, -0.25 pincushion).
+- `k2`: Secondary quartic radial distortion coefficient (default 0.0).
+- `bg`: Fill Color for exposed edges.
+
+**Returns**: Lens-distorted Image.
+
+```up
+import { genCheckerboard, rgb } from up.image
+func main() {
+    d = genCheckerboard(16, 16, 4, rgb(255, 255, 255), rgb(30, 30, 40)).barrelDistort(0.25)
+    print(d.width, d.height)
+}
+```
+
+### `wrapUvCoord`
+
+```up
+func wrapUvCoord(t: float, wrap: int) -> float
+```
+
+Wrap a normalized UV coordinate into [0.0, 1.0] using WrapMode (Clamp, Repeat, or Mirror).
+
+**Parameters**
+
+- `t`: Input texture coordinate.
+- `wrap`: WrapMode enum value.
+
+**Returns**: Wrapped coordinate in [0.0, 1.0].
+
+### `Image.sampleUv`
+
+```up
+func Image.sampleUv(u: float, v: float, wrap: int = WrapMode.Clamp) -> Color
+```
+
+Sample this Image as a normalized 2D texture at coordinates (u, v) in [0.0, 1.0] using bilinear interpolation and WrapMode.
+
+**Parameters**
+
+- `u`: Normalized horizontal UV coordinate.
+- `v`: Normalized vertical UV coordinate.
+- `wrap`: WrapMode enum value (Clamp, Repeat, Mirror; default WrapMode.Clamp).
+
+**Returns**: Bilinearly sampled RGBA8 Color.
+
+```up
+import { WrapMode, genCheckerboard, rgb } from up.image
+func main() {
+    tex = genCheckerboard(16, 16, 4, rgb(255, 255, 255), rgb(0, 0, 0))
+    c = tex.sampleUv(1.25, 0.5, wrap = WrapMode.Repeat)
+    print(c.r, c.g, c.b)
+}
+```
+
+### `Image.remapUv`
+
+```up
+func Image.remapUv(uvMap: Image, wrap: int = WrapMode.Clamp) -> Image
+```
+
+Remap this texture Image using a UV pass Image where Red encodes U in [0, 255] and Green encodes V in [0, 255].
+
+**Parameters**
+
+- `uvMap`: UV map Image whose R and G channels provide normalized (u, v) lookup coordinates.
+- `wrap`: WrapMode enum value (default WrapMode.Clamp).
+
+**Returns**: UV-remapped Image matching uvMap dimensions.
+
+```up
+import { genPlasma, imgNew, rgb } from up.image
+func main() {
+    tex = genPlasma(16, 16, 3.0)
+    uv = imgNew(16, 16, rgb(128, 128, 0))
+    out = tex.remapUv(uv)
+    print(out.width, out.height)
+}
+```
+
+### `cameraProjectionMatrix`
+
+```up
+func cameraProjectionMatrix(cam: Camera3D, w: int, h: int) -> List<float>
+```
+
+Compute the 3x3 planar perspective projection homography for a 2D image plane viewed through Camera3D.
+
+**Parameters**
+
+- `cam`: Camera3D viewing parameters (fovDeg, yawDeg, pitchDeg, rollDeg, distance, tx, ty, tz).
+- `w`: Viewport width in pixels.
+- `h`: Viewport height in pixels.
+
+**Returns**: 9 element row-major 3x3 homography matrix suitable for Image.perspectiveWarp.
+
+```up
+import { camera3d, cameraProjectionMatrix } from up.image
+func main() {
+    hMat = cameraProjectionMatrix(camera3d(45.0, 25.0, -10.0, 0.0, 2.2), 64, 64)
+    print(len(hMat))
+}
+```
+
+### `projectPoint3D`
+
+```up
+func projectPoint3D(x: float, y: float, z: float, cam: Camera3D, w: int, h: int) -> List<float>
+```
+
+Project a 3D world point (x, y, z) through Camera3D onto a (w, h) viewport, returning [screenX, screenY, cameraDepth].
+
+**Parameters**
+
+- `x`: World X coordinate (normalized plane units).
+- `y`: World Y coordinate (normalized plane units).
+- `z`: World Z coordinate (depth offset from plane).
+- `cam`: Camera3D parameters.
+- `w`: Viewport width in pixels.
+- `h`: Viewport height in pixels.
+
+**Returns**: 3 element list [screenX, screenY, depthZ].
+
+```up
+import { camera3d, projectPoint3D } from up.image
+func main() {
+    pt = projectPoint3D(0.5, -0.5, 0.0, camera3d(45.0, 20.0, 0.0, 0.0, 2.0), 100, 100)
+    print(len(pt), pt[2] > 0.0)
+}
+```
+
+### `Image.projectCamera`
+
+```up
+func Image.projectCamera(cam: Camera3D, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)) -> Image
+```
+
+Project this 2D Image in 3D space through a pinhole Camera3D (yaw/pitch/roll/FOV/distance perspective projection).
+
+**Parameters**
+
+- `cam`: Camera3D configuration.
+- `outW`: Output width in pixels (0 keeps source width).
+- `outH`: Output height in pixels (0 keeps source height).
+- `bg`: Fill Color for empty background regions.
+
+**Returns**: 3D camera-projected Image.
+
+```up
+import { camera3d, genCheckerboard, rgb } from up.image
+func main() {
+    card = genCheckerboard(32, 32, 8, rgb(255, 255, 255), rgb(40, 120, 220))
+    proj = card.projectCamera(camera3d(45.0, 25.0, -15.0, 5.0, 2.2))
+    print(proj.width, proj.height)
+}
+```
+
+## Channels, Alpha Masking, Color Curves & FloatTensor
+
+Source: `src/geometry/crop_pad.up`
+
+Extract/split/merge RGBA planes, premultiply/unpremultiply alpha, mask and trim borders, grade tones with Fritsch-Carlson spline curves, levels, exposure, 1D LUTs, color matrices, chroma key, and convert to FloatTensor.
+
+### `FloatTensor`
+
+```up
+class FloatTensor
+```
+
+Lightweight H x W x C float64 tensor compatible with up.num NdArray memory layout.
+
+**Fields**: `shape: List<int>`, `data: List<float>`, `size: int`
+
+```up
+import { imgNew, rgb } from up.image
+func main() {
+    img = imgNew(4, 4, rgb(128, 64, 32))
+    t = img.toNdArray()
+    print(t.shape[0], t.shape[1], t.shape[2])
+}
+```
+
+### `FloatTensor.init`
+
+```up
+FloatTensor.init(shape: List<int>, data: List<float>)
+```
+
+Construct a FloatTensor with explicit shape dimensions and contiguous float64 values.
+
+**Parameters**
+
+- `shape`: Dimension sizes such as [height, width, 4].
+- `data`: Flattened row-major float64 samples.
 
 ### `Image.extractChannel`
 
@@ -2744,326 +3994,6 @@ func main() {
 }
 ```
 
-### `Image.scale`
-
-```up
-func Image.scale(sx: float, sy: float, filter: int = ResampleFilter.Bilinear) -> Image
-```
-
-Scale this Image by floating-point factors (sx, sy) using the chosen ResampleFilter.
-
-**Parameters**
-
-- `sx`: Horizontal scale multiplier (> 0.0).
-- `sy`: Vertical scale multiplier (> 0.0).
-- `filter`: ResampleFilter enum value (default ResampleFilter.Bilinear).
-
-**Returns**: Scaled Image.
-
-```up
-import { imgNew, rgb } from up.image
-func main() {
-    s = imgNew(20, 10, rgb(90, 180, 240)).scale(1.5, 2.0)
-    print(s.width, s.height)
-}
-```
-
-### `Image.rotateExpand`
-
-```up
-func Image.rotateExpand(deg: float, bg: Color = Color(0, 0, 0, 0)) -> Image
-```
-
-Rotate this Image around its center by an arbitrary angle in degrees, expanding canvas dimensions so no corners are clipped.
-
-**Parameters**
-
-- `deg`: Clockwise rotation angle in degrees.
-- `bg`: Background fill Color for exposed corner triangles (default transparent black).
-
-**Returns**: Expanded rotated Image.
-
-```up
-import { imgNew, rgb } from up.image
-func main() {
-    rot = imgNew(24, 12, rgb(255, 140, 40)).rotateExpand(45.0)
-    print(rot.width > 24, rot.height > 12)
-}
-```
-
-### `solveHomography`
-
-```up
-func solveHomography(srcPts: List<float>, dstPts: List<float>) -> List<float>
-```
-
-Solve an exact 3x3 projective homography matrix mapping 4 source 2D points to 4 destination 2D points via DLT Gaussian elimination.
-
-**Parameters**
-
-- `srcPts`: 8 element list [x0, y0, x1, y1, x2, y2, x3, y3] of source quad corners.
-- `dstPts`: 8 element list [u0, v0, u1, v1, u2, v2, u3, v3] of destination quad corners.
-
-**Returns**: 9 element row-major 3x3 homography matrix [h0..h7, 1.0].
-
-```up
-import { solveHomography } from up.image
-func main() {
-    h = solveHomography([0.0, 0.0, 10.0, 0.0, 10.0, 10.0, 0.0, 10.0], [1.0, 0.0, 9.0, 1.0, 10.0, 10.0, 0.0, 9.0])
-    print(len(h))
-}
-```
-
-### `Image.quadWarp`
-
-```up
-func Image.quadWarp(srcQuad: List<float>, dstQuad: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)) -> Image
-```
-
-Warp a quadrilateral region srcQuad of this Image onto dstQuad using an exact projective homography.
-
-**Parameters**
-
-- `srcQuad`: 8 element source corner list [x0, y0, x1, y1, x2, y2, x3, y3].
-- `dstQuad`: 8 element destination corner list [u0, v0, u1, v1, u2, v2, u3, v3].
-- `outW`: Output width in pixels (0 keeps source width).
-- `outH`: Output height in pixels (0 keeps source height).
-- `bg`: Fill Color for pixels outside the warped quad.
-
-**Returns**: Projectively warped Image.
-
-```up
-import { imgNew, rgb } from up.image
-func main() {
-    img = imgNew(20, 20, rgb(60, 180, 255))
-    sq = [0.0, 0.0, 19.0, 0.0, 19.0, 19.0, 0.0, 19.0]
-    dq = [2.0, 1.0, 17.0, 2.0, 19.0, 19.0, 0.0, 18.0]
-    w = img.quadWarp(sq, dq)
-    print(w.width, w.height)
-}
-```
-
-### `Image.freeTransform`
-
-```up
-func Image.freeTransform(dstQuad: List<float>, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)) -> Image
-```
-
-Free-form 4 corner perspective transform mapping the entire Image onto arbitrary destination corners [tlX, tlY, trX, trY, brX, brY, blX, blY].
-
-**Parameters**
-
-- `dstQuad`: 8 element destination corner coordinates (top-left, top-right, bottom-right, bottom-left).
-- `outW`: Output width in pixels (0 keeps source width).
-- `outH`: Output height in pixels (0 keeps source height).
-- `bg`: Fill Color for background pixels outside the quad.
-
-**Returns**: Free-transformed Image.
-
-```up
-import { imgNew, rgb } from up.image
-func main() {
-    img = imgNew(24, 24, rgb(255, 90, 90))
-    ft = img.freeTransform([3.0, 2.0, 20.0, 0.0, 23.0, 22.0, 1.0, 20.0])
-    print(ft.width, ft.height)
-}
-```
-
-### `Image.meshWarp`
-
-```up
-func Image.meshWarp(cols: int, rows: int, dxGrid: List<float>, dyGrid: List<float>, bg: Color = Color(0, 0, 0, 0)) -> Image
-```
-
-Apply a free-form grid/cage mesh deformation defined by displacement offsets (dxGrid, dyGrid) on a (cols+1) x (rows+1) control lattice.
-
-**Parameters**
-
-- `cols`: Number of horizontal mesh cells (>= 1).
-- `rows`: Number of vertical mesh cells (>= 1).
-- `dxGrid`: Horizontal displacement offsets (length (cols+1)*(rows+1)) in source pixels.
-- `dyGrid`: Vertical displacement offsets (length (cols+1)*(rows+1)) in source pixels.
-- `bg`: Fill Color for pixels outside source bounds.
-
-**Returns**: Mesh-warped Image.
-
-```up
-import { genCheckerboard, rgb } from up.image
-func main() {
-    img = genCheckerboard(16, 16, 4, rgb(255, 255, 255), rgb(20, 20, 20))
-    dx = [0.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0]
-    dy = [0.0, 0.0, 0.0, 0.0, -2.0, 0.0, 0.0, 0.0, 0.0]
-    w = img.meshWarp(2, 2, dx, dy)
-    print(w.width, w.height)
-}
-```
-
-### `Image.barrelDistort`
-
-```up
-func Image.barrelDistort(k1: float, k2: float = 0.0, bg: Color = Color(0, 0, 0, 0)) -> Image
-```
-
-Apply Brown-Conrady radial barrel (k1 > 0) or pincushion (k1 < 0) lens distortion around the image center.
-
-**Parameters**
-
-- `k1`: Primary radial distortion coefficient (e.g. 0.25 barrel, -0.25 pincushion).
-- `k2`: Secondary quartic radial distortion coefficient (default 0.0).
-- `bg`: Fill Color for exposed edges.
-
-**Returns**: Lens-distorted Image.
-
-```up
-import { genCheckerboard, rgb } from up.image
-func main() {
-    d = genCheckerboard(16, 16, 4, rgb(255, 255, 255), rgb(30, 30, 40)).barrelDistort(0.25)
-    print(d.width, d.height)
-}
-```
-
-### `wrapUvCoord`
-
-```up
-func wrapUvCoord(t: float, wrap: int) -> float
-```
-
-Wrap a normalized UV coordinate into [0.0, 1.0] using WrapMode (Clamp, Repeat, or Mirror).
-
-**Parameters**
-
-- `t`: Input texture coordinate.
-- `wrap`: WrapMode enum value.
-
-**Returns**: Wrapped coordinate in [0.0, 1.0].
-
-### `Image.sampleUv`
-
-```up
-func Image.sampleUv(u: float, v: float, wrap: int = WrapMode.Clamp) -> Color
-```
-
-Sample this Image as a normalized 2D texture at coordinates (u, v) in [0.0, 1.0] using bilinear interpolation and WrapMode.
-
-**Parameters**
-
-- `u`: Normalized horizontal UV coordinate.
-- `v`: Normalized vertical UV coordinate.
-- `wrap`: WrapMode enum value (Clamp, Repeat, Mirror; default WrapMode.Clamp).
-
-**Returns**: Bilinearly sampled RGBA8 Color.
-
-```up
-import { WrapMode, genCheckerboard, rgb } from up.image
-func main() {
-    tex = genCheckerboard(16, 16, 4, rgb(255, 255, 255), rgb(0, 0, 0))
-    c = tex.sampleUv(1.25, 0.5, wrap = WrapMode.Repeat)
-    print(c.r, c.g, c.b)
-}
-```
-
-### `Image.remapUv`
-
-```up
-func Image.remapUv(uvMap: Image, wrap: int = WrapMode.Clamp) -> Image
-```
-
-Remap this texture Image using a UV pass Image where Red encodes U in [0, 255] and Green encodes V in [0, 255].
-
-**Parameters**
-
-- `uvMap`: UV map Image whose R and G channels provide normalized (u, v) lookup coordinates.
-- `wrap`: WrapMode enum value (default WrapMode.Clamp).
-
-**Returns**: UV-remapped Image matching uvMap dimensions.
-
-```up
-import { genPlasma, imgNew, rgb } from up.image
-func main() {
-    tex = genPlasma(16, 16, 3.0)
-    uv = imgNew(16, 16, rgb(128, 128, 0))
-    out = tex.remapUv(uv)
-    print(out.width, out.height)
-}
-```
-
-### `cameraProjectionMatrix`
-
-```up
-func cameraProjectionMatrix(cam: Camera3D, w: int, h: int) -> List<float>
-```
-
-Compute the 3x3 planar perspective projection homography for a 2D image plane viewed through Camera3D.
-
-**Parameters**
-
-- `cam`: Camera3D viewing parameters (fovDeg, yawDeg, pitchDeg, rollDeg, distance, tx, ty, tz).
-- `w`: Viewport width in pixels.
-- `h`: Viewport height in pixels.
-
-**Returns**: 9 element row-major 3x3 homography matrix suitable for Image.perspectiveWarp.
-
-```up
-import { camera3d, cameraProjectionMatrix } from up.image
-func main() {
-    hMat = cameraProjectionMatrix(camera3d(45.0, 25.0, -10.0, 0.0, 2.2), 64, 64)
-    print(len(hMat))
-}
-```
-
-### `projectPoint3D`
-
-```up
-func projectPoint3D(x: float, y: float, z: float, cam: Camera3D, w: int, h: int) -> List<float>
-```
-
-Project a 3D world point (x, y, z) through Camera3D onto a (w, h) viewport, returning [screenX, screenY, cameraDepth].
-
-**Parameters**
-
-- `x`: World X coordinate (normalized plane units).
-- `y`: World Y coordinate (normalized plane units).
-- `z`: World Z coordinate (depth offset from plane).
-- `cam`: Camera3D parameters.
-- `w`: Viewport width in pixels.
-- `h`: Viewport height in pixels.
-
-**Returns**: 3 element list [screenX, screenY, depthZ].
-
-```up
-import { camera3d, projectPoint3D } from up.image
-func main() {
-    pt = projectPoint3D(0.5, -0.5, 0.0, camera3d(45.0, 20.0, 0.0, 0.0, 2.0), 100, 100)
-    print(len(pt), pt[2] > 0.0)
-}
-```
-
-### `Image.projectCamera`
-
-```up
-func Image.projectCamera(cam: Camera3D, outW: int = 0, outH: int = 0, bg: Color = Color(0, 0, 0, 0)) -> Image
-```
-
-Project this 2D Image in 3D space through a pinhole Camera3D (yaw/pitch/roll/FOV/distance perspective projection).
-
-**Parameters**
-
-- `cam`: Camera3D configuration.
-- `outW`: Output width in pixels (0 keeps source width).
-- `outH`: Output height in pixels (0 keeps source height).
-- `bg`: Fill Color for empty background regions.
-
-**Returns**: 3D camera-projected Image.
-
-```up
-import { camera3d, genCheckerboard, rgb } from up.image
-func main() {
-    card = genCheckerboard(32, 32, 8, rgb(255, 255, 255), rgb(40, 120, 220))
-    proj = card.projectCamera(camera3d(45.0, 25.0, -15.0, 5.0, 2.2))
-    print(proj.width, proj.height)
-}
-```
-
 ### `Image.setOpacity`
 
 ```up
@@ -3288,7 +4218,7 @@ func main() {
 
 Source: `src/canvas.up`
 
-Draw anti-aliased shapes, triangles, stars, arcs, Bezier and Catmull-Rom curves, gradients, and SVG scenes with transform and clip stacks.
+Draw anti-aliased SDF rectangles, rounded rects, circles, ellipses, lines, Bezier curves, and polygons with transform and clip stacks.
 
 ### `sdfSegmentDist`
 
@@ -3869,353 +4799,6 @@ Fill an arbitrary polygon defined by vertex coordinate lists xs and ys using 2x2
 - `ys`: List of vertex y coordinates matching len(xs).
 - `c`: Fill Color.
 
-### `Canvas.strokeEllipse`
-
-```up
-Canvas.strokeEllipse(cx: float, cy: float, rx: float, ry: float, c: Color, thickness: float) -> nil
-```
-
-Stroke the outline of an anti-aliased ellipse centered at (cx, cy) with semi-axes (rx, ry).
-
-**Parameters**
-
-- `cx`: Center x coordinate.
-- `cy`: Center y coordinate.
-- `rx`: Horizontal semi-axis radius.
-- `ry`: Vertical semi-axis radius.
-- `c`: Stroke Color.
-- `thickness`: Stroke width in pixels.
-
-### `Canvas.fillTriangle`
-
-```up
-Canvas.fillTriangle(x0: float, y0: float, x1: float, y1: float, x2: float, y2: float, c: Color) -> nil
-```
-
-Fill an anti-aliased triangle defined by 3 2D vertices.
-
-**Parameters**
-
-- `x0`: First vertex x coordinate.
-- `y0`: First vertex y coordinate.
-- `x1`: Second vertex x coordinate.
-- `y1`: Second vertex y coordinate.
-- `x2`: Third vertex x coordinate.
-- `y2`: Third vertex y coordinate.
-- `c`: Fill Color.
-
-### `Canvas.strokeTriangle`
-
-```up
-Canvas.strokeTriangle(x0: float, y0: float, x1: float, y1: float, x2: float, y2: float, c: Color, thickness: float) -> nil
-```
-
-Stroke the outline of an anti-aliased triangle defined by 3 2D vertices.
-
-**Parameters**
-
-- `x0`: First vertex x coordinate.
-- `y0`: First vertex y coordinate.
-- `x1`: Second vertex x coordinate.
-- `y1`: Second vertex y coordinate.
-- `x2`: Third vertex x coordinate.
-- `y2`: Third vertex y coordinate.
-- `c`: Stroke Color.
-- `thickness`: Stroke width in pixels.
-
-### `Canvas.fillRegularPolygon`
-
-```up
-Canvas.fillRegularPolygon(cx: float, cy: float, r: float, sides: int, rotRad: float, c: Color) -> nil
-```
-
-Fill a regular n-sided polygon centered at (cx, cy) with circumradius r and rotation rotRad.
-
-**Parameters**
-
-- `cx`: Center x coordinate.
-- `cy`: Center y coordinate.
-- `r`: Circumradius in pixels.
-- `sides`: Number of sides (>= 3).
-- `rotRad`: Rotation offset in radians.
-- `c`: Fill Color.
-
-### `Canvas.fillStar`
-
-```up
-Canvas.fillStar(cx: float, cy: float, outerR: float, innerR: float, points: int, rotRad: float, c: Color) -> nil
-```
-
-Fill an anti-aliased star polygon centered at (cx, cy) alternating between outerR and innerR.
-
-**Parameters**
-
-- `cx`: Center x coordinate.
-- `cy`: Center y coordinate.
-- `outerR`: Outer tip radius in pixels.
-- `innerR`: Inner valley radius in pixels.
-- `points`: Number of star points (>= 3).
-- `rotRad`: Starting rotation angle in radians.
-- `c`: Fill Color.
-
-### `Canvas.drawArc`
-
-```up
-Canvas.drawArc(cx: float, cy: float, r: float, startRad: float, endRad: float, c: Color, thickness: float, steps: int = 32) -> nil
-```
-
-Draw an anti-aliased circular arc centered at (cx, cy) from startRad to endRad.
-
-**Parameters**
-
-- `cx`: Center x coordinate.
-- `cy`: Center y coordinate.
-- `r`: Arc radius in pixels.
-- `startRad`: Starting angle in radians.
-- `endRad`: Ending angle in radians.
-- `c`: Stroke Color.
-- `thickness`: Stroke width in pixels.
-- `steps`: Polyline subdivision steps (default 32).
-
-### `Canvas.drawPolyline`
-
-```up
-Canvas.drawPolyline(xs: List<float>, ys: List<float>, c: Color, thickness: float) -> nil
-```
-
-Draw an open anti-aliased polyline connecting sequential points (xs[i], ys[i]).
-
-**Parameters**
-
-- `xs`: List of x coordinates (length >= 2).
-- `ys`: List of y coordinates matching len(xs).
-- `c`: Stroke Color.
-- `thickness`: Stroke width in pixels.
-
-### `Canvas.drawSpline`
-
-```up
-Canvas.drawSpline(xs: List<float>, ys: List<float>, c: Color, thickness: float, stepsPerSeg: int = 16) -> nil
-```
-
-Draw a smooth Catmull-Rom cubic spline passing directly through all control points (xs[i], ys[i]).
-
-**Parameters**
-
-- `xs`: List of x coordinates (length >= 2).
-- `ys`: List of y coordinates matching len(xs).
-- `c`: Stroke Color.
-- `thickness`: Stroke width in pixels.
-- `stepsPerSeg`: Subdivision steps per spline segment (default 16).
-
-### `Canvas.strokePolygon`
-
-```up
-Canvas.strokePolygon(xs: List<float>, ys: List<float>, c: Color, thickness: float) -> nil
-```
-
-Stroke the closed outline of an arbitrary polygon defined by vertex coordinate lists xs and ys.
-
-**Parameters**
-
-- `xs`: List of vertex x coordinates (length >= 3).
-- `ys`: List of vertex y coordinates matching len(xs).
-- `c`: Stroke Color.
-- `thickness`: Stroke width in pixels.
-
-### `Canvas.fillLinearGradient`
-
-```up
-Canvas.fillLinearGradient(x: int, y: int, w: int, h: int, c0: Color, c1: Color, horizontal: bool) -> nil
-```
-
-Fill a rectangle (x, y, w, h) with a horizontal or vertical linear gradient from c0 to c1.
-
-**Parameters**
-
-- `x`: Left edge in pixels.
-- `y`: Top edge in pixels.
-- `w`: Rectangle width in pixels.
-- `h`: Rectangle height in pixels.
-- `c0`: Start Color.
-- `c1`: End Color.
-- `horizontal`: When true, interpolates left to right; when false, top to bottom.
-
-### `Canvas.fillRadialGradient`
-
-```up
-Canvas.fillRadialGradient(cx: float, cy: float, r: float, cInner: Color, cOuter: Color) -> nil
-```
-
-Fill a circular radial gradient centered at (cx, cy) with radius r transitioning from cInner to cOuter.
-
-**Parameters**
-
-- `cx`: Center x coordinate.
-- `cy`: Center y coordinate.
-- `r`: Outer radius in pixels.
-- `cInner`: Center Color at distance 0.
-- `cOuter`: Perimeter Color at distance r.
-
-### `Canvas.measureTextWidth`
-
-```up
-Canvas.measureTextWidth(text: str, scale: int) -> int
-```
-
-Measure the pixel width of a string rendered with the built-in 5x7 bitmap font at integer scale.
-
-**Parameters**
-
-- `text`: Input ASCII string.
-- `scale`: Integer pixel scale factor (minimum 1).
-
-**Returns**: Rendered width in pixels.
-
-### `Canvas.drawText`
-
-```up
-Canvas.drawText(text: str, x: int, y: int, scale: int, c: Color) -> nil
-```
-
-Render ASCII text at top-left coordinate (x, y) using the built-in 5x7 bitmap font.
-
-**Parameters**
-
-- `text`: Input ASCII string.
-- `x`: Left coordinate in pixels.
-- `y`: Top coordinate in pixels.
-- `scale`: Integer pixel scale factor (minimum 1).
-- `c`: Text Color.
-
-```up
-import { Canvas, rgb } from up.image
-func main() {
-    cv = Canvas(240, 80, rgb(12, 14, 18))
-    cv.drawText("UP.IMAGE", 24, 24, 3, rgb(255, 255, 255))
-    print(cv.measureTextWidth("UP.IMAGE", 3))
-}
-```
-
-### `Canvas.measureTextHeight`
-
-```up
-Canvas.measureTextHeight(scale: int = 1) -> int
-```
-
-Measure the height in pixels of a single line of text rendered with the built-in 5x7 font at scale.
-
-**Parameters**
-
-- `scale`: Integer pixel scale factor (default 1).
-
-**Returns**: Height in pixels (7 * max(1, scale)).
-
-### `Canvas.measureTextBox`
-
-```up
-Canvas.measureTextBox(text: str, scale: int = 1) -> List<int>
-```
-
-Measure both width and height [w, h] of text rendered at the given integer scale.
-
-**Parameters**
-
-- `text`: Input string.
-- `scale`: Integer pixel scale factor (default 1).
-
-**Returns**: 2 element list [widthPx, heightPx].
-
-### `Canvas.drawStyledSegment`
-
-```up
-Canvas.drawStyledSegment(x0: float, y0: float, x1: float, y1: float, c: Color, thickness: float) -> nil
-```
-
-Draw a single anti-aliased line segment honoring the active LineCap style.
-
-**Parameters**
-
-- `x0`: Start X in device coordinates.
-- `y0`: Start Y in device coordinates.
-- `x1`: End X in device coordinates.
-- `y1`: End Y in device coordinates.
-- `c`: Stroke Color.
-- `thickness`: Stroke width in pixels.
-
-### `Canvas.fillPath`
-
-```up
-Canvas.fillPath(c: Color, build: (Path2D) -> nil) -> Canvas
-```
-
-Fill a vector Path2D constructed via a trailing block, respecting the active 2D transform stack and clip mask.
-
-**Parameters**
-
-- `c`: Fill Color.
-- `build`: Trailing-block path builder (Path2D) -> nil.
-
-**Returns**: This Canvas for fluent chaining.
-
-```up
-import { Canvas, rgb } from up.image
-func main() {
-    cv = Canvas(48, 48, rgb(12, 14, 18))
-    _ = cv.fillPath(rgb(56, 189, 248)) { p => p.moveTo(8.0, 8.0).lineTo(40.0, 8.0).lineTo(24.0, 40.0).close() }
-    print(cv.img.getPixel(24, 20).b > 100)
-}
-```
-
-### `Canvas.strokePath`
-
-```up
-Canvas.strokePath(c: Color, thickness: float = 1.5, build: (Path2D) -> nil) -> Canvas
-```
-
-Stroke a vector Path2D constructed via a trailing block, honoring the active transform stack, LineCap, LineJoin, and LineDash pattern.
-
-**Parameters**
-
-- `c`: Stroke Color.
-- `thickness`: Stroke width in pixels (default 1.5).
-- `build`: Trailing-block path builder (Path2D) -> nil.
-
-**Returns**: This Canvas for fluent chaining.
-
-```up
-import { Canvas, rgb } from up.image
-func main() {
-    cv = Canvas(48, 48, rgb(12, 14, 18))
-    _ = cv.strokePath(rgb(255, 255, 255), thickness = 2.0) { p => p.moveTo(4.0, 24.0).cubicTo(16.0, 4.0, 32.0, 44.0, 44.0, 24.0) }
-    print(cv.img.width)
-}
-```
-
-### `Canvas.clipPath`
-
-```up
-Canvas.clipPath(build: (Path2D) -> nil) -> Canvas
-```
-
-Activate an anti-aliased clipping mask from a vector Path2D constructed via a trailing block.
-
-**Parameters**
-
-- `build`: Trailing-block path builder (Path2D) -> nil.
-
-**Returns**: This Canvas for fluent chaining.
-
-```up
-import { Canvas, rgb } from up.image
-func main() {
-    cv = Canvas(32, 32, rgb(0, 0, 0))
-    _ = cv.clipPath { p => p.roundedRect(4.0, 4.0, 24.0, 24.0, 6.0) }
-    cv.fillRect(0, 0, 32, 32, rgb(255, 80, 40))
-    print(cv.img.getPixel(0, 0).r, cv.img.getPixel(16, 16).r)
-}
-```
-
 ### `canvasFromImage`
 
 ```up
@@ -4254,6 +4837,375 @@ func main() {
     print(out.width, out.height)
 }
 ```
+
+## Canvas Shapes, Splines, Gradients & Path2D
+
+Source: `src/canvas/paths.up`
+
+Render stars, regular polygons, arcs, Catmull-Rom splines, linear and radial gradients, bitmap text, and Path2D fill, dashed stroke, and anti-aliased clip masks.
+
+### `Canvas.strokeEllipse`
+
+```up
+func Canvas.strokeEllipse(cx: float, cy: float, rx: float, ry: float, c: Color, thickness: float) -> nil
+```
+
+Stroke the outline of an anti-aliased ellipse centered at (cx, cy) with semi-axes (rx, ry).
+
+**Parameters**
+
+- `cx`: Center x coordinate.
+- `cy`: Center y coordinate.
+- `rx`: Horizontal semi-axis radius.
+- `ry`: Vertical semi-axis radius.
+- `c`: Stroke Color.
+- `thickness`: Stroke width in pixels.
+
+### `Canvas.fillTriangle`
+
+```up
+func Canvas.fillTriangle(x0: float, y0: float, x1: float, y1: float, x2: float, y2: float, c: Color) -> nil
+```
+
+Fill an anti-aliased triangle defined by 3 2D vertices.
+
+**Parameters**
+
+- `x0`: First vertex x coordinate.
+- `y0`: First vertex y coordinate.
+- `x1`: Second vertex x coordinate.
+- `y1`: Second vertex y coordinate.
+- `x2`: Third vertex x coordinate.
+- `y2`: Third vertex y coordinate.
+- `c`: Fill Color.
+
+### `Canvas.strokeTriangle`
+
+```up
+func Canvas.strokeTriangle(x0: float, y0: float, x1: float, y1: float, x2: float, y2: float, c: Color, thickness: float) -> nil
+```
+
+Stroke the outline of an anti-aliased triangle defined by 3 2D vertices.
+
+**Parameters**
+
+- `x0`: First vertex x coordinate.
+- `y0`: First vertex y coordinate.
+- `x1`: Second vertex x coordinate.
+- `y1`: Second vertex y coordinate.
+- `x2`: Third vertex x coordinate.
+- `y2`: Third vertex y coordinate.
+- `c`: Stroke Color.
+- `thickness`: Stroke width in pixels.
+
+### `Canvas.fillRegularPolygon`
+
+```up
+func Canvas.fillRegularPolygon(cx: float, cy: float, r: float, sides: int, rotRad: float, c: Color) -> nil
+```
+
+Fill a regular n-sided polygon centered at (cx, cy) with circumradius r and rotation rotRad.
+
+**Parameters**
+
+- `cx`: Center x coordinate.
+- `cy`: Center y coordinate.
+- `r`: Circumradius in pixels.
+- `sides`: Number of sides (>= 3).
+- `rotRad`: Rotation offset in radians.
+- `c`: Fill Color.
+
+### `Canvas.fillStar`
+
+```up
+func Canvas.fillStar(cx: float, cy: float, outerR: float, innerR: float, points: int, rotRad: float, c: Color) -> nil
+```
+
+Fill an anti-aliased star polygon centered at (cx, cy) alternating between outerR and innerR.
+
+**Parameters**
+
+- `cx`: Center x coordinate.
+- `cy`: Center y coordinate.
+- `outerR`: Outer tip radius in pixels.
+- `innerR`: Inner valley radius in pixels.
+- `points`: Number of star points (>= 3).
+- `rotRad`: Starting rotation angle in radians.
+- `c`: Fill Color.
+
+### `Canvas.drawArc`
+
+```up
+func Canvas.drawArc(cx: float, cy: float, r: float, startRad: float, endRad: float, c: Color, thickness: float, steps: int = 32) -> nil
+```
+
+Draw an anti-aliased circular arc centered at (cx, cy) from startRad to endRad.
+
+**Parameters**
+
+- `cx`: Center x coordinate.
+- `cy`: Center y coordinate.
+- `r`: Arc radius in pixels.
+- `startRad`: Starting angle in radians.
+- `endRad`: Ending angle in radians.
+- `c`: Stroke Color.
+- `thickness`: Stroke width in pixels.
+- `steps`: Polyline subdivision steps (default 32).
+
+### `Canvas.drawPolyline`
+
+```up
+func Canvas.drawPolyline(xs: List<float>, ys: List<float>, c: Color, thickness: float) -> nil
+```
+
+Draw an open anti-aliased polyline connecting sequential points (xs[i], ys[i]).
+
+**Parameters**
+
+- `xs`: List of x coordinates (length >= 2).
+- `ys`: List of y coordinates matching len(xs).
+- `c`: Stroke Color.
+- `thickness`: Stroke width in pixels.
+
+### `Canvas.drawSpline`
+
+```up
+func Canvas.drawSpline(xs: List<float>, ys: List<float>, c: Color, thickness: float, stepsPerSeg: int = 16) -> nil
+```
+
+Draw a smooth Catmull-Rom cubic spline passing directly through all control points (xs[i], ys[i]).
+
+**Parameters**
+
+- `xs`: List of x coordinates (length >= 2).
+- `ys`: List of y coordinates matching len(xs).
+- `c`: Stroke Color.
+- `thickness`: Stroke width in pixels.
+- `stepsPerSeg`: Subdivision steps per spline segment (default 16).
+
+### `Canvas.strokePolygon`
+
+```up
+func Canvas.strokePolygon(xs: List<float>, ys: List<float>, c: Color, thickness: float) -> nil
+```
+
+Stroke the closed outline of an arbitrary polygon defined by vertex coordinate lists xs and ys.
+
+**Parameters**
+
+- `xs`: List of vertex x coordinates (length >= 3).
+- `ys`: List of vertex y coordinates matching len(xs).
+- `c`: Stroke Color.
+- `thickness`: Stroke width in pixels.
+
+### `Canvas.fillLinearGradient`
+
+```up
+func Canvas.fillLinearGradient(x: int, y: int, w: int, h: int, c0: Color, c1: Color, horizontal: bool) -> nil
+```
+
+Fill a rectangle (x, y, w, h) with a horizontal or vertical linear gradient from c0 to c1.
+
+**Parameters**
+
+- `x`: Left edge in pixels.
+- `y`: Top edge in pixels.
+- `w`: Rectangle width in pixels.
+- `h`: Rectangle height in pixels.
+- `c0`: Start Color.
+- `c1`: End Color.
+- `horizontal`: When true, interpolates left to right; when false, top to bottom.
+
+### `Canvas.fillRadialGradient`
+
+```up
+func Canvas.fillRadialGradient(cx: float, cy: float, r: float, cInner: Color, cOuter: Color) -> nil
+```
+
+Fill a circular radial gradient centered at (cx, cy) with radius r transitioning from cInner to cOuter.
+
+**Parameters**
+
+- `cx`: Center x coordinate.
+- `cy`: Center y coordinate.
+- `r`: Outer radius in pixels.
+- `cInner`: Center Color at distance 0.
+- `cOuter`: Perimeter Color at distance r.
+
+### `Canvas.measureTextWidth`
+
+```up
+func Canvas.measureTextWidth(text: str, scale: int) -> int
+```
+
+Measure the pixel width of a string rendered with the built-in 5x7 bitmap font at integer scale.
+
+**Parameters**
+
+- `text`: Input ASCII string.
+- `scale`: Integer pixel scale factor (minimum 1).
+
+**Returns**: Rendered width in pixels.
+
+### `Canvas.drawText`
+
+```up
+func Canvas.drawText(text: str, x: int, y: int, scale: int, c: Color) -> nil
+```
+
+Render ASCII text at top-left coordinate (x, y) using the built-in 5x7 bitmap font.
+
+**Parameters**
+
+- `text`: Input ASCII string.
+- `x`: Left coordinate in pixels.
+- `y`: Top coordinate in pixels.
+- `scale`: Integer pixel scale factor (minimum 1).
+- `c`: Text Color.
+
+```up
+import { Canvas, rgb } from up.image
+func main() {
+    cv = Canvas(240, 80, rgb(12, 14, 18))
+    cv.drawText("UP.IMAGE", 24, 24, 3, rgb(255, 255, 255))
+    print(cv.measureTextWidth("UP.IMAGE", 3))
+}
+```
+
+### `Canvas.measureTextHeight`
+
+```up
+func Canvas.measureTextHeight(scale: int = 1) -> int
+```
+
+Measure the height in pixels of a single line of text rendered with the built-in 5x7 font at scale.
+
+**Parameters**
+
+- `scale`: Integer pixel scale factor (default 1).
+
+**Returns**: Height in pixels (7 * max(1, scale)).
+
+### `Canvas.measureTextBox`
+
+```up
+func Canvas.measureTextBox(text: str, scale: int = 1) -> List<int>
+```
+
+Measure both width and height [w, h] of text rendered at the given integer scale.
+
+**Parameters**
+
+- `text`: Input string.
+- `scale`: Integer pixel scale factor (default 1).
+
+**Returns**: 2 element list [widthPx, heightPx].
+
+### `Canvas.drawStyledSegment`
+
+```up
+func Canvas.drawStyledSegment(x0: float, y0: float, x1: float, y1: float, c: Color, thickness: float) -> nil
+```
+
+Draw a single anti-aliased line segment honoring the active LineCap style.
+
+**Parameters**
+
+- `x0`: Start X in device coordinates.
+- `y0`: Start Y in device coordinates.
+- `x1`: End X in device coordinates.
+- `y1`: End Y in device coordinates.
+- `c`: Stroke Color.
+- `thickness`: Stroke width in pixels.
+
+### `Canvas.fillPath`
+
+```up
+func Canvas.fillPath(c: Color, build: (Path2D) -> nil) -> Canvas
+```
+
+Fill a vector Path2D constructed via a trailing block, respecting the active 2D transform stack and clip mask.
+
+**Parameters**
+
+- `c`: Fill Color.
+- `build`: Trailing-block path builder (Path2D) -> nil.
+
+**Returns**: This Canvas for fluent chaining.
+
+```up
+import { Canvas, rgb } from up.image
+func main() {
+    cv = Canvas(48, 48, rgb(12, 14, 18))
+    _ = cv.fillPath(rgb(56, 189, 248)) { p => p.moveTo(8.0, 8.0).lineTo(40.0, 8.0).lineTo(24.0, 40.0).close() }
+    print(cv.img.getPixel(24, 20).b > 100)
+}
+```
+
+### `Canvas.strokePath`
+
+```up
+func Canvas.strokePath(c: Color, thickness: float = 1.5, build: (Path2D) -> nil) -> Canvas
+```
+
+Stroke a vector Path2D constructed via a trailing block, honoring the active transform stack, LineCap, LineJoin, and LineDash pattern.
+
+**Parameters**
+
+- `c`: Stroke Color.
+- `thickness`: Stroke width in pixels (default 1.5).
+- `build`: Trailing-block path builder (Path2D) -> nil.
+
+**Returns**: This Canvas for fluent chaining.
+
+```up
+import { Canvas, rgb } from up.image
+func main() {
+    cv = Canvas(48, 48, rgb(12, 14, 18))
+    _ = cv.strokePath(rgb(255, 255, 255), thickness = 2.0) { p => p.moveTo(4.0, 24.0).cubicTo(16.0, 4.0, 32.0, 44.0, 44.0, 24.0) }
+    print(cv.img.width)
+}
+```
+
+### `Canvas.clipPath`
+
+```up
+func Canvas.clipPath(build: (Path2D) -> nil) -> Canvas
+```
+
+Activate an anti-aliased clipping mask from a vector Path2D constructed via a trailing block.
+
+**Parameters**
+
+- `build`: Trailing-block path builder (Path2D) -> nil.
+
+**Returns**: This Canvas for fluent chaining.
+
+```up
+import { Canvas, rgb } from up.image
+func main() {
+    cv = Canvas(32, 32, rgb(0, 0, 0))
+    _ = cv.clipPath { p => p.roundedRect(4.0, 4.0, 24.0, 24.0, 6.0) }
+    cv.fillRect(0, 0, 32, 32, rgb(255, 80, 40))
+    print(cv.img.getPixel(0, 0).r, cv.img.getPixel(16, 16).r)
+}
+```
+
+## SVG Rasterizer & Anti-Aliased Watermarks
+
+Source: `src/canvas/svg.up`
+
+Rasterize SVG documents with viewBox scaling, shapes, paths, and text, and stamp 2x-supersampled rotated/tiled text and scaled logo watermarks.
+
+### `WatermarkPos`
+
+```up
+enum WatermarkPos
+```
+
+Anchor positions for placing text or image watermarks on a target Image.
+
+**Variants**: `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`, `Center`
 
 ### `svgReadAttr`
 
@@ -4315,13 +5267,43 @@ Split whitespace/comma-separated numeric coordinates from SVG points or path dat
 
 **Returns**: List of parsed float numbers.
 
+### `svgBuildPathData`
+
+```up
+func svgBuildPathData(p: Path2D, dStr: str) -> nil
+```
+
+Internal helper dispatching SVG path commands (M/L/H/V/Q/C/Z) onto a Path2D builder.
+
+**Parameters**
+
+- `p`: Destination Path2D instance.
+- `dStr`: Raw SVG d="..." attribute string.
+
+### `svgDrawElement`
+
+```up
+func svgDrawElement(cv: Canvas, tag: str, sx: float, sy: float, tx: float, ty: float) -> nil
+```
+
+Internal helper drawing one parsed SVG shape tag onto Canvas cv with viewBox scaling (sx, sy, tx, ty).
+
+**Parameters**
+
+- `cv`: Target Canvas.
+- `tag`: Parsed XML tag string without angle brackets.
+- `sx`: Horizontal viewBox scale.
+- `sy`: Vertical viewBox scale.
+- `tx`: Horizontal viewBox offset.
+- `ty`: Vertical viewBox offset.
+
 ### `rasterizeSvg`
 
 ```up
 func rasterizeSvg(svg: str) -> Image
 ```
 
-Rasterize an SVG vector document supporting <svg>, <rect>, <circle>, <ellipse>, <line>, <polygon>, <polyline>, <path d="M L H V Q C Z">, and <text>.
+Rasterize an SVG vector document supporting <svg> (with width/height/viewBox), <rect>, <circle>, <ellipse>, <line>, <polygon>, <polyline>, <path d="M L H V Q C Z">, and <text>.
 
 **Parameters**
 
@@ -4336,6 +5318,72 @@ func main() {
     print(img.width, img.height)
 }
 ```
+
+### `watermarkAnchor`
+
+```up
+func watermarkAnchor(dw: int, dh: int, sw: int, sh: int, position: int, margin: int) -> List<int>
+```
+
+Compute anchor offset [ox, oy] for placing a stamp of size (sw, sh) on (dw, dh) with margin.
+
+**Parameters**
+
+- `dw`: Destination image width.
+- `dh`: Destination image height.
+- `sw`: Stamp width.
+- `sh`: Stamp height.
+- `position`: WatermarkPos enum value.
+- `margin`: Edge margin in pixels.
+
+**Returns**: 2 element list [ox, oy].
+
+### `Image.watermarkText`
+
+```up
+func Image.watermarkText(text: str, opacity: float = 0.35, position: int = WatermarkPos.BottomRight, scale: int = 2, color: Color = Color(255, 255, 255, 255), tile: bool = false, angleDeg: float = 0.0, margin: int = 12) -> Image
+```
+
+Stamp an anti-aliased text watermark (optionally rotated and diagonally tiled) onto a cloned copy of this Image. Renders at 2x supersampling with drop-shadow edge contrast and smooth bilinear downsampling for crisp typography.
+
+**Parameters**
+
+- `text`: Watermark text string.
+- `opacity`: Global opacity in [0.0, 1.0] (default 0.35).
+- `position`: WatermarkPos anchor enum (default WatermarkPos.BottomRight).
+- `scale`: Integer text scale >= 1 (default 2).
+- `color`: Foreground text Color (default opaque white).
+- `tile`: When true, tiles the watermark diagonally across the entire image (default false).
+- `angleDeg`: Rotation angle in degrees when tiled or rotated (default 0.0; when tile=true defaults visually well with -25.0).
+- `margin`: Edge margin in pixels (default 12).
+
+**Returns**: Watermarked Image copy.
+
+```up
+import { WatermarkPos, imgNew, rgb } from up.image
+func main() {
+    out = imgNew(120, 60, rgb(24, 30, 48)).watermarkText("UP.IMAGE", opacity = 0.5, position = WatermarkPos.Center)
+    print(out.width, out.height)
+}
+```
+
+### `Image.watermarkImage`
+
+```up
+func Image.watermarkImage(logo: Image, opacity: float = 0.4, position: int = WatermarkPos.BottomRight, margin: int = 12, scale: float = 1.0) -> Image
+```
+
+Stamp an anti-aliased logo/image watermark onto a cloned copy of this Image with scaling, positioning, and opacity.
+
+**Parameters**
+
+- `logo`: Watermark overlay Image (supports alpha transparency).
+- `opacity`: Global opacity in [0.0, 1.0] (default 0.4).
+- `position`: WatermarkPos anchor enum (default WatermarkPos.BottomRight).
+- `margin`: Edge margin in pixels (default 12).
+- `scale`: Scale multiplier applied to logo (> 0.0, default 1.0).
+
+**Returns**: Watermarked Image copy.
 
 ## Gradients & Mesh Gradients
 
@@ -5389,21 +6437,11 @@ func main() {
 }
 ```
 
-## Image Filters
+## Blurs, Convolution & Sharpening
 
-Source: `src/filter.up`
+Source: `src/filter/blur_sharpen.up`
 
-Blur, pixelate, sharpen, detect edges (Sobel, Scharr, Prewitt, Laplacian, Canny), denoise, apply morphology, equalize local contrast with CLAHE, dither, label connected components, and generate procedural test images.
-
-### `StructElem`
-
-```up
-enum StructElem
-```
-
-Structuring element kernel shapes for morphological operations (erode, dilate, open, close, gradient).
-
-**Variants**: `Rect`, `Ellipse`, `Cross`
+Apply 3x3 and arbitrary 2D convolutions, SWAR separable Gaussian blur, O(1) sliding box blur, motion blur, radial zoom blur, sharpening, unsharp masking, median denoising, and bilateral filtering.
 
 ### `convolve3x3`
 
@@ -5422,6 +6460,35 @@ Apply a general 3x3 spatial convolution kernel to RGB channels with clamped edge
 
 **Returns**: Filtered Image.
 
+### `convolve2d`
+
+```up
+func convolve2d(img: Image, kernel: List<float>, kw: int, kh: int, divisor: float = 1.0, bias: float = 0.0, border: int = BorderMode.Clamp) -> Image
+```
+
+Apply an arbitrary kw x kh 2D spatial convolution kernel to RGB channels with configurable BorderMode.
+
+**Parameters**
+
+- `img`: Source Image.
+- `kernel`: Row-major list of kw * kh floating-point kernel weights.
+- `kw`: Kernel width (positive integer).
+- `kh`: Kernel height (positive integer).
+- `divisor`: Normalization divisor (default 1.0).
+- `bias`: Additive bias applied after division (default 0.0).
+- `border`: BorderMode enum value (default BorderMode.Clamp).
+
+**Returns**: Convolved Image preserving alpha.
+
+```up
+import { convolve2d, imgNew, rgb } from up.image
+func main() {
+    img = imgNew(16, 16, rgb(120, 120, 120))
+    out = convolve2d(img, [0.0, -1.0, 0.0, -1.0, 5.0, -1.0, 0.0, -1.0, 0.0], 3, 3)
+    print(out.getPixel(8, 8).r)
+}
+```
+
 ### `gaussianKernel1D`
 
 ```up
@@ -5435,6 +6502,40 @@ Build a normalized 1D Gaussian kernel with radius ceil(sigma * 2.5) and minimum 
 - `sigma`: Standard deviation in pixels.
 
 **Returns**: Normalized 1D weight list summing to 1.0.
+
+### `gaussianPassH`
+
+```up
+func gaussianPassH(src: List<int>, tmp: List<int>, w: int, h: int, ki: List<int>, rad: int) -> nil
+```
+
+Internal horizontal SWAR fixed-point Gaussian pass for radius 5 or general radius.
+
+**Parameters**
+
+- `src`: Source packed RGBA32 pixel list.
+- `tmp`: Intermediate packed RGBA32 pixel list.
+- `w`: Image width.
+- `h`: Image height.
+- `ki`: 16-bit fixed-point symmetric Gaussian weights.
+- `rad`: Kernel radius.
+
+### `gaussianPassV`
+
+```up
+func gaussianPassV(tmp: List<int>, out: List<int>, w: int, h: int, ki: List<int>, rad: int) -> nil
+```
+
+Internal vertical SWAR fixed-point Gaussian pass for radius 5 or general radius.
+
+**Parameters**
+
+- `tmp`: Intermediate packed RGBA32 pixel list.
+- `out`: Output packed RGBA32 pixel list.
+- `w`: Image width.
+- `h`: Image height.
+- `ki`: 16-bit fixed-point symmetric Gaussian weights.
+- `rad`: Kernel radius.
 
 ### `gaussianBlur`
 
@@ -5506,6 +6607,267 @@ Enhance local contrast by subtracting a Gaussian-blurred copy scaled by amount (
 
 **Returns**: Unsharp-masked Image.
 
+### `medianBlur`
+
+```up
+func medianBlur(img: Image, radius: int) -> Image
+```
+
+Remove impulse and salt-and-pepper noise using a per-channel square neighborhood median filter.
+
+**Parameters**
+
+- `img`: Source Image.
+- `radius`: Neighborhood half-width in pixels (radius 1 uses a 3x3 window).
+
+**Returns**: Median-filtered Image preserving alpha.
+
+```up
+import { genPlasma, medianBlur } from up.image
+func main() {
+    noisy = genPlasma(64, 48, 3.0)
+    clean = medianBlur(noisy, 1)
+    print(clean.width, clean.height)
+}
+```
+
+### `bilateralFilter`
+
+```up
+func bilateralFilter(img: Image, radius: int, sigmaSpace: float, sigmaColor: float) -> Image
+```
+
+Smooth flat regions while preserving sharp edges using a joint spatial and color range bilateral filter.
+
+**Parameters**
+
+- `img`: Source Image.
+- `radius`: Neighborhood half-width in pixels.
+- `sigmaSpace`: Spatial Gaussian standard deviation in pixels.
+- `sigmaColor`: Color-distance Gaussian standard deviation in channel units [0..255].
+
+**Returns**: Edge-preserving smoothed Image.
+
+### `motionBlur`
+
+```up
+func motionBlur(img: Image, distance: int = 9, angleDeg: float = 0.0) -> Image
+```
+
+Apply a directional linear motion blur of length distance along angleDeg degrees.
+
+**Parameters**
+
+- `img`: Source Image.
+- `distance`: Number of samples along the motion blur line (>= 1, default 9).
+- `angleDeg`: Motion direction in degrees (0 = horizontal, 90 = vertical, default 0.0).
+
+**Returns**: Motion-blurred Image.
+
+```up
+import { genCheckerboard, motionBlur, rgb } from up.image
+func main() {
+    mb = motionBlur(genCheckerboard(24, 24, 6, rgb(255, 255, 255), rgb(0, 0, 0)), 7, 30.0)
+    print(mb.width, mb.height)
+}
+```
+
+### `radialBlur`
+
+```up
+func radialBlur(img: Image, cx: float, cy: float, strength: float = 0.08, samples: int = 12) -> Image
+```
+
+Apply a zoom/radial blur radiating outward from focal center (cx, cy).
+
+**Parameters**
+
+- `img`: Source Image.
+- `cx`: Focal center X coordinate in pixels.
+- `cy`: Focal center Y coordinate in pixels.
+- `strength`: Radial zoom blur strength in [0.0, 1.0] (default 0.08).
+- `samples`: Number of radial samples per pixel (>= 2, default 12).
+
+**Returns**: Radial-blurred Image.
+
+```up
+import { genCheckerboard, radialBlur, rgb } from up.image
+func main() {
+    rb = radialBlur(genCheckerboard(24, 24, 6, rgb(255, 255, 255), rgb(0, 0, 0)), 12.0, 12.0, 0.1, 8)
+    print(rb.width, rb.height)
+}
+```
+
+### `Image.gaussianBlur`
+
+```up
+func Image.gaussianBlur(sigma: float = 1.5) -> Image
+```
+
+Apply a separable Gaussian blur to this Image via a fluent receiver extension.
+
+**Parameters**
+
+- `sigma`: Standard deviation in pixels (default 1.5).
+
+**Returns**: Blurred Image.
+
+```up
+import { genPlasma } from up.image
+func main() {
+    out = genPlasma(16, 16, 2.0).gaussianBlur(sigma = 1.2)
+    print(out.width, out.height)
+}
+```
+
+### `Image.boxBlur`
+
+```up
+func Image.boxBlur(radius: int = 2) -> Image
+```
+
+Apply a separable box blur to this Image via a fluent receiver extension.
+
+**Parameters**
+
+- `radius`: Blur radius in pixels (default 2).
+
+**Returns**: Blurred Image.
+
+### `Image.medianFilter`
+
+```up
+func Image.medianFilter(radius: int = 1) -> Image
+```
+
+Apply an edge-preserving median filter to this Image via a fluent receiver extension.
+
+**Parameters**
+
+- `radius`: Neighborhood radius (default 1).
+
+**Returns**: Median-filtered Image.
+
+### `Image.bilateralFilter`
+
+```up
+func Image.bilateralFilter(radius: int = 2, sigmaSpace: float = 3.0, sigmaColor: float = 30.0) -> Image
+```
+
+Apply a bilateral edge-preserving smoothing filter to this Image via a fluent receiver extension.
+
+**Parameters**
+
+- `radius`: Spatial neighborhood radius (default 2).
+- `sigmaSpace`: Spatial Gaussian sigma (default 3.0).
+- `sigmaColor`: Photometric range sigma (default 30.0).
+
+**Returns**: Bilateral-filtered Image.
+
+### `Image.sharpen`
+
+```up
+func Image.sharpen(amount: float = 0.8) -> Image
+```
+
+Apply a 3x3 sharpening kernel to this Image via a fluent receiver extension.
+
+**Parameters**
+
+- `amount`: Sharpening strength (default 0.8).
+
+**Returns**: Sharpened Image.
+
+### `Image.unsharpMask`
+
+```up
+func Image.unsharpMask(sigma: float = 1.2, amount: float = 0.6) -> Image
+```
+
+Apply an unsharp mask filter to this Image via a fluent receiver extension.
+
+**Parameters**
+
+- `sigma`: Gaussian blur radius (default 1.2).
+- `amount`: High-frequency boost multiplier (default 0.6).
+
+**Returns**: Sharpened Image.
+
+```up
+import { genPlasma } from up.image
+func main() {
+    out = genPlasma(16, 16, 2.0).unsharpMask(sigma = 1.0, amount = 0.6)
+    print(out.width, out.height)
+}
+```
+
+### `Image.convolve2d`
+
+```up
+func Image.convolve2d(kernel: List<float>, kw: int, kh: int, divisor: float = 1.0, bias: float = 0.0, border: int = BorderMode.Clamp) -> Image
+```
+
+Apply an arbitrary 2D convolution kernel with border handling to this Image.
+
+**Parameters**
+
+- `kernel`: Row-major kernel weights.
+- `kw`: Kernel width.
+- `kh`: Kernel height.
+- `divisor`: Normalization divisor (default 1.0).
+- `bias`: Additive bias (default 0.0).
+- `border`: BorderMode enum value (default BorderMode.Clamp).
+
+**Returns**: Convolved Image.
+
+### `Image.motionBlur`
+
+```up
+func Image.motionBlur(distance: int = 9, angleDeg: float = 0.0) -> Image
+```
+
+Apply directional motion blur to this Image.
+
+**Parameters**
+
+- `distance`: Motion length in pixels (default 9).
+- `angleDeg`: Motion angle in degrees (default 0.0).
+
+**Returns**: Motion-blurred Image.
+
+### `Image.radialBlur`
+
+```up
+func Image.radialBlur(cx: float, cy: float, strength: float = 0.08, samples: int = 12) -> Image
+```
+
+Apply radial zoom blur centered at (cx, cy) to this Image.
+
+**Parameters**
+
+- `cx`: Center X coordinate.
+- `cy`: Center Y coordinate.
+- `strength`: Blur strength (default 0.08).
+- `samples`: Radial sample count (default 12).
+
+**Returns**: Radial-blurred Image.
+
+## Edge Detection, Morphology & Computer Vision
+
+Source: `src/filter/edge_morph.up`
+
+Detect Sobel, Scharr, Prewitt, Laplacian, and Canny edges, run Rect/Ellipse/Cross morphology (erode, dilate, open, close, gradient), exact O(W*H) 2D Euclidean Distance Transform, CLAHE, Otsu/adaptive thresholding, and connected component labeling.
+
+### `StructElem`
+
+```up
+enum StructElem
+```
+
+Structuring element kernel shapes for morphological operations (erode, dilate, open, close, gradient).
+
+**Variants**: `Rect`, `Ellipse`, `Cross`
+
 ### `emboss`
 
 ```up
@@ -5557,6 +6919,50 @@ Detect edges using a 4 neighbor 3x3 Laplacian operator on the grayscale image.
 
 **Returns**: Grayscale Laplacian edge response Image.
 
+### `scharrEdges`
+
+```up
+func scharrEdges(img: Image) -> Image
+```
+
+Compute Scharr gradient edge magnitude using the 3x3 rotationally symmetric Scharr kernels.
+
+**Parameters**
+
+- `img`: Source Image.
+
+**Returns**: Grayscale edge-magnitude Image.
+
+```up
+import { genCheckerboard, rgb } from up.image
+func main() {
+    edges = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).scharr()
+    print(edges.width, edges.height)
+}
+```
+
+### `prewittEdges`
+
+```up
+func prewittEdges(img: Image) -> Image
+```
+
+Compute Prewitt 3x3 gradient edge magnitude.
+
+**Parameters**
+
+- `img`: Source Image.
+
+**Returns**: Grayscale edge-magnitude Image.
+
+```up
+import { genCheckerboard, rgb } from up.image
+func main() {
+    edges = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).prewitt()
+    print(edges.width, edges.height)
+}
+```
+
 ### `cannyEdges`
 
 ```up
@@ -5581,47 +6987,6 @@ func main() {
     print(edges.width, edges.height)
 }
 ```
-
-### `medianBlur`
-
-```up
-func medianBlur(img: Image, radius: int) -> Image
-```
-
-Remove impulse and salt-and-pepper noise using a per-channel square neighborhood median filter.
-
-**Parameters**
-
-- `img`: Source Image.
-- `radius`: Neighborhood half-width in pixels (radius 1 uses a 3x3 window).
-
-**Returns**: Median-filtered Image preserving alpha.
-
-```up
-import { genPlasma, medianBlur } from up.image
-func main() {
-    noisy = genPlasma(64, 48, 3.0)
-    clean = medianBlur(noisy, 1)
-    print(clean.width, clean.height)
-}
-```
-
-### `bilateralFilter`
-
-```up
-func bilateralFilter(img: Image, radius: int, sigmaSpace: float, sigmaColor: float) -> Image
-```
-
-Smooth flat regions while preserving sharp edges using a joint spatial and color range bilateral filter.
-
-**Parameters**
-
-- `img`: Source Image.
-- `radius`: Neighborhood half-width in pixels.
-- `sigmaSpace`: Spatial Gaussian standard deviation in pixels.
-- `sigmaColor`: Color-distance Gaussian standard deviation in channel units [0..255].
-
-**Returns**: Edge-preserving smoothed Image.
 
 ### `erode`
 
@@ -5698,144 +7063,6 @@ Perform 3x3 morphological dilation (per-channel neighborhood maximum), expanding
 - `img`: Source Image.
 
 **Returns**: Dilated Image preserving original alpha.
-
-### `ditherFloydSteinberg`
-
-```up
-func ditherFloydSteinberg(img: Image, levels: int) -> Image
-```
-
-Quantize luminance into a specified number of tone levels using Floyd-Steinberg error diffusion dithering.
-
-**Parameters**
-
-- `img`: Source Image.
-- `levels`: Number of output grayscale levels (minimum 2).
-
-**Returns**: Dithered opaque grayscale Image.
-
-### `genCheckerboard`
-
-```up
-func genCheckerboard(w: int, h: int, cell: int, c1: Color, c2: Color) -> Image
-```
-
-Generate a procedural checkerboard pattern image alternating between c1 and c2.
-
-**Parameters**
-
-- `w`: Output width in pixels.
-- `h`: Output height in pixels.
-- `cell`: Tile width and height in pixels (minimum 1).
-- `c1`: Primary tile Color.
-- `c2`: Alternate tile Color.
-
-**Returns**: Procedural checkerboard Image.
-
-### `genMandelbrot`
-
-```up
-func genMandelbrot(w: int, h: int, maxIter: int) -> Image
-```
-
-Render a colorized Mandelbrot fractal image with escape-time iteration count maxIter.
-
-**Parameters**
-
-- `w`: Output width in pixels.
-- `h`: Output height in pixels.
-- `maxIter`: Maximum iterations per complex coordinate.
-
-**Returns**: Procedural Mandelbrot fractal Image.
-
-### `genPlasma`
-
-```up
-func genPlasma(w: int, h: int, freq: float) -> Image
-```
-
-Generate a procedural trigonometric plasma texture mapped to HSL color waves.
-
-**Parameters**
-
-- `w`: Output width in pixels.
-- `h`: Output height in pixels.
-- `freq`: Spatial wave frequency multiplier.
-
-**Returns**: Procedural plasma texture Image.
-
-### `convolve2d`
-
-```up
-func convolve2d(img: Image, kernel: List<float>, kw: int, kh: int, divisor: float = 1.0, bias: float = 0.0, border: int = BorderMode.Clamp) -> Image
-```
-
-Apply an arbitrary kw x kh 2D spatial convolution kernel to RGB channels with configurable BorderMode.
-
-**Parameters**
-
-- `img`: Source Image.
-- `kernel`: Row-major list of kw * kh floating-point kernel weights.
-- `kw`: Kernel width (positive integer).
-- `kh`: Kernel height (positive integer).
-- `divisor`: Normalization divisor (default 1.0).
-- `bias`: Additive bias applied after division (default 0.0).
-- `border`: BorderMode enum value (default BorderMode.Clamp).
-
-**Returns**: Convolved Image preserving alpha.
-
-```up
-import { convolve2d, imgNew, rgb } from up.image
-func main() {
-    img = imgNew(16, 16, rgb(120, 120, 120))
-    out = convolve2d(img, [0.0, -1.0, 0.0, -1.0, 5.0, -1.0, 0.0, -1.0, 0.0], 3, 3)
-    print(out.getPixel(8, 8).r)
-}
-```
-
-### `scharrEdges`
-
-```up
-func scharrEdges(img: Image) -> Image
-```
-
-Compute Scharr gradient edge magnitude using the 3x3 rotationally symmetric Scharr kernels.
-
-**Parameters**
-
-- `img`: Source Image.
-
-**Returns**: Grayscale edge-magnitude Image.
-
-```up
-import { genCheckerboard, rgb } from up.image
-func main() {
-    edges = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).scharr()
-    print(edges.width, edges.height)
-}
-```
-
-### `prewittEdges`
-
-```up
-func prewittEdges(img: Image) -> Image
-```
-
-Compute Prewitt 3x3 gradient edge magnitude.
-
-**Parameters**
-
-- `img`: Source Image.
-
-**Returns**: Grayscale edge-magnitude Image.
-
-```up
-import { genCheckerboard, rgb } from up.image
-func main() {
-    edges = genCheckerboard(16, 16, 4, rgb(0, 0, 0), rgb(255, 255, 255)).prewitt()
-    print(edges.width, edges.height)
-}
-```
 
 ### `structElemOffsets`
 
@@ -5948,6 +7175,61 @@ Compute morphological gradient (dilate minus erode) highlighting object outlines
 
 **Returns**: Morphological gradient Image.
 
+### `edt1d`
+
+```up
+func edt1d(f: List<float>, n: int) -> List<float>
+```
+
+1D exact squared Euclidean distance transform via Felzenszwalb-Huttenlocher lower envelope of parabolas.
+
+**Parameters**
+
+- `f`: Input 1D squared-distance values of length n.
+- `n`: Length of slice.
+
+**Returns**: Exact 1D squared distance transform of length n.
+
+### `distanceTransform`
+
+```up
+func distanceTransform(img: Image, thresholdVal: int = 128) -> List<float>
+```
+
+Compute exact O(W*H) 2D Euclidean Distance Transform from every foreground pixel (luminance >= thresholdVal) to the nearest background pixel.
+
+**Parameters**
+
+- `img`: Source Image.
+- `thresholdVal`: Luminance cutoff separating foreground (>= thresholdVal) from background (default 128).
+
+**Returns**: Row-major List<float> of exact Euclidean distances in pixels.
+
+```up
+import { distanceTransform, imgNew, rgb } from up.image
+func main() {
+    im = imgNew(9, 9, rgb(0, 0, 0))
+    for y in range(2, 7) { for x in range(2, 7) { im.setPixel(x, y, rgb(255, 255, 255)) } }
+    dt = distanceTransform(im, 128)
+    print(dt[4 * 9 + 4])
+}
+```
+
+### `distanceTransformImage`
+
+```up
+func distanceTransformImage(img: Image, thresholdVal: int = 128) -> Image
+```
+
+Render the exact 2D Euclidean Distance Transform normalized to a grayscale [0, 255] visualization Image.
+
+**Parameters**
+
+- `img`: Source Image.
+- `thresholdVal`: Luminance cutoff separating foreground from background (default 128).
+
+**Returns**: Grayscale Image where brightness represents distance to the nearest background pixel.
+
 ### `clahe`
 
 ```up
@@ -5995,6 +7277,20 @@ func main() {
     print(bw.width, bw.height)
 }
 ```
+
+### `otsuBinarize`
+
+```up
+func otsuBinarize(img: Image) -> Image
+```
+
+Automatically binarize an Image using Otsu's optimal global threshold (background <= T, foreground > T).
+
+**Parameters**
+
+- `img`: Source Image.
+
+**Returns**: Binary black/white Image thresholded at img.otsuThreshold() + 1.
 
 ### `ufFind`
 
@@ -6067,109 +7363,6 @@ Compute per-component bounding boxes [x, y, w, h] for components 1..K in a conne
 
 **Returns**: List of [x, y, w, h] boxes ordered by component ID 1..K.
 
-### `Image.gaussianBlur`
-
-```up
-func Image.gaussianBlur(sigma: float = 1.5) -> Image
-```
-
-Apply a separable Gaussian blur to this Image via a fluent receiver extension.
-
-**Parameters**
-
-- `sigma`: Standard deviation in pixels (default 1.5).
-
-**Returns**: Blurred Image.
-
-```up
-import { genPlasma } from up.image
-func main() {
-    out = genPlasma(16, 16, 2.0).gaussianBlur(sigma = 1.2)
-    print(out.width, out.height)
-}
-```
-
-### `Image.boxBlur`
-
-```up
-func Image.boxBlur(radius: int = 2) -> Image
-```
-
-Apply a separable box blur to this Image via a fluent receiver extension.
-
-**Parameters**
-
-- `radius`: Blur radius in pixels (default 2).
-
-**Returns**: Blurred Image.
-
-### `Image.medianFilter`
-
-```up
-func Image.medianFilter(radius: int = 1) -> Image
-```
-
-Apply an edge-preserving median filter to this Image via a fluent receiver extension.
-
-**Parameters**
-
-- `radius`: Neighborhood radius (default 1).
-
-**Returns**: Median-filtered Image.
-
-### `Image.bilateralFilter`
-
-```up
-func Image.bilateralFilter(radius: int = 2, sigmaSpace: float = 3.0, sigmaColor: float = 30.0) -> Image
-```
-
-Apply a bilateral edge-preserving smoothing filter to this Image via a fluent receiver extension.
-
-**Parameters**
-
-- `radius`: Spatial neighborhood radius (default 2).
-- `sigmaSpace`: Spatial Gaussian sigma (default 3.0).
-- `sigmaColor`: Photometric range sigma (default 30.0).
-
-**Returns**: Bilateral-filtered Image.
-
-### `Image.sharpen`
-
-```up
-func Image.sharpen(amount: float = 0.8) -> Image
-```
-
-Apply a 3x3 sharpening kernel to this Image via a fluent receiver extension.
-
-**Parameters**
-
-- `amount`: Sharpening strength (default 0.8).
-
-**Returns**: Sharpened Image.
-
-### `Image.unsharpMask`
-
-```up
-func Image.unsharpMask(sigma: float = 1.2, amount: float = 0.6) -> Image
-```
-
-Apply an unsharp mask filter to this Image via a fluent receiver extension.
-
-**Parameters**
-
-- `sigma`: Gaussian blur radius (default 1.2).
-- `amount`: High-frequency boost multiplier (default 0.6).
-
-**Returns**: Sharpened Image.
-
-```up
-import { genPlasma } from up.image
-func main() {
-    out = genPlasma(16, 16, 2.0).unsharpMask(sigma = 1.0, amount = 0.6)
-    print(out.width, out.height)
-}
-```
-
 ### `Image.emboss`
 
 ```up
@@ -6179,25 +7372,6 @@ func Image.emboss() -> Image
 Apply a directional 3x3 emboss filter to this Image via a fluent receiver extension.
 
 **Returns**: Embossed Image.
-
-### `Image.convolve2d`
-
-```up
-func Image.convolve2d(kernel: List<float>, kw: int, kh: int, divisor: float = 1.0, bias: float = 0.0, border: int = BorderMode.Clamp) -> Image
-```
-
-Apply an arbitrary 2D convolution kernel with border handling to this Image.
-
-**Parameters**
-
-- `kernel`: Row-major kernel weights.
-- `kw`: Kernel width.
-- `kh`: Kernel height.
-- `divisor`: Normalization divisor (default 1.0).
-- `bias`: Additive bias (default 0.0).
-- `border`: BorderMode enum value (default BorderMode.Clamp).
-
-**Returns**: Convolved Image.
 
 ### `Image.sobel`
 
@@ -6329,6 +7503,20 @@ Compute the morphological gradient (dilate minus erode) of this Image.
 
 **Returns**: Morphological gradient Image.
 
+### `Image.distanceTransform`
+
+```up
+func Image.distanceTransform(thresholdVal: int = 128) -> List<float>
+```
+
+Compute the exact 2D Euclidean Distance Transform of this Image.
+
+**Parameters**
+
+- `thresholdVal`: Luminance threshold (default 128).
+
+**Returns**: Row-major Euclidean distance float map.
+
 ### `Image.histogramEqualize`
 
 ```up
@@ -6369,19 +7557,15 @@ Apply local-mean adaptive thresholding to this Image.
 
 **Returns**: Binary thresholded Image.
 
-### `Image.dither`
+### `Image.otsuBinarize`
 
 ```up
-func Image.dither(levels: int = 2) -> Image
+func Image.otsuBinarize() -> Image
 ```
 
-Apply Floyd-Steinberg error-diffusion dithering to this Image.
+Automatically binarize this Image using Otsu's optimal global threshold.
 
-**Parameters**
-
-- `levels`: Quantization levels per channel (default 2).
-
-**Returns**: Dithered Image.
+**Returns**: Binary black/white Image.
 
 ### `Image.connectedComponents`
 
@@ -6396,6 +7580,77 @@ Label 4 connected foreground components of this Image above thresholdVal.
 - `thresholdVal`: Luminance threshold (default 128).
 
 **Returns**: Label map of length width * height.
+
+## Dithering, Stylization & Procedural Generators
+
+Source: `src/filter/dither_art.up`
+
+Apply Floyd-Steinberg dithering, mosaic pixelation, posterize, and solarize effects, and generate checkerboard, Mandelbrot fractal, and plasma textures.
+
+### `ditherFloydSteinberg`
+
+```up
+func ditherFloydSteinberg(img: Image, levels: int) -> Image
+```
+
+Quantize luminance into a specified number of tone levels using Floyd-Steinberg error diffusion dithering.
+
+**Parameters**
+
+- `img`: Source Image.
+- `levels`: Number of output grayscale levels (minimum 2).
+
+**Returns**: Dithered opaque grayscale Image.
+
+### `genCheckerboard`
+
+```up
+func genCheckerboard(w: int, h: int, cell: int, c1: Color, c2: Color) -> Image
+```
+
+Generate a procedural checkerboard pattern image alternating between c1 and c2.
+
+**Parameters**
+
+- `w`: Output width in pixels.
+- `h`: Output height in pixels.
+- `cell`: Tile width and height in pixels (minimum 1).
+- `c1`: Primary tile Color.
+- `c2`: Alternate tile Color.
+
+**Returns**: Procedural checkerboard Image.
+
+### `genMandelbrot`
+
+```up
+func genMandelbrot(w: int, h: int, maxIter: int) -> Image
+```
+
+Render a colorized Mandelbrot fractal image with escape-time iteration count maxIter.
+
+**Parameters**
+
+- `w`: Output width in pixels.
+- `h`: Output height in pixels.
+- `maxIter`: Maximum iterations per complex coordinate.
+
+**Returns**: Procedural Mandelbrot fractal Image.
+
+### `genPlasma`
+
+```up
+func genPlasma(w: int, h: int, freq: float) -> Image
+```
+
+Generate a procedural trigonometric plasma texture mapped to HSL color waves.
+
+**Parameters**
+
+- `w`: Output width in pixels.
+- `h`: Output height in pixels.
+- `freq`: Spatial wave frequency multiplier.
+
+**Returns**: Procedural plasma texture Image.
 
 ### `pixelate`
 
@@ -6447,56 +7702,6 @@ func main() {
 }
 ```
 
-### `motionBlur`
-
-```up
-func motionBlur(img: Image, distance: int = 9, angleDeg: float = 0.0) -> Image
-```
-
-Apply a directional linear motion blur of length distance along angleDeg degrees.
-
-**Parameters**
-
-- `img`: Source Image.
-- `distance`: Number of samples along the motion blur line (>= 1, default 9).
-- `angleDeg`: Motion direction in degrees (0 = horizontal, 90 = vertical, default 0.0).
-
-**Returns**: Motion-blurred Image.
-
-```up
-import { genCheckerboard, motionBlur, rgb } from up.image
-func main() {
-    mb = motionBlur(genCheckerboard(24, 24, 6, rgb(255, 255, 255), rgb(0, 0, 0)), 7, 30.0)
-    print(mb.width, mb.height)
-}
-```
-
-### `radialBlur`
-
-```up
-func radialBlur(img: Image, cx: float, cy: float, strength: float = 0.08, samples: int = 12) -> Image
-```
-
-Apply a zoom/radial blur radiating outward from focal center (cx, cy).
-
-**Parameters**
-
-- `img`: Source Image.
-- `cx`: Focal center X coordinate in pixels.
-- `cy`: Focal center Y coordinate in pixels.
-- `strength`: Radial zoom blur strength in [0.0, 1.0] (default 0.08).
-- `samples`: Number of radial samples per pixel (>= 2, default 12).
-
-**Returns**: Radial-blurred Image.
-
-```up
-import { genCheckerboard, radialBlur, rgb } from up.image
-func main() {
-    rb = radialBlur(genCheckerboard(24, 24, 6, rgb(255, 255, 255), rgb(0, 0, 0)), 12.0, 12.0, 0.1, 8)
-    print(rb.width, rb.height)
-}
-```
-
 ### `posterize`
 
 ```up
@@ -6543,6 +7748,20 @@ func main() {
 }
 ```
 
+### `Image.dither`
+
+```up
+func Image.dither(levels: int = 2) -> Image
+```
+
+Apply Floyd-Steinberg error-diffusion dithering to this Image.
+
+**Parameters**
+
+- `levels`: Quantization levels per channel (default 2).
+
+**Returns**: Dithered Image.
+
 ### `Image.pixelate`
 
 ```up
@@ -6574,38 +7793,6 @@ Pixelate only a rectangular region (x, y, w, h) of this Image.
 - `blockSize`: Block dimension in pixels (default 8).
 
 **Returns**: Region-pixelated Image.
-
-### `Image.motionBlur`
-
-```up
-func Image.motionBlur(distance: int = 9, angleDeg: float = 0.0) -> Image
-```
-
-Apply directional motion blur to this Image.
-
-**Parameters**
-
-- `distance`: Motion length in pixels (default 9).
-- `angleDeg`: Motion angle in degrees (default 0.0).
-
-**Returns**: Motion-blurred Image.
-
-### `Image.radialBlur`
-
-```up
-func Image.radialBlur(cx: float, cy: float, strength: float = 0.08, samples: int = 12) -> Image
-```
-
-Apply radial zoom blur centered at (cx, cy) to this Image.
-
-**Parameters**
-
-- `cx`: Center X coordinate.
-- `cy`: Center Y coordinate.
-- `strength`: Blur strength (default 0.08).
-- `samples`: Radial sample count (default 12).
-
-**Returns**: Radial-blurred Image.
 
 ### `Image.posterize`
 
@@ -12389,7 +13576,7 @@ func main() {
 
 Source: `src/zlib_fast.up`
 
-High-speed RFC 1950/1951 hash-chain LZ77 compressor, canonical 10-bit Huffman decompressor, Adler-32, and slicing-by-4 CRC-32 used by PNG, APNG, and indexed PNG codecs.
+High-speed RFC 1950/1951 hash-chain LZ77 compressor, canonical 10-bit Huffman decompressor, Adler-32, and slicing-by-4 CRC-32 used by PNG, APNG, TIFF, and indexed PNG codecs.
 
 ### `fastAdler32Ptr`
 
@@ -12542,7 +13729,7 @@ Decompress an RFC 1950 zlib Bytes buffer using the fast pure-up inflate engine w
 
 Source: `src/codec_png.up`
 
-Encode and decode lossless RFC 2083 PNG images in pure up with Sub, Up, Average, and Paeth scanline filters and built-in zlib compression.
+High-speed RFC 2083 PNG encoder and strict CRC-32 validated decoder with Sub/Up/Average/Paeth filters, streaming scanline I/O, and iCCP/tEXt metadata.
 
 ### `PngFilter`
 
@@ -12581,40 +13768,6 @@ Construct a PngInfo metadata descriptor.
 - `hasIccProfile`: True if an iCCP chunk is present.
 - `iccProfileName`: Embedded ICC profile name (empty if absent).
 - `textChunkCount`: Number of tEXt metadata chunks found.
-
-### `paethPredictor`
-
-```up
-func paethPredictor(a: int, b: int, c: int) -> int
-```
-
-Evaluate the RFC 2083 Paeth scanline filter predictor from left (a), above (b), and upper-left (c) bytes.
-
-**Parameters**
-
-- `a`: Left neighbor byte.
-- `b`: Above neighbor byte.
-- `c`: Upper-left neighbor byte.
-
-**Returns**: Predicted byte value chosen from a, b, or c.
-
-### `pngWriteChunkPtr`
-
-```up
-func pngWriteChunkPtr(dstPtr: Ptr, off: int, tagU32: int, payloadPtr: Ptr, payloadLen: int) -> int
-```
-
-Write a length-prefixed PNG chunk directly into dstPtr at offset off with 4-byte ASCII tag and CRC-32.
-
-**Parameters**
-
-- `dstPtr`: Destination raw byte pointer.
-- `off`: Byte offset to write the chunk.
-- `tagU32`: Big-endian 32-bit ASCII chunk tag (e.g. 0x49484452 for IHDR).
-- `payloadPtr`: Pointer to payload bytes (ignored when payloadLen == 0).
-- `payloadLen`: Payload length in bytes.
-
-**Returns**: Next byte offset after the written chunk (off + 12 + payloadLen).
 
 ### `pngAppendChunk`
 
@@ -12735,13 +13888,13 @@ Unfilter a single RGBA8 PNG scanline directly into dstPtr at row offset dRow wit
 func pngDecode(data: Bytes) -> Image
 ```
 
-Decode an RFC 2083 PNG byte stream (grayscale, RGB, palette, grayscale+alpha, or RGBA) into an RGBA8 Image.
+Decode an RFC 2083 PNG byte stream (1/2/4/8/16-bit grayscale, RGB, palette+tRNS, GrayA, RGBA, standard or Adam7 interlaced) into an RGBA8 Image.
 
 **Parameters**
 
 - `data`: Raw PNG file bytes.
 
-**Returns**: Decoded RGBA8 Image. Throws Error on invalid signature, unsupported bit depth, or truncated data.
+**Returns**: Decoded RGBA8 Image. Throws Error on invalid signature, CRC mismatch, unsupported parameters, or truncated data.
 
 ```up
 import { imgNew, pngDecode, pngEncode, rgb } from up.image
@@ -13035,6 +14188,314 @@ func main() {
     print(img.width, img.height)
 }
 ```
+
+## Extended PNG (1/2/4/16-bit & Adam7)
+
+Source: `src/codec_png_ext.up`
+
+Full 1/2/4/8/16-bit depth PNG decoding, 7-pass Adam7 interlaced encoding and decoding, tRNS transparency, and lossless 16-bit RGBA16/Gray16 PNG I/O.
+
+### `paethPredictor`
+
+```up
+func paethPredictor(a: int, b: int, c: int) -> int
+```
+
+Compute the RFC 2083 Paeth predictor from left (a), above (b), and upper-left (c) neighbor bytes.
+
+**Parameters**
+
+- `a`: Left byte.
+- `b`: Above byte.
+- `c`: Upper-left byte.
+
+**Returns**: Selected predictor byte among a, b, or c.
+
+### `pngWriteChunkPtr`
+
+```up
+func pngWriteChunkPtr(dstPtr: Ptr, off: int, tagU32: int, payloadPtr: Ptr, payloadLen: int) -> int
+```
+
+Write a length-prefixed PNG chunk directly into dstPtr at byte offset off with big-endian tag and CRC-32.
+
+**Parameters**
+
+- `dstPtr`: Destination raw byte pointer.
+- `off`: Byte offset inside dstPtr.
+- `tagU32`: Big-endian 32-bit ASCII chunk tag.
+- `payloadPtr`: Pointer to payload bytes (ignored when payloadLen == 0).
+- `payloadLen`: Payload length in bytes.
+
+**Returns**: Next byte offset after the written chunk (off + 12 + payloadLen).
+
+### `pngSamplesPerPixel`
+
+```up
+func pngSamplesPerPixel(colorType: int) -> int
+```
+
+Return the number of channels per pixel for a valid RFC 2083 PNG colorType (0, 2, 3, 4, 6).
+
+**Parameters**
+
+- `colorType`: PNG IHDR color type byte.
+
+**Returns**: Samples per pixel (1, 2, 3, or 4), or -1 if invalid.
+
+### `pngValidBitDepth`
+
+```up
+func pngValidBitDepth(bitDepth: int, colorType: int) -> bool
+```
+
+Validate an RFC 2083 (bitDepth, colorType) combination.
+
+**Parameters**
+
+- `bitDepth`: PNG IHDR bit depth (1, 2, 4, 8, or 16).
+- `colorType`: PNG IHDR color type (0, 2, 3, 4, or 6).
+
+**Returns**: True when the pair is valid according to RFC 2083.
+
+### `pngExpectedRawBytes`
+
+```up
+func pngExpectedRawBytes(w: int, h: int, bitDepth: int, colorType: int, interlace: int) -> int
+```
+
+Compute the exact expected uncompressed scanline byte length for a PNG (non-interlaced or Adam7).
+
+**Parameters**
+
+- `w`: Image width in pixels.
+- `h`: Image height in pixels.
+- `bitDepth`: Bits per sample (1, 2, 4, 8, 16).
+- `colorType`: PNG color type (0, 2, 3, 4, 6).
+- `interlace`: 0 for standard, 1 for Adam7 interlaced.
+
+**Returns**: Expected uncompressed byte count including filter bytes.
+
+### `pngUnfilterRowPtr`
+
+```up
+func pngUnfilterRowPtr(rawPtr: Ptr, sBase: int, ftype: int, curPtr: Ptr, prevPtr: Ptr, stride: int, bpp: int) -> nil
+```
+
+Unfilter a single general PNG scanline (filter types 0..4, any bpp >= 1) from rawPtr into curPtr.
+
+**Parameters**
+
+- `rawPtr`: Decompressed scanline stream pointer.
+- `sBase`: Byte offset of first filtered pixel byte (after filter type byte).
+- `ftype`: PNG filter byte (0..4).
+- `curPtr`: Destination unfiltered row buffer.
+- `prevPtr`: Previous unfiltered row buffer (zeroed on row 0).
+- `stride`: Unfiltered row byte length.
+- `bpp`: Filter byte stride max(1, (spp * bitDepth + 7) / 8).
+
+### `pngReadSubByteSample`
+
+```up
+func pngReadSubByteSample(rowPtr: Ptr, x: int, bitDepth: int) -> int
+```
+
+Extract a sub-byte sample (bitDepth 1, 2, or 4) at pixel index x from an unfiltered scanline pointer.
+
+**Parameters**
+
+- `rowPtr`: Unfiltered scanline pointer.
+- `x`: Pixel index within scanline.
+- `bitDepth`: 1, 2, or 4.
+
+**Returns**: Sample integer in [0, (1 << bitDepth) - 1].
+
+### `pngUnpackRowToRgba8`
+
+```up
+func pngUnpackRowToRgba8(dp: Ptr, rowPtr: Ptr, pw: int, dst: List<int>, w: int, yOut: int, xStart: int, xStep: int, bitDepth: int, colorType: int, plteStart: int, plteLen: int, trnsStart: int, trnsLen: int) -> nil
+```
+
+Unpack one unfiltered PNG scanline (any bitDepth 1/2/4/8/16 and colorType 0/2/3/4/6) into packed RGBA8 pixels at strided coordinates.
+
+**Parameters**
+
+- `dp`: Original PNG file Bytes pointer (for PLTE / tRNS lookup).
+- `rowPtr`: Unfiltered scanline pointer.
+- `pw`: Pass row pixel width.
+- `dst`: Destination packed RGBA32 pixel list.
+- `w`: Full image width.
+- `yOut`: Destination row y.
+- `xStart`: Starting x offset for Adam7 pass (0 for non-interlaced).
+- `xStep`: Horizontal stride for Adam7 pass (1 for non-interlaced).
+- `bitDepth`: Sample bit depth.
+- `colorType`: PNG color type.
+- `plteStart`: Byte offset of PLTE payload (-1 if absent).
+- `plteLen`: Byte length of PLTE payload.
+- `trnsStart`: Byte offset of tRNS payload (-1 if absent).
+- `trnsLen`: Byte length of tRNS payload.
+
+### `pngDecodeExtended`
+
+```up
+func pngDecodeExtended(dp: Ptr, rawPtr: Ptr, w: int, h: int, bitDepth: int, colorType: int, interlace: int, plteStart: int, plteLen: int, trnsStart: int, trnsLen: int) -> Image
+```
+
+Decode any RFC 2083 PNG scanline stream (1/2/4/8/16-bit, color types 0/2/3/4/6, standard or Adam7 interlaced) into an RGBA8 Image.
+
+**Parameters**
+
+- `dp`: Raw PNG file Bytes pointer.
+- `rawPtr`: Decompressed scanline buffer pointer.
+- `w`: Image width.
+- `h`: Image height.
+- `bitDepth`: Bit depth (1, 2, 4, 8, 16).
+- `colorType`: Color type (0, 2, 3, 4, 6).
+- `interlace`: 0 for non-interlaced, 1 for Adam7.
+- `plteStart`: PLTE chunk payload offset or -1.
+- `plteLen`: PLTE chunk payload length.
+- `trnsStart`: tRNS chunk payload offset or -1.
+- `trnsLen`: tRNS chunk payload length.
+
+**Returns**: Decoded RGBA8 Image.
+
+### `pngAssembleCustom`
+
+```up
+func pngAssembleCustom(w: int, h: int, bitDepth: int, colorType: int, interlace: int, idatData: Bytes, plteData: Bytes) -> Bytes
+```
+
+Assemble a complete PNG Bytes buffer with custom IHDR fields (bitDepth, colorType, interlace) and optional PLTE chunk.
+
+**Parameters**
+
+- `w`: Width in pixels.
+- `h`: Height in pixels.
+- `bitDepth`: Bit depth (1, 2, 4, 8, 16).
+- `colorType`: Color type (0, 2, 3, 4, 6).
+- `interlace`: 0 for standard, 1 for Adam7.
+- `idatData`: Zlib-compressed IDAT bytes.
+- `plteData`: Optional raw PLTE bytes (empty when not indexed).
+
+**Returns**: Complete RFC 2083 PNG Bytes.
+
+### `pngEncode16`
+
+```up
+func pngEncode16(img: Image16, level: int = 1) -> Bytes
+```
+
+Encode an Image16 (RGBA16 or Gray16) as a lossless 16-bit/channel big-endian RFC 2083 PNG.
+
+**Parameters**
+
+- `img`: Source Image16 (4 channels for RGBA16, 1 channel for Gray16).
+- `level`: Compression level (1 = fast zlib_fast, >1 = stdlib zlib).
+
+**Returns**: 16-bit PNG Bytes.
+
+### `pngDecode16`
+
+```up
+func pngDecode16(data: Bytes) -> Image16
+```
+
+Decode a 16-bit PNG losslessly into an Image16 (RGBA16 or Gray16); also promotes 1/2/4/8-bit PNGs into Image16.
+
+**Parameters**
+
+- `data`: Raw PNG Bytes.
+
+**Returns**: Decoded Image16 preserving full 16-bit channel precision.
+
+### `pngEncodeInterlaced`
+
+```up
+func pngEncodeInterlaced(img: Image, level: int = 1) -> Bytes
+```
+
+Encode an RGBA8 Image as a 7-pass Adam7 interlaced RFC 2083 PNG.
+
+**Parameters**
+
+- `img`: Source RGBA8 Image.
+- `level`: Compression level (default 1).
+
+**Returns**: Adam7 interlaced PNG Bytes.
+
+### `pngEncodeGraySubByte`
+
+```up
+func pngEncodeGraySubByte(img: Image, bitDepth: int) -> Bytes
+```
+
+Encode a grayscale Image as a sub-byte (1-bit, 2-bit, or 4-bit) RFC 2083 grayscale PNG (colorType 0).
+
+**Parameters**
+
+- `img`: Source Image (luminance quantized to 2^bitDepth levels).
+- `bitDepth`: Target bit depth (1, 2, or 4).
+
+**Returns**: Sub-byte grayscale PNG Bytes.
+
+### `pngFilterAveragePtr`
+
+```up
+func pngFilterAveragePtr(sp: Ptr, rp: Ptr, w: int, h: int) -> nil
+```
+
+Internal helper applying PNG Average (type 3) scanline filtering.
+
+**Parameters**
+
+- `sp`: Source image List<int> raw pointer.
+- `rp`: Destination raw scanline pointer.
+- `w`: Image width.
+- `h`: Image height.
+
+### `pngFilterPaethPtr`
+
+```up
+func pngFilterPaethPtr(sp: Ptr, rp: Ptr, w: int, h: int) -> nil
+```
+
+Internal helper applying PNG Paeth (type 4) scanline filtering.
+
+**Parameters**
+
+- `sp`: Source image List<int> raw pointer.
+- `rp`: Destination raw scanline pointer.
+- `w`: Image width.
+- `h`: Image height.
+
+### `savePng16`
+
+```up
+func savePng16(path: str, img: Image16) -> int
+```
+
+Encode an Image16 as a 16-bit PNG and save it to disk at path.
+
+**Parameters**
+
+- `path`: Destination PNG file path.
+- `img`: Source Image16.
+
+**Returns**: Number of bytes written.
+
+### `loadPng16`
+
+```up
+func loadPng16(path: str) -> Image16
+```
+
+Read a 16-bit PNG file from disk into an Image16.
+
+**Parameters**
+
+- `path`: Source PNG file path.
+
+**Returns**: Decoded Image16.
 
 ## BMP, PPM, PGM, TGA, QOI & SVG Codecs
 
@@ -13493,11 +14954,11 @@ Read a QOI file from disk at path and decode it into an RGBA8 Image.
 
 **Returns**: Decoded RGBA8 Image.
 
-## JPEG Codec & EXIF
+## JPEG Core Codec & EXIF
 
 Source: `src/codec_jpeg.up`
 
-Pure up Baseline DCT JPEG encoder and decoder supporting YCbCr 4:4:4/4:2:2/4:2:0, quality-scaled quantization, and EXIF APP1 orientation tag reading and writing.
+Pure up Baseline DCT JPEG encoder/decoder, DCT/IDCT kernels, validated Huffman/DQT tables, and EXIF APP1 orientation tag parsing and generation.
 
 ### `jpegBaseLumaQuant`
 
@@ -13761,6 +15222,55 @@ Decode one canonical Huffman symbol from JPEG bitstream using length counts and 
 
 **Returns**: Decoded symbol byte in [0, 255].
 
+### `jpegReceiveExtend`
+
+```up
+func jpegReceiveExtend(data: Bytes, rState: List<int>, nbits: int) -> int
+```
+
+Decode a signed JPEG magnitude-coded integer of category nbits.
+
+**Parameters**
+
+- `data`: Raw JPEG Bytes.
+- `rState`: 3 entry reader state.
+- `nbits`: Category bit count in [0, 15].
+
+**Returns**: Signed integer value.
+
+### `jpegParseDqtSegment`
+
+```up
+func jpegParseDqtSegment(data: Bytes, start: int, segEnd: int, qTables: List<List<int>>) -> nil
+```
+
+Parse a JPEG DQT (0xDB) segment into qTables with bounds and zero-quantizer guards.
+
+**Parameters**
+
+- `data`: Raw JPEG Bytes.
+- `start`: Start byte offset after length field.
+- `segEnd`: Exclusive segment end offset.
+- `qTables`: 4x64 quantization tables updated in-place.
+
+### `jpegParseDhtSegment`
+
+```up
+func jpegParseDhtSegment(data: Bytes, start: int, segEnd: int, dcCounts: List<List<int>>, dcSyms: List<List<int>>, acCounts: List<List<int>>, acSyms: List<List<int>>) -> nil
+```
+
+Parse a JPEG DHT (0xC4) segment with strict Kraft-inequality and symbol-count validation.
+
+**Parameters**
+
+- `data`: Raw JPEG Bytes.
+- `start`: Start byte offset after length field.
+- `segEnd`: Exclusive segment end offset.
+- `dcCounts`: 4x16 DC code-length counts.
+- `dcSyms`: 4 DC symbol lists.
+- `acCounts`: 4x16 AC code-length counts.
+- `acSyms`: 4 AC symbol lists.
+
 ### `jpegDecodeBlock`
 
 ```up
@@ -13784,28 +15294,38 @@ Decode a single 8x8 JPEG block into natural-order spatial samples in [-128.0, 12
 
 **Returns**: 64 entry spatial sample list (add 128.0 for pixel range).
 
-### `jpegDecode`
+### `jpegPlanesToImage`
 
 ```up
-func jpegDecode(data: Bytes) -> Image
+func jpegPlanesToImage(w: int, h: int, yPlane: List<float>, cbPlane: List<float>, crPlane: List<float>, orient: int) -> Image
 ```
 
-Decode Baseline DCT JPEG bytes (grayscale, YCbCr 4:4:4, 4:2:2, or 4:2:0) into an RGBA8 Image with EXIF orientation preserved.
+Convert YCbCr float planes to packed RGBA8 Image with preserved EXIF orientation.
+
+**Parameters**
+
+- `w`: Image width.
+- `h`: Image height.
+- `yPlane`: Luminance plane (length w*h).
+- `cbPlane`: Cb chroma plane (length w*h).
+- `crPlane`: Cr chroma plane (length w*h).
+- `orient`: EXIF orientation tag 1..8.
+
+**Returns**: RGBA8 Image.
+
+### `jpegDecodeBaseline`
+
+```up
+func jpegDecodeBaseline(data: Bytes) -> Image
+```
+
+Decode Baseline DCT JPEG bytes (SOF0/SOF1, grayscale or YCbCr 4:4:4/4:2:2/4:2:0) into an RGBA8 Image.
 
 **Parameters**
 
 - `data`: Raw JPEG Bytes.
 
 **Returns**: Decoded RGBA8 Image with exifOrientation populated from APP1 when present.
-
-```up
-import { imgNew, jpegDecode, jpegEncode, rgb } from up.image
-func main() {
-    src = imgNew(16, 16, rgb(120, 200, 90))
-    dec = jpegDecode(jpegEncode(src, 90))
-    print(dec.width, dec.height)
-}
-```
 
 ### `saveJpeg`
 
@@ -13830,6 +15350,309 @@ func main() {
     print(n > 100)
 }
 ```
+
+## Extended JPEG (Progressive SOF2, 4:2:0 & ICC/XMP)
+
+Source: `src/codec_jpeg_ext.up`
+
+YCbCr 4:4:4/4:2:2/4:2:0 subsampling, multi-scan Progressive JPEG (SOF2) encoding and decoding, EXIF auto-orient, and APP2 ICC / APP1 XMP metadata preservation.
+
+### `JpegSubsampling`
+
+```up
+enum JpegSubsampling
+```
+
+Chroma subsampling modes for JPEG encoding.
+
+### `jpegBuildIccApp2`
+
+```up
+func jpegBuildIccApp2(iccData: Bytes) -> List<int>
+```
+
+Build a JPEG APP2 ICC_PROFILE segment list wrapping raw ICC profile bytes.
+
+**Parameters**
+
+- `iccData`: Raw ICC color profile Bytes.
+
+**Returns**: Encoded APP2 marker bytes (empty if iccData is empty).
+
+### `jpegBuildXmpApp1`
+
+```up
+func jpegBuildXmpApp1(xmpXml: str) -> List<int>
+```
+
+Build a JPEG APP1 XMP segment list wrapping an XMP XML packet string.
+
+**Parameters**
+
+- `xmpXml`: Raw XMP XML packet string.
+
+**Returns**: Encoded APP1 XMP marker bytes (empty if xmpXml is empty).
+
+### `jpegExtractIccProfile`
+
+```up
+func jpegExtractIccProfile(data: Bytes) -> Bytes
+```
+
+Extract and reassemble an embedded ICC color profile from JPEG APP2 (ICC_PROFILE) markers.
+
+**Parameters**
+
+- `data`: Raw JPEG Bytes.
+
+**Returns**: Raw ICC profile Bytes (empty when absent).
+
+### `jpegExtractXmp`
+
+```up
+func jpegExtractXmp(data: Bytes) -> str
+```
+
+Extract an embedded XMP XML metadata packet from a JPEG APP1 segment.
+
+**Parameters**
+
+- `data`: Raw JPEG Bytes.
+
+**Returns**: Extracted XMP XML string (empty when absent).
+
+### `jpegInsertMarkerAfterSoi`
+
+```up
+func jpegInsertMarkerAfterSoi(jpegBytes: Bytes, marker: List<int>) -> Bytes
+```
+
+Insert a raw marker byte list immediately after the JPEG SOI (0xFFD8) marker.
+
+**Parameters**
+
+- `jpegBytes`: Valid JPEG Bytes.
+- `marker`: List<int> of marker bytes to insert.
+
+**Returns**: New JPEG Bytes containing the inserted marker segment.
+
+### `jpegEmbedIccProfile`
+
+```up
+func jpegEmbedIccProfile(jpegBytes: Bytes, iccData: Bytes) -> Bytes
+```
+
+Embed an ICC color profile (APP2) into an existing JPEG byte stream.
+
+**Parameters**
+
+- `jpegBytes`: Valid source JPEG Bytes.
+- `iccData`: Raw ICC profile Bytes.
+
+**Returns**: New JPEG Bytes with embedded APP2 ICC profile.
+
+### `jpegEmbedXmp`
+
+```up
+func jpegEmbedXmp(jpegBytes: Bytes, xmpXml: str) -> Bytes
+```
+
+Embed an XMP XML metadata packet (APP1) into an existing JPEG byte stream.
+
+**Parameters**
+
+- `jpegBytes`: Valid source JPEG Bytes.
+- `xmpXml`: Raw XMP XML string.
+
+**Returns**: New JPEG Bytes with embedded APP1 XMP packet.
+
+### `jpegEmbedExifOrientation`
+
+```up
+func jpegEmbedExifOrientation(jpegBytes: Bytes, orientation: int) -> Bytes
+```
+
+Embed an EXIF Orientation tag (1..8) APP1 segment into an existing JPEG byte stream.
+
+**Parameters**
+
+- `jpegBytes`: Valid source JPEG Bytes.
+- `orientation`: EXIF Orientation value in [1, 8].
+
+**Returns**: New JPEG Bytes with embedded EXIF APP1 orientation.
+
+### `jpegWriteCommonHeaders`
+
+```up
+func jpegWriteCommonHeaders(out: List<int>, w: int, h: int, sofMarker: int, yHv: int, qY: List<int>, qC: List<int>, orient: int, iccProfile: Bytes, xmpXml: str) -> nil
+```
+
+Internal helper writing common JPEG headers (SOI, APP0, optional EXIF/ICC/XMP, DQT, SOF, DHT).
+
+**Parameters**
+
+- `out`: Destination byte list.
+- `w`: Image width.
+- `h`: Image height.
+- `sofMarker`: 0xC0 for Baseline or 0xC2 for Progressive.
+- `yHv`: Sampling byte for luma (0x11=4:4:4, 0x21=4:2:2, 0x22=4:2:0).
+- `qY`: Luma quantization table.
+- `qC`: Chroma quantization table.
+- `orient`: EXIF orientation (1..8).
+- `iccProfile`: Optional ICC profile bytes.
+- `xmpXml`: Optional XMP XML packet.
+
+### `jpegEncodeWithOptions`
+
+```up
+func jpegEncodeWithOptions(img: Image, quality: int = 85, subsampling: int = JpegSubsampling.Yuv444, iccProfile: Bytes = bytes.alloc(0), xmpXml: str = "") -> Bytes
+```
+
+Encode an Image as Baseline JPEG with configurable quality, chroma subsampling (4:4:4 / 4:2:2 / 4:2:0), and EXIF/ICC/XMP metadata.
+
+**Parameters**
+
+- `img`: Source RGBA8 Image.
+- `quality`: Quality factor in [1, 100] (default 85).
+- `subsampling`: JpegSubsampling enum (Yuv444, Yuv422, Yuv420; default Yuv444).
+- `iccProfile`: Optional ICC profile Bytes to embed in APP2.
+- `xmpXml`: Optional XMP XML string to embed in APP1.
+
+**Returns**: Encoded JPEG Bytes.
+
+### `jpegWriteProgressiveAcScan`
+
+```up
+func jpegWriteProgressiveAcScan(blocks: List<List<int>>, compId: int, acTableId: int, ss: int, se: int, acEnc: List<int>, out: List<int>) -> nil
+```
+
+Internal helper encoding a single non-interleaved Progressive AC spectral band [ss..se] (Ah=0, Al=0) for one component.
+
+**Parameters**
+
+- `blocks`: List of quantized 64-entry ZigZag blocks for this component.
+- `compId`: Component ID (1=Y, 2=Cb, 3=Cr).
+- `acTableId`: AC Huffman table ID (0 or 1).
+- `ss`: Spectral selection start (1..63).
+- `se`: Spectral selection end (ss..63).
+- `acEnc`: Encoded AC Huffman lookup table.
+- `out`: Destination JPEG byte stream.
+
+### `jpegEncodeProgressive`
+
+```up
+func jpegEncodeProgressive(img: Image, quality: int = 85) -> Bytes
+```
+
+Encode an Image into a multi-scan Progressive DCT JPEG (SOF2) with successive approximation DC scans and spectral AC bands.
+
+**Parameters**
+
+- `img`: Source RGBA8 Image.
+- `quality`: Quality factor in [1, 100] (default 85).
+
+**Returns**: Progressive SOF2 JPEG Bytes.
+
+### `jpegDecodeProgressiveAcScan`
+
+```up
+func jpegDecodeProgressiveAcScan(data: Bytes, rState: List<int>, compCoeffs: List<int>, numBlocks: int, acCnt: List<int>, acSym: List<int>, ss: int, se: int, ah: int, al: int) -> nil
+```
+
+Internal helper decoding one AC first or refinement scan over a single component's coefficient array.
+
+**Parameters**
+
+- `data`: Raw JPEG Bytes.
+- `rState`: Bitstream reader state [bytePos, bitBuf, bitCount].
+- `compCoeffs`: Flat ZigZag coefficient buffer for this component (numBlocks * 64 ints).
+- `numBlocks`: Number of 8x8 blocks in this component.
+- `acCnt`: Huffman code counts.
+- `acSym`: Huffman symbol table.
+- `ss`: Spectral selection start.
+- `se`: Spectral selection end.
+- `ah`: Successive approximation high bit.
+- `al`: Successive approximation low bit.
+
+### `jpegSkipToNextMarker`
+
+```up
+func jpegSkipToNextMarker(data: Bytes, pos: int) -> int
+```
+
+Advance JPEG byte offset past an entropy-coded scan to the next non-RST marker (0xFFxx).
+
+**Parameters**
+
+- `data`: Raw JPEG Bytes.
+- `pos`: Starting scan position.
+
+**Returns**: Byte offset of next 0xFF marker (or data.len()).
+
+### `jpegDecodeProgressive`
+
+```up
+func jpegDecodeProgressive(data: Bytes) -> Image
+```
+
+Decode a Progressive DCT JPEG (SOF2, multi-scan spectral selection & successive approximation) into an RGBA8 Image.
+
+**Parameters**
+
+- `data`: Raw Progressive JPEG Bytes.
+
+**Returns**: Decoded RGBA8 Image with exifOrientation preserved.
+
+### `jpegIsProgressive`
+
+```up
+func jpegIsProgressive(data: Bytes) -> bool
+```
+
+Detect whether a JPEG byte stream uses Progressive DCT (SOF2, 0xFFC2).
+
+**Parameters**
+
+- `data`: Raw JPEG Bytes.
+
+**Returns**: True when SOF2 marker is found before SOS.
+
+### `jpegDecode`
+
+```up
+func jpegDecode(data: Bytes) -> Image
+```
+
+Decode Baseline (SOF0/SOF1) or Progressive (SOF2) JPEG bytes into an RGBA8 Image with EXIF orientation preserved.
+
+**Parameters**
+
+- `data`: Raw JPEG Bytes.
+
+**Returns**: Decoded RGBA8 Image with exifOrientation populated from APP1 when present.
+
+```up
+import { imgNew, jpegDecode, jpegEncode, rgb } from up.image
+func main() {
+    src = imgNew(16, 16, rgb(120, 200, 90))
+    dec = jpegDecode(jpegEncode(src, 90))
+    print(dec.width, dec.height)
+}
+```
+
+### `jpegDecodeAutoOrient`
+
+```up
+func jpegDecodeAutoOrient(data: Bytes) -> Image
+```
+
+Decode JPEG bytes (Baseline or Progressive) and automatically apply EXIF Orientation (1..8) rotation/flip.
+
+**Parameters**
+
+- `data`: Raw JPEG Bytes.
+
+**Returns**: Upright RGBA8 Image with exifOrientation reset to 1.
 
 ### `loadJpeg`
 
@@ -14223,11 +16046,11 @@ Read and decode all frames of an animated GIF file from disk.
 
 **Returns**: Decoded ImageFrames sequence.
 
-## WebP (VP8L) & Windows ICO Codecs
+## WebP (VP8L/ALPH) & Windows ICO Codecs
 
 Source: `src/codec_webp_ico.up`
 
-Pure up RFC 9649 RIFF WebP VP8L lossless encoder and decoder plus multi-resolution Windows ICO container encoder and decoder.
+Pure up RFC 9649 RIFF WebP VP8L lossless encoder/decoder with LZ77/color cache/ALPH support plus multi-resolution Windows ICO container codec.
 
 ### `webpReverseBits`
 
@@ -14301,6 +16124,21 @@ Emit a VP8L 1 symbol simple prefix code for symbol 0 (used for unused Distance a
 
 - `out`: Output byte list.
 - `state`: Bit writer state [bitBuf, bitCount].
+
+### `webpEncodeVp8lPayload`
+
+```up
+func webpEncodeVp8lPayload(img: Image, quality: int = 100) -> Bytes
+```
+
+Encode an RGBA8 Image into a raw VP8L lossless bitstream payload (without the outer RIFF/WEBP container).
+
+**Parameters**
+
+- `img`: Source RGBA8 Image.
+- `quality`: Quality hint in [1, 100] (100 = bit-exact lossless).
+
+**Returns**: Raw VP8L bitstream Bytes starting with 0x2F signature.
 
 ### `webpEncode`
 
@@ -14378,13 +16216,62 @@ Read a single VP8L prefix code (simple 1/2 symbol or normal canonical) from the 
 
 **Returns**: Constructed Vp8lCode decoder table.
 
+### `webpDecodeLz77Prefix`
+
+```up
+func webpDecodeLz77Prefix(code: int, data: Bytes, rState: List<int>) -> int
+```
+
+Decode a VP8L LZ77 prefix code symbol (length or distance) into a positive integer.
+
+**Parameters**
+
+- `code`: Prefix code index (>= 0).
+- `data`: Raw WebP Bytes.
+- `rState`: Bitstream reader state.
+
+**Returns**: Decoded length or distance >= 1.
+
+### `webpDecodeVp8lPayload`
+
+```up
+func webpDecodeVp8lPayload(data: Bytes, vp8lPos: int, chunkLen: int) -> Image
+```
+
+Decode a raw VP8L lossless bitstream payload starting at byte offset vp8lPos into an RGBA8 Image. Supports literals, LZ77 backward references, color cache, and SubtractGreen transform.
+
+**Parameters**
+
+- `data`: Raw WebP Bytes containing the VP8L payload.
+- `vp8lPos`: Start byte offset of the VP8L signature byte (0x2F).
+- `chunkLen`: Byte length of the VP8L payload.
+
+**Returns**: Decoded RGBA8 Image.
+
+### `webpApplyAlphChunk`
+
+```up
+func webpApplyAlphChunk(img: Image, data: Bytes, alphPos: int, alphLen: int) -> Image
+```
+
+Apply an RFC 9649 WebP ALPH chunk (uncompressed or VP8L-compressed, filter modes 0..3) onto an Image's alpha channel.
+
+**Parameters**
+
+- `img`: Base decoded Image.
+- `data`: Raw WebP Bytes.
+- `alphPos`: Start offset of ALPH chunk payload.
+- `alphLen`: Byte length of ALPH chunk payload.
+
+**Returns**: Image with ALPH transparency plane applied.
+
 ### `webpDecode`
 
 ```up
 func webpDecode(data: Bytes) -> Image
 ```
 
-Decode an RFC 9649 RIFF WebP (VP8L lossless) byte buffer into an RGBA8 Image.
+Decode an RFC 9649 RIFF WebP (VP8L, extended VP8X with ALPH/ICCP/EXIF/XMP, or first frame of animated ANMF) into an RGBA8 Image.
 
 **Parameters**
 
@@ -14540,11 +16427,574 @@ Read a Windows ICO file from disk and decode its largest icon frame.
 
 **Returns**: Decoded RGBA8 Image.
 
+## Extended & Animated WebP (VP8X/ANIM/ANMF)
+
+Source: `src/codec_webp_ext.up`
+
+Extended VP8X WebP container with ALPH alpha planes, Animated WebP (ANIM/ANMF) multi-frame encoding and decoding, and ICCP/EXIF/XMP metadata.
+
+### `webpAppendRiffChunk`
+
+```up
+func webpAppendRiffChunk(out: List<int>, fourCc: str, payload: Bytes) -> nil
+```
+
+Append a 4-byte FourCC + little-endian size + payload (+ 1-byte zero pad if odd) RIFF chunk to out.
+
+**Parameters**
+
+- `out`: Destination byte list.
+- `fourCc`: 4 character ASCII chunk FourCC (e.g. "VP8X", "ANIM", "ANMF", "ALPH", "ICCP", "EXIF", "XMP ").
+- `payload`: Raw chunk payload Bytes.
+
+### `webpWrapRiff`
+
+```up
+func webpWrapRiff(chunksBody: List<int>) -> Bytes
+```
+
+Wrap a list of RIFF chunk body bytes in a complete "RIFF" + size + "WEBP" header.
+
+**Parameters**
+
+- `chunksBody`: Pre-encoded RIFF sub-chunks bytes.
+
+**Returns**: Complete RIFF WEBP Bytes.
+
+### `webpBuildVp8xPayload`
+
+```up
+func webpBuildVp8xPayload(w: int, h: int, hasIcc: bool, hasAlpha: bool, hasExif: bool, hasXmp: bool, hasAnim: bool) -> Bytes
+```
+
+Build a 10-byte VP8X extended WebP header chunk payload.
+
+**Parameters**
+
+- `w`: Canvas width in pixels.
+- `h`: Canvas height in pixels.
+- `hasIcc`: True when ICCP chunk is present (bit 5).
+- `hasAlpha`: True when alpha channel is present (bit 4).
+- `hasExif`: True when EXIF chunk is present (bit 3).
+- `hasXmp`: True when XMP chunk is present (bit 2).
+- `hasAnim`: True when ANIM/ANMF chunks are present (bit 1).
+
+**Returns**: 10-byte VP8X payload Bytes.
+
+### `webpEncodeExtended`
+
+```up
+func webpEncodeExtended(img: Image, iccProfile: Bytes = bytes.alloc(0), exifData: Bytes = bytes.alloc(0), xmpXml: str = "") -> Bytes
+```
+
+Encode an RGBA8 Image as an Extended WebP (VP8X) with explicit ALPH chunk, VP8L image payload, and optional ICC/EXIF/XMP metadata.
+
+**Parameters**
+
+- `img`: Source RGBA8 Image.
+- `iccProfile`: Optional raw ICC profile Bytes.
+- `exifData`: Optional raw EXIF payload Bytes.
+- `xmpXml`: Optional XMP XML string.
+
+**Returns**: Extended VP8X WebP Bytes.
+
+### `webpExtractChunk`
+
+```up
+func webpExtractChunk(data: Bytes, fourCc: str) -> Bytes
+```
+
+Find and copy the payload of a named 4-character RIFF chunk inside a WebP byte buffer.
+
+**Parameters**
+
+- `data`: Raw WebP Bytes.
+- `fourCc`: Target 4-character ASCII FourCC (e.g. "ICCP", "EXIF", "XMP ").
+
+**Returns**: Copied chunk payload Bytes (empty when absent).
+
+### `webpExtractIccProfile`
+
+```up
+func webpExtractIccProfile(data: Bytes) -> Bytes
+```
+
+Extract an embedded ICC color profile (ICCP chunk) from a WebP byte stream.
+
+**Parameters**
+
+- `data`: Raw WebP Bytes.
+
+**Returns**: Raw ICC profile Bytes (empty if absent).
+
+### `webpExtractExif`
+
+```up
+func webpExtractExif(data: Bytes) -> Bytes
+```
+
+Extract an embedded EXIF metadata block (EXIF chunk) from a WebP byte stream.
+
+**Parameters**
+
+- `data`: Raw WebP Bytes.
+
+**Returns**: Raw EXIF Bytes (empty if absent).
+
+### `webpExtractXmp`
+
+```up
+func webpExtractXmp(data: Bytes) -> str
+```
+
+Extract an embedded XMP XML metadata packet (XMP  chunk) from a WebP byte stream.
+
+**Parameters**
+
+- `data`: Raw WebP Bytes.
+
+**Returns**: XMP XML string (empty if absent).
+
+### `webpEncodeAnimated`
+
+```up
+func webpEncodeAnimated(anim: Animation, loopCount: int = -1) -> Bytes
+```
+
+Encode a multi-frame Animation timeline into an RFC 9649 Animated WebP (VP8X + ANIM + ANMF chunks) with lossless VP8L frames.
+
+**Parameters**
+
+- `anim`: Source Animation containing 1 or more frames with millisecond durations.
+- `loopCount`: Loop count override (< 0 uses anim.loopCount; 0 = infinite loop).
+
+**Returns**: Animated RIFF WebP Bytes.
+
+```up
+import { Animation, AnimationFrame, imgNew, rgb, webpDecodeAnimated, webpEncodeAnimated } from up.image
+func main() {
+    a = Animation([AnimationFrame(imgNew(8, 8, rgb(255, 0, 0)), 80), AnimationFrame(imgNew(8, 8, rgb(0, 0, 255)), 120)], 0)
+    raw = webpEncodeAnimated(a)
+    dec = webpDecodeAnimated(raw)
+    print(len(dec.frames), dec.frames[1].delayMs)
+}
+```
+
+### `webpDecodeAnimated`
+
+```up
+func webpDecodeAnimated(data: Bytes) -> Animation
+```
+
+Decode an RFC 9649 Animated WebP (VP8X + ANIM + ANMF chunks) into a full Animation timeline with frame compositing and disposal handling.
+
+**Parameters**
+
+- `data`: Raw Animated WebP Bytes.
+
+**Returns**: Decoded Animation preserving frame images, millisecond delays, and loop count.
+
+### `saveWebpAnimated`
+
+```up
+func saveWebpAnimated(path: str, anim: Animation, loopCount: int = -1) -> int
+```
+
+Encode an Animation as Animated WebP and save to disk at path.
+
+**Parameters**
+
+- `path`: Destination .webp file path.
+- `anim`: Source Animation.
+- `loopCount`: Optional loop count override (< 0 uses anim.loopCount).
+
+**Returns**: Number of bytes written.
+
+### `loadWebpAnimated`
+
+```up
+func loadWebpAnimated(path: str) -> Animation
+```
+
+Read an Animated WebP file from disk into an Animation timeline.
+
+**Parameters**
+
+- `path`: Source .webp file path.
+
+**Returns**: Decoded Animation.
+
+## TIFF 6.0 Codec (Uncompressed, Deflate & PackBits)
+
+Source: `src/codec_tiff.up`
+
+Little-endian and big-endian Baseline & Extended TIFF 6.0 encoder/decoder supporting Uncompressed, Deflate, and PackBits compression across 8-bit and 16-bit Gray/RGB/RGBA.
+
+### `TiffCompression`
+
+```up
+enum TiffCompression
+```
+
+TIFF 6.0 compression tag values supported by tiffEncode and tiffDecode.
+
+### `tiffReadU16`
+
+```up
+func tiffReadU16(data: Bytes, off: int, bigEnd: bool) -> int
+```
+
+Read a 16-bit unsigned integer from data at byte offset off honoring endianness.
+
+**Parameters**
+
+- `data`: Raw TIFF Bytes.
+- `off`: Byte offset.
+- `bigEnd`: True for Motorola big-endian ("MM"), false for Intel little-endian ("II").
+
+**Returns**: Unsigned 16-bit integer.
+
+### `tiffReadU32`
+
+```up
+func tiffReadU32(data: Bytes, off: int, bigEnd: bool) -> int
+```
+
+Read a 32-bit unsigned integer from data at byte offset off honoring endianness.
+
+**Parameters**
+
+- `data`: Raw TIFF Bytes.
+- `off`: Byte offset.
+- `bigEnd`: True for big-endian ("MM"), false for little-endian ("II").
+
+**Returns**: Unsigned 32-bit integer.
+
+### `tiffWriteU16`
+
+```up
+func tiffWriteU16(out: Bytes, off: int, val: int, bigEnd: bool) -> nil
+```
+
+Write a 16-bit unsigned integer into out at byte offset off honoring endianness.
+
+**Parameters**
+
+- `out`: Destination Bytes buffer.
+- `off`: Byte offset.
+- `val`: Unsigned 16-bit value.
+- `bigEnd`: True for big-endian, false for little-endian.
+
+### `tiffWriteU32`
+
+```up
+func tiffWriteU32(out: Bytes, off: int, val: int, bigEnd: bool) -> nil
+```
+
+Write a 32-bit unsigned integer into out at byte offset off honoring endianness.
+
+**Parameters**
+
+- `out`: Destination Bytes buffer.
+- `off`: Byte offset.
+- `val`: Unsigned 32-bit value.
+- `bigEnd`: True for big-endian, false for little-endian.
+
+### `tiffPackBitsEncode`
+
+```up
+func tiffPackBitsEncode(src: Bytes) -> Bytes
+```
+
+Compress raw bytes using TIFF PackBits (RFC 1951 / Apple PackBits run-length encoding).
+
+**Parameters**
+
+- `src`: Raw uncompressed Bytes.
+
+**Returns**: PackBits-compressed Bytes.
+
+### `tiffPackBitsDecode`
+
+```up
+func tiffPackBitsDecode(src: Bytes, start: int, length: int, expectedLen: int) -> Bytes
+```
+
+Decompress PackBits-encoded strip bytes into a fixed-length output Bytes buffer.
+
+**Parameters**
+
+- `src`: Full TIFF Bytes buffer.
+- `start`: Start byte offset of compressed strip.
+- `length`: Byte length of compressed strip.
+- `expectedLen`: Expected uncompressed byte count.
+
+**Returns**: Uncompressed Bytes of length expectedLen.
+
+### `tiffReadEntryValue`
+
+```up
+func tiffReadEntryValue(data: Bytes, entryPos: int, bigEnd: bool) -> int
+```
+
+Read a single scalar integer value from a 12-byte TIFF IFD entry (handles SHORT or LONG).
+
+**Parameters**
+
+- `data`: Raw TIFF Bytes.
+- `entryPos`: Byte offset of the 12-byte IFD entry.
+- `bigEnd`: Endianness flag.
+
+**Returns**: Decoded integer value.
+
+### `tiffReadEntryArray`
+
+```up
+func tiffReadEntryArray(data: Bytes, entryPos: int, bigEnd: bool) -> List<int>
+```
+
+Read a list of integer values (SHORT or LONG) from a 12-byte TIFF IFD entry.
+
+**Parameters**
+
+- `data`: Raw TIFF Bytes.
+- `entryPos`: Byte offset of the 12-byte IFD entry.
+- `bigEnd`: Endianness flag.
+
+**Returns**: List of integer values.
+
+### `tiffWriteIfdEntry`
+
+```up
+func tiffWriteIfdEntry(out: Bytes, pos: int, tag: int, ftype: int, count: int, valOrOff: int, bigEnd: bool) -> nil
+```
+
+Write a single 12-byte TIFF IFD entry into out at byte offset pos.
+
+**Parameters**
+
+- `out`: Destination Bytes buffer.
+- `pos`: Byte offset of entry.
+- `tag`: 16-bit TIFF tag ID.
+- `ftype`: 16-bit field type (3=SHORT, 4=LONG).
+- `count`: 32-bit value count.
+- `valOrOff`: Inline value or file offset.
+- `bigEnd`: Endianness flag.
+
+### `tiffBuildContainer`
+
+```up
+func tiffBuildContainer(w: int, h: int, samplesPerPixel: int, bitsPerSample: int, compression: int, rawPixels: Bytes, bigEnd: bool) -> Bytes
+```
+
+Internal TIFF container builder writing 10-tag IFD + BitsPerSample array + compressed single strip.
+
+**Parameters**
+
+- `w`: Width in pixels.
+- `h`: Height in pixels.
+- `samplesPerPixel`: 1 (Gray) or 4 (RGBA).
+- `bitsPerSample`: 8 or 16.
+- `compression`: TiffCompression enum (None, Deflate, PackBits).
+- `rawPixels`: Uncompressed interleaved pixel bytes.
+- `bigEnd`: Write big-endian ("MM") when true, little-endian ("II") when false.
+
+**Returns**: Complete TIFF Bytes.
+
+### `tiffEncode`
+
+```up
+func tiffEncode(img: Image, compression: int = TiffCompression.Deflate, bigEndian: bool = false) -> Bytes
+```
+
+Encode an RGBA8 Image into a standards-compliant TIFF 6.0 file (Uncompressed, Deflate, or PackBits, LE or BE).
+
+**Parameters**
+
+- `img`: Source RGBA8 Image.
+- `compression`: TiffCompression enum (default TiffCompression.Deflate).
+- `bigEndian`: Emit big-endian Motorola ("MM") TIFF when true, Intel ("II") when false (default false).
+
+**Returns**: Encoded TIFF Bytes.
+
+```up
+import { TiffCompression, imgNew, rgb, tiffDecode, tiffEncode } from up.image
+func main() {
+    raw = tiffEncode(imgNew(16, 16, rgb(56, 189, 248)), TiffCompression.Deflate)
+    dec = tiffDecode(raw)
+    print(dec.width, dec.height)
+}
+```
+
+### `tiffEncode16`
+
+```up
+func tiffEncode16(img: Image16, compression: int = TiffCompression.Deflate, bigEndian: bool = false) -> Bytes
+```
+
+Encode a 16-bit Image16 (RGBA16 or Gray16) into a lossless 16-bit/channel TIFF 6.0 file.
+
+**Parameters**
+
+- `img`: Source Image16.
+- `compression`: TiffCompression enum (default TiffCompression.Deflate).
+- `bigEndian`: Emit big-endian Motorola ("MM") TIFF when true, Intel ("II") when false (default false).
+
+**Returns**: Encoded 16-bit TIFF Bytes.
+
+### `TiffHeader`
+
+```up
+class TiffHeader
+```
+
+Parsed TIFF IFD metadata bundle returned by tiffParseIfd.
+
+**Fields**: `width: int`, `height: int`, `bitsPerSample: int`, `compression: int`, `photometric: int`, `samplesPerPixel: int`, `rowsPerStrip: int`, `bigEndian: bool`, `stripOffsets: List<int>`, `stripCounts: List<int>`
+
+### `TiffHeader.init`
+
+```up
+TiffHeader.init(width: int, height: int, bitsPerSample: int, compression: int, photometric: int, samplesPerPixel: int, rowsPerStrip: int, bigEndian: bool, stripOffsets: List<int>, stripCounts: List<int>)
+```
+
+Construct a parsed TiffHeader descriptor.
+
+**Parameters**
+
+- `width`: Image width.
+- `height`: Image height.
+- `bitsPerSample`: Bits per sample (8 or 16).
+- `compression`: TIFF compression code.
+- `photometric`: Photometric interpretation.
+- `samplesPerPixel`: Samples per pixel (1, 3, or 4).
+- `rowsPerStrip`: Rows per strip.
+- `bigEndian`: Endianness flag.
+- `stripOffsets`: List of strip file offsets.
+- `stripCounts`: List of strip byte counts.
+
+### `tiffParseIfd`
+
+```up
+func tiffParseIfd(data: Bytes) -> TiffHeader
+```
+
+Parse and validate the first TIFF IFD from raw bytes.
+
+**Parameters**
+
+- `data`: Raw TIFF Bytes.
+
+**Returns**: Validated TiffHeader.
+
+### `tiffDecompressStrips`
+
+```up
+func tiffDecompressStrips(data: Bytes, hdr: TiffHeader) -> Bytes
+```
+
+Decompress all TIFF strips into one contiguous uncompressed pixel Bytes buffer.
+
+**Parameters**
+
+- `data`: Raw TIFF Bytes.
+- `hdr`: Parsed TiffHeader.
+
+**Returns**: Uncompressed pixel Bytes of length width * height * samplesPerPixel * (bitsPerSample / 8).
+
+### `tiffDecode`
+
+```up
+func tiffDecode(data: Bytes) -> Image
+```
+
+Decode a TIFF 6.0 file (LE/BE, Uncompressed/Deflate/PackBits, 8-bit or 16-bit Gray/RGB/RGBA) into an RGBA8 Image.
+
+**Parameters**
+
+- `data`: Raw TIFF Bytes.
+
+**Returns**: Decoded RGBA8 Image.
+
+### `tiffDecode16`
+
+```up
+func tiffDecode16(data: Bytes) -> Image16
+```
+
+Decode a 16-bit (or 8-bit promoted) TIFF 6.0 file into an Image16 preserving full 16-bit sample precision.
+
+**Parameters**
+
+- `data`: Raw TIFF Bytes.
+
+**Returns**: Decoded Image16 (Gray16 when SamplesPerPixel == 1, RGBA16 otherwise).
+
+### `saveTiff`
+
+```up
+func saveTiff(path: str, img: Image, compression: int = TiffCompression.Deflate) -> int
+```
+
+Encode an Image as TIFF and write it to disk at path.
+
+**Parameters**
+
+- `path`: Destination .tif/.tiff file path.
+- `img`: Source RGBA8 Image.
+- `compression`: TiffCompression enum (default TiffCompression.Deflate).
+
+**Returns**: Number of bytes written.
+
+### `loadTiff`
+
+```up
+func loadTiff(path: str) -> Image
+```
+
+Read a TIFF file from disk and decode it into an RGBA8 Image.
+
+**Parameters**
+
+- `path`: Source .tif/.tiff file path.
+
+**Returns**: Decoded RGBA8 Image.
+
+### `saveTiff16`
+
+```up
+func saveTiff16(path: str, img: Image16, compression: int = TiffCompression.Deflate) -> int
+```
+
+Encode an Image16 as a 16-bit TIFF and write it to disk at path.
+
+**Parameters**
+
+- `path`: Destination .tif/.tiff file path.
+- `img`: Source Image16.
+- `compression`: TiffCompression enum (default TiffCompression.Deflate).
+
+**Returns**: Number of bytes written.
+
+### `loadTiff16`
+
+```up
+func loadTiff16(path: str) -> Image16
+```
+
+Read a 16-bit TIFF file from disk into an Image16.
+
+**Parameters**
+
+- `path`: Source .tif/.tiff file path.
+
+**Returns**: Decoded Image16.
+
 ## Unified Auto-Detecting Image I/O
 
 Source: `src/codec_io.up`
 
-Magic-byte format detection, EXIF metadata extraction, openImage/decodeImage/saveImage, and fluent Bytes and Image receiver extensions for all 11 formats.
+Magic-byte format detection, header probing, EXIF metadata extraction, openImage/decodeImage/saveImage, and fluent Bytes and Image receiver extensions for all 12 formats.
 
 ### `ImageFormat`
 
@@ -14554,7 +17004,7 @@ enum ImageFormat
 
 Image container format identifiers supported by up.image's unified open/decode/save API.
 
-**Variants**: `Unknown`, `Png`, `Jpeg`, `Webp`, `Gif`, `Bmp`, `Tga`, `Qoi`, `Ppm`, `Pgm`, `Ico`, `Svg`
+**Variants**: `Unknown`, `Png`, `Jpeg`, `Webp`, `Gif`, `Bmp`, `Tga`, `Qoi`, `Ppm`, `Pgm`, `Ico`, `Svg`, `Tiff`
 
 ### `ImageInfo`
 
@@ -14949,6 +17399,20 @@ func Image.encodeIco() -> Bytes
 Encode this Image as Windows ICO bytes.
 
 **Returns**: ICO Bytes.
+
+### `Image.encodeTiff`
+
+```up
+func Image.encodeTiff(compression: int = TiffCompression.Deflate) -> Bytes
+```
+
+Encode this Image as lossless Deflate-compressed TIFF 6.0 bytes.
+
+**Parameters**
+
+- `compression`: TiffCompression enum (default TiffCompression.Deflate).
+
+**Returns**: TIFF Bytes.
 
 ### `Image.save`
 

@@ -1,0 +1,170 @@
+# Strict codec interoperability & bit-exact roundtrip tests for PNG (1/2/4/8/16-bit, Adam7, indexed, alpha, ICC/tEXt, CRC) and TIFF (LE/BE, None/Deflate/PackBits, 8/16-bit)
+
+import bytes
+import file
+import {
+    DitherMode, ImageFormat, PngFilter, TiffCompression, decodeImage,
+    detectImageFormat, formatName, genPlasma, img16New,
+    imgGray16New, imgNew, loadPng16, loadTiff, loadTiff16, pngDecode,
+    pngDecode16, pngEmbedIccProfile, pngEmbedText, pngEncode,
+    pngEncode16, pngEncodeGraySubByte, pngEncodeInterlaced,
+    pngExtractIccProfile, pngExtractText, probeImageInfo, quantizeToIndexed,
+    rgb, rgba, savePng16, saveTiff, saveTiff16, tiffDecode, tiffDecode16,
+    tiffEncode, tiffEncode16
+} from mod
+
+test "PNG 1-bit, 2-bit, 4-bit, 8-bit, indexed+tRNS, and Adam7 interlaced bit-exact roundtrip" {
+    # 1-bit, 2-bit, and 4-bit grayscale PNGs
+    gray = imgNew(19, 13, rgb(0, 0, 0))
+    for y in range(13) {
+        for x in range(19) {
+            v = ((x * 13 + y * 19) % 4) * 85
+            gray.setPixel(x, y, rgb(v, v, v))
+        }
+    }
+    p1 = pngEncodeGraySubByte(gray, 1)
+    d1 = pngDecode(p1)
+    assertEq(d1.width, 19); assertEq(d1.height, 13)
+    for y in range(13) {
+        for x in range(19) {
+            v = d1.getPixel(x, y).r
+            assert(v == 0 || v == 255)
+            assertEq(d1.getPixel(x, y).a, 255)
+        }
+    }
+
+    p2 = pngEncodeGraySubByte(gray, 2)
+    d2 = pngDecode(p2)
+    assertEq(d2.width, 19); assertEq(d2.height, 13)
+    for y in range(13) {
+        for x in range(19) {
+            assertEq(d2.getPixel(x, y).r, gray.getPixel(x, y).r)
+        }
+    }
+
+    p4 = pngEncodeGraySubByte(gray, 4)
+    d4 = pngDecode(p4)
+    assertEq(d4.width, 19); assertEq(d4.height, 13)
+    for y in range(13) {
+        for x in range(19) {
+            assert(abs(d4.getPixel(x, y).r - gray.getPixel(x, y).r) <= 17)
+        }
+    }
+
+    # Adam7 interlaced PNG on prime dimensions 17x13 and 23x19 (covers all 7 Adam7 passes!)
+    src = genPlasma(17, 13, 3.0)
+    src.setPixel(0, 0, rgba(10, 20, 30, 0))
+    src.setPixel(16, 12, rgba(250, 120, 40, 128))
+    adam7 = pngEncodeInterlaced(src, 1)
+    decAdam7 = pngDecode(adam7)
+    assertEq(decAdam7.width, 17); assertEq(decAdam7.height, 13)
+    for i in range(17 * 13) {
+        assertEq(decAdam7.data[i], src.data[i])
+    }
+
+    # Indexed PLTE+tRNS + ICC + tEXt metadata roundtrip
+    idxImg = quantizeToIndexed(src, 16, DitherMode.None)
+    idxPng = idxImg.encodePngIndexed()
+    idxPng = pngEmbedIccProfile(idxPng, "DisplayP3", bytes.fromStr("ICC_TEST_PAYLOAD_1234"))
+    idxPng = pngEmbedText(idxPng, "Author", "up.image")
+    decIdx = pngDecode(idxPng)
+    assertEq(decIdx.width, 17); assertEq(decIdx.height, 13)
+    assertEq(pngExtractIccProfile(idxPng).toStr(), "ICC_TEST_PAYLOAD_1234")
+    txt = pngExtractText(idxPng)
+    assertEq(txt["Author"], "up.image")
+    info = probeImageInfo(idxPng)
+    assertEq(info.format, ImageFormat.Png)
+    assert(info.hasIccProfile)
+}
+
+test "PNG 16-bit RGBA16 and Gray16 lossless bit-exact roundtrip and disk I/O" {
+    im16 = img16New(12, 9, 0, 0, 0, 65535)
+    for y in range(9) {
+        for x in range(12) {
+            im16.setPixel16(x, y, x * 5000 + 123, y * 7000 + 45, (x + y) * 3000 + 7, 65535 - x * 1000)
+        }
+    }
+    raw16 = pngEncode16(im16, 1)
+    dec16 = pngDecode16(raw16)
+    assertEq(dec16.width, 12); assertEq(dec16.height, 9); assertEq(dec16.channels, 4)
+    for i in range(12 * 9 * 4) {
+        assertEq(dec16.data[i], im16.data[i])
+    }
+    # Standard pngDecode down-converts 16-bit PNG smoothly to RGBA8
+    dec8 = pngDecode(raw16)
+    assertEq(dec8.width, 12); assertEq(dec8.height, 9)
+    assertEq(dec8.getPixel(0, 0).r, (123 + 128) / 257)
+    assertEq(dec8.getPixel(11, 8).g, (8 * 7000 + 45 + 128) / 257)
+
+    # Gray16 PNG lossless bit-exact roundtrip
+    g16 = imgGray16New(10, 7, 0)
+    for i in range(70) { g16.data[i] = i * 913 + 77 }
+    rawG16 = pngEncode16(g16, 1)
+    decG16 = pngDecode16(rawG16)
+    assertEq(decG16.width, 10); assertEq(decG16.height, 7); assertEq(decG16.channels, 1)
+    for i in range(70) { assertEq(decG16.data[i], g16.data[i]) }
+
+    # Disk roundtrip
+    tmpPath = "/tmp/upimg_test_16bit.png"
+    nWritten = savePng16(tmpPath, im16)
+    assert(nWritten > 50)
+    loaded = loadPng16(tmpPath)
+    assertEq(loaded.data[0], im16.data[0])
+    assertEq(loaded.data[47], im16.data[47])
+    _ = file.remove(tmpPath)
+}
+
+test "TIFF 6.0 LE/BE Uncompressed, Deflate, PackBits (8-bit and 16-bit) bit-exact roundtrip & auto-detect" {
+    src = genPlasma(20, 15, 2.5)
+    src.setPixel(0, 0, rgba(12, 34, 56, 78))
+    src.setPixel(19, 14, rgba(255, 128, 64, 200))
+
+    # All 3 compression modes x both endiannesses (Little-Endian II and Big-Endian MM)
+    modes = [TiffCompression.None, TiffCompression.Deflate, TiffCompression.PackBits]
+    for mIdx in range(len(modes)) {
+        comp = modes[mIdx]
+        rawLe = tiffEncode(src, comp, false)
+        assertEq(detectImageFormat(rawLe), ImageFormat.Tiff)
+        assertEq(formatName(ImageFormat.Tiff), "tiff")
+        infoLe = probeImageInfo(rawLe)
+        assertEq(infoLe.format, ImageFormat.Tiff)
+        assertEq(infoLe.width, 20); assertEq(infoLe.height, 15)
+        decLe = decodeImage(rawLe)
+        for i in range(20 * 15) { assertEq(decLe.data[i], src.data[i]) }
+
+        rawBe = tiffEncode(src, comp, true)
+        assertEq(detectImageFormat(rawBe), ImageFormat.Tiff)
+        decBe = tiffDecode(rawBe)
+        for i in range(20 * 15) { assertEq(decBe.data[i], src.data[i]) }
+    }
+
+    # Fluent Image.encodeTiff()
+    fl = src.encodeTiff()
+    assertEq(detectImageFormat(fl), ImageFormat.Tiff)
+    assertEq(decodeImage(fl).data[0], src.data[0])
+
+    # 16-bit RGBA16 and Gray16 TIFF roundtrip (Deflate LE & PackBits BE)
+    im16 = img16New(10, 8, 11111, 22222, 33333, 44444)
+    im16.setPixel16(5, 4, 65000, 1234, 56789, 32768)
+    t16Le = tiffEncode16(im16, TiffCompression.Deflate, false)
+    d16Le = tiffDecode16(t16Le)
+    assertEq(d16Le.width, 10); assertEq(d16Le.height, 8); assertEq(d16Le.channels, 4)
+    for i in range(10 * 8 * 4) { assertEq(d16Le.data[i], im16.data[i]) }
+
+    g16 = imgGray16New(9, 7, 12345)
+    g16.data[10] = 54321
+    t16Be = tiffEncode16(g16, TiffCompression.PackBits, true)
+    dG16 = tiffDecode16(t16Be)
+    assertEq(dG16.channels, 1)
+    for i in range(63) { assertEq(dG16.data[i], g16.data[i]) }
+
+    # Disk saveTiff / loadTiff / saveTiff16 / loadTiff16
+    p8 = "/tmp/upimg_test8.tiff"
+    p16 = "/tmp/upimg_test16.tiff"
+    assert(saveTiff(p8, src, TiffCompression.PackBits) > 64)
+    assertEq(loadTiff(p8).data[0], src.data[0])
+    assert(saveTiff16(p16, im16, TiffCompression.Deflate) > 64)
+    assertEq(loadTiff16(p16).getPixel16(5, 4)[2], 56789)
+    _ = file.remove(p8)
+    _ = file.remove(p16)
+}

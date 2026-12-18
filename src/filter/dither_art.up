@@ -1,0 +1,245 @@
+# up.image: Error-diffusion dithering, mosaic pixelation, artistic posterize/solarize, and procedural test generators
+
+import math
+import Color, BlendMode, fromHsl, clampByte from color
+import Image, imgFromData from image
+import image.blend
+import geometry.crop_pad
+
+## Quantize luminance into a specified number of tone levels using Floyd-Steinberg error diffusion dithering.
+## @param img Source Image.
+## @param levels Number of output grayscale levels (minimum 2).
+## @return Dithered opaque grayscale Image.
+func ditherFloydSteinberg(img: Image, levels: int) -> Image {
+    lv = max(2, levels)
+    w = img.width; h = img.height; n = w * h
+    src = img.data
+    buf = listFill(n, 0.0)
+    for i in range(n) {
+        p = src[i]
+        buf[i] = 0.2126 * float(p & 255) + 0.7152 * float((p >> 8) & 255) + 0.0722 * float((p >> 16) & 255)
+    }
+    step = 255.0 / float(lv - 1)
+    dst = listFill(n, 0)
+    alphaOpaque = 255 << 24
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            idx = row + x; old = buf[idx]
+            q = max(0.0, min(255.0, round(old / step) * step))
+            err = old - q
+            v = clampByte(int(round(q)))
+            dst[idx] = v | (v << 8) | (v << 16) | alphaOpaque
+            if x + 1 < w { buf[idx + 1] += err * (7.0 / 16.0) }
+            if y + 1 < h {
+                nr = idx + w
+                if x > 0 { buf[nr - 1] += err * (3.0 / 16.0) }
+                buf[nr] += err * (5.0 / 16.0)
+                if x + 1 < w { buf[nr + 1] += err * (1.0 / 16.0) }
+            }
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Generate a procedural checkerboard pattern image alternating between c1 and c2.
+## @param w Output width in pixels.
+## @param h Output height in pixels.
+## @param cell Tile width and height in pixels (minimum 1).
+## @param c1 Primary tile Color.
+## @param c2 Alternate tile Color.
+## @return Procedural checkerboard Image.
+func genCheckerboard(w: int, h: int, cell: int, c1: Color, c2: Color) -> Image {
+    p1 = (c1.r & 255) | ((c1.g & 255) << 8) | ((c1.b & 255) << 16) | ((c1.a & 255) << 24)
+    p2 = (c2.r & 255) | ((c2.g & 255) << 8) | ((c2.b & 255) << 16) | ((c2.a & 255) << 24)
+    dst = listFill(w * h, p1)
+    cs = max(1, cell)
+    for y in range(h) {
+        row = y * w; ty = y / cs
+        for x in range(w) {
+            if ((x / cs) + ty) % 2 == 1 { dst[row + x] = p2 }
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Render a colorized Mandelbrot fractal image with escape-time iteration count maxIter.
+## @param w Output width in pixels.
+## @param h Output height in pixels.
+## @param maxIter Maximum iterations per complex coordinate.
+## @return Procedural Mandelbrot fractal Image.
+func genMandelbrot(w: int, h: int, maxIter: int) -> Image {
+    bg = 8 | (10 << 8) | (18 << 16) | (255 << 24)
+    dst = listFill(w * h, bg)
+    invW = 3.2 / float(w); invH = 2.4 / float(h); invMax = 1.0 / float(maxIter)
+    for y in range(h) {
+        ci = float(y) * invH - 1.2; row = y * w
+        for x in range(w) {
+            cr = float(x) * invW - 2.15
+            zr = 0.0; zi = 0.0; it = 0
+            while zr * zr + zi * zi <= 4.0 && it < maxIter {
+                nr = zr * zr - zi * zi + cr
+                zi = 2.0 * zr * zi + ci
+                zr = nr; it += 1
+            }
+            if it < maxIter {
+                t = float(it) * invMax
+                c = fromHsl(210.0 + t * 180.0, 0.85, 0.15 + 0.65 * sqrt(t), 255)
+                dst[row + x] = c.r | (c.g << 8) | (c.b << 16) | (255 << 24)
+            }
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Generate a procedural trigonometric plasma texture mapped to HSL color waves.
+## @param w Output width in pixels.
+## @param h Output height in pixels.
+## @param freq Spatial wave frequency multiplier.
+## @return Procedural plasma texture Image.
+func genPlasma(w: int, h: int, freq: float) -> Image {
+    dst = listFill(w * h, 255 << 24)
+    invW = freq / float(w); invH = freq / float(h)
+    for y in range(h) {
+        fy = float(y) * invH; sy = math.sin(fy * 3.0); row = y * w
+        for x in range(w) {
+            fx = float(x) * invW
+            v = math.sin(fx * 3.0) + sy + math.sin((fx + fy) * 2.5) + math.sin(sqrt(fx * fx + fy * fy) * 4.0)
+            c = fromHsl(((v + 4.0) * 0.125) * 320.0 + 180.0, 0.78, 0.52, 255)
+            dst[row + x] = c.r | (c.g << 8) | (c.b << 16) | (255 << 24)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Apply a box-averaged mosaic pixelation filter dividing the image into square blocks of size blockSize x blockSize.
+## @param img Source Image.
+## @param blockSize Block dimension in pixels (>= 2, default 8).
+## @return Pixelated Image.
+## @example import { genPlasma, pixelate } from up.image
+## @example func main() {
+## @example     px = pixelate(genPlasma(32, 32, 3.0), 8)
+## @example     print(px.width, px.height)
+## @example }
+func pixelate(img: Image, blockSize: int = 8) -> Image {
+    bs = max(1, blockSize)
+    if bs <= 1 { return img.clone() }
+    w = img.width; h = img.height; src = img.data
+    dst = listFill(w * h, 0)
+    by = 0
+    while by < h {
+        yEnd = min(h, by + bs); bx = 0
+        while bx < w {
+            xEnd = min(w, bx + bs)
+            rSum = 0; gSum = 0; bSum = 0; aSum = 0; cnt = 0
+            for y in range(by, yEnd) {
+                row = y * w
+                for x in range(bx, xEnd) {
+                    p = src[row + x]
+                    rSum += p & 255; gSum += (p >> 8) & 255; bSum += (p >> 16) & 255; aSum += (p >> 24) & 255
+                    cnt += 1
+                }
+            }
+            half = cnt >> 1
+            packed = ((rSum + half) / cnt) | (((gSum + half) / cnt) << 8) | (((bSum + half) / cnt) << 16) | (((aSum + half) / cnt) << 24)
+            for y in range(by, yEnd) {
+                row = y * w
+                for x in range(bx, xEnd) { dst[row + x] = packed }
+            }
+            bx += bs
+        }
+        by += bs
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Apply mosaic pixelation selectively inside a rectangular region (rx, ry, rw, rh) while keeping outside pixels unchanged.
+## @param img Source Image.
+## @param rx Left coordinate of region.
+## @param ry Top coordinate of region.
+## @param rw Width of region in pixels.
+## @param rh Height of region in pixels.
+## @param blockSize Mosaic block dimension in pixels (default 8).
+## @return Image with only the specified region pixelated.
+## @example import { genPlasma, pixelateRegion } from up.image
+## @example func main() {
+## @example     censored = pixelateRegion(genPlasma(32, 32, 3.0), 8, 8, 16, 16, 4)
+## @example     print(censored.width, censored.height)
+## @example }
+func pixelateRegion(img: Image, rx: int, ry: int, rw: int, rh: int, blockSize: int = 8) -> Image {
+    out = img.clone()
+    x0 = max(0, rx); y0 = max(0, ry)
+    x1 = min(img.width, rx + rw); y1 = min(img.height, ry + rh)
+    if x0 >= x1 || y0 >= y1 { return out }
+    pix = pixelate(img.crop(x0, y0, x1 - x0, y1 - y0), blockSize)
+    out.composite(pix, x0, y0, BlendMode.Normal)
+    return out
+}
+
+## Quantize each RGB channel into a fixed number of evenly spaced discrete levels (ImageMagick -posterize / Pillow ImageOps.posterize parity).
+## @param img Source Image.
+## @param levels Number of discrete tone levels per channel (>= 2, default 4).
+## @return Posterized Image.
+## @example import { genPlasma, posterize } from up.image
+## @example func main() {
+## @example     p = posterize(genPlasma(16, 16, 3.0), 4)
+## @example     print(p.width, p.height)
+## @example }
+func posterize(img: Image, levels: int = 4) -> Image {
+    lv = max(2, min(256, levels))
+    lut = listFill(256, 0)
+    denom = float(lv - 1)
+    for i in range(256) {
+        q = int(round(float(i) * denom / 255.0))
+        lut[i] = clampByte(int(round(float(q) * 255.0 / denom)))
+    }
+    return img.applyLut1d(lut, lut, lut)
+}
+
+## Invert RGB channels whose intensity is greater than or equal to thresholdVal (ImageMagick -solarize / Pillow ImageOps.solarize parity).
+## @param img Source Image.
+## @param thresholdVal Inversion threshold in [0, 255] (default 128).
+## @return Solarized Image.
+## @example import { imgNew, rgb, solarize } from up.image
+## @example func main() {
+## @example     s = solarize(imgNew(8, 8, rgb(200, 100, 50)), 128)
+## @example     print(s.getPixel(0, 0).r, s.getPixel(0, 0).g)
+## @example }
+func solarize(img: Image, thresholdVal: int = 128) -> Image {
+    th = clampByte(thresholdVal)
+    lut = listFill(256, 0)
+    for i in range(256) {
+        if i >= th { lut[i] = 255 - i }
+        else { lut[i] = i }
+    }
+    return img.applyLut1d(lut, lut, lut)
+}
+
+## Apply Floyd-Steinberg error-diffusion dithering to this Image.
+## @param levels Quantization levels per channel (default 2).
+## @return Dithered Image.
+func Image.dither(levels: int = 2) -> Image => ditherFloydSteinberg(this, levels)
+
+## Pixelate this Image into square mosaic blocks of size blockSize x blockSize.
+## @param blockSize Block dimension in pixels (default 8).
+## @return Pixelated Image.
+func Image.pixelate(blockSize: int = 8) -> Image => pixelate(this, blockSize)
+
+## Pixelate only a rectangular region (x, y, w, h) of this Image.
+## @param x Region left coordinate.
+## @param y Region top coordinate.
+## @param w Region width.
+## @param h Region height.
+## @param blockSize Block dimension in pixels (default 8).
+## @return Region-pixelated Image.
+func Image.pixelateRegion(x: int, y: int, w: int, h: int, blockSize: int = 8) -> Image => pixelateRegion(this, x, y, w, h, blockSize)
+
+## Posterize this Image to a discrete number of tone levels per channel.
+## @param levels Levels per channel (default 4).
+## @return Posterized Image.
+func Image.posterize(levels: int = 4) -> Image => posterize(this, levels)
+
+## Solarize this Image by inverting channel values at or above thresholdVal.
+## @param thresholdVal Threshold byte (default 128).
+## @return Solarized Image.
+func Image.solarize(thresholdVal: int = 128) -> Image => solarize(this, thresholdVal)

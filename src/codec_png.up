@@ -7,6 +7,7 @@ import file
 import Color from color
 import Image, imgNew, imgFromData, validateImageDimensions from image
 import fastCrc32Ptr, fastZlibCompressPtr, fastZlibDecompressInto, fastZlibDecompressBytes from zlib_fast
+import paethPredictor, pngWriteChunkPtr, pngValidBitDepth, pngExpectedRawBytes, pngDecodeExtended, pngFilterAveragePtr, pngFilterPaethPtr from codec_png_ext
 
 ## RFC 2083 PNG scanline filter type identifiers.
 enum PngFilter {
@@ -44,60 +45,6 @@ class PngInfo {
         this.iccProfileName = iccProfileName
         this.textChunkCount = textChunkCount
     }
-}
-
-## Evaluate the RFC 2083 Paeth scanline filter predictor from left (a), above (b), and upper-left (c) bytes.
-## @param a Left neighbor byte.
-## @param b Above neighbor byte.
-## @param c Upper-left neighbor byte.
-## @return Predicted byte value chosen from a, b, or c.
-func paethPredictor(a: int, b: int, c: int) -> int {
-    p = a + b - c
-    pa = p - a
-    if pa < 0 { pa = -pa }
-    pb = p - b
-    if pb < 0 { pb = -pb }
-    pc = p - c
-    if pc < 0 { pc = -pc }
-    if pa <= pb && pa <= pc { return a }
-    if pb <= pc { return b }
-    return c
-}
-
-## Write a length-prefixed PNG chunk directly into dstPtr at offset off with 4-byte ASCII tag and CRC-32.
-## @param dstPtr Destination raw byte pointer.
-## @param off Byte offset to write the chunk.
-## @param tagU32 Big-endian 32-bit ASCII chunk tag (e.g. 0x49484452 for IHDR).
-## @param payloadPtr Pointer to payload bytes (ignored when payloadLen == 0).
-## @param payloadLen Payload length in bytes.
-## @return Next byte offset after the written chunk (off + 12 + payloadLen).
-func pngWriteChunkPtr(dstPtr: Ptr, off: int, tagU32: int, payloadPtr: Ptr, payloadLen: int) -> int {
-    dstPtr.writeI8(off, (payloadLen >> 24) & 255)
-    dstPtr.writeI8(off + 1, (payloadLen >> 16) & 255)
-    dstPtr.writeI8(off + 2, (payloadLen >> 8) & 255)
-    dstPtr.writeI8(off + 3, payloadLen & 255)
-    dstPtr.writeI8(off + 4, (tagU32 >> 24) & 255)
-    dstPtr.writeI8(off + 5, (tagU32 >> 16) & 255)
-    dstPtr.writeI8(off + 6, (tagU32 >> 8) & 255)
-    dstPtr.writeI8(off + 7, tagU32 & 255)
-    if payloadLen > 0 {
-        k = 0
-        while k + 8 <= payloadLen {
-            dstPtr.writeI64(off + 8 + k, payloadPtr.readI64(k))
-            k += 8
-        }
-        while k < payloadLen {
-            dstPtr.writeI8(off + 8 + k, payloadPtr.readU8(k))
-            k += 1
-        }
-    }
-    crc = fastCrc32Ptr(dstPtr, off + 4, 4 + payloadLen)
-    cOff = off + 8 + payloadLen
-    dstPtr.writeI8(cOff, (crc >> 24) & 255)
-    dstPtr.writeI8(cOff + 1, (crc >> 16) & 255)
-    dstPtr.writeI8(cOff + 2, (crc >> 8) & 255)
-    dstPtr.writeI8(cOff + 3, crc & 255)
-    return cOff + 4
 }
 
 ## Append a length-prefixed PNG chunk with 4 byte ASCII tag, payload, and CRC-32 checksum to chunks.
@@ -200,67 +147,10 @@ func pngFilterScanlinesPtr(sp: Ptr, rp: Ptr, w: int, h: int, filterMode: int) ->
         return
     }
     if filterMode == PngFilter.Average {
-        y = 0
-        while y < h {
-            dOff = y * (rowStride + 1)
-            sRow = y * w * 8
-            pRow = (y - 1) * w * 8
-            rp.writeI8(dOff, 3)
-            pos = dOff + 1
-            ar = 0; ag = 0; ab = 0; aa = 0
-            x = 0
-            while x < w {
-                p = sp.readI64(sRow + x * 8)
-                r = p & 255; g = (p >> 8) & 255; b = (p >> 16) & 255; a = (p >> 24) & 255
-                br = 0; bg = 0; bb = 0; ba = 0
-                if y > 0 {
-                    upPx = sp.readI64(pRow + x * 8)
-                    br = upPx & 255; bg = (upPx >> 8) & 255; bb = (upPx >> 16) & 255; ba = (upPx >> 24) & 255
-                }
-                word = ((r - ((ar + br) >> 1)) & 255) |
-                       (((g - ((ag + bg) >> 1)) & 255) << 8) |
-                       (((b - ((ab + bb) >> 1)) & 255) << 16) |
-                       (((a - ((aa + ba) >> 1)) & 255) << 24)
-                rp.writeI32(pos, word)
-                ar = r; ag = g; ab = b; aa = a
-                pos += 4
-                x += 1
-            }
-            y += 1
-        }
+        pngFilterAveragePtr(sp, rp, w, h)
         return
     }
-    # Paeth filter (type 4)
-    y = 0
-    while y < h {
-        dOff = y * (rowStride + 1)
-        sRow = y * w * 8
-        pRow = (y - 1) * w * 8
-        rp.writeI8(dOff, 4)
-        pos = dOff + 1
-        ar = 0; ag = 0; ab = 0; aa = 0
-        cr = 0; cg = 0; cb = 0; ca = 0
-        x = 0
-        while x < w {
-            p = sp.readI64(sRow + x * 8)
-            r = p & 255; g = (p >> 8) & 255; b = (p >> 16) & 255; a = (p >> 24) & 255
-            br = 0; bg = 0; bb = 0; ba = 0
-            if y > 0 {
-                upPx = sp.readI64(pRow + x * 8)
-                br = upPx & 255; bg = (upPx >> 8) & 255; bb = (upPx >> 16) & 255; ba = (upPx >> 24) & 255
-            }
-            word = ((r - paethPredictor(ar, br, cr)) & 255) |
-                   (((g - paethPredictor(ag, bg, cg)) & 255) << 8) |
-                   (((b - paethPredictor(ab, bb, cb)) & 255) << 16) |
-                   (((a - paethPredictor(aa, ba, ca)) & 255) << 24)
-            rp.writeI32(pos, word)
-            ar = r; ag = g; ab = b; aa = a
-            cr = br; cg = bg; cb = bb; ca = ba
-            pos += 4
-            x += 1
-        }
-        y += 1
-    }
+    pngFilterPaethPtr(sp, rp, w, h)
 }
 
 ## Assemble a complete RFC 2083 PNG Bytes buffer from IHDR parameters and compressed IDAT bytes.
@@ -464,9 +354,9 @@ func pngUnfilterRgbaRowPtr(rawPtr: Ptr, sBase: int, ftype: int, dstPtr: Ptr, dRo
     }
 }
 
-## Decode an RFC 2083 PNG byte stream (grayscale, RGB, palette, grayscale+alpha, or RGBA) into an RGBA8 Image.
+## Decode an RFC 2083 PNG byte stream (1/2/4/8/16-bit grayscale, RGB, palette+tRNS, GrayA, RGBA, standard or Adam7 interlaced) into an RGBA8 Image.
 ## @param data Raw PNG file bytes.
-## @return Decoded RGBA8 Image. Throws Error on invalid signature, unsupported bit depth, or truncated data.
+## @return Decoded RGBA8 Image. Throws Error on invalid signature, CRC mismatch, unsupported parameters, or truncated data.
 ## @example import { imgNew, pngDecode, pngEncode, rgb } from up.image
 ## @example func main() {
 ## @example     raw = pngEncode(imgNew(32, 32, rgb(24, 24, 27)))
@@ -480,71 +370,50 @@ func pngDecode(data: Bytes) -> Image {
     if dp.readU8(0) != 137 || dp.readU8(1) != 80 || dp.readU8(2) != 78 || dp.readU8(3) != 71 {
         throw Error("pngDecode: invalid PNG signature")
     }
-    w = 0; h = 0; bitDepth = 8; colorType = 6
-    plteStart = -1
-    plteLen = 0
-    trnsStart = -1
-    trnsLen = 0
-    idatStarts = List<int>()
-    idatLens = List<int>()
+    w = 0; h = 0; bitDepth = 8; colorType = 6; interlace = 0
+    plteStart = -1; plteLen = 0; trnsStart = -1; trnsLen = 0
+    idatStarts = List<int>(); idatLens = List<int>()
     pos = 8
     while pos + 12 <= n {
         clen = (dp.readU8(pos) << 24) | (dp.readU8(pos + 1) << 16) | (dp.readU8(pos + 2) << 8) | dp.readU8(pos + 3)
         if clen < 0 || clen > n - pos - 12 { throw Error("pngDecode: truncated chunk") }
-        tag = (dp.readU8(pos + 4) << 24) | (dp.readU8(pos + 5) << 16) | (dp.readU8(pos + 6) << 8) | dp.readU8(pos + 7)
         pStart = pos + 8
+        storedCrc = (dp.readU8(pStart + clen) << 24) | (dp.readU8(pStart + clen + 1) << 16) | (dp.readU8(pStart + clen + 2) << 8) | dp.readU8(pStart + clen + 3)
+        calcCrc = fastCrc32Ptr(dp, pos + 4, 4 + clen) & 4294967295
+        if storedCrc != calcCrc { throw Error("pngDecode: chunk CRC-32 mismatch") }
+        tag = (dp.readU8(pos + 4) << 24) | (dp.readU8(pos + 5) << 16) | (dp.readU8(pos + 6) << 8) | dp.readU8(pos + 7)
         if tag == 0x49484452 {
             if clen < 13 { throw Error("pngDecode: truncated IHDR chunk") }
             w = (dp.readU8(pStart) << 24) | (dp.readU8(pStart + 1) << 16) | (dp.readU8(pStart + 2) << 8) | dp.readU8(pStart + 3)
             h = (dp.readU8(pStart + 4) << 24) | (dp.readU8(pStart + 5) << 16) | (dp.readU8(pStart + 6) << 8) | dp.readU8(pStart + 7)
-            bitDepth = dp.readU8(pStart + 8)
-            colorType = dp.readU8(pStart + 9)
-            if bitDepth != 8 { throw Error("pngDecode: only 8-bit PNG supported") }
-        } else if tag == 0x504C5445 {
-            plteStart = pStart
-            plteLen = clen
-        } else if tag == 0x74524E53 {
-            trnsStart = pStart
-            trnsLen = clen
-        } else if tag == 0x49444154 {
-            idatStarts.push(pStart)
-            idatLens.push(clen)
-        } else if tag == 0x49454E44 {
-            break
-        }
+            bitDepth = dp.readU8(pStart + 8); colorType = dp.readU8(pStart + 9); interlace = dp.readU8(pStart + 12)
+        } else if tag == 0x504C5445 { plteStart = pStart; plteLen = clen }
+        else if tag == 0x74524E53 { trnsStart = pStart; trnsLen = clen }
+        else if tag == 0x49444154 { idatStarts.push(pStart); idatLens.push(clen) }
+        else if tag == 0x49454E44 { break }
         pos += 12 + clen
     }
     if w <= 0 || h <= 0 { throw Error("pngDecode: missing IHDR") }
     validateImageDimensions(w, h, "pngDecode")
+    if !pngValidBitDepth(bitDepth, colorType) || (interlace != 0 && interlace != 1) {
+        throw Error("pngDecode: unsupported bit depth, color type, or interlace method")
+    }
+    if colorType == 3 && (plteStart < 0 || plteLen < 3) {
+        throw Error("pngDecode: missing PLTE chunk for indexed PNG")
+    }
     if len(idatStarts) == 0 { throw Error("pngDecode: missing IDAT chunk") }
 
-    bpp = 4
-    if colorType == 0 { bpp = 1 }
-    else if colorType == 2 { bpp = 3 }
-    else if colorType == 3 {
-        bpp = 1
-        if plteStart < 0 || plteLen < 3 { throw Error("pngDecode: missing PLTE chunk for indexed PNG") }
-    }
-    else if colorType == 4 { bpp = 2 }
-    else if colorType == 6 { bpp = 4 }
-    else { throw Error("pngDecode: unsupported color type") }
-
-    stride = w * bpp
-    expectedRaw = h * (stride + 1)
+    expectedRaw = pngExpectedRawBytes(w, h, bitDepth, colorType, interlace)
     rawMem = c.alloc(expectedRaw + 16)
     rawPtr = rawMem.ptr()
-
     got = -1
     if len(idatStarts) == 1 {
-        # Zero-copy single-IDAT fast path
         got = fastZlibDecompressInto(dp, idatStarts[0], idatLens[0], rawPtr, expectedRaw)
         if got < 0 {
-            idatSlice = data.slice(idatStarts[0], idatStarts[0] + idatLens[0])
-            fb = compress.zlibDecompress(idatSlice)
+            fb = compress.zlibDecompress(data.slice(idatStarts[0], idatStarts[0] + idatLens[0]))
             got = fb.len()
             if got >= expectedRaw {
-                fbp = c.bytesPtr(fb)
-                k = 0
+                fbp = c.bytesPtr(fb); k = 0
                 while k + 8 <= expectedRaw { rawPtr.writeI64(k, fbp.readI64(k)); k += 8 }
                 while k < expectedRaw { rawPtr.writeI8(k, fbp.readU8(k)); k += 1 }
             }
@@ -552,20 +421,13 @@ func pngDecode(data: Bytes) -> Image {
     } else {
         idatLen = 0
         for i in range(len(idatLens)) { idatLen += idatLens[i] }
-        idatAll = bytes.alloc(idatLen)
-        off = 0
-        for i in range(len(idatStarts)) {
-            ln = idatLens[i]
-            _ = idatAll.copyFrom(off, data, idatStarts[i], ln)
-            off += ln
-        }
+        idatAll = bytes.alloc(idatLen); off = 0
+        for i in range(len(idatStarts)) { _ = idatAll.copyFrom(off, data, idatStarts[i], idatLens[i]); off += idatLens[i] }
         got = fastZlibDecompressInto(c.bytesPtr(idatAll), 0, idatLen, rawPtr, expectedRaw)
         if got < 0 {
-            fb = compress.zlibDecompress(idatAll)
-            got = fb.len()
+            fb = compress.zlibDecompress(idatAll); got = fb.len()
             if got >= expectedRaw {
-                fbp = c.bytesPtr(fb)
-                k = 0
+                fbp = c.bytesPtr(fb); k = 0
                 while k + 8 <= expectedRaw { rawPtr.writeI64(k, fbp.readI64(k)); k += 8 }
                 while k < expectedRaw { rawPtr.writeI8(k, fbp.readU8(k)); k += 1 }
             }
@@ -573,104 +435,20 @@ func pngDecode(data: Bytes) -> Image {
     }
     if got < expectedRaw { throw Error("pngDecode: truncated scanline data") }
 
-    dst = listFill(w * h, 0)
-    dstPtr = c.listPtr(dst)
-
     # Single-pass RGBA8 zero-intermediate-buffer unfilter fast path
-    if colorType == 6 {
+    if colorType == 6 && bitDepth == 8 && interlace == 0 {
+        dst = listFill(w * h, 0)
+        dstPtr = c.listPtr(dst)
+        stride = w * 4
         y = 0
         while y < h {
             srcRow = y * (stride + 1)
-            ftype = rawPtr.readU8(srcRow)
-            pngUnfilterRgbaRowPtr(rawPtr, srcRow + 1, ftype, dstPtr, y * w * 8, (y - 1) * w * 8, y, w)
+            pngUnfilterRgbaRowPtr(rawPtr, srcRow + 1, rawPtr.readU8(srcRow), dstPtr, y * w * 8, (y - 1) * w * 8, y, w)
             y += 1
         }
         return imgFromData(w, h, dst)
     }
-
-    # General raw-Ptr unfilter for Gray, RGB, Palette, GrayA
-    prevMem = c.alloc(stride + 8)
-    curMem = c.alloc(stride + 8)
-    prevPtr = prevMem.ptr()
-    curPtr = curMem.ptr()
-    alphaOpaque = 255 << 24
-
-    y = 0
-    while y < h {
-        srcRow = y * (stride + 1)
-        ftype = rawPtr.readU8(srcRow)
-        sBase = srcRow + 1
-        if ftype == 0 {
-            x = 0
-            while x < stride { curPtr.writeI8(x, rawPtr.readU8(sBase + x)); x += 1 }
-        } else if ftype == 1 {
-            x = 0
-            while x < bpp { curPtr.writeI8(x, rawPtr.readU8(sBase + x)); x += 1 }
-            while x < stride { curPtr.writeI8(x, (rawPtr.readU8(sBase + x) + curPtr.readU8(x - bpp)) & 255); x += 1 }
-        } else if ftype == 2 {
-            x = 0
-            while x < stride { curPtr.writeI8(x, (rawPtr.readU8(sBase + x) + prevPtr.readU8(x)) & 255); x += 1 }
-        } else if ftype == 3 {
-            x = 0
-            while x < bpp { curPtr.writeI8(x, (rawPtr.readU8(sBase + x) + (prevPtr.readU8(x) >> 1)) & 255); x += 1 }
-            while x < stride { curPtr.writeI8(x, (rawPtr.readU8(sBase + x) + ((curPtr.readU8(x - bpp) + prevPtr.readU8(x)) >> 1)) & 255); x += 1 }
-        } else if ftype == 4 {
-            x = 0
-            while x < bpp { curPtr.writeI8(x, (rawPtr.readU8(sBase + x) + paethPredictor(0, prevPtr.readU8(x), 0)) & 255); x += 1 }
-            while x < stride { curPtr.writeI8(x, (rawPtr.readU8(sBase + x) + paethPredictor(curPtr.readU8(x - bpp), prevPtr.readU8(x), prevPtr.readU8(x - bpp))) & 255); x += 1 }
-        } else {
-            x = 0
-            while x < stride { curPtr.writeI8(x, rawPtr.readU8(sBase + x)); x += 1 }
-        }
-
-        dRow = y * w * 8
-        if colorType == 2 {
-            x = 0
-            while x < w {
-                rx = x * 3
-                dstPtr.writeI64(dRow + x * 8, curPtr.readU8(rx) | (curPtr.readU8(rx + 1) << 8) | (curPtr.readU8(rx + 2) << 16) | alphaOpaque)
-                x += 1
-            }
-        } else if colorType == 0 {
-            x = 0
-            while x < w {
-                g = curPtr.readU8(x)
-                dstPtr.writeI64(dRow + x * 8, (g * 65793) | alphaOpaque)
-                x += 1
-            }
-        } else if colorType == 4 {
-            x = 0
-            while x < w {
-                rx = x * 2
-                g = curPtr.readU8(rx)
-                dstPtr.writeI64(dRow + x * 8, (g * 65793) | (curPtr.readU8(rx + 1) << 24))
-                x += 1
-            }
-        } else if colorType == 3 {
-            x = 0
-            while x < w {
-                ci = curPtr.readU8(x)
-                idx = ci * 3
-                if plteStart >= 0 && idx + 2 < plteLen {
-                    po = plteStart + idx
-                    av = alphaOpaque
-                    if trnsStart >= 0 && ci < trnsLen {
-                        av = dp.readU8(trnsStart + ci) << 24
-                    }
-                    dstPtr.writeI64(dRow + x * 8, dp.readU8(po) | (dp.readU8(po + 1) << 8) | (dp.readU8(po + 2) << 16) | av)
-                } else {
-                    dstPtr.writeI64(dRow + x * 8, alphaOpaque)
-                }
-                x += 1
-            }
-        }
-
-        tmpPtr = prevPtr
-        prevPtr = curPtr
-        curPtr = tmpPtr
-        y += 1
-    }
-    return imgFromData(w, h, dst)
+    return pngDecodeExtended(dp, rawPtr, w, h, bitDepth, colorType, interlace, plteStart, plteLen, trnsStart, trnsLen)
 }
 
 ## Copy a sub-range [start, end) from a Bytes buffer without calling slice() inside chunk scan loops.

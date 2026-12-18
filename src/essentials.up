@@ -3,7 +3,8 @@
 import math
 import Color, BlendMode, clampByte, clamp01 from color
 import Image, imgFromData, packRgba from image
-import gaussianBlur from filter
+import image.blend
+import gaussianBlur from filter.blur_sharpen
 
 ## Statistical summary of an Image's RGBA channel distributions, luminance bounds, and Shannon entropy.
 class ImageStats {

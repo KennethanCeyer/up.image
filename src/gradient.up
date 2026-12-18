@@ -4,6 +4,7 @@ import c
 import math
 import Color, clampByte, clamp01, srgbToLinear, linearToSrgb from color
 import Image, imgFromData, packRgba from image
+import image.blend
 import Canvas from canvas
 
 ## Single color stop along a normalized [0.0, 1.0] gradient ramp.

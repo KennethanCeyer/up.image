@@ -4,7 +4,7 @@ import c
 import math
 import Color, clampByte, clamp01, srgbToLinear, linearToSrgb, fromHsl from color
 import Image, imgFromData from image
-import gaussianKernel1D from filter
+import gaussianKernel1D from filter.blur_sharpen
 import imageToCmem, ptrToImage from parallel
 import saveImage from codec_io
 

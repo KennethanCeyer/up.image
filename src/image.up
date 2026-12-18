@@ -1,9 +1,9 @@
-# up.image: RGBA8 Image buffer, geometric transforms, resampling, and color/tone adjustments
+# up.image: Core RGBA8 Image buffer, cropping, padding, rotation, resampling, and histograms
 
 import bytes
 import c
 import math
-import Color, BlendMode, rgba, clampByte, clamp01, blendPixel from color
+import Color, BlendMode, clampByte, blendPixel from color
 
 ## Maximum permitted single-axis image dimension for allocation and codec decoding (prevents image bombs).
 const MAX_IMAGE_DIM = 32768
@@ -22,295 +22,6 @@ func validateImageDimensions(w: int, h: int, ctx: str) {
     if w > MAX_IMAGE_DIM || h > MAX_IMAGE_DIM || w > MAX_IMAGE_PIXELS / h {
         throw Error(ctx + ": dimensions exceed safe limit")
     }
-}
-
-## Worker kernel: L1-tiled LLVM auto-vectorized Rec. 709 grayscale over List<int> raw pointers [start, end).
-## @param sp Source List<int> raw pointer.
-## @param dp Destination List<int> raw pointer.
-## @param start Inclusive pixel index.
-## @param end Exclusive pixel index.
-## @return Number of pixels converted.
-func grayscaleListStrip(sp: Ptr, dp: Ptr, start: int, end: int) -> int {
-    rem = end - start
-    if rem <= 0 { return 0 }
-    tileN = 4096
-    if rem < tileN { tileN = rem }
-    tile = listFill(tileN, 0)
-    tp = c.listPtr(tile)
-    alphaMask = 255 << 24
-    i = start
-    while i < end {
-        cnt = end - i
-        if cnt > tileN { cnt = tileN }
-        bytes = cnt * 8
-        off = i * 8
-        tp.copyFrom(sp.offset(off), bytes)
-        for k in range(cnt) {
-            p0 = tile[k]
-            g0 = (55732 * (p0 & 255) + 187485 * ((p0 >> 8) & 255) + 18927 * ((p0 >> 16) & 255) + 131072) >> 18
-            tile[k] = (g0 * 65793) | (p0 & alphaMask)
-        }
-        dp.offset(off).copyFrom(tp, bytes)
-        i += cnt
-    }
-    return rem
-}
-
-## Worker kernel: L1-tiled single-LUT RGB transform over List<int> raw pointers [start, end).
-## @param sp Source List<int> raw pointer.
-## @param dp Destination List<int> raw pointer.
-## @param lutPtr 256 entry LUT pointer.
-## @param start Inclusive pixel index.
-## @param end Exclusive pixel index.
-## @return Number of pixels processed.
-func lutSingleListStrip(sp: Ptr, dp: Ptr, lutPtr: Ptr, start: int, end: int) -> int {
-    rem = end - start
-    if rem <= 0 { return 0 }
-    lut = listFill(256, 0)
-    c.listPtr(lut).copyFrom(lutPtr, 2048)
-    tileN = 4096
-    if rem < tileN { tileN = rem }
-    tile = listFill(tileN, 0)
-    tp = c.listPtr(tile)
-    alphaMask = 255 << 24
-    i = start
-    while i < end {
-        cnt = end - i
-        if cnt > tileN { cnt = tileN }
-        bytes = cnt * 8
-        off = i * 8
-        tp.copyFrom(sp.offset(off), bytes)
-        for k in range(cnt) {
-            p = tile[k]
-            tile[k] = lut[p & 255] | (lut[(p >> 8) & 255] << 8) | (lut[(p >> 16) & 255] << 16) | (p & alphaMask)
-        }
-        dp.offset(off).copyFrom(tp, bytes)
-        i += cnt
-    }
-    return rem
-}
-
-## Apply a single 256-entry RGB LUT across an Image with automatic multi-core L1-tiled dispatch.
-## @param img Source RGBA8 Image.
-## @param lut 256 entry byte lookup table.
-## @return Transformed RGBA8 Image.
-func applySingleLutImage(img: Image, lut: List<int>) -> Image {
-    n = img.width * img.height
-    dst = listFill(n, 0)
-    if n >= 131072 {
-        sp = c.listPtr(img.data)
-        dp = c.listPtr(dst)
-        lp = c.listPtr(lut)
-        q1 = n / 4; q2 = n / 2; q3 = (n * 3) / 4
-        f0 = up lutSingleListStrip(sp, dp, lp, 0, q1)
-        f1 = up lutSingleListStrip(sp, dp, lp, q1, q2)
-        f2 = up lutSingleListStrip(sp, dp, lp, q2, q3)
-        _ = lutSingleListStrip(sp, dp, lp, q3, n)
-        _ = (down f0) + (down f1) + (down f2)
-        return imgFromData(img.width, img.height, dst)
-    }
-    src = img.data
-    alphaMask = 255 << 24
-    for i in range(n) {
-        p = src[i]
-        dst[i] = lut[p & 255] | (lut[(p >> 8) & 255] << 8) | (lut[(p >> 16) & 255] << 16) | (p & alphaMask)
-    }
-    return imgFromData(img.width, img.height, dst)
-}
-
-## Zero-allocation inline HSL helper converting (h in [0, 360), s in [0, 1], l in [0, 1]) to packed RGB24.
-## @param hDeg Hue in degrees.
-## @param s Saturation in [0, 1].
-## @param l Lightness in [0, 1].
-## @return Packed RGB24 integer (r | (g << 8) | (b << 16)).
-func hslToPackedRgb(hDeg: float, s: float, l: float) -> int {
-    if s <= 1e-6 {
-        v = clampByte(int(round(l * 255.0)))
-        return v * 65793
-    }
-    q = l + s - l * s
-    if l < 0.5 { q = l * (1.0 + s) }
-    p = 2.0 * l - q
-    h = hDeg - floor(hDeg / 360.0) * 360.0
-    hk = h / 360.0
-    tr = hk + 0.3333333333333333
-    if tr > 1.0 { tr -= 1.0 }
-    tg = hk
-    tb = hk - 0.3333333333333333
-    if tb < 0.0 { tb += 1.0 }
-
-    rr = p
-    if tr < 0.16666666666666666 { rr = p + (q - p) * 6.0 * tr }
-    else if tr < 0.5 { rr = q }
-    else if tr < 0.6666666666666666 { rr = p + (q - p) * (0.6666666666666666 - tr) * 6.0 }
-
-    gg = p
-    if tg < 0.16666666666666666 { gg = p + (q - p) * 6.0 * tg }
-    else if tg < 0.5 { gg = q }
-    else if tg < 0.6666666666666666 { gg = p + (q - p) * (0.6666666666666666 - tg) * 6.0 }
-
-    bb = p
-    if tb < 0.16666666666666666 { bb = p + (q - p) * 6.0 * tb }
-    else if tb < 0.5 { bb = q }
-    else if tb < 0.6666666666666666 { bb = p + (q - p) * (0.6666666666666666 - tb) * 6.0 }
-
-    return clampByte(int(round(rr * 255.0))) | (clampByte(int(round(gg * 255.0))) << 8) | (clampByte(int(round(bb * 255.0))) << 16)
-}
-
-## Worker kernel: zero-allocation inline HSL saturation/hue strip over [start, end).
-## @param sp Source List<int> raw pointer.
-## @param dp Destination List<int> raw pointer.
-## @param hueDelta Hue shift in degrees.
-## @param satScale Saturation multiplier.
-## @param start Inclusive pixel index.
-## @param end Exclusive pixel index.
-## @return Number of pixels processed.
-func hslScaleListStrip(sp: Ptr, dp: Ptr, hueDelta: float, satScale: float, start: int, end: int) -> int {
-    rem = end - start
-    if rem <= 0 { return 0 }
-    tileN = 4096
-    if rem < tileN { tileN = rem }
-    tile = listFill(tileN, 0)
-    tp = c.listPtr(tile)
-    alphaMask = 255 << 24
-    inv255 = 1.0 / 255.0
-    i = start
-    while i < end {
-        cnt = end - i
-        if cnt > tileN { cnt = tileN }
-        bytes = cnt * 8
-        off = i * 8
-        tp.copyFrom(sp.offset(off), bytes)
-        for k in range(cnt) {
-            p = tile[k]
-            r = float(p & 255) * inv255
-            g = float((p >> 8) & 255) * inv255
-            b = float((p >> 16) & 255) * inv255
-            mx = r
-            if g > mx { mx = g }
-            if b > mx { mx = b }
-            mn = r
-            if g < mn { mn = g }
-            if b < mn { mn = b }
-            l = (mx + mn) * 0.5
-            d = mx - mn
-            h = 0.0
-            s = 0.0
-            if d > 1e-6 {
-                if l > 0.5 { s = d / (2.0 - mx - mn) }
-                else { s = d / (mx + mn) }
-                if mx == r {
-                    h = (g - b) / d
-                    if g < b { h += 6.0 }
-                } else if mx == g {
-                    h = (b - r) / d + 2.0
-                } else {
-                    h = (r - g) / d + 4.0
-                }
-                h *= 60.0
-            }
-            tile[k] = hslToPackedRgb(h + hueDelta, clamp01(s * satScale), l) | (p & alphaMask)
-        }
-        dp.offset(off).copyFrom(tp, bytes)
-        i += cnt
-    }
-    return rem
-}
-
-## Scalar fallback helper for Porter-Duff Source-Over when destination pixels have non-opaque alpha.
-## @param dp Destination List<int> raw pointer (mutated in-place).
-## @param sp Overlay List<int> raw pointer.
-## @param start Inclusive pixel index.
-## @param end Exclusive pixel index.
-## @return Number of pixels composited.
-func compositeNormalScalarRange(dp: Ptr, sp: Ptr, start: int, end: int) -> int {
-    halfRGB = 128 | (128 << 16) | (128 << 32)
-    maskLow8 = 255 | (255 << 16) | (255 << 32)
-    alphaOpaque = 255 << 24
-    i = start
-    while i < end {
-        o = i * 8
-        s = sp.readI64(o)
-        sa = (s >> 24) & 255
-        if sa != 0 {
-            if sa == 255 {
-                dp.writeI64(o, s)
-            } else {
-                d = dp.readI64(o)
-                da = (d >> 24) & 255
-                invSa = 255 - sa
-                if da == 255 {
-                    srgb = (s & 255) | ((s & 65280) << 8) | ((s & 16711680) << 16)
-                    drgb = (d & 255) | ((d & 65280) << 8) | ((d & 16711680) << 16)
-                    rgb = srgb * sa + drgb * invSa + halfRGB
-                    rgb = (rgb + ((rgb >> 8) & maskLow8)) >> 8
-                    dp.writeI64(o, (rgb & 255) | ((rgb >> 8) & 65280) | ((rgb >> 16) & 16711680) | alphaOpaque)
-                } else {
-                    daInv = (da * invSa + 127) / 255
-                    outA = sa + daInv
-                    if outA <= 0 {
-                        dp.writeI64(o, 0)
-                    } else {
-                        nr = ((s & 255) * sa + (d & 255) * daInv + (outA >> 1)) / outA
-                        ng = (((s >> 8) & 255) * sa + ((d >> 8) & 255) * daInv + (outA >> 1)) / outA
-                        nb = (((s >> 16) & 255) * sa + ((d >> 16) & 255) * daInv + (outA >> 1)) / outA
-                        dp.writeI64(o, (nr & 255) | ((ng & 255) << 8) | ((nb & 255) << 16) | ((outA & 255) << 24))
-                    }
-                }
-            }
-        }
-        i += 1
-    }
-    return end - start
-}
-
-## Worker kernel: L1-tiled LLVM auto-vectorized branchless 3-channel 64-bit SWAR Porter-Duff Source-Over over [start, end).
-## @param dp Destination List<int> raw pointer (mutated in-place).
-## @param sp Overlay List<int> raw pointer.
-## @param start Inclusive pixel index.
-## @param end Exclusive pixel index.
-## @return Number of pixels composited.
-func compositeNormalListStrip(dp: Ptr, sp: Ptr, start: int, end: int) -> int {
-    rem = end - start
-    if rem <= 0 { return 0 }
-    tileN = 2048
-    if rem < tileN { tileN = rem }
-    dt = listFill(tileN, 0)
-    st = listFill(tileN, 0)
-    dtp = c.listPtr(dt)
-    stp = c.listPtr(st)
-    halfRGB = 128 | (128 << 16) | (128 << 32)
-    maskLow8 = 255 | (255 << 16) | (255 << 32)
-    alphaOpaque = 255 << 24
-    i = start
-    while i < end {
-        cnt = end - i
-        if cnt > tileN { cnt = tileN }
-        bytes = cnt * 8
-        off = i * 8
-        dtp.copyFrom(dp.offset(off), bytes)
-        stp.copyFrom(sp.offset(off), bytes)
-        allOpaque = 255
-        for k in range(cnt) {
-            allOpaque = allOpaque & ((dt[k] >> 24) & 255)
-        }
-        if allOpaque == 255 {
-            for k in range(cnt) {
-                d = dt[k]
-                s = st[k]
-                sa = (s >> 24) & 255
-                inv = 255 - sa
-                r = ((s & 255) | ((s & 65280) << 8) | ((s & 16711680) << 16)) * sa + ((d & 255) | ((d & 65280) << 8) | ((d & 16711680) << 16)) * inv + halfRGB
-                r = (r + ((r >> 8) & maskLow8)) >> 8
-                dt[k] = (r & 255) | ((r >> 8) & 65280) | ((r >> 16) & 16711680) | alphaOpaque
-            }
-            dp.offset(off).copyFrom(dtp, bytes)
-        } else {
-            _ = compositeNormalScalarRange(dp, sp, i, i + cnt)
-        }
-        i += cnt
-    }
-    return rem
 }
 
 ## Worker kernel: zero-copy SWAR bilinear resize over output rows [y0, y1) directly reading/writing List<int> raw pointers.
@@ -494,14 +205,8 @@ class Image {
             da = (dp >> 24) & 255
             invSa = 255 - sa
             outA = sa + ((da * invSa + 127) / 255)
-            if outA <= 0 {
-                this.data[idx] = 0
-                return
-            }
-            dr = dp & 255
-            dg = (dp >> 8) & 255
-            db = (dp >> 16) & 255
-            # Exact Porter-Duff source-over
+            if outA <= 0 { this.data[idx] = 0; return }
+            dr = dp & 255; dg = (dp >> 8) & 255; db = (dp >> 16) & 255
             daInv = (da * invSa + 127) / 255
             nr = (c.r * sa + dr * daInv + (outA >> 1)) / outA
             ng = (c.g * sa + dg * daInv + (outA >> 1)) / outA
@@ -520,9 +225,7 @@ class Image {
         packed = (c.r & 255) | ((c.g & 255) << 8) | ((c.b & 255) << 16) | ((c.a & 255) << 24)
         d = this.data
         n = this.width * this.height
-        for i in range(n) {
-            d[i] = packed
-        }
+        for i in range(n) { d[i] = packed }
     }
 
     ## Return a deep copy of this image and its underlying pixel buffer.
@@ -547,8 +250,7 @@ class Image {
         validateImageDimensions(w, h, "crop")
         dst = listFill(w * h, 0)
         src = this.data
-        sw = this.width
-        sh = this.height
+        sw = this.width; sh = this.height
         for dy in range(h) {
             sy = y + dy
             if sy < 0 || sy >= sh { continue }
@@ -556,9 +258,7 @@ class Image {
             dRow = dy * w
             for dx in range(w) {
                 sx = x + dx
-                if sx >= 0 && sx < sw {
-                    dst[dRow + dx] = src[sRow + sx]
-                }
+                if sx >= 0 && sx < sw { dst[dRow + dx] = src[sRow + sx] }
             }
         }
         return imgFromData(w, h, dst)
@@ -584,14 +284,11 @@ class Image {
         bg = packRgba(border.r, border.g, border.b, border.a)
         dst = listFill(nw * nh, bg)
         src = this.data
-        sw = this.width
-        sh = this.height
+        sw = this.width; sh = this.height
         for y in range(sh) {
             sRow = y * sw
             dRow = (y + t) * nw + l
-            for x in range(sw) {
-                dst[dRow + x] = src[sRow + x]
-            }
+            for x in range(sw) { dst[dRow + x] = src[sRow + x] }
         }
         return imgFromData(nw, nh, dst)
     }
@@ -604,9 +301,7 @@ class Image {
         src = this.data
         for y in range(h) {
             row = y * w
-            for x in range(w) {
-                dst[row + (w - 1 - x)] = src[row + x]
-            }
+            for x in range(w) { dst[row + (w - 1 - x)] = src[row + x] }
         }
         return imgFromData(w, h, dst)
     }
@@ -620,9 +315,7 @@ class Image {
         for y in range(h) {
             sRow = y * w
             dRow = (h - 1 - y) * w
-            for x in range(w) {
-                dst[dRow + x] = src[sRow + x]
-            }
+            for x in range(w) { dst[dRow + x] = src[sRow + x] }
         }
         return imgFromData(w, h, dst)
     }
@@ -636,9 +329,7 @@ class Image {
         for y in range(h) {
             sRow = y * w
             dx = h - 1 - y
-            for x in range(w) {
-                dst[x * h + dx] = src[sRow + x]
-            }
+            for x in range(w) { dst[x * h + dx] = src[sRow + x] }
         }
         return imgFromData(h, w, dst)
     }
@@ -651,9 +342,7 @@ class Image {
         dst = listFill(n, 0)
         src = this.data
         last = n - 1
-        for i in range(n) {
-            dst[last - i] = src[i]
-        }
+        for i in range(n) { dst[last - i] = src[i] }
         return imgFromData(w, h, dst)
     }
 
@@ -665,9 +354,7 @@ class Image {
         src = this.data
         for y in range(h) {
             sRow = y * w
-            for x in range(w) {
-                dst[(w - 1 - x) * h + y] = src[sRow + x]
-            }
+            for x in range(w) { dst[(w - 1 - x) * h + y] = src[sRow + x] }
         }
         return imgFromData(h, w, dst)
     }
@@ -686,9 +373,7 @@ class Image {
         for y in range(nh) {
             sRow = ((y * sh) / nh) * sw
             dRow = y * nw
-            for x in range(nw) {
-                dst[dRow + x] = src[sRow + sxMap[x]]
-            }
+            for x in range(nw) { dst[dRow + x] = src[sRow + sxMap[x]] }
         }
         return imgFromData(nw, nh, dst)
     }
@@ -698,10 +383,8 @@ class Image {
     ## @param fy Floating point vertical coordinate.
     ## @return Interpolated Color value.
     func sampleBilinear(fx: float, fy: float) -> Color {
-        x0 = int(floor(fx))
-        y0 = int(floor(fy))
-        tx = fx - float(x0)
-        ty = fy - float(y0)
+        x0 = int(floor(fx)); y0 = int(floor(fy))
+        tx = fx - float(x0); ty = fy - float(y0)
         x1 = x0 + 1; y1 = y0 + 1
         sw = this.width; sh = this.height
         if x0 < 0 { x0 = 0 }
@@ -711,10 +394,8 @@ class Image {
         if x0 >= sw { x0 = sw - 1 }
         if y0 >= sh { y0 = sh - 1 }
         d = this.data
-        p00 = d[y0 * sw + x0]
-        p10 = d[y0 * sw + x1]
-        p01 = d[y1 * sw + x0]
-        p11 = d[y1 * sw + x1]
+        p00 = d[y0 * sw + x0]; p10 = d[y0 * sw + x1]
+        p01 = d[y1 * sw + x0]; p11 = d[y1 * sw + x1]
         itx = 1.0 - tx; ity = 1.0 - ty
         w00 = itx * ity; w10 = tx * ity; w01 = itx * ty; w11 = tx * ty
         r = float(p00 & 255) * w00 + float(p10 & 255) * w10 + float(p01 & 255) * w01 + float(p11 & 255) * w11
@@ -733,14 +414,8 @@ class Image {
         sw = this.width; sh = this.height
         dst = listFill(nw * nh, 0)
         scaleX = float(sw) / float(nw)
-
-        # Precompute horizontal byte-offset tap indices and 8-bit fixed-point weights
-        x0Arr = listFill(nw, 0)
-        x1Arr = listFill(nw, 0)
-        wxArr = listFill(nw, 0)
-        x0p = c.listPtr(x0Arr)
-        x1p = c.listPtr(x1Arr)
-        wxp = c.listPtr(wxArr)
+        x0Arr = listFill(nw, 0); x1Arr = listFill(nw, 0); wxArr = listFill(nw, 0)
+        x0p = c.listPtr(x0Arr); x1p = c.listPtr(x1Arr); wxp = c.listPtr(wxArr)
         for x in range(nw) {
             fx = (float(x) + 0.5) * scaleX - 0.5
             if fx < 0.0 { fx = 0.0 }
@@ -753,7 +428,6 @@ class Image {
             x1p.writeI64(xo, ix1 * 8)
             wxp.writeI64(xo, int(round((fx - float(ix)) * 256.0)))
         }
-
         sp = c.listPtr(this.data)
         dp = c.listPtr(dst)
         outPixels = nw * nh
@@ -775,10 +449,8 @@ class Image {
     ## @param fy Floating point vertical coordinate.
     ## @return Bicubically interpolated RGBA8 Color.
     func sampleBicubic(fx: float, fy: float) -> Color {
-        ix = int(floor(fx))
-        iy = int(floor(fy))
-        tx = fx - float(ix)
-        ty = fy - float(iy)
+        ix = int(floor(fx)); iy = int(floor(fy))
+        tx = fx - float(ix); ty = fy - float(iy)
         sw = this.width; sh = this.height
         d = this.data
         sr = 0.0; sg = 0.0; sb = 0.0; sa = 0.0; wSum = 0.0
@@ -818,33 +490,23 @@ class Image {
         validateImageDimensions(nw, nh, "resizeBicubic")
         sw = this.width; sh = this.height
         src = this.data
-        # Horizontal pass: sw x sh -> nw x sh
         tmp = listFill(nw * sh, 0)
         scaleX = float(sw) / float(nw)
         xIdx = listFill(nw * 4, 0)
         xWgt = listFill(nw * 4, 0.0)
         for x in range(nw) {
             fx = (float(x) + 0.5) * scaleX - 0.5
-            ix = int(floor(fx))
-            tx = fx - float(ix)
-            w0 = cubicWeight(-1.0 - tx)
-            w1 = cubicWeight(0.0 - tx)
-            w2 = cubicWeight(1.0 - tx)
-            w3 = cubicWeight(2.0 - tx)
+            ix = int(floor(fx)); tx = fx - float(ix)
+            w0 = cubicWeight(-1.0 - tx); w1 = cubicWeight(0.0 - tx)
+            w2 = cubicWeight(1.0 - tx); w3 = cubicWeight(2.0 - tx)
             inv = 1.0 / (w0 + w1 + w2 + w3)
             base = x * 4
-            xIdx[base] = clamp(ix - 1, 0, sw - 1)
-            xIdx[base + 1] = clamp(ix, 0, sw - 1)
-            xIdx[base + 2] = clamp(ix + 1, 0, sw - 1)
-            xIdx[base + 3] = clamp(ix + 2, 0, sw - 1)
-            xWgt[base] = w0 * inv
-            xWgt[base + 1] = w1 * inv
-            xWgt[base + 2] = w2 * inv
-            xWgt[base + 3] = w3 * inv
+            xIdx[base] = clamp(ix - 1, 0, sw - 1); xIdx[base + 1] = clamp(ix, 0, sw - 1)
+            xIdx[base + 2] = clamp(ix + 1, 0, sw - 1); xIdx[base + 3] = clamp(ix + 2, 0, sw - 1)
+            xWgt[base] = w0 * inv; xWgt[base + 1] = w1 * inv; xWgt[base + 2] = w2 * inv; xWgt[base + 3] = w3 * inv
         }
         for y in range(sh) {
-            sRow = y * sw
-            dRow = y * nw
+            sRow = y * sw; dRow = y * nw
             for x in range(nw) {
                 base = x * 4
                 p0 = src[sRow + xIdx[base]]; w0 = xWgt[base]
@@ -858,23 +520,17 @@ class Image {
                 tmp[dRow + x] = r | (g << 8) | (b << 16) | (a << 24)
             }
         }
-        # Vertical pass: nw x sh -> nw x nh
         dst = listFill(nw * nh, 0)
         scaleY = float(sh) / float(nh)
         for y in range(nh) {
             fy = (float(y) + 0.5) * scaleY - 0.5
-            iy = int(floor(fy))
-            ty = fy - float(iy)
-            w0 = cubicWeight(-1.0 - ty)
-            w1 = cubicWeight(0.0 - ty)
-            w2 = cubicWeight(1.0 - ty)
-            w3 = cubicWeight(2.0 - ty)
+            iy = int(floor(fy)); ty = fy - float(iy)
+            w0 = cubicWeight(-1.0 - ty); w1 = cubicWeight(0.0 - ty)
+            w2 = cubicWeight(1.0 - ty); w3 = cubicWeight(2.0 - ty)
             inv = 1.0 / (w0 + w1 + w2 + w3)
             w0 *= inv; w1 *= inv; w2 *= inv; w3 *= inv
-            r0 = clamp(iy - 1, 0, sh - 1) * nw
-            r1 = clamp(iy, 0, sh - 1) * nw
-            r2 = clamp(iy + 1, 0, sh - 1) * nw
-            r3 = clamp(iy + 2, 0, sh - 1) * nw
+            r0 = clamp(iy - 1, 0, sh - 1) * nw; r1 = clamp(iy, 0, sh - 1) * nw
+            r2 = clamp(iy + 1, 0, sh - 1) * nw; r3 = clamp(iy + 2, 0, sh - 1) * nw
             dRow = y * nw
             for x in range(nw) {
                 p0 = tmp[r0 + x]; p1 = tmp[r1 + x]; p2 = tmp[r2 + x]; p3 = tmp[r3 + x]
@@ -903,28 +559,23 @@ class Image {
         a = 3.0
         sw = this.width; sh = this.height
         src = this.data
-        # Horizontal pass: precompute per-output-x support bounds and normalized weights
         tmp = listFill(nw * sh, 0)
         scaleX = float(sw) / float(nw)
         supportX = a * max(1.0, scaleX)
         invScaleX = 1.0 / max(1.0, scaleX)
         maxTapsX = int(ceil(supportX * 2.0)) + 2
-        xStart = listFill(nw, 0)
-        xCount = listFill(nw, 0)
+        xStart = listFill(nw, 0); xCount = listFill(nw, 0)
         xWeights = listFill(nw * maxTapsX, 0.0)
         for x in range(nw) {
             cx = (float(x) + 0.5) * scaleX - 0.5
             x0 = max(0, int(floor(cx - supportX)))
             x1 = min(sw - 1, int(ceil(cx + supportX)))
             cnt = x1 - x0 + 1
-            xStart[x] = x0
-            xCount[x] = cnt
-            wSum = 0.0
-            base = x * maxTapsX
+            xStart[x] = x0; xCount[x] = cnt
+            wSum = 0.0; base = x * maxTapsX
             for k in range(cnt) {
                 w = lanczosWeight((float(x0 + k) - cx) * invScaleX, a)
-                xWeights[base + k] = w
-                wSum += w
+                xWeights[base + k] = w; wSum += w
             }
             if abs(wSum) > 1e-9 {
                 inv = 1.0 / wSum
@@ -932,25 +583,18 @@ class Image {
             }
         }
         for y in range(sh) {
-            sRow = y * sw
-            dRow = y * nw
+            sRow = y * sw; dRow = y * nw
             for x in range(nw) {
-                x0 = xStart[x]
-                cnt = xCount[x]
-                base = x * maxTapsX
+                x0 = xStart[x]; cnt = xCount[x]; base = x * maxTapsX
                 sr = 0.0; sg = 0.0; sb = 0.0; sa = 0.0
                 for k in range(cnt) {
-                    w = xWeights[base + k]
-                    p = src[sRow + x0 + k]
-                    sr += float(p & 255) * w
-                    sg += float((p >> 8) & 255) * w
-                    sb += float((p >> 16) & 255) * w
-                    sa += float((p >> 24) & 255) * w
+                    w = xWeights[base + k]; p = src[sRow + x0 + k]
+                    sr += float(p & 255) * w; sg += float((p >> 8) & 255) * w
+                    sb += float((p >> 16) & 255) * w; sa += float((p >> 24) & 255) * w
                 }
                 tmp[dRow + x] = clampByte(int(round(sr))) | (clampByte(int(round(sg))) << 8) | (clampByte(int(round(sb))) << 16) | (clampByte(int(round(sa))) << 24)
             }
         }
-        # Vertical pass
         dst = listFill(nw * nh, 0)
         scaleY = float(sh) / float(nh)
         supportY = a * max(1.0, scaleY)
@@ -965,8 +609,7 @@ class Image {
             wSum = 0.0
             for k in range(cnt) {
                 w = lanczosWeight((float(y0 + k) - cy) * invScaleY, a)
-                yW[k] = w
-                wSum += w
+                yW[k] = w; wSum += w
             }
             if abs(wSum) > 1e-9 {
                 inv = 1.0 / wSum
@@ -976,12 +619,9 @@ class Image {
             for x in range(nw) {
                 sr = 0.0; sg = 0.0; sb = 0.0; sa = 0.0
                 for k in range(cnt) {
-                    w = yW[k]
-                    p = tmp[(y0 + k) * nw + x]
-                    sr += float(p & 255) * w
-                    sg += float((p >> 8) & 255) * w
-                    sb += float((p >> 16) & 255) * w
-                    sa += float((p >> 24) & 255) * w
+                    w = yW[k]; p = tmp[(y0 + k) * nw + x]
+                    sr += float(p & 255) * w; sg += float((p >> 8) & 255) * w
+                    sb += float((p >> 16) & 255) * w; sa += float((p >> 24) & 255) * w
                 }
                 dst[dRow + x] = clampByte(int(round(sr))) | (clampByte(int(round(sg))) << 8) | (clampByte(int(round(sb))) << 16) | (clampByte(int(round(sa))) << 24)
             }
@@ -1005,15 +645,11 @@ class Image {
         w = this.width; h = this.height
         dst = listFill(w * h, packRgba(bg.r, bg.g, bg.b, bg.a))
         rad = -deg * 3.14159265358979323846 / 180.0
-        cs = math.cos(rad)
-        sn = math.sin(rad)
-        cx = float(w - 1) * 0.5
-        cy = float(h - 1) * 0.5
-        maxX = float(w - 1)
-        maxY = float(h - 1)
+        cs = math.cos(rad); sn = math.sin(rad)
+        cx = float(w - 1) * 0.5; cy = float(h - 1) * 0.5
+        maxX = float(w - 1); maxY = float(h - 1)
         for y in range(h) {
-            dy = float(y) - cy
-            dRow = y * w
+            dy = float(y) - cy; dRow = y * w
             for x in range(w) {
                 dx = float(x) - cx
                 sx = cx + dx * cs - dy * sn
@@ -1025,158 +661,6 @@ class Image {
             }
         }
         return imgFromData(w, h, dst)
-    }
-
-    ## Convert the image to grayscale using Rec. 709 luminance while preserving the alpha channel.
-    ## @return Grayscale Image.
-    func toGrayscale() -> Image {
-        n = this.width * this.height
-        dst = listFill(n, 0)
-        sp = c.listPtr(this.data)
-        dp = c.listPtr(dst)
-        if n >= 524288 {
-            c1 = n / 8; c2 = n / 4; c3 = (n * 3) / 8; c4 = n / 2
-            c5 = (n * 5) / 8; c6 = (n * 3) / 4; c7 = (n * 7) / 8
-            f0 = up grayscaleListStrip(sp, dp, 0, c1)
-            f1 = up grayscaleListStrip(sp, dp, c1, c2)
-            f2 = up grayscaleListStrip(sp, dp, c2, c3)
-            f3 = up grayscaleListStrip(sp, dp, c3, c4)
-            f4 = up grayscaleListStrip(sp, dp, c4, c5)
-            f5 = up grayscaleListStrip(sp, dp, c5, c6)
-            f6 = up grayscaleListStrip(sp, dp, c6, c7)
-            _ = grayscaleListStrip(sp, dp, c7, n)
-            _ = (down f0) + (down f1) + (down f2) + (down f3) + (down f4) + (down f5) + (down f6)
-        } else if n >= 131072 {
-            q1 = n / 4; q2 = n / 2; q3 = (n * 3) / 4
-            f0 = up grayscaleListStrip(sp, dp, 0, q1)
-            f1 = up grayscaleListStrip(sp, dp, q1, q2)
-            f2 = up grayscaleListStrip(sp, dp, q2, q3)
-            _ = grayscaleListStrip(sp, dp, q3, n)
-            _ = (down f0) + (down f1) + (down f2)
-        } else {
-            src = this.data
-            alphaMask = 255 << 24
-            for i in range(n) {
-                p0 = src[i]
-                g0 = (55732 * (p0 & 255) + 187485 * ((p0 >> 8) & 255) + 18927 * ((p0 >> 16) & 255) + 131072) >> 18
-                dst[i] = (g0 * 65793) | (p0 & alphaMask)
-            }
-        }
-        return imgFromData(this.width, this.height, dst)
-    }
-
-    ## Invert RGB channels (255 - channel) while preserving alpha.
-    ## @return Color-inverted Image.
-    func invert() -> Image {
-        n = this.width * this.height
-        src = this.data
-        dst = listFill(n, 0)
-        for i in range(n) {
-            dst[i] = src[i] ^ 16777215
-        }
-        return imgFromData(this.width, this.height, dst)
-    }
-
-    ## Shift RGB channel brightness by a signed integer offset, clamping to [0, 255].
-    ## @param delta Signed brightness offset in [-255, 255].
-    ## @return Brightness-adjusted Image.
-    func adjustBrightness(delta: int) -> Image {
-        lut = listFill(256, 0)
-        for i in range(256) { lut[i] = clampByte(i + delta) }
-        return applySingleLutImage(this, lut)
-    }
-
-    ## Scale RGB contrast around midpoint 128 by a multiplicative factor using a 256 entry LUT.
-    ## @param factor Contrast multiplier (1.0 leaves contrast unchanged, > 1.0 increases contrast).
-    ## @return Contrast-adjusted Image.
-    func adjustContrast(factor: float) -> Image {
-        lut = listFill(256, 0)
-        for i in range(256) { lut[i] = clampByte(int(round((float(i) - 128.0) * factor + 128.0))) }
-        return applySingleLutImage(this, lut)
-    }
-
-    ## Apply gamma correction using a precomputed 256 entry lookup table.
-    ## @param gamma Positive gamma exponent (values > 1.0 brighten midtones, < 1.0 darken midtones).
-    ## @return Gamma-corrected Image.
-    func adjustGamma(gamma: float) -> Image {
-        lut = listFill(256, 0)
-        invG = 1.0 / gamma
-        for i in range(256) {
-            lut[i] = clampByte(int(round(pow(float(i) / 255.0, invG) * 255.0)))
-        }
-        return applySingleLutImage(this, lut)
-    }
-
-    ## Scale HSL color saturation across all pixels while preserving hue, lightness, and alpha.
-    ## @param factor Saturation multiplier (0.0 desaturates to gray, 1.0 leaves unchanged, > 1.0 boosts chroma).
-    ## @return Saturation-adjusted Image.
-    ## @example import { genPlasma } from up.image
-    ## @example func main() {
-    ## @example     img = genPlasma(64, 48, 3.0)
-    ## @example     vivid = img.adjustSaturation(1.35)
-    ## @example     print(vivid.width, vivid.height)
-    ## @example }
-    func adjustSaturation(factor: float) -> Image {
-        f = max(0.0, factor)
-        n = this.width * this.height
-        dst = listFill(n, 0)
-        sp = c.listPtr(this.data)
-        dp = c.listPtr(dst)
-        if n >= 131072 {
-            q1 = n / 4; q2 = n / 2; q3 = (n * 3) / 4
-            f0 = up hslScaleListStrip(sp, dp, 0.0, f, 0, q1)
-            f1 = up hslScaleListStrip(sp, dp, 0.0, f, q1, q2)
-            f2 = up hslScaleListStrip(sp, dp, 0.0, f, q2, q3)
-            _ = hslScaleListStrip(sp, dp, 0.0, f, q3, n)
-            _ = (down f0) + (down f1) + (down f2)
-        } else {
-            _ = hslScaleListStrip(sp, dp, 0.0, f, 0, n)
-        }
-        return imgFromData(this.width, this.height, dst)
-    }
-
-    ## Rotate the HSL hue of every pixel by degrees while preserving saturation, lightness, and alpha.
-    ## @param degrees Hue rotation in degrees (positive or negative).
-    ## @return Hue-shifted Image.
-    ## @example import { genPlasma } from up.image
-    ## @example func main() {
-    ## @example     img = genPlasma(64, 48, 3.0)
-    ## @example     shifted = img.hueShift(90.0)
-    ## @example     print(shifted.width, shifted.height)
-    ## @example }
-    func hueShift(degrees: float) -> Image {
-        n = this.width * this.height
-        dst = listFill(n, 0)
-        sp = c.listPtr(this.data)
-        dp = c.listPtr(dst)
-        if n >= 131072 {
-            q1 = n / 4; q2 = n / 2; q3 = (n * 3) / 4
-            f0 = up hslScaleListStrip(sp, dp, degrees, 1.0, 0, q1)
-            f1 = up hslScaleListStrip(sp, dp, degrees, 1.0, q1, q2)
-            f2 = up hslScaleListStrip(sp, dp, degrees, 1.0, q2, q3)
-            _ = hslScaleListStrip(sp, dp, degrees, 1.0, q3, n)
-            _ = (down f0) + (down f1) + (down f2)
-        } else {
-            _ = hslScaleListStrip(sp, dp, degrees, 1.0, 0, n)
-        }
-        return imgFromData(this.width, this.height, dst)
-    }
-
-    ## Binarize the image to black (0) or white (255) by comparing luminance against a threshold level.
-    ## @param level Luminance cutoff in [0, 255].
-    ## @return Binary thresholded Image preserving original alpha.
-    func threshold(level: int) -> Image {
-        n = this.width * this.height
-        src = this.data
-        dst = listFill(n, 0)
-        for i in range(n) {
-            p = src[i]
-            g = (55732 * (p & 255) + 187485 * ((p >> 8) & 255) + 18927 * ((p >> 16) & 255) + 131072) >> 18
-            v = 0
-            if g >= level { v = 16777215 }
-            dst[i] = v | (p & (255 << 24))
-        }
-        return imgFromData(this.width, this.height, dst)
     }
 
     ## Compute a 256 bin luminance histogram across all pixels in the image.
@@ -1196,16 +680,12 @@ class Image {
     ## Compute separate 256 bin histograms for the red, green, and blue channels.
     ## @return 3 element list [histR, histG, histB] where each inner list has 256 counts.
     func histogramRgb() -> List<List<int>> {
-        hr = listFill(256, 0)
-        hg = listFill(256, 0)
-        hb = listFill(256, 0)
+        hr = listFill(256, 0); hg = listFill(256, 0); hb = listFill(256, 0)
         n = this.width * this.height
         src = this.data
         for i in range(n) {
             p = src[i]
-            hr[p & 255] += 1
-            hg[(p >> 8) & 255] += 1
-            hb[(p >> 16) & 255] += 1
+            hr[p & 255] += 1; hg[(p >> 8) & 255] += 1; hb[(p >> 16) & 255] += 1
         }
         return [hr, hg, hb]
     }
@@ -1222,21 +702,16 @@ class Image {
         hist = this.histogramLuma()
         total = this.width * this.height
         cdf = listFill(256, 0)
-        acc = 0
-        cdfMin = -1
+        acc = 0; cdfMin = -1
         for i in range(256) {
-            acc += hist[i]
-            cdf[i] = acc
+            acc += hist[i]; cdf[i] = acc
             if cdfMin < 0 && acc > 0 { cdfMin = acc }
         }
         lut = listFill(256, 0)
         denom = total - cdfMin
         for i in range(256) {
-            if denom <= 0 {
-                lut[i] = i
-            } else {
-                lut[i] = clampByte(int(round(float(cdf[i] - cdfMin) * 255.0 / float(denom))))
-            }
+            if denom <= 0 { lut[i] = i }
+            else { lut[i] = clampByte(int(round(float(cdf[i] - cdfMin) * 255.0 / float(denom)))) }
         }
         src = this.data
         dst = listFill(total, 0)
@@ -1267,10 +742,7 @@ class Image {
         total = this.width * this.height
         sumAll = 0.0
         for i in range(256) { sumAll += float(i * hist[i]) }
-        sumB = 0.0
-        wB = 0
-        maxVar = -1.0
-        bestT = 128
+        sumB = 0.0; wB = 0; maxVar = -1.0; bestT = 128
         for t in range(256) {
             wB += hist[t]
             if wB == 0 { continue }
@@ -1284,163 +756,6 @@ class Image {
             if v > maxVar { maxVar = v; bestT = t }
         }
         return bestT
-    }
-
-    ## Composite an overlay Image onto this image at offset (ox, oy) using the specified BlendMode.
-    ## @param overlay Source Image to draw on top.
-    ## @param ox Horizontal destination offset in pixels.
-    ## @param oy Vertical destination offset in pixels.
-    ## @param mode BlendMode enum value.
-    func composite(overlay: Image, ox: int, oy: int, mode: int) -> nil {
-        dw = this.width; dh = this.height
-        sw = overlay.width; sh = overlay.height
-        dst = this.data
-        src = overlay.data
-        x0 = max(0, -ox)
-        y0 = max(0, -oy)
-        x1 = min(sw, dw - ox)
-        y1 = min(sh, dh - oy)
-        if x0 >= x1 || y0 >= y1 { return }
-
-        if mode == BlendMode.Normal {
-            # Fast linear zero-copy raw-Ptr SWAR path when overlay covers destination 1:1
-            if ox == 0 && oy == 0 && sw == dw && sh == dh {
-                n = dw * dh
-                dpPtr = c.listPtr(dst)
-                spPtr = c.listPtr(src)
-                if dpPtr != spPtr && n >= 524288 {
-                    c1 = n / 8; c2 = n / 4; c3 = (n * 3) / 8; c4 = n / 2
-                    c5 = (n * 5) / 8; c6 = (n * 3) / 4; c7 = (n * 7) / 8
-                    f0 = up compositeNormalListStrip(dpPtr, spPtr, 0, c1)
-                    f1 = up compositeNormalListStrip(dpPtr, spPtr, c1, c2)
-                    f2 = up compositeNormalListStrip(dpPtr, spPtr, c2, c3)
-                    f3 = up compositeNormalListStrip(dpPtr, spPtr, c3, c4)
-                    f4 = up compositeNormalListStrip(dpPtr, spPtr, c4, c5)
-                    f5 = up compositeNormalListStrip(dpPtr, spPtr, c5, c6)
-                    f6 = up compositeNormalListStrip(dpPtr, spPtr, c6, c7)
-                    _ = compositeNormalListStrip(dpPtr, spPtr, c7, n)
-                    _ = (down f0) + (down f1) + (down f2) + (down f3) + (down f4) + (down f5) + (down f6)
-                } else if dpPtr != spPtr && n >= 131072 {
-                    q1 = n / 4; q2 = n / 2; q3 = (n * 3) / 4
-                    f0 = up compositeNormalListStrip(dpPtr, spPtr, 0, q1)
-                    f1 = up compositeNormalListStrip(dpPtr, spPtr, q1, q2)
-                    f2 = up compositeNormalListStrip(dpPtr, spPtr, q2, q3)
-                    _ = compositeNormalListStrip(dpPtr, spPtr, q3, n)
-                    _ = (down f0) + (down f1) + (down f2)
-                } else {
-                    _ = compositeNormalListStrip(dpPtr, spPtr, 0, n)
-                }
-                return
-            }
-            halfRB = 128 | (128 << 32)
-            mask16 = 65535 | (65535 << 32)
-            alphaOpaque = 255 << 24
-            for y in range(y0, y1) {
-                sRow = y * sw
-                dRow = (oy + y) * dw + ox
-                for x in range(x0, x1) {
-                    sp = src[sRow + x]
-                    sa = (sp >> 24) & 255
-                    if sa == 0 { continue }
-                    if sa == 255 {
-                        dst[dRow + x] = sp
-                        continue
-                    }
-                    dp = dst[dRow + x]
-                    da = (dp >> 24) & 255
-                    invSa = 255 - sa
-                    if da == 255 {
-                        srb = (sp & 255) | (((sp >> 16) & 255) << 32)
-                        drb = (dp & 255) | (((dp >> 16) & 255) << 32)
-                        rb = srb * sa + drb * invSa + halfRB
-                        rb = (rb + ((rb >> 8) & mask16)) >> 8
-                        gg = ((sp >> 8) & 255) * sa + ((dp >> 8) & 255) * invSa + 128
-                        gg = (gg + (gg >> 8)) >> 8
-                        dst[dRow + x] = (rb & 255) | ((gg & 255) << 8) | (((rb >> 32) & 255) << 16) | alphaOpaque
-                    } else {
-                        daInv = (da * invSa + 127) / 255
-                        outA = sa + daInv
-                        if outA <= 0 {
-                            dst[dRow + x] = 0
-                        } else {
-                            nr = ((sp & 255) * sa + (dp & 255) * daInv + (outA >> 1)) / outA
-                            ng = (((sp >> 8) & 255) * sa + ((dp >> 8) & 255) * daInv + (outA >> 1)) / outA
-                            nb = (((sp >> 16) & 255) * sa + ((dp >> 16) & 255) * daInv + (outA >> 1)) / outA
-                            dst[dRow + x] = (nr & 255) | ((ng & 255) << 8) | ((nb & 255) << 16) | ((outA & 255) << 24)
-                        }
-                    }
-                }
-            }
-            return
-        }
-
-        for y in range(y0, y1) {
-            sRow = y * sw
-            dRow = (oy + y) * dw + ox
-            for x in range(x0, x1) {
-                sp = src[sRow + x]
-                sa = (sp >> 24) & 255
-                if sa <= 0 { continue }
-                dp = dst[dRow + x]
-                sc = Color(sp & 255, (sp >> 8) & 255, (sp >> 16) & 255, sa)
-                dc = Color(dp & 255, (dp >> 8) & 255, (dp >> 16) & 255, (dp >> 24) & 255)
-                res = blendPixel(dc, sc, mode)
-                dst[dRow + x] = (res.r & 255) | ((res.g & 255) << 8) | ((res.b & 255) << 16) | ((res.a & 255) << 24)
-            }
-        }
-    }
-
-    ## Composite an overlay Image onto this image at offset (ox, oy) with a global opacity multiplier in [0.0, 1.0].
-    ## @param overlay Source Image to draw on top.
-    ## @param ox Horizontal destination offset in pixels.
-    ## @param oy Vertical destination offset in pixels.
-    ## @param mode BlendMode enum value.
-    ## @param opacity Global opacity multiplier clamped to [0.0, 1.0].
-    ## @example import { BlendMode, imgNew, rgb } from up.image
-    ## @example func main() {
-    ## @example     base = imgNew(64, 64, rgb(24, 24, 27))
-    ## @example     badge = imgNew(32, 32, rgb(255, 255, 255))
-    ## @example     base.compositeWithOpacity(badge, 16, 16, BlendMode.Screen, 0.75)
-    ## @example     print(base.getPixel(20, 20).toHex())
-    ## @example }
-    func compositeWithOpacity(overlay: Image, ox: int, oy: int, mode: int, opacity: float) -> nil {
-        op = clamp01(opacity)
-        if op <= 0.0 { return }
-        dw = this.width; dh = this.height
-        sw = overlay.width; sh = overlay.height
-        dst = this.data
-        src = overlay.data
-        x0 = max(0, -ox)
-        y0 = max(0, -oy)
-        x1 = min(sw, dw - ox)
-        y1 = min(sh, dh - oy)
-        if x0 >= x1 || y0 >= y1 { return }
-        opFixed = int(round(op * 256.0))
-        for y in range(y0, y1) {
-            sRow = y * sw
-            dRow = (oy + y) * dw + ox
-            for x in range(x0, x1) {
-                sp = src[sRow + x]
-                sa = (((sp >> 24) & 255) * opFixed + 128) >> 8
-                if sa <= 0 { continue }
-                dp = dst[dRow + x]
-                if mode == BlendMode.Normal && ((dp >> 24) & 255) == 255 {
-                    invSa = 255 - sa
-                    srb = (sp & 255) | (((sp >> 16) & 255) << 32)
-                    drb = (dp & 255) | (((dp >> 16) & 255) << 32)
-                    rb = srb * sa + drb * invSa + (128 | (128 << 32))
-                    rb = (rb + ((rb >> 8) & (65535 | (65535 << 32)))) >> 8
-                    gg = ((sp >> 8) & 255) * sa + ((dp >> 8) & 255) * invSa + 128
-                    gg = (gg + (gg >> 8)) >> 8
-                    dst[dRow + x] = (rb & 255) | ((gg & 255) << 8) | (((rb >> 32) & 255) << 16) | (255 << 24)
-                } else {
-                    sc = Color(sp & 255, (sp >> 8) & 255, (sp >> 16) & 255, sa)
-                    dc = Color(dp & 255, (dp >> 8) & 255, (dp >> 16) & 255, (dp >> 24) & 255)
-                    res = blendPixel(dc, sc, mode)
-                    dst[dRow + x] = (res.r & 255) | ((res.g & 255) << 8) | ((res.b & 255) << 16) | ((res.a & 255) << 24)
-                }
-            }
-        }
     }
 }
 

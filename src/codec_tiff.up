@@ -1,0 +1,510 @@
+# up.image: Pure-up Baseline & Extended TIFF 6.0 encoder/decoder (LE/BE, Uncompressed, Deflate, PackBits, 8-bit & 16-bit)
+
+import bytes
+import c
+import compress
+import file
+import Color from color
+import Image, imgFromData, validateImageDimensions from image
+import Image16, clampU16 from image.pixel_format
+import fastZlibCompressPtr, fastZlibDecompressBytes from zlib_fast
+
+## TIFF 6.0 compression tag values supported by tiffEncode and tiffDecode.
+enum TiffCompression {
+    None = 1
+    Deflate = 8
+    PackBits = 32773
+}
+
+## Read a 16-bit unsigned integer from data at byte offset off honoring endianness.
+## @param data Raw TIFF Bytes.
+## @param off Byte offset.
+## @param bigEnd True for Motorola big-endian ("MM"), false for Intel little-endian ("II").
+## @return Unsigned 16-bit integer.
+func tiffReadU16(data: Bytes, off: int, bigEnd: bool) -> int {
+    if off < 0 || off + 2 > data.len() { throw Error("tiffDecode: truncated U16 field") }
+    if bigEnd { return (data.get(off) << 8) | data.get(off + 1) }
+    return data.get(off) | (data.get(off + 1) << 8)
+}
+
+## Read a 32-bit unsigned integer from data at byte offset off honoring endianness.
+## @param data Raw TIFF Bytes.
+## @param off Byte offset.
+## @param bigEnd True for big-endian ("MM"), false for little-endian ("II").
+## @return Unsigned 32-bit integer.
+func tiffReadU32(data: Bytes, off: int, bigEnd: bool) -> int {
+    if off < 0 || off + 4 > data.len() { throw Error("tiffDecode: truncated U32 field") }
+    if bigEnd {
+        return (data.get(off) << 24) | (data.get(off + 1) << 16) | (data.get(off + 2) << 8) | data.get(off + 3)
+    }
+    return data.get(off) | (data.get(off + 1) << 8) | (data.get(off + 2) << 16) | (data.get(off + 3) << 24)
+}
+
+## Write a 16-bit unsigned integer into out at byte offset off honoring endianness.
+## @param out Destination Bytes buffer.
+## @param off Byte offset.
+## @param val Unsigned 16-bit value.
+## @param bigEnd True for big-endian, false for little-endian.
+func tiffWriteU16(out: Bytes, off: int, val: int, bigEnd: bool) -> nil {
+    if bigEnd {
+        _ = out.set(off, (val >> 8) & 255); _ = out.set(off + 1, val & 255)
+    } else {
+        _ = out.set(off, val & 255); _ = out.set(off + 1, (val >> 8) & 255)
+    }
+}
+
+## Write a 32-bit unsigned integer into out at byte offset off honoring endianness.
+## @param out Destination Bytes buffer.
+## @param off Byte offset.
+## @param val Unsigned 32-bit value.
+## @param bigEnd True for big-endian, false for little-endian.
+func tiffWriteU32(out: Bytes, off: int, val: int, bigEnd: bool) -> nil {
+    if bigEnd {
+        _ = out.set(off, (val >> 24) & 255); _ = out.set(off + 1, (val >> 16) & 255)
+        _ = out.set(off + 2, (val >> 8) & 255); _ = out.set(off + 3, val & 255)
+    } else {
+        _ = out.set(off, val & 255); _ = out.set(off + 1, (val >> 8) & 255)
+        _ = out.set(off + 2, (val >> 16) & 255); _ = out.set(off + 3, (val >> 24) & 255)
+    }
+}
+
+## Compress raw bytes using TIFF PackBits (RFC 1951 / Apple PackBits run-length encoding).
+## @param src Raw uncompressed Bytes.
+## @return PackBits-compressed Bytes.
+func tiffPackBitsEncode(src: Bytes) -> Bytes {
+    n = src.len()
+    out = List<int>()
+    i = 0
+    while i < n {
+        # Check for run of >= 3 identical bytes
+        run = 1
+        while i + run < n && run < 128 && src.get(i + run) == src.get(i) { run += 1 }
+        if run >= 3 {
+            out.push((257 - run) & 255)
+            out.push(src.get(i))
+            i += run
+        } else {
+            litStart = i
+            litLen = 0
+            while i < n && litLen < 128 {
+                if i + 2 < n && src.get(i) == src.get(i + 1) && src.get(i) == src.get(i + 2) { break }
+                i += 1; litLen += 1
+            }
+            out.push((litLen - 1) & 255)
+            for k in range(litLen) { out.push(src.get(litStart + k)) }
+        }
+    }
+    res = bytes.alloc(len(out))
+    for k in range(len(out)) { _ = res.set(k, out[k]) }
+    return res
+}
+
+## Decompress PackBits-encoded strip bytes into a fixed-length output Bytes buffer.
+## @param src Full TIFF Bytes buffer.
+## @param start Start byte offset of compressed strip.
+## @param length Byte length of compressed strip.
+## @param expectedLen Expected uncompressed byte count.
+## @return Uncompressed Bytes of length expectedLen.
+func tiffPackBitsDecode(src: Bytes, start: int, length: int, expectedLen: int) -> Bytes {
+    if start < 0 || length < 0 || start + length > src.len() { throw Error("tiffDecode: truncated PackBits strip") }
+    out = bytes.alloc(expectedLen)
+    pos = start; end = start + length; dst = 0
+    while pos < end && dst < expectedLen {
+        hdr = src.get(pos); pos += 1
+        if hdr <= 127 {
+            cnt = hdr + 1
+            if pos + cnt > end { throw Error("tiffDecode: truncated PackBits literal run") }
+            for _ in range(cnt) {
+                if dst >= expectedLen { break }
+                _ = out.set(dst, src.get(pos)); dst += 1; pos += 1
+            }
+        } else if hdr >= 129 {
+            cnt = 257 - hdr
+            if pos >= end { throw Error("tiffDecode: truncated PackBits repeat byte") }
+            val = src.get(pos); pos += 1
+            for _ in range(cnt) {
+                if dst >= expectedLen { break }
+                _ = out.set(dst, val); dst += 1
+            }
+        }
+    }
+    if dst < expectedLen { throw Error("tiffDecode: incomplete PackBits strip") }
+    return out
+}
+
+## Read a single scalar integer value from a 12-byte TIFF IFD entry (handles SHORT or LONG).
+## @param data Raw TIFF Bytes.
+## @param entryPos Byte offset of the 12-byte IFD entry.
+## @param bigEnd Endianness flag.
+## @return Decoded integer value.
+func tiffReadEntryValue(data: Bytes, entryPos: int, bigEnd: bool) -> int {
+    ftype = tiffReadU16(data, entryPos + 2, bigEnd)
+    count = tiffReadU32(data, entryPos + 4, bigEnd)
+    if count <= 0 { return 0 }
+    if ftype == 3 {
+        if count == 1 { return tiffReadU16(data, entryPos + 8, bigEnd) }
+        valOff = tiffReadU32(data, entryPos + 8, bigEnd)
+        return tiffReadU16(data, valOff, bigEnd)
+    }
+    if ftype == 4 {
+        if count == 1 { return tiffReadU32(data, entryPos + 8, bigEnd) }
+        valOff = tiffReadU32(data, entryPos + 8, bigEnd)
+        return tiffReadU32(data, valOff, bigEnd)
+    }
+    return tiffReadU32(data, entryPos + 8, bigEnd)
+}
+
+## Read a list of integer values (SHORT or LONG) from a 12-byte TIFF IFD entry.
+## @param data Raw TIFF Bytes.
+## @param entryPos Byte offset of the 12-byte IFD entry.
+## @param bigEnd Endianness flag.
+## @return List of integer values.
+func tiffReadEntryArray(data: Bytes, entryPos: int, bigEnd: bool) -> List<int> {
+    ftype = tiffReadU16(data, entryPos + 2, bigEnd)
+    count = tiffReadU32(data, entryPos + 4, bigEnd)
+    if count <= 0 || count > 65536 { throw Error("tiffDecode: invalid IFD array count") }
+    out = listFill(count, 0)
+    if ftype == 3 {
+        if count <= 2 {
+            for k in range(count) { out[k] = tiffReadU16(data, entryPos + 8 + k * 2, bigEnd) }
+        } else {
+            off = tiffReadU32(data, entryPos + 8, bigEnd)
+            for k in range(count) { out[k] = tiffReadU16(data, off + k * 2, bigEnd) }
+        }
+        return out
+    }
+    if count == 1 {
+        out[0] = tiffReadU32(data, entryPos + 8, bigEnd)
+        return out
+    }
+    off = tiffReadU32(data, entryPos + 8, bigEnd)
+    for k in range(count) { out[k] = tiffReadU32(data, off + k * 4, bigEnd) }
+    return out
+}
+
+## Write a single 12-byte TIFF IFD entry into out at byte offset pos.
+## @param out Destination Bytes buffer.
+## @param pos Byte offset of entry.
+## @param tag 16-bit TIFF tag ID.
+## @param ftype 16-bit field type (3=SHORT, 4=LONG).
+## @param count 32-bit value count.
+## @param valOrOff Inline value or file offset.
+## @param bigEnd Endianness flag.
+func tiffWriteIfdEntry(out: Bytes, pos: int, tag: int, ftype: int, count: int, valOrOff: int, bigEnd: bool) -> nil {
+    tiffWriteU16(out, pos, tag, bigEnd)
+    tiffWriteU16(out, pos + 2, ftype, bigEnd)
+    tiffWriteU32(out, pos + 4, count, bigEnd)
+    if ftype == 3 && count == 1 {
+        tiffWriteU16(out, pos + 8, valOrOff, bigEnd)
+        tiffWriteU16(out, pos + 10, 0, bigEnd)
+    } else {
+        tiffWriteU32(out, pos + 8, valOrOff, bigEnd)
+    }
+}
+
+## Internal TIFF container builder writing 10-tag IFD + BitsPerSample array + compressed single strip.
+## @param w Width in pixels.
+## @param h Height in pixels.
+## @param samplesPerPixel 1 (Gray) or 4 (RGBA).
+## @param bitsPerSample 8 or 16.
+## @param compression TiffCompression enum (None, Deflate, PackBits).
+## @param rawPixels Uncompressed interleaved pixel bytes.
+## @param bigEnd Write big-endian ("MM") when true, little-endian ("II") when false.
+## @return Complete TIFF Bytes.
+func tiffBuildContainer(w: int, h: int, samplesPerPixel: int, bitsPerSample: int, compression: int, rawPixels: Bytes, bigEnd: bool) -> Bytes {
+    payload = rawPixels
+    if compression == TiffCompression.Deflate {
+        payload = fastZlibCompressPtr(c.bytesPtr(rawPixels), 0, rawPixels.len())
+    } else if compression == TiffCompression.PackBits {
+        payload = tiffPackBitsEncode(rawPixels)
+    }
+    nTags = samplesPerPixel == 4 ? 10 : 9
+    ifdStart = 8
+    bpsArrOff = ifdStart + 2 + nTags * 12 + 4
+    bpsArrSize = samplesPerPixel > 2 ? samplesPerPixel * 2 : 0
+    stripOff = bpsArrOff + bpsArrSize
+    out = bytes.alloc(stripOff + payload.len())
+    if bigEnd { _ = out.set(0, 0x4D); _ = out.set(1, 0x4D) }
+    else { _ = out.set(0, 0x49); _ = out.set(1, 0x49) }
+    tiffWriteU16(out, 2, 42, bigEnd)
+    tiffWriteU32(out, 4, ifdStart, bigEnd)
+    tiffWriteU16(out, ifdStart, nTags, bigEnd)
+    p = ifdStart + 2
+    tiffWriteIfdEntry(out, p, 256, 4, 1, w, bigEnd); p += 12
+    tiffWriteIfdEntry(out, p, 257, 4, 1, h, bigEnd); p += 12
+    if samplesPerPixel > 2 {
+        tiffWriteIfdEntry(out, p, 258, 3, samplesPerPixel, bpsArrOff, bigEnd); p += 12
+        for k in range(samplesPerPixel) { tiffWriteU16(out, bpsArrOff + k * 2, bitsPerSample, bigEnd) }
+    } else {
+        tiffWriteIfdEntry(out, p, 258, 3, 1, bitsPerSample, bigEnd); p += 12
+    }
+    tiffWriteIfdEntry(out, p, 259, 3, 1, compression, bigEnd); p += 12
+    photometric = samplesPerPixel == 1 ? 1 : 2
+    tiffWriteIfdEntry(out, p, 262, 3, 1, photometric, bigEnd); p += 12
+    tiffWriteIfdEntry(out, p, 273, 4, 1, stripOff, bigEnd); p += 12
+    tiffWriteIfdEntry(out, p, 277, 3, 1, samplesPerPixel, bigEnd); p += 12
+    tiffWriteIfdEntry(out, p, 278, 4, 1, h, bigEnd); p += 12
+    tiffWriteIfdEntry(out, p, 279, 4, 1, payload.len(), bigEnd); p += 12
+    if samplesPerPixel == 4 {
+        tiffWriteIfdEntry(out, p, 338, 3, 1, 2, bigEnd); p += 12 # ExtraSamples = Unassociated Alpha
+    }
+    tiffWriteU32(out, p, 0, bigEnd) # Next IFD = 0
+    _ = out.copyFrom(stripOff, payload, 0, payload.len())
+    return out
+}
+
+## Encode an RGBA8 Image into a standards-compliant TIFF 6.0 file (Uncompressed, Deflate, or PackBits, LE or BE).
+## @param img Source RGBA8 Image.
+## @param compression TiffCompression enum (default TiffCompression.Deflate).
+## @param bigEndian Emit big-endian Motorola ("MM") TIFF when true, Intel ("II") when false (default false).
+## @return Encoded TIFF Bytes.
+## @example import { TiffCompression, imgNew, rgb, tiffDecode, tiffEncode } from up.image
+## @example func main() {
+## @example     raw = tiffEncode(imgNew(16, 16, rgb(56, 189, 248)), TiffCompression.Deflate)
+## @example     dec = tiffDecode(raw)
+## @example     print(dec.width, dec.height)
+## @example }
+func tiffEncode(img: Image, compression: int = TiffCompression.Deflate, bigEndian: bool = false) -> Bytes {
+    validateImageDimensions(img.width, img.height, "tiffEncode")
+    return tiffBuildContainer(img.width, img.height, 4, 8, compression, img.toBytes(), bigEndian)
+}
+
+## Encode a 16-bit Image16 (RGBA16 or Gray16) into a lossless 16-bit/channel TIFF 6.0 file.
+## @param img Source Image16.
+## @param compression TiffCompression enum (default TiffCompression.Deflate).
+## @param bigEndian Emit big-endian Motorola ("MM") TIFF when true, Intel ("II") when false (default false).
+## @return Encoded 16-bit TIFF Bytes.
+func tiffEncode16(img: Image16, compression: int = TiffCompression.Deflate, bigEndian: bool = false) -> Bytes {
+    validateImageDimensions(img.width, img.height, "tiffEncode16")
+    n = img.width * img.height * img.channels
+    raw = bytes.alloc(n * 2)
+    src = img.data
+    for i in range(n) { tiffWriteU16(raw, i * 2, clampU16(src[i]), bigEndian) }
+    return tiffBuildContainer(img.width, img.height, img.channels, 16, compression, raw, bigEndian)
+}
+
+## Parsed TIFF IFD metadata bundle returned by tiffParseIfd.
+class TiffHeader {
+    width: int
+    height: int
+    bitsPerSample: int
+    compression: int
+    photometric: int
+    samplesPerPixel: int
+    rowsPerStrip: int
+    bigEndian: bool
+    stripOffsets: List<int>
+    stripCounts: List<int>
+
+    ## Construct a parsed TiffHeader descriptor.
+    ## @param width Image width.
+    ## @param height Image height.
+    ## @param bitsPerSample Bits per sample (8 or 16).
+    ## @param compression TIFF compression code.
+    ## @param photometric Photometric interpretation.
+    ## @param samplesPerPixel Samples per pixel (1, 3, or 4).
+    ## @param rowsPerStrip Rows per strip.
+    ## @param bigEndian Endianness flag.
+    ## @param stripOffsets List of strip file offsets.
+    ## @param stripCounts List of strip byte counts.
+    func init(width: int, height: int, bitsPerSample: int, compression: int, photometric: int, samplesPerPixel: int, rowsPerStrip: int, bigEndian: bool, stripOffsets: List<int>, stripCounts: List<int>) {
+        this.width = width; this.height = height; this.bitsPerSample = bitsPerSample
+        this.compression = compression; this.photometric = photometric
+        this.samplesPerPixel = samplesPerPixel; this.rowsPerStrip = rowsPerStrip
+        this.bigEndian = bigEndian; this.stripOffsets = stripOffsets; this.stripCounts = stripCounts
+    }
+}
+
+## Parse and validate the first TIFF IFD from raw bytes.
+## @param data Raw TIFF Bytes.
+## @return Validated TiffHeader.
+func tiffParseIfd(data: Bytes) -> TiffHeader {
+    n = data.len()
+    if n < 16 { throw Error("tiffDecode: file too short") }
+    b0 = data.get(0); b1 = data.get(1)
+    bigEnd = false
+    if b0 == 0x4D && b1 == 0x4D { bigEnd = true }
+    else if b0 != 0x49 || b1 != 0x49 { throw Error("tiffDecode: invalid TIFF byte-order mark") }
+    if tiffReadU16(data, 2, bigEnd) != 42 { throw Error("tiffDecode: invalid TIFF magic 42") }
+    ifdOff = tiffReadU32(data, 4, bigEnd)
+    if ifdOff < 8 || ifdOff + 2 > n { throw Error("tiffDecode: invalid IFD offset") }
+    nEntries = tiffReadU16(data, ifdOff, bigEnd)
+    if nEntries <= 0 || nEntries > 256 || ifdOff + 2 + nEntries * 12 > n {
+        throw Error("tiffDecode: invalid or truncated IFD table")
+    }
+    w = 0; h = 0; bps = 8; comp = 1; photo = 2; spp = 1; rps = 0
+    sOffs = List<int>(); sCnts = List<int>()
+    for i in range(nEntries) {
+        ep = ifdOff + 2 + i * 12
+        tag = tiffReadU16(data, ep, bigEnd)
+        if tag == 256 { w = tiffReadEntryValue(data, ep, bigEnd) }
+        else if tag == 257 { h = tiffReadEntryValue(data, ep, bigEnd) }
+        else if tag == 258 { bps = tiffReadEntryValue(data, ep, bigEnd) }
+        else if tag == 259 { comp = tiffReadEntryValue(data, ep, bigEnd) }
+        else if tag == 262 { photo = tiffReadEntryValue(data, ep, bigEnd) }
+        else if tag == 273 { sOffs = tiffReadEntryArray(data, ep, bigEnd) }
+        else if tag == 277 { spp = tiffReadEntryValue(data, ep, bigEnd) }
+        else if tag == 278 { rps = tiffReadEntryValue(data, ep, bigEnd) }
+        else if tag == 279 { sCnts = tiffReadEntryArray(data, ep, bigEnd) }
+    }
+    validateImageDimensions(w, h, "tiffDecode")
+    if bps != 8 && bps != 16 { throw Error("tiffDecode: unsupported BitsPerSample " + str(bps)) }
+    if spp != 1 && spp != 3 && spp != 4 { throw Error("tiffDecode: unsupported SamplesPerPixel " + str(spp)) }
+    if len(sOffs) == 0 || len(sOffs) != len(sCnts) { throw Error("tiffDecode: missing or mismatched strip tables") }
+    if rps <= 0 { rps = h }
+    return TiffHeader(w, h, bps, comp, photo, spp, rps, bigEnd, sOffs, sCnts)
+}
+
+## Decompress all TIFF strips into one contiguous uncompressed pixel Bytes buffer.
+## @param data Raw TIFF Bytes.
+## @param hdr Parsed TiffHeader.
+## @return Uncompressed pixel Bytes of length width * height * samplesPerPixel * (bitsPerSample / 8).
+func tiffDecompressStrips(data: Bytes, hdr: TiffHeader) -> Bytes {
+    bytesPerSample = hdr.bitsPerSample / 8
+    rowBytes = hdr.width * hdr.samplesPerPixel * bytesPerSample
+    totalBytes = rowBytes * hdr.height
+    raw = bytes.alloc(totalBytes)
+    outRow = 0
+    for s in range(len(hdr.stripOffsets)) {
+        if outRow >= hdr.height { break }
+        rowsHere = min(hdr.rowsPerStrip, hdr.height - outRow)
+        expect = rowsHere * rowBytes
+        sOff = hdr.stripOffsets[s]; sLen = hdr.stripCounts[s]
+        if sOff < 0 || sLen < 0 || sOff + sLen > data.len() { throw Error("tiffDecode: strip exceeds file bounds") }
+        if hdr.compression == 1 {
+            if sLen < expect { throw Error("tiffDecode: truncated uncompressed strip") }
+            _ = raw.copyFrom(outRow * rowBytes, data, sOff, expect)
+        } else if hdr.compression == 8 || hdr.compression == 32946 {
+            sub = bytes.alloc(sLen)
+            _ = sub.copyFrom(0, data, sOff, sLen)
+            dec = fastZlibDecompressBytes(sub, expect)
+            if dec.len() < expect { dec = compress.zlibDecompress(sub) }
+            if dec.len() < expect { throw Error("tiffDecode: truncated Deflate strip") }
+            _ = raw.copyFrom(outRow * rowBytes, dec, 0, expect)
+        } else if hdr.compression == 32773 {
+            dec = tiffPackBitsDecode(data, sOff, sLen, expect)
+            _ = raw.copyFrom(outRow * rowBytes, dec, 0, expect)
+        } else {
+            throw Error("tiffDecode: unsupported TIFF compression " + str(hdr.compression))
+        }
+        outRow += rowsHere
+    }
+    return raw
+}
+
+## Decode a TIFF 6.0 file (LE/BE, Uncompressed/Deflate/PackBits, 8-bit or 16-bit Gray/RGB/RGBA) into an RGBA8 Image.
+## @param data Raw TIFF Bytes.
+## @return Decoded RGBA8 Image.
+func tiffDecode(data: Bytes) -> Image {
+    hdr = tiffParseIfd(data)
+    raw = tiffDecompressStrips(data, hdr)
+    w = hdr.width; h = hdr.height; nPx = w * h
+    spp = hdr.samplesPerPixel; bps = hdr.bitsPerSample; be = hdr.bigEndian
+    invertGray = (hdr.photometric == 0 && spp == 1)
+    dst = listFill(nPx, 0)
+    for i in range(nPx) {
+        r = 0; g = 0; b = 0; a = 255
+        if bps == 8 {
+            off = i * spp
+            if spp == 1 {
+                v = raw.get(off)
+                if invertGray { v = 255 - v }
+                r = v; g = v; b = v
+            } else if spp == 3 {
+                r = raw.get(off); g = raw.get(off + 1); b = raw.get(off + 2)
+            } else {
+                r = raw.get(off); g = raw.get(off + 1); b = raw.get(off + 2); a = raw.get(off + 3)
+            }
+        } else {
+            off = i * spp * 2
+            if spp == 1 {
+                v = (tiffReadU16(raw, off, be) + 128) / 257
+                if invertGray { v = 255 - v }
+                r = v; g = v; b = v
+            } else if spp == 3 {
+                r = (tiffReadU16(raw, off, be) + 128) / 257
+                g = (tiffReadU16(raw, off + 2, be) + 128) / 257
+                b = (tiffReadU16(raw, off + 4, be) + 128) / 257
+            } else {
+                r = (tiffReadU16(raw, off, be) + 128) / 257
+                g = (tiffReadU16(raw, off + 2, be) + 128) / 257
+                b = (tiffReadU16(raw, off + 4, be) + 128) / 257
+                a = (tiffReadU16(raw, off + 6, be) + 128) / 257
+            }
+        }
+        dst[i] = (r & 255) | ((g & 255) << 8) | ((b & 255) << 16) | ((a & 255) << 24)
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Decode a 16-bit (or 8-bit promoted) TIFF 6.0 file into an Image16 preserving full 16-bit sample precision.
+## @param data Raw TIFF Bytes.
+## @return Decoded Image16 (Gray16 when SamplesPerPixel == 1, RGBA16 otherwise).
+func tiffDecode16(data: Bytes) -> Image16 {
+    hdr = tiffParseIfd(data)
+    raw = tiffDecompressStrips(data, hdr)
+    w = hdr.width; h = hdr.height; nPx = w * h
+    spp = hdr.samplesPerPixel; bps = hdr.bitsPerSample; be = hdr.bigEndian
+    outCh = spp == 1 ? 1 : 4
+    out = listFill(nPx * outCh, 0)
+    for i in range(nPx) {
+        if bps == 16 {
+            off = i * spp * 2
+            if spp == 1 { out[i] = tiffReadU16(raw, off, be) }
+            else if spp == 3 {
+                dOff = i * 4
+                out[dOff] = tiffReadU16(raw, off, be); out[dOff + 1] = tiffReadU16(raw, off + 2, be)
+                out[dOff + 2] = tiffReadU16(raw, off + 4, be); out[dOff + 3] = 65535
+            } else {
+                dOff = i * 4
+                out[dOff] = tiffReadU16(raw, off, be); out[dOff + 1] = tiffReadU16(raw, off + 2, be)
+                out[dOff + 2] = tiffReadU16(raw, off + 4, be); out[dOff + 3] = tiffReadU16(raw, off + 6, be)
+            }
+        } else {
+            off = i * spp
+            if spp == 1 { out[i] = raw.get(off) * 257 }
+            else if spp == 3 {
+                dOff = i * 4
+                out[dOff] = raw.get(off) * 257; out[dOff + 1] = raw.get(off + 1) * 257
+                out[dOff + 2] = raw.get(off + 2) * 257; out[dOff + 3] = 65535
+            } else {
+                dOff = i * 4
+                out[dOff] = raw.get(off) * 257; out[dOff + 1] = raw.get(off + 1) * 257
+                out[dOff + 2] = raw.get(off + 2) * 257; out[dOff + 3] = raw.get(off + 3) * 257
+            }
+        }
+    }
+    return Image16(w, h, outCh, out)
+}
+
+## Encode an Image as TIFF and write it to disk at path.
+## @param path Destination .tif/.tiff file path.
+## @param img Source RGBA8 Image.
+## @param compression TiffCompression enum (default TiffCompression.Deflate).
+## @return Number of bytes written.
+func saveTiff(path: str, img: Image, compression: int = TiffCompression.Deflate) -> int {
+    return file.writeBytes(path, tiffEncode(img, compression))
+}
+
+## Read a TIFF file from disk and decode it into an RGBA8 Image.
+## @param path Source .tif/.tiff file path.
+## @return Decoded RGBA8 Image.
+func loadTiff(path: str) -> Image {
+    return tiffDecode(file.readBytes(path))
+}
+
+## Encode an Image16 as a 16-bit TIFF and write it to disk at path.
+## @param path Destination .tif/.tiff file path.
+## @param img Source Image16.
+## @param compression TiffCompression enum (default TiffCompression.Deflate).
+## @return Number of bytes written.
+func saveTiff16(path: str, img: Image16, compression: int = TiffCompression.Deflate) -> int {
+    return file.writeBytes(path, tiffEncode16(img, compression))
+}
+
+## Read a 16-bit TIFF file from disk into an Image16.
+## @param path Source .tif/.tiff file path.
+## @return Decoded Image16.
+func loadTiff16(path: str) -> Image16 {
+    return tiffDecode16(file.readBytes(path))
+}

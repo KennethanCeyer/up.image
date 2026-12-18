@@ -117,16 +117,11 @@ func webpWriteSingleZeroCode(out: List<int>, state: List<int>) -> nil {
     webpWriteBits(out, state, 0, 1) # symbol0 = 0
 }
 
-## Encode an RGBA8 Image into RFC 9649 RIFF WebP (VP8L) bytes.
+## Encode an RGBA8 Image into a raw VP8L lossless bitstream payload (without the outer RIFF/WEBP container).
 ## @param img Source RGBA8 Image.
-## @param quality Quality hint in [1, 100]; 100 encodes exact lossless pixels, lower values apply gentle channel quantization before VP8L coding (default 95).
-## @return Standards-compliant RIFF WEBP VP8L Bytes.
-## @example import { imgNew, rgb, webpEncode } from up.image
-## @example func main() {
-## @example     raw = webpEncode(imgNew(16, 16, rgb(56, 189, 248)), 100)
-## @example     print(raw.len() > 20)
-## @example }
-func webpEncode(img: Image, quality: int = 95) -> Bytes {
+## @param quality Quality hint in [1, 100] (100 = bit-exact lossless).
+## @return Raw VP8L bitstream Bytes starting with 0x2F signature.
+func webpEncodeVp8lPayload(img: Image, quality: int = 100) -> Bytes {
     w = img.width
     h = img.height
     if w <= 0 || h <= 0 || w > 16384 || h > 16384 {
@@ -135,39 +130,28 @@ func webpEncode(img: Image, quality: int = 95) -> Bytes {
     src = img.data
     hasAlpha = 0
     for i in range(w * h) {
-        if ((src[i] >> 24) & 255) != 255 {
-            hasAlpha = 1
-            break
-        }
+        if ((src[i] >> 24) & 255) != 255 { hasAlpha = 1; break }
     }
-    # Precompute bit-reversed 8 bit canonical codes for 0..255
     rev8 = listFill(256, 0)
     for i in range(256) { rev8[i] = webpReverseBits(i, 8) }
-
-    # Optional gentle bit quantization when quality < 80 for smaller WebP streams
     qMask = 255
     if quality < 60 { qMask = 248 }
     else if quality < 80 { qMask = 252 }
-
     vp8l = List<int>()
     vp8l.push(0x2F)
     st = [0, 0]
     webpWriteBits(vp8l, st, w - 1, 14)
     webpWriteBits(vp8l, st, h - 1, 14)
     webpWriteBits(vp8l, st, hasAlpha, 1)
-    webpWriteBits(vp8l, st, 0, 3) # version 0
-    webpWriteBits(vp8l, st, 0, 1) # no transforms
-    webpWriteBits(vp8l, st, 0, 1) # no color cache
-    webpWriteBits(vp8l, st, 0, 1) # no meta-huffman
-
-    # 5 Huffman prefix codes: Green(280 = 256 + 24), Red(256), Blue(256), Alpha(256), Dist(40)
+    webpWriteBits(vp8l, st, 0, 3)
+    webpWriteBits(vp8l, st, 0, 1)
+    webpWriteBits(vp8l, st, 0, 1)
+    webpWriteBits(vp8l, st, 0, 1)
     webpWriteUniform8Code(vp8l, st, 24)
     webpWriteUniform8Code(vp8l, st, 0)
     webpWriteUniform8Code(vp8l, st, 0)
     webpWriteUniform8Code(vp8l, st, 0)
     webpWriteSingleZeroCode(vp8l, st)
-
-    # Pixel payload in VP8L order: Green, Red, Blue, Alpha
     nPx = w * h
     for i in range(nPx) {
         p = src[i]
@@ -181,22 +165,34 @@ func webpEncode(img: Image, quality: int = 95) -> Bytes {
         webpWriteBits(vp8l, st, rev8[a], 8)
     }
     if st[1] > 0 { vp8l.push(st[0] & 255) }
+    res = bytes.alloc(len(vp8l))
+    for i in range(len(vp8l)) { _ = res.set(i, vp8l[i]) }
+    return res
+}
 
-    payloadLen = len(vp8l)
+## Encode an RGBA8 Image into RFC 9649 RIFF WebP (VP8L) bytes.
+## @param img Source RGBA8 Image.
+## @param quality Quality hint in [1, 100]; 100 encodes exact lossless pixels, lower values apply gentle channel quantization before VP8L coding (default 95).
+## @return Standards-compliant RIFF WEBP VP8L Bytes.
+## @example import { imgNew, rgb, webpEncode } from up.image
+## @example func main() {
+## @example     raw = webpEncode(imgNew(16, 16, rgb(56, 189, 248)), 100)
+## @example     print(raw.len() > 20)
+## @example }
+func webpEncode(img: Image, quality: int = 95) -> Bytes {
+    vp8l = webpEncodeVp8lPayload(img, quality)
+    payloadLen = vp8l.len()
     paddedLen = payloadLen + (payloadLen & 1)
     riffSize = 4 + 8 + paddedLen
     out = bytes.alloc(8 + riffSize)
-    # "RIFF"
-    out.set(0, 0x52); out.set(1, 0x49); out.set(2, 0x46); out.set(3, 0x46)
-    out.set(4, riffSize & 255); out.set(5, (riffSize >> 8) & 255)
-    out.set(6, (riffSize >> 16) & 255); out.set(7, (riffSize >> 24) & 255)
-    # "WEBP"
-    out.set(8, 0x57); out.set(9, 0x45); out.set(10, 0x42); out.set(11, 0x50)
-    # "VP8L"
-    out.set(12, 0x56); out.set(13, 0x50); out.set(14, 0x38); out.set(15, 0x4C)
-    out.set(16, payloadLen & 255); out.set(17, (payloadLen >> 8) & 255)
-    out.set(18, (payloadLen >> 16) & 255); out.set(19, (payloadLen >> 24) & 255)
-    for i in range(payloadLen) { out.set(20 + i, vp8l[i]) }
+    _ = out.set(0, 0x52); _ = out.set(1, 0x49); _ = out.set(2, 0x46); _ = out.set(3, 0x46)
+    _ = out.set(4, riffSize & 255); _ = out.set(5, (riffSize >> 8) & 255)
+    _ = out.set(6, (riffSize >> 16) & 255); _ = out.set(7, (riffSize >> 24) & 255)
+    _ = out.set(8, 0x57); _ = out.set(9, 0x45); _ = out.set(10, 0x42); _ = out.set(11, 0x50)
+    _ = out.set(12, 0x56); _ = out.set(13, 0x50); _ = out.set(14, 0x38); _ = out.set(15, 0x4C)
+    _ = out.set(16, payloadLen & 255); _ = out.set(17, (payloadLen >> 8) & 255)
+    _ = out.set(18, (payloadLen >> 16) & 255); _ = out.set(19, (payloadLen >> 24) & 255)
+    _ = out.copyFrom(20, vp8l, 0, payloadLen)
     return out
 }
 
@@ -342,7 +338,169 @@ func webpReadPrefixCode(data: Bytes, rState: List<int>, alphabetSize: int) -> Vp
     return Vp8lCode(lens)
 }
 
-## Decode an RFC 9649 RIFF WebP (VP8L lossless) byte buffer into an RGBA8 Image.
+## Decode a VP8L LZ77 prefix code symbol (length or distance) into a positive integer.
+## @param code Prefix code index (>= 0).
+## @param data Raw WebP Bytes.
+## @param rState Bitstream reader state.
+## @return Decoded length or distance >= 1.
+func webpDecodeLz77Prefix(code: int, data: Bytes, rState: List<int>) -> int {
+    if code < 4 { return code + 1 }
+    extraBits = (code - 2) >> 1
+    offset = (2 + (code & 1)) << extraBits
+    return offset + webpReadBits(data, rState, extraBits) + 1
+}
+
+## Decode a raw VP8L lossless bitstream payload starting at byte offset vp8lPos into an RGBA8 Image.
+## Supports literals, LZ77 backward references, color cache, and SubtractGreen transform.
+## @param data Raw WebP Bytes containing the VP8L payload.
+## @param vp8lPos Start byte offset of the VP8L signature byte (0x2F).
+## @param chunkLen Byte length of the VP8L payload.
+## @return Decoded RGBA8 Image.
+func webpDecodeVp8lPayload(data: Bytes, vp8lPos: int, chunkLen: int) -> Image {
+    n = data.len()
+    if vp8lPos < 0 || chunkLen < 5 || vp8lPos + chunkLen > n || data.get(vp8lPos) != 0x2F {
+        throw Error("webpDecode: invalid or truncated VP8L payload")
+    }
+    rState = [vp8lPos + 1, 0, 0]
+    w = webpReadBits(data, rState, 14) + 1
+    h = webpReadBits(data, rState, 14) + 1
+    validateImageDimensions(w, h, "webpDecode")
+    _ = webpReadBits(data, rState, 1)
+    _ = webpReadBits(data, rState, 3)
+
+    hasSubGreen = false
+    while webpReadBits(data, rState, 1) == 1 {
+        tType = webpReadBits(data, rState, 2)
+        if tType == 2 { hasSubGreen = true }
+        else { throw Error("webpDecode: unsupported VP8L spatial transform type " + str(tType)) }
+    }
+    cacheBits = 0
+    if webpReadBits(data, rState, 1) == 1 {
+        cacheBits = webpReadBits(data, rState, 4)
+        if cacheBits < 1 || cacheBits > 11 { throw Error("webpDecode: invalid VP8L color cache bits") }
+    }
+    if webpReadBits(data, rState, 1) == 1 {
+        throw Error("webpDecode: meta-Huffman streams are not supported")
+    }
+
+    cacheSize = cacheBits > 0 ? (1 << cacheBits) : 0
+    colorCache = listFill(max(1, cacheSize), 0)
+    gCode = webpReadPrefixCode(data, rState, 256 + 24 + cacheSize)
+    rCode = webpReadPrefixCode(data, rState, 256)
+    bCode = webpReadPrefixCode(data, rState, 256)
+    aCode = webpReadPrefixCode(data, rState, 256)
+    dCode = webpReadPrefixCode(data, rState, 40)
+
+    nPx = w * h
+    dst = listFill(nPx, 0)
+    i = 0
+    while i < nPx {
+        if rState[0] > vp8lPos + chunkLen + 4 { throw Error("webpDecode: truncated VP8L bitstream") }
+        sym = gCode.decode(data, rState)
+        if sym < 256 {
+            r = rCode.decode(data, rState)
+            b = bCode.decode(data, rState)
+            a = aCode.decode(data, rState)
+            px = (r & 255) | ((sym & 255) << 8) | ((b & 255) << 16) | ((a & 255) << 24)
+            dst[i] = px
+            if cacheBits > 0 {
+                argb = ((a & 255) << 24) | ((r & 255) << 16) | ((sym & 255) << 8) | (b & 255)
+                cIdx = ((argb * 0x1e35a7bd) & 4294967295) >> (32 - cacheBits)
+                colorCache[cIdx] = px
+            }
+            i += 1
+        } else if sym < 280 {
+            copyLen = webpDecodeLz77Prefix(sym - 256, data, rState)
+            distSym = dCode.decode(data, rState)
+            dist = webpDecodeLz77Prefix(distSym, data, rState)
+            if dist > 120 { dist = dist - 120 }
+            else {
+                # 2D distance map fallback: clamp to valid pixel distance >= 1
+                dist = max(1, dist)
+            }
+            if dist <= 0 || dist > i { throw Error("webpDecode: invalid VP8L LZ77 back-reference distance") }
+            for _ in range(copyLen) {
+                if i >= nPx { break }
+                px = dst[i - dist]
+                dst[i] = px
+                if cacheBits > 0 {
+                    argb = (((px >> 24) & 255) << 24) | ((px & 255) << 16) | (((px >> 8) & 255) << 8) | ((px >> 16) & 255)
+                    cIdx = ((argb * 0x1e35a7bd) & 4294967295) >> (32 - cacheBits)
+                    colorCache[cIdx] = px
+                }
+                i += 1
+            }
+        } else if cacheBits > 0 && sym - 280 < cacheSize {
+            dst[i] = colorCache[sym - 280]
+            i += 1
+        } else {
+            throw Error("webpDecode: invalid VP8L symbol")
+        }
+    }
+    if hasSubGreen {
+        for k in range(nPx) {
+            p = dst[k]
+            g = (p >> 8) & 255
+            r = ((p & 255) + g) & 255
+            b = (((p >> 16) & 255) + g) & 255
+            dst[k] = r | (g << 8) | (b << 16) | (p & (255 << 24))
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Apply an RFC 9649 WebP ALPH chunk (uncompressed or VP8L-compressed, filter modes 0..3) onto an Image's alpha channel.
+## @param img Base decoded Image.
+## @param data Raw WebP Bytes.
+## @param alphPos Start offset of ALPH chunk payload.
+## @param alphLen Byte length of ALPH chunk payload.
+## @return Image with ALPH transparency plane applied.
+func webpApplyAlphChunk(img: Image, data: Bytes, alphPos: int, alphLen: int) -> Image {
+    if alphLen < 1 || alphPos + alphLen > data.len() { throw Error("webpDecode: truncated ALPH chunk") }
+    hdr = data.get(alphPos)
+    method = hdr & 3
+    filt = (hdr >> 2) & 3
+    w = img.width; h = img.height; nPx = w * h
+    alpha = listFill(nPx, 255)
+    if method == 0 {
+        if alphLen - 1 < nPx { throw Error("webpDecode: truncated uncompressed ALPH plane") }
+        for i in range(nPx) { alpha[i] = data.get(alphPos + 1 + i) }
+    } else if method == 1 {
+        aImg = webpDecodeVp8lPayload(data, alphPos + 1, alphLen - 1)
+        if aImg.width * aImg.height < nPx { throw Error("webpDecode: ALPH VP8L dimension mismatch") }
+        for i in range(nPx) { alpha[i] = (aImg.data[i] >> 8) & 255 }
+    } else {
+        throw Error("webpDecode: unsupported ALPH compression method")
+    }
+    if filt == 1 {
+        for y in range(h) {
+            for x in range(1, w) { alpha[y * w + x] = (alpha[y * w + x] + alpha[y * w + x - 1]) & 255 }
+        }
+    } else if filt == 2 {
+        for y in range(1, h) {
+            for x in range(w) { alpha[y * w + x] = (alpha[y * w + x] + alpha[(y - 1) * w + x]) & 255 }
+        }
+    } else if filt == 3 {
+        for y in range(h) {
+            for x in range(w) {
+                a = x > 0 ? alpha[y * w + x - 1] : 0
+                b = y > 0 ? alpha[(y - 1) * w + x] : 0
+                c = (x > 0 && y > 0) ? alpha[(y - 1) * w + x - 1] : 0
+                pred = a + b - c
+                if pred < 0 { pred = 0 }
+                if pred > 255 { pred = 255 }
+                alpha[y * w + x] = (alpha[y * w + x] + pred) & 255
+            }
+        }
+    }
+    out = img.clone()
+    for i in range(nPx) {
+        out.data[i] = (out.data[i] & 16777215) | ((alpha[i] & 255) << 24)
+    }
+    return out
+}
+
+## Decode an RFC 9649 RIFF WebP (VP8L, extended VP8X with ALPH/ICCP/EXIF/XMP, or first frame of animated ANMF) into an RGBA8 Image.
 ## @param data Raw WebP Bytes.
 ## @return Decoded RGBA8 Image.
 ## @example import { imgNew, rgba, webpDecode, webpEncode } from up.image
@@ -353,74 +511,44 @@ func webpReadPrefixCode(data: Bytes, rState: List<int>, alphabetSize: int) -> Vp
 ## @example }
 func webpDecode(data: Bytes) -> Image {
     n = data.len()
-    if n < 25 || data.get(0) != 0x52 || data.get(1) != 0x49 || data.get(2) != 0x46 || data.get(3) != 0x46 {
+    if n < 20 || data.get(0) != 0x52 || data.get(1) != 0x49 || data.get(2) != 0x46 || data.get(3) != 0x46 {
         throw Error("webpDecode: invalid RIFF header")
     }
     if data.get(8) != 0x57 || data.get(9) != 0x45 || data.get(10) != 0x42 || data.get(11) != 0x50 {
         throw Error("webpDecode: invalid WEBP signature")
     }
     pos = 12
-    vp8lPos = -1
+    vp8lPos = -1; vp8lLen = 0
+    alphPos = -1; alphLen = 0
     while pos + 8 <= n {
         c0 = data.get(pos); c1 = data.get(pos + 1); c2 = data.get(pos + 2); c3 = data.get(pos + 3)
         chunkSz = data.get(pos + 4) | (data.get(pos + 5) << 8) | (data.get(pos + 6) << 16) | (data.get(pos + 7) << 24)
         if chunkSz < 0 || chunkSz > n - pos - 8 { throw Error("webpDecode: truncated RIFF chunk") }
+        pStart = pos + 8
         if c0 == 0x56 && c1 == 0x50 && c2 == 0x38 && c3 == 0x4C {
-            vp8lPos = pos + 8
-            break
+            vp8lPos = pStart; vp8lLen = chunkSz; break
+        } else if c0 == 0x41 && c1 == 0x4C && c2 == 0x50 && c3 == 0x48 {
+            alphPos = pStart; alphLen = chunkSz
+        } else if c0 == 0x41 && c1 == 0x4E && c2 == 0x4D && c3 == 0x46 && chunkSz > 24 {
+            # Animated WebP: decode first ANMF frame's sub-chunks
+            subPos = pStart + 16
+            subEnd = pStart + chunkSz
+            while subPos + 8 <= subEnd {
+                s0 = data.get(subPos); s1 = data.get(subPos + 1); s2 = data.get(subPos + 2); s3 = data.get(subPos + 3)
+                sSz = data.get(subPos + 4) | (data.get(subPos + 5) << 8) | (data.get(subPos + 6) << 16) | (data.get(subPos + 7) << 24)
+                if sSz < 0 || sSz > subEnd - subPos - 8 { throw Error("webpDecode: truncated ANMF sub-chunk") }
+                if s0 == 0x56 && s1 == 0x50 && s2 == 0x38 && s3 == 0x4C { vp8lPos = subPos + 8; vp8lLen = sSz; break }
+                else if s0 == 0x41 && s1 == 0x4C && s2 == 0x50 && s3 == 0x48 { alphPos = subPos + 8; alphLen = sSz }
+                subPos += 8 + sSz + (sSz & 1)
+            }
+            if vp8lPos >= 0 { break }
         }
         pos += 8 + chunkSz + (chunkSz & 1)
     }
-    if vp8lPos < 0 || vp8lPos + 5 > n || data.get(vp8lPos) != 0x2F {
-        throw Error("webpDecode: missing VP8L lossless chunk")
-    }
-    rState = [vp8lPos + 1, 0, 0]
-    w = webpReadBits(data, rState, 14) + 1
-    h = webpReadBits(data, rState, 14) + 1
-    validateImageDimensions(w, h, "webpDecode")
-    _ = webpReadBits(data, rState, 1) # alpha flag
-    _ = webpReadBits(data, rState, 3) # version
-
-    hasSubGreen = false
-    while webpReadBits(data, rState, 1) == 1 {
-        tType = webpReadBits(data, rState, 2)
-        if tType == 2 {
-            hasSubGreen = true
-        } else {
-            throw Error("webpDecode: unsupported VP8L spatial transform type " + str(tType))
-        }
-    }
-    cacheBits = 0
-    if webpReadBits(data, rState, 1) == 1 {
-        cacheBits = webpReadBits(data, rState, 4)
-        if cacheBits > 11 { throw Error("webpDecode: invalid VP8L color cache bits") }
-    }
-    if webpReadBits(data, rState, 1) == 1 {
-        throw Error("webpDecode: meta-Huffman streams are not supported")
-    }
-
-    cacheSize = 0
-    if cacheBits > 0 { cacheSize = 1 << cacheBits }
-    gCode = webpReadPrefixCode(data, rState, 256 + 24 + cacheSize)
-    rCode = webpReadPrefixCode(data, rState, 256)
-    bCode = webpReadPrefixCode(data, rState, 256)
-    aCode = webpReadPrefixCode(data, rState, 256)
-    _ = webpReadPrefixCode(data, rState, 40)
-
-    nPx = w * h
-    dst = listFill(nPx, 0)
-    for i in range(nPx) {
-        g = gCode.decode(data, rState)
-        r = rCode.decode(data, rState)
-        b = bCode.decode(data, rState)
-        a = aCode.decode(data, rState)
-        if hasSubGreen {
-            r = (r + g) & 255
-            b = (b + g) & 255
-        }
-        dst[i] = r | (g << 8) | (b << 16) | (a << 24)
-    }
-    return imgFromData(w, h, dst)
+    if vp8lPos < 0 { throw Error("webpDecode: missing VP8L lossless chunk") }
+    img = webpDecodeVp8lPayload(data, vp8lPos, vp8lLen)
+    if alphPos >= 0 { img = webpApplyAlphChunk(img, data, alphPos, alphLen) }
+    return img
 }
 
 ## Encode an Image as WebP (VP8L) and write it to disk.

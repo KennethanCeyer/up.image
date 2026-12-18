@@ -1,0 +1,198 @@
+# Accuracy tests for linear-light resampling (Lanczos3/Mitchell/Catmull-Rom/Area), Otsu, EDT, CCL, CLAHE, Homography, SmartCrop, and Watermarks
+
+import {
+    ResampleFilter, StructElem, WatermarkPos, componentBoundingBoxes,
+    connectedComponents, countConnectedComponents, distanceTransform,
+    distanceTransformImage, genCheckerboard, genPlasma, imagePsnr, imageSsim,
+    imgNew, otsuBinarize, rasterizeSvg, rgb, rgba, solveHomography
+} from mod
+
+test "Linear-light resampling preserves physical energy without dark-halo artifacts" {
+    # 1px alternating black(0) / white(255) checkerboard: true physical average is linear 0.5 => sRGB ~188
+    cb = genCheckerboard(32, 32, 1, rgb(0, 0, 0), rgb(255, 255, 255))
+
+    # Naive sRGB Area resize darkens to ~128 (energy error > 55 levels)
+    srgbArea = cb.resize(16, 16, filter = ResampleFilter.Area, linear = false)
+    srgbMid = srgbArea.getPixel(8, 8).r
+    assert(srgbMid >= 126 && srgbMid <= 130)
+
+    # Linear-light Area resize preserves physical 0.5 energy => sRGB ~188
+    linArea = cb.resizeArea(16, 16, linear = true)
+    linMid = linArea.getPixel(8, 8).r
+    assert(linMid >= 184 && linMid <= 191)
+    assert(linMid - srgbMid > 50)
+
+    # Linear-light Lanczos3, Mitchell-Netravali, and Catmull-Rom all preserve physical energy on interior
+    linLan = cb.resizeLanczosLinear(16, 16)
+    assert(linLan.getPixel(8, 8).r >= 180 && linLan.getPixel(8, 8).r <= 194)
+
+    linMit = cb.resizeMitchell(16, 16, linear = true)
+    assert(linMit.getPixel(8, 8).r >= 180 && linMit.getPixel(8, 8).r <= 194)
+
+    linCat = cb.resizeCatmullRom(16, 16, linear = true)
+    assert(linCat.getPixel(8, 8).r >= 180 && linCat.getPixel(8, 8).r <= 194)
+
+    # Smooth gradient upscaling quality check across all filters
+    grad = genPlasma(24, 24, 2.0)
+    upLan = grad.resize(48, 48, filter = ResampleFilter.Lanczos, linear = true)
+    upMit = grad.resizeMitchell(48, 48, linear = false)
+    upCat = grad.resizeCatmullRom(48, 48, linear = false)
+    assertEq(upLan.width, 48); assertEq(upLan.height, 48)
+    assertEq(upMit.width, 48); assertEq(upCat.width, 48)
+    # Downscale back and verify high PSNR/SSIM vs original
+    rt = upLan.resizeLanczosLinear(24, 24)
+    assert(imagePsnr(grad, rt) > 26.0)
+    assert(imageSsim(grad, rt) > 0.92)
+}
+
+test "Otsu thresholding accuracy on bimodal distribution and CLAHE local contrast" {
+    # Half pixels at luma 40, half at luma 210
+    bi = imgNew(32, 16, rgb(40, 40, 40))
+    for y in range(16) {
+        for x in range(16, 32) { bi.setPixel(x, y, rgb(210, 210, 210)) }
+    }
+    t = bi.otsuThreshold()
+    assert(t >= 40 && t <= 210)
+
+    bw = otsuBinarize(bi)
+    assertEq(bw.getPixel(4, 4).r, 0)
+    assertEq(bw.getPixel(24, 8).r, 255)
+    bw2 = bi.otsuBinarize()
+    assertEq(bw2.getPixel(4, 4).r, 0)
+    assertEq(bw2.getPixel(24, 8).r, 255)
+
+    # Low-contrast image boosted by CLAHE expands dynamic range significantly
+    lowC = imgNew(64, 64, rgb(115, 115, 115))
+    for y in range(64) {
+        for x in range(64) {
+            v = 100 + ((x + y) % 30)
+            lowC.setPixel(x, y, rgb(v, v, v))
+        }
+    }
+    eq = lowC.clahe(tileGrid = 2, clipLimit = 4.0)
+    minV = 255; maxV = 0
+    for y in range(64) {
+        for x in range(64) {
+            v = eq.getPixel(x, y).r
+            if v < minV { minV = v }
+            if v > maxV { maxV = v }
+        }
+    }
+    assert(maxV - minV > 120)
+}
+
+test "Exact 2D Euclidean Distance Transform and Connected Component Labeling with bounding boxes" {
+    # 9x9 image with a 5x5 white square at x=2..6, y=2..6
+    sq = imgNew(9, 9, rgb(0, 0, 0))
+    for y in range(2, 7) {
+        for x in range(2, 7) { sq.setPixel(x, y, rgb(255, 255, 255)) }
+    }
+    dt = distanceTransform(sq, 128)
+    assertEq(len(dt), 81)
+    # Background pixel has distance 0.0
+    assert(abs(dt[0]) < 1e-6)
+    # Edge pixel (2, 4) is 1 pixel from (1, 4) background => exact distance 1.0
+    assert(abs(dt[4 * 9 + 2] - 1.0) < 1e-5)
+    # Center pixel (4, 4) is 3 pixels from nearest background (1, 4) => exact distance 3.0
+    assert(abs(dt[4 * 9 + 4] - 3.0) < 1e-5)
+    # Corner (2, 2) is distance 1.0 from (1, 2) and (2, 1)
+    assert(abs(dt[2 * 9 + 2] - 1.0) < 1e-5)
+
+    # Distance transform visualization has brightest pixel at center
+    dtImg = distanceTransformImage(sq, 128)
+    assertEq(dtImg.getPixel(4, 4).r, 255)
+    assertEq(dtImg.getPixel(0, 0).r, 0)
+    assert(dtImg.getPixel(4, 4).r > dtImg.getPixel(2, 4).r)
+
+    # Receiver method parity
+    dt2 = sq.distanceTransform(128)
+    assert(abs(dt2[4 * 9 + 4] - 3.0) < 1e-5)
+
+    # Connected Components: 3 disjoint rectangles with exact expected bounding boxes
+    ccl = imgNew(32, 24, rgb(0, 0, 0))
+    for y in range(2, 6) { for x in range(2, 7) { ccl.setPixel(x, y, rgb(255, 255, 255)) } }     # box [2, 2, 5, 4]
+    for y in range(3, 9) { for x in range(18, 25) { ccl.setPixel(x, y, rgb(255, 255, 255)) } }   # box [18, 3, 7, 6]
+    for y in range(14, 21) { for x in range(8, 14) { ccl.setPixel(x, y, rgb(255, 255, 255)) } }  # box [8, 14, 6, 7]
+
+    labels = connectedComponents(ccl, 128)
+    assertEq(countConnectedComponents(labels), 3)
+    boxes = componentBoundingBoxes(labels, 32, 24)
+    assertEq(len(boxes), 3)
+    assertEq(boxes[0][0], 2); assertEq(boxes[0][1], 2); assertEq(boxes[0][2], 5); assertEq(boxes[0][3], 4)
+    assertEq(boxes[1][0], 18); assertEq(boxes[1][1], 3); assertEq(boxes[1][2], 7); assertEq(boxes[1][3], 6)
+    assertEq(boxes[2][0], 8); assertEq(boxes[2][1], 14); assertEq(boxes[2][2], 6); assertEq(boxes[2][3], 7)
+
+    # Morphology Opening removes 1px bright speck; Closing fills 1px dark pinhole
+    noisy = imgNew(16, 16, rgb(0, 0, 0))
+    noisy.setPixel(4, 4, rgb(255, 255, 255))
+    opened = noisy.morphOpen(1, StructElem.Rect)
+    assertEq(opened.getPixel(4, 4).r, 0)
+
+    holed = imgNew(16, 16, rgb(255, 255, 255))
+    holed.setPixel(8, 8, rgb(0, 0, 0))
+    closed = holed.morphClose(1, StructElem.Rect)
+    assertEq(closed.getPixel(8, 8).r, 255)
+}
+
+test "Perspective Homography roundtrip, SmartCrop attention targeting, Watermarks, and SVG viewBox" {
+    # Forward + inverse homography recovers source image accurately
+    src = genPlasma(32, 32, 2.0)
+    sq = [0.0, 0.0, 31.0, 0.0, 31.0, 31.0, 0.0, 31.0]
+    dq = [3.0, 2.0, 29.0, 1.0, 30.0, 30.0, 1.0, 28.0]
+    hFwd = solveHomography(sq, dq)
+    hInv = solveHomography(dq, sq)
+    warped = src.perspectiveWarp(hFwd)
+    unwarped = warped.perspectiveWarp(hInv)
+    # Interior crop avoids border clipping
+    psnr = imagePsnr(src.crop(6, 6, 20, 20), unwarped.crop(6, 6, 20, 20))
+    assert(psnr > 26.0)
+
+    # SmartCrop locates high-saliency colorful subject placed on the right edge
+    scene = imgNew(64, 32, rgb(12, 14, 18))
+    for y in range(6, 26) {
+        for x in range(44, 60) {
+            c = ((x + y) % 2 == 0) ? rgb(255, 60, 40) : rgb(40, 220, 255)
+            scene.setPixel(x, y, c)
+        }
+    }
+    cropped = scene.smartCrop(24, 24)
+    assertEq(cropped.width, 24)
+    assertEq(cropped.height, 24)
+    # Count bright subject pixels inside smart crop (center crop would have 0!)
+    brightCnt = 0
+    for y in range(24) {
+        for x in range(24) {
+            if cropped.getPixel(x, y).r > 120 { brightCnt += 1 }
+        }
+    }
+    assert(brightCnt > 100)
+
+    # Anti-aliased text watermark (anchored + diagonal tiled) and logo watermark
+    base = imgNew(120, 64, rgb(18, 22, 32))
+    wm = base.watermarkText("UP.IMAGE", opacity = 0.6, position = WatermarkPos.Center, scale = 1)
+    assertEq(wm.width, 120)
+    assertEq(wm.height, 64)
+    changed = 0
+    for y in range(64) {
+        for x in range(120) {
+            if wm.getPixel(x, y).r != 18 { changed += 1 }
+        }
+    }
+    assert(changed > 30)
+
+    wmTile = base.watermarkText("DRAFT", opacity = 0.4, scale = 1, tile = true, angleDeg = -25.0)
+    assertEq(wmTile.width, 120)
+    assert(imagePsnr(base, wmTile) < 48.0)
+
+    logo = imgNew(16, 16, rgba(56, 189, 248, 255))
+    wmLogo = base.watermarkImage(logo, opacity = 0.5, position = WatermarkPos.TopLeft, margin = 4, scale = 0.5)
+    assert(wmLogo.getPixel(6, 6).b > 100)
+    assertEq(wmLogo.getPixel(115, 60).b, 32)
+
+    # SVG viewBox scaling + path + polygon
+    svg = "<svg width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><rect x=\"2\" y=\"2\" width=\"28\" height=\"28\" fill=\"#2563eb\"/><circle cx=\"16\" cy=\"16\" r=\"8\" fill=\"#ffffff\"/></svg>"
+    rast = rasterizeSvg(svg)
+    assertEq(rast.width, 64)
+    assertEq(rast.height, 64)
+    assert(rast.getPixel(32, 32).r > 200)
+}

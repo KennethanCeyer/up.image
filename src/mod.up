@@ -1,23 +1,38 @@
-# up.image: Unified entry point for 2D vector and raster graphics, mesh gradients, geometry/UV/3D camera warps,
-# rich typography/glyphs, spatial & 2D FFT frequency filters, noise/grain generators, palette quantization & indexing,
-# professional color/tone grading, animation & APNG/GIF89a timelines, lazy fused pipelines, multi-core upflow parallelism,
-# reactive watch/stream graphs, and 12 native image codecs (PNG, APNG, JPEG, WebP, GIF, BMP, TGA, QOI, PPM, PGM, ICO, SVG)
+# up.image: Unified entry point for 2D vector and raster graphics, 8/16/32F HDR pixel pipelines,
+# OKLab/OKLCH/CIEDE2000 color management, linear-light resampling & smart crop, mesh gradients,
+# geometry/UV/3D camera warps, rich typography/glyphs, spatial & 2D FFT frequency filters,
+# computer vision (EDT/CLAHE/Otsu/CCL/morphology), noise/grain, palette quantization, animation & APNG/GIF89a/WebP,
+# lazy fused pipelines, multi-core parallelism, reactive graphs, and 13 native image codecs
+# (PNG/16-bit/Adam7, APNG, JPEG/Progressive/EXIF/ICC/XMP, WebP/VP8L/VP8X/ALPH/ANIM, TIFF, GIF, BMP, TGA, QOI, PPM, PGM, ICO, SVG)
 
 import color
+import color_spaces
 import image
-import geometry
+import image.blend
+import image.pixel_format
+import geometry.resize
+import geometry.transform
+import geometry.crop_pad
 import canvas
+import canvas.paths
+import canvas.svg
 import gradient
 import text
-import filter
+import filter.blur_sharpen
+import filter.edge_morph
+import filter.dither_art
 import parallel
 import parallel_kernels
 import zlib_fast
+import codec_png_ext
 import codec_png
 import codec_formats
 import codec_jpeg
+import codec_jpeg_ext
 import codec_gif
 import codec_webp_ico
+import codec_webp_ext
+import codec_tiff
 import codec_io
 import palette
 import color_adjust

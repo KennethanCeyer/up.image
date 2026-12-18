@@ -1,0 +1,738 @@
+# up.image: Extended JPEG — 4:4:4/4:2:2/4:2:0 subsampling, Progressive JPEG (SOF2), EXIF/ICC/XMP metadata, and auto-orient
+
+import bytes
+import file
+import math
+import Color from color
+import Image, validateImageDimensions from image
+import geometry.resize
+import jpegBaseLumaQuant, jpegBaseChromaQuant, jpegZigZagOrder, jpegScaleQuant, jpegCosTable, jpegFdct8x8, jpegIdct8x8, jpegBuildHuffEnc, jpegCategory, jpegStdHuffSpec, jpegWriteBits, jpegEncodeBlock, jpegBuildExifApp1, jpegParseExifOrientation, jpegReadBit, jpegReadBits, jpegDecodeHuffSym, jpegReceiveExtend, jpegParseDqtSegment, jpegParseDhtSegment, jpegPlanesToImage, jpegDecodeBaseline from codec_jpeg
+
+## Chroma subsampling modes for JPEG encoding.
+enum JpegSubsampling {
+    Yuv444 = 0
+    Yuv422 = 1
+    Yuv420 = 2
+}
+
+## Build a JPEG APP2 ICC_PROFILE segment list wrapping raw ICC profile bytes.
+## @param iccData Raw ICC color profile Bytes.
+## @return Encoded APP2 marker bytes (empty if iccData is empty).
+func jpegBuildIccApp2(iccData: Bytes) -> List<int> {
+    out = List<int>()
+    n = iccData.len()
+    if n <= 0 { return out }
+    chunkMax = 65519
+    totalChunks = (n + chunkMax - 1) / chunkMax
+    sig = [0x49, 0x43, 0x43, 0x5F, 0x50, 0x52, 0x4F, 0x46, 0x49, 0x4C, 0x45, 0x00]
+    off = 0
+    seq = 1
+    while off < n {
+        ln = min(chunkMax, n - off)
+        segLen = 2 + 12 + 2 + ln
+        out.push(0xFF); out.push(0xE2)
+        out.push((segLen >> 8) & 255); out.push(segLen & 255)
+        for k in range(12) { out.push(sig[k]) }
+        out.push(seq & 255); out.push(totalChunks & 255)
+        for k in range(ln) { out.push(iccData.get(off + k)) }
+        off += ln; seq += 1
+    }
+    return out
+}
+
+## Build a JPEG APP1 XMP segment list wrapping an XMP XML packet string.
+## @param xmpXml Raw XMP XML packet string.
+## @return Encoded APP1 XMP marker bytes (empty if xmpXml is empty).
+func jpegBuildXmpApp1(xmpXml: str) -> List<int> {
+    out = List<int>()
+    if len(xmpXml) == 0 { return out }
+    ns = bytes.fromStr("http://ns.adobe.com/xap/1.0/")
+    xb = bytes.fromStr(xmpXml)
+    segLen = 2 + ns.len() + 1 + xb.len()
+    if segLen > 65535 { throw Error("jpegBuildXmpApp1: XMP packet exceeds 64KB APP1 limit") }
+    out.push(0xFF); out.push(0xE1)
+    out.push((segLen >> 8) & 255); out.push(segLen & 255)
+    for k in range(ns.len()) { out.push(ns.get(k)) }
+    out.push(0)
+    for k in range(xb.len()) { out.push(xb.get(k)) }
+    return out
+}
+
+## Extract and reassemble an embedded ICC color profile from JPEG APP2 (ICC_PROFILE) markers.
+## @param data Raw JPEG Bytes.
+## @return Raw ICC profile Bytes (empty when absent).
+func jpegExtractIccProfile(data: Bytes) -> Bytes {
+    n = data.len()
+    if n < 4 || data.get(0) != 0xFF || data.get(1) != 0xD8 { return bytes.alloc(0) }
+    chunks = Map<int, Bytes>()
+    maxSeq = 0
+    i = 2
+    while i + 4 < n {
+        if data.get(i) != 0xFF { i += 1; continue }
+        while i < n && data.get(i) == 0xFF { i += 1 }
+        if i >= n { break }
+        mk = data.get(i); i += 1
+        if mk == 0xD9 || mk == 0xDA { break }
+        if i + 2 > n { break }
+        segLen = (data.get(i) << 8) | data.get(i + 1)
+        if segLen < 2 || i + segLen > n { break }
+        if mk == 0xE2 && segLen >= 16 {
+            if data.get(i + 2) == 0x49 && data.get(i + 3) == 0x43 && data.get(i + 4) == 0x43 && data.get(i + 5) == 0x5F && data.get(i + 13) == 0 {
+                seq = data.get(i + 14)
+                pLen = segLen - 16
+                buf = bytes.alloc(pLen)
+                _ = buf.copyFrom(0, data, i + 16, pLen)
+                chunks[seq] = buf
+                if seq > maxSeq { maxSeq = seq }
+            }
+        }
+        i += segLen
+    }
+    if maxSeq <= 0 { return bytes.alloc(0) }
+    tot = 0
+    for s in range(1, maxSeq + 1) { if chunks.has(s) { tot += chunks[s].len() } }
+    res = bytes.alloc(tot)
+    off = 0
+    for s in range(1, maxSeq + 1) {
+        if chunks.has(s) {
+            cBuf = chunks[s]
+            _ = res.copyFrom(off, cBuf, 0, cBuf.len())
+            off += cBuf.len()
+        }
+    }
+    return res
+}
+
+## Extract an embedded XMP XML metadata packet from a JPEG APP1 segment.
+## @param data Raw JPEG Bytes.
+## @return Extracted XMP XML string (empty when absent).
+func jpegExtractXmp(data: Bytes) -> str {
+    n = data.len()
+    if n < 4 || data.get(0) != 0xFF || data.get(1) != 0xD8 { return "" }
+    prefix = "http://ns.adobe.com/xap/1.0/"
+    pLen = len(prefix)
+    i = 2
+    while i + 4 < n {
+        if data.get(i) != 0xFF { i += 1; continue }
+        while i < n && data.get(i) == 0xFF { i += 1 }
+        if i >= n { break }
+        mk = data.get(i); i += 1
+        if mk == 0xD9 || mk == 0xDA { break }
+        if i + 2 > n { break }
+        segLen = (data.get(i) << 8) | data.get(i + 1)
+        if segLen < 2 || i + segLen > n { break }
+        if mk == 0xE1 && segLen > pLen + 3 {
+            hdr = bytes.alloc(pLen)
+            _ = hdr.copyFrom(0, data, i + 2, pLen)
+            if hdr.toStr() == prefix && data.get(i + 2 + pLen) == 0 {
+                xLen = segLen - 3 - pLen
+                xb = bytes.alloc(xLen)
+                _ = xb.copyFrom(0, data, i + 3 + pLen, xLen)
+                return xb.toStr()
+            }
+        }
+        i += segLen
+    }
+    return ""
+}
+
+## Insert a raw marker byte list immediately after the JPEG SOI (0xFFD8) marker.
+## @param jpegBytes Valid JPEG Bytes.
+## @param marker List<int> of marker bytes to insert.
+## @return New JPEG Bytes containing the inserted marker segment.
+func jpegInsertMarkerAfterSoi(jpegBytes: Bytes, marker: List<int>) -> Bytes {
+    n = jpegBytes.len()
+    if n < 4 || jpegBytes.get(0) != 0xFF || jpegBytes.get(1) != 0xD8 {
+        throw Error("jpegInsertMarkerAfterSoi: invalid JPEG")
+    }
+    mLen = len(marker)
+    if mLen == 0 { return jpegBytes }
+    out = bytes.alloc(n + mLen)
+    _ = out.set(0, 0xFF); _ = out.set(1, 0xD8)
+    for k in range(mLen) { _ = out.set(2 + k, marker[k]) }
+    _ = out.copyFrom(2 + mLen, jpegBytes, 2, n - 2)
+    return out
+}
+
+## Embed an ICC color profile (APP2) into an existing JPEG byte stream.
+## @param jpegBytes Valid source JPEG Bytes.
+## @param iccData Raw ICC profile Bytes.
+## @return New JPEG Bytes with embedded APP2 ICC profile.
+func jpegEmbedIccProfile(jpegBytes: Bytes, iccData: Bytes) -> Bytes {
+    return jpegInsertMarkerAfterSoi(jpegBytes, jpegBuildIccApp2(iccData))
+}
+
+## Embed an XMP XML metadata packet (APP1) into an existing JPEG byte stream.
+## @param jpegBytes Valid source JPEG Bytes.
+## @param xmpXml Raw XMP XML string.
+## @return New JPEG Bytes with embedded APP1 XMP packet.
+func jpegEmbedXmp(jpegBytes: Bytes, xmpXml: str) -> Bytes {
+    return jpegInsertMarkerAfterSoi(jpegBytes, jpegBuildXmpApp1(xmpXml))
+}
+
+## Embed an EXIF Orientation tag (1..8) APP1 segment into an existing JPEG byte stream.
+## @param jpegBytes Valid source JPEG Bytes.
+## @param orientation EXIF Orientation value in [1, 8].
+## @return New JPEG Bytes with embedded EXIF APP1 orientation.
+func jpegEmbedExifOrientation(jpegBytes: Bytes, orientation: int) -> Bytes {
+    return jpegInsertMarkerAfterSoi(jpegBytes, jpegBuildExifApp1(orientation))
+}
+
+## Internal helper writing common JPEG headers (SOI, APP0, optional EXIF/ICC/XMP, DQT, SOF, DHT).
+## @param out Destination byte list.
+## @param w Image width.
+## @param h Image height.
+## @param sofMarker 0xC0 for Baseline or 0xC2 for Progressive.
+## @param yHv Sampling byte for luma (0x11=4:4:4, 0x21=4:2:2, 0x22=4:2:0).
+## @param qY Luma quantization table.
+## @param qC Chroma quantization table.
+## @param orient EXIF orientation (1..8).
+## @param iccProfile Optional ICC profile bytes.
+## @param xmpXml Optional XMP XML packet.
+func jpegWriteCommonHeaders(out: List<int>, w: int, h: int, sofMarker: int, yHv: int, qY: List<int>, qC: List<int>, orient: int, iccProfile: Bytes, xmpXml: str) -> nil {
+    out.push(0xFF); out.push(0xD8)
+    app0 = [0xFF,0xE0,0x00,0x10, 0x4A,0x46,0x49,0x46,0x00, 0x01,0x01,0x00, 0x00,0x01,0x00,0x01, 0x00,0x00]
+    for i in range(len(app0)) { out.push(app0[i]) }
+    if orient >= 1 && orient <= 8 && orient != 1 {
+        app1 = jpegBuildExifApp1(orient)
+        for i in range(len(app1)) { out.push(app1[i]) }
+    }
+    if iccProfile.len() > 0 {
+        app2 = jpegBuildIccApp2(iccProfile)
+        for i in range(len(app2)) { out.push(app2[i]) }
+    }
+    if len(xmpXml) > 0 {
+        xSeg = jpegBuildXmpApp1(xmpXml)
+        for i in range(len(xSeg)) { out.push(xSeg[i]) }
+    }
+    out.push(0xFF); out.push(0xDB); out.push(0x00); out.push(67); out.push(0)
+    for i in range(64) { out.push(qY[i]) }
+    out.push(0xFF); out.push(0xDB); out.push(0x00); out.push(67); out.push(1)
+    for i in range(64) { out.push(qC[i]) }
+    out.push(0xFF); out.push(sofMarker); out.push(0x00); out.push(17); out.push(8)
+    out.push((h >> 8) & 255); out.push(h & 255)
+    out.push((w >> 8) & 255); out.push(w & 255)
+    out.push(3)
+    out.push(1); out.push(yHv); out.push(0)
+    out.push(2); out.push(0x11); out.push(1)
+    out.push(3); out.push(0x11); out.push(1)
+    specs = [jpegStdHuffSpec(0), jpegStdHuffSpec(1), jpegStdHuffSpec(2), jpegStdHuffSpec(3)]
+    ids = [0x00, 0x01, 0x10, 0x11]
+    for t in range(4) {
+        sp = specs[t]; segLen = 3 + len(sp)
+        out.push(0xFF); out.push(0xC4)
+        out.push((segLen >> 8) & 255); out.push(segLen & 255); out.push(ids[t])
+        for i in range(len(sp)) { out.push(sp[i]) }
+    }
+}
+
+## Encode an Image as Baseline JPEG with configurable quality, chroma subsampling (4:4:4 / 4:2:2 / 4:2:0), and EXIF/ICC/XMP metadata.
+## @param img Source RGBA8 Image.
+## @param quality Quality factor in [1, 100] (default 85).
+## @param subsampling JpegSubsampling enum (Yuv444, Yuv422, Yuv420; default Yuv444).
+## @param iccProfile Optional ICC profile Bytes to embed in APP2.
+## @param xmpXml Optional XMP XML string to embed in APP1.
+## @return Encoded JPEG Bytes.
+func jpegEncodeWithOptions(img: Image, quality: int = 85, subsampling: int = JpegSubsampling.Yuv444, iccProfile: Bytes = bytes.alloc(0), xmpXml: str = "") -> Bytes {
+    validateImageDimensions(img.width, img.height, "jpegEncodeWithOptions")
+    w = img.width; h = img.height
+    qY = jpegScaleQuant(jpegBaseLumaQuant(), quality)
+    qC = jpegScaleQuant(jpegBaseChromaQuant(), quality)
+    zz = jpegZigZagOrder(); cosT = jpegCosTable()
+    specDcY = jpegStdHuffSpec(0); specDcC = jpegStdHuffSpec(1)
+    specAcY = jpegStdHuffSpec(2); specAcC = jpegStdHuffSpec(3)
+    dcYEnc = jpegBuildHuffEnc(specDcY.slice(0, 16), specDcY.slice(16, len(specDcY)))
+    dcCEnc = jpegBuildHuffEnc(specDcC.slice(0, 16), specDcC.slice(16, len(specDcC)))
+    acYEnc = jpegBuildHuffEnc(specAcY.slice(0, 16), specAcY.slice(16, len(specAcY)))
+    acCEnc = jpegBuildHuffEnc(specAcC.slice(0, 16), specAcC.slice(16, len(specAcC)))
+    hSamp = 1; vSamp = 1; yHv = 0x11
+    if subsampling == JpegSubsampling.Yuv422 { hSamp = 2; vSamp = 1; yHv = 0x21 }
+    else if subsampling == JpegSubsampling.Yuv420 { hSamp = 2; vSamp = 2; yHv = 0x22 }
+    out = List<int>()
+    jpegWriteCommonHeaders(out, w, h, 0xC0, yHv, qY, qC, img.exifOrientation, iccProfile, xmpXml)
+    sos = [0xFF,0xDA,0x00,0x0C, 3, 1,0x00, 2,0x11, 3,0x11, 0x00,0x3F,0x00]
+    for i in range(len(sos)) { out.push(sos[i]) }
+    src = img.data; state = [0, 0]
+    prevY = 0; prevCb = 0; prevCr = 0
+    blkY = listFill(64, 0.0); blkCb = listFill(64, 0.0); blkCr = listFill(64, 0.0); qBlk = listFill(64, 0)
+    mcuW = hSamp * 8; mcuH = vSamp * 8
+    my = 0
+    while my < h {
+        mx = 0
+        while mx < w {
+            for vy in range(vSamp) {
+                for hx in range(hSamp) {
+                    for dy in range(8) {
+                        sy = min(h - 1, my + vy * 8 + dy); rowOff = sy * w
+                        for dx in range(8) {
+                            sx = min(w - 1, mx + hx * 8 + dx)
+                            p = src[rowOff + sx]
+                            blkY[dy * 8 + dx] = 0.299 * float(p & 255) + 0.587 * float((p >> 8) & 255) + 0.114 * float((p >> 16) & 255) - 128.0
+                        }
+                    }
+                    dY = jpegFdct8x8(blkY, cosT)
+                    for i in range(64) { qBlk[i] = int(round(dY[zz[i]] / float(qY[i]))) }
+                    prevY = jpegEncodeBlock(qBlk, prevY, dcYEnc, acYEnc, out, state)
+                }
+            }
+            for dy in range(8) {
+                for dx in range(8) {
+                    cbSum = 0.0; crSum = 0.0; cnt = 0
+                    for sy in range(vSamp) {
+                        py = min(h - 1, my + dy * vSamp + sy); rowOff = py * w
+                        for sx in range(hSamp) {
+                            px = min(w - 1, mx + dx * hSamp + sx); p = src[rowOff + px]
+                            rf = float(p & 255); gf = float((p >> 8) & 255); bf = float((p >> 16) & 255)
+                            cbSum += -0.168736 * rf - 0.331264 * gf + 0.5 * bf
+                            crSum += 0.5 * rf - 0.418688 * gf - 0.081312 * bf
+                            cnt += 1
+                        }
+                    }
+                    blkCb[dy * 8 + dx] = cbSum / float(cnt); blkCr[dy * 8 + dx] = crSum / float(cnt)
+                }
+            }
+            dCb = jpegFdct8x8(blkCb, cosT)
+            for i in range(64) { qBlk[i] = int(round(dCb[zz[i]] / float(qC[i]))) }
+            prevCb = jpegEncodeBlock(qBlk, prevCb, dcCEnc, acCEnc, out, state)
+            dCr = jpegFdct8x8(blkCr, cosT)
+            for i in range(64) { qBlk[i] = int(round(dCr[zz[i]] / float(qC[i]))) }
+            prevCr = jpegEncodeBlock(qBlk, prevCr, dcCEnc, acCEnc, out, state)
+            mx += mcuW
+        }
+        my += mcuH
+    }
+    if state[1] > 0 { pad = 8 - state[1]; jpegWriteBits(out, state, (1 << pad) - 1, pad) }
+    out.push(0xFF); out.push(0xD9)
+    res = bytes.alloc(len(out))
+    for i in range(len(out)) { _ = res.set(i, out[i]) }
+    return res
+}
+
+## Internal helper encoding a single non-interleaved Progressive AC spectral band [ss..se] (Ah=0, Al=0) for one component.
+## @param blocks List of quantized 64-entry ZigZag blocks for this component.
+## @param compId Component ID (1=Y, 2=Cb, 3=Cr).
+## @param acTableId AC Huffman table ID (0 or 1).
+## @param ss Spectral selection start (1..63).
+## @param se Spectral selection end (ss..63).
+## @param acEnc Encoded AC Huffman lookup table.
+## @param out Destination JPEG byte stream.
+func jpegWriteProgressiveAcScan(blocks: List<List<int>>, compId: int, acTableId: int, ss: int, se: int, acEnc: List<int>, out: List<int>) -> nil {
+    sos = [0xFF, 0xDA, 0x00, 0x08, 1, compId, acTableId & 15, ss, se, 0x00]
+    for i in range(len(sos)) { out.push(sos[i]) }
+    state = [0, 0]
+    for b in range(len(blocks)) {
+        qBlk = blocks[b]
+        zeroRun = 0
+        for k in range(ss, se + 1) {
+            v = qBlk[k]
+            if v == 0 { zeroRun += 1; continue }
+            while zeroRun >= 16 {
+                jpegWriteBits(out, state, acEnc[0xF0], acEnc[256 + 0xF0])
+                zeroRun -= 16
+            }
+            cat = jpegCategory(v)
+            sym = (zeroRun << 4) | cat
+            jpegWriteBits(out, state, acEnc[sym], acEnc[256 + sym])
+            abits = v >= 0 ? v : v + ((1 << cat) - 1)
+            jpegWriteBits(out, state, abits, cat)
+            zeroRun = 0
+        }
+        if zeroRun > 0 { jpegWriteBits(out, state, acEnc[0], acEnc[256]) }
+    }
+    if state[1] > 0 { pad = 8 - state[1]; jpegWriteBits(out, state, (1 << pad) - 1, pad) }
+}
+
+## Encode an Image into a multi-scan Progressive DCT JPEG (SOF2) with successive approximation DC scans and spectral AC bands.
+## @param img Source RGBA8 Image.
+## @param quality Quality factor in [1, 100] (default 85).
+## @return Progressive SOF2 JPEG Bytes.
+func jpegEncodeProgressive(img: Image, quality: int = 85) -> Bytes {
+    validateImageDimensions(img.width, img.height, "jpegEncodeProgressive")
+    w = img.width; h = img.height
+    qY = jpegScaleQuant(jpegBaseLumaQuant(), quality)
+    qC = jpegScaleQuant(jpegBaseChromaQuant(), quality)
+    zz = jpegZigZagOrder(); cosT = jpegCosTable()
+    specDcY = jpegStdHuffSpec(0); specDcC = jpegStdHuffSpec(1)
+    specAcY = jpegStdHuffSpec(2); specAcC = jpegStdHuffSpec(3)
+    dcYEnc = jpegBuildHuffEnc(specDcY.slice(0, 16), specDcY.slice(16, len(specDcY)))
+    dcCEnc = jpegBuildHuffEnc(specDcC.slice(0, 16), specDcC.slice(16, len(specDcC)))
+    acYEnc = jpegBuildHuffEnc(specAcY.slice(0, 16), specAcY.slice(16, len(specAcY)))
+    acCEnc = jpegBuildHuffEnc(specAcC.slice(0, 16), specAcC.slice(16, len(specAcC)))
+    # Precompute all quantized 8x8 ZigZag blocks for Y, Cb, Cr
+    yBlocks = List<List<int>>(); cbBlocks = List<List<int>>(); crBlocks = List<List<int>>()
+    src = img.data
+    blkY = listFill(64, 0.0); blkCb = listFill(64, 0.0); blkCr = listFill(64, 0.0)
+    by = 0
+    while by < h {
+        bx = 0
+        while bx < w {
+            for dy in range(8) {
+                sy = min(h - 1, by + dy); rowOff = sy * w
+                for dx in range(8) {
+                    sx = min(w - 1, bx + dx); p = src[rowOff + sx]
+                    rf = float(p & 255); gf = float((p >> 8) & 255); bf = float((p >> 16) & 255)
+                    idx = dy * 8 + dx
+                    blkY[idx] = 0.299 * rf + 0.587 * gf + 0.114 * bf - 128.0
+                    blkCb[idx] = -0.168736 * rf - 0.331264 * gf + 0.5 * bf
+                    blkCr[idx] = 0.5 * rf - 0.418688 * gf - 0.081312 * bf
+                }
+            }
+            dY = jpegFdct8x8(blkY, cosT); dCb = jpegFdct8x8(blkCb, cosT); dCr = jpegFdct8x8(blkCr, cosT)
+            qyB = listFill(64, 0); qcbB = listFill(64, 0); qcrB = listFill(64, 0)
+            for i in range(64) {
+                qyB[i] = int(round(dY[zz[i]] / float(qY[i])))
+                qcbB[i] = int(round(dCb[zz[i]] / float(qC[i])))
+                qcrB[i] = int(round(dCr[zz[i]] / float(qC[i])))
+            }
+            yBlocks.push(qyB); cbBlocks.push(qcbB); crBlocks.push(qcrB)
+            bx += 8
+        }
+        by += 8
+    }
+    out = List<int>()
+    jpegWriteCommonHeaders(out, w, h, 0xC2, 0x11, qY, qC, img.exifOrientation, bytes.alloc(0), "")
+    # Scan 1: Interleaved DC first scan with point transform Al=1 (Ss=0, Se=0, Ah=0, Al=1)
+    sosDc1 = [0xFF, 0xDA, 0x00, 0x0C, 3, 1, 0x00, 2, 0x10, 3, 0x10, 0, 0, 0x01]
+    for i in range(len(sosDc1)) { out.push(sosDc1[i]) }
+    st = [0, 0]; pY = 0; pCb = 0; pCr = 0
+    for b in range(len(yBlocks)) {
+        dy = (yBlocks[b][0] >> 1) - pY; pY = yBlocks[b][0] >> 1
+        cat = jpegCategory(dy); jpegWriteBits(out, st, dcYEnc[cat], dcYEnc[256 + cat])
+        if cat > 0 { jpegWriteBits(out, st, dy >= 0 ? dy : dy + ((1 << cat) - 1), cat) }
+        dcb = (cbBlocks[b][0] >> 1) - pCb; pCb = cbBlocks[b][0] >> 1
+        cat = jpegCategory(dcb); jpegWriteBits(out, st, dcCEnc[cat], dcCEnc[256 + cat])
+        if cat > 0 { jpegWriteBits(out, st, dcb >= 0 ? dcb : dcb + ((1 << cat) - 1), cat) }
+        dcr = (crBlocks[b][0] >> 1) - pCr; pCr = crBlocks[b][0] >> 1
+        cat = jpegCategory(dcr); jpegWriteBits(out, st, dcCEnc[cat], dcCEnc[256 + cat])
+        if cat > 0 { jpegWriteBits(out, st, dcr >= 0 ? dcr : dcr + ((1 << cat) - 1), cat) }
+    }
+    if st[1] > 0 { pad = 8 - st[1]; jpegWriteBits(out, st, (1 << pad) - 1, pad) }
+    # Scan 2: Interleaved DC refinement scan (Ss=0, Se=0, Ah=1, Al=0)
+    sosDc2 = [0xFF, 0xDA, 0x00, 0x0C, 3, 1, 0x00, 2, 0x10, 3, 0x10, 0, 0, 0x10]
+    for i in range(len(sosDc2)) { out.push(sosDc2[i]) }
+    st = [0, 0]
+    for b in range(len(yBlocks)) {
+        jpegWriteBits(out, st, yBlocks[b][0] & 1, 1)
+        jpegWriteBits(out, st, cbBlocks[b][0] & 1, 1)
+        jpegWriteBits(out, st, crBlocks[b][0] & 1, 1)
+    }
+    if st[1] > 0 { pad = 8 - st[1]; jpegWriteBits(out, st, (1 << pad) - 1, pad) }
+    # Scans 3..8: Spectral AC bands (1..5, 6..20, 21..63 for Y; 1..63 for Cb & Cr)
+    jpegWriteProgressiveAcScan(yBlocks, 1, 0, 1, 5, acYEnc, out)
+    jpegWriteProgressiveAcScan(yBlocks, 1, 0, 6, 20, acYEnc, out)
+    jpegWriteProgressiveAcScan(yBlocks, 1, 0, 21, 63, acYEnc, out)
+    jpegWriteProgressiveAcScan(cbBlocks, 2, 1, 1, 63, acCEnc, out)
+    jpegWriteProgressiveAcScan(crBlocks, 3, 1, 1, 63, acCEnc, out)
+    out.push(0xFF); out.push(0xD9)
+    res = bytes.alloc(len(out))
+    for i in range(len(out)) { _ = res.set(i, out[i]) }
+    return res
+}
+
+## Internal helper decoding one AC first or refinement scan over a single component's coefficient array.
+## @param data Raw JPEG Bytes.
+## @param rState Bitstream reader state [bytePos, bitBuf, bitCount].
+## @param compCoeffs Flat ZigZag coefficient buffer for this component (numBlocks * 64 ints).
+## @param numBlocks Number of 8x8 blocks in this component.
+## @param acCnt Huffman code counts.
+## @param acSym Huffman symbol table.
+## @param ss Spectral selection start.
+## @param se Spectral selection end.
+## @param ah Successive approximation high bit.
+## @param al Successive approximation low bit.
+func jpegDecodeProgressiveAcScan(data: Bytes, rState: List<int>, compCoeffs: List<int>, numBlocks: int, acCnt: List<int>, acSym: List<int>, ss: int, se: int, ah: int, al: int) -> nil {
+    eobRun = 0
+    for b in range(numBlocks) {
+        bOff = b * 64
+        if ah == 0 {
+            if eobRun > 0 { eobRun -= 1; continue }
+            k = ss
+            while k <= se {
+                sym = jpegDecodeHuffSym(data, rState, acCnt, acSym)
+                r = (sym >> 4) & 15; s = sym & 15
+                if s == 0 {
+                    if r == 15 { k += 16 }
+                    else {
+                        eobRun = (1 << r) - 1
+                        if r > 0 { eobRun += jpegReadBits(data, rState, r) }
+                        break
+                    }
+                } else {
+                    k += r
+                    if k > se { break }
+                    compCoeffs[bOff + k] = jpegReceiveExtend(data, rState, s) << al
+                    k += 1
+                }
+            }
+        } else {
+            # AC refinement scan (ITU-T T.81 G.1.2.3)
+            bit = 1 << al
+            k = ss
+            if eobRun > 0 {
+                while k <= se {
+                    v = compCoeffs[bOff + k]
+                    if v != 0 && jpegReadBit(data, rState) != 0 {
+                        if v > 0 { compCoeffs[bOff + k] = v + bit } else { compCoeffs[bOff + k] = v - bit }
+                    }
+                    k += 1
+                }
+                eobRun -= 1
+            } else {
+                while k <= se {
+                    sym = jpegDecodeHuffSym(data, rState, acCnt, acSym)
+                    r = (sym >> 4) & 15; s = sym & 15
+                    newVal = 0
+                    if s != 0 {
+                        if s != 1 { throw Error("jpegDecodeProgressive: invalid AC refine size") }
+                        newVal = jpegReadBit(data, rState) != 0 ? bit : -bit
+                    } else if r != 15 {
+                        eobRun = (1 << r)
+                        if r > 0 { eobRun += jpegReadBits(data, rState, r) }
+                        while k <= se {
+                            v = compCoeffs[bOff + k]
+                            if v != 0 && jpegReadBit(data, rState) != 0 {
+                                if v > 0 { compCoeffs[bOff + k] = v + bit } else { compCoeffs[bOff + k] = v - bit }
+                            }
+                            k += 1
+                        }
+                        eobRun -= 1
+                        break
+                    }
+                    while k <= se {
+                        v = compCoeffs[bOff + k]
+                        if v != 0 {
+                            if jpegReadBit(data, rState) != 0 {
+                                if v > 0 { compCoeffs[bOff + k] = v + bit } else { compCoeffs[bOff + k] = v - bit }
+                            }
+                        } else {
+                            if r == 0 {
+                                if s != 0 { compCoeffs[bOff + k] = newVal }
+                                k += 1; break
+                            }
+                            r -= 1
+                        }
+                        k += 1
+                    }
+                }
+            }
+        }
+    }
+}
+
+## Advance JPEG byte offset past an entropy-coded scan to the next non-RST marker (0xFFxx).
+## @param data Raw JPEG Bytes.
+## @param pos Starting scan position.
+## @return Byte offset of next 0xFF marker (or data.len()).
+func jpegSkipToNextMarker(data: Bytes, pos: int) -> int {
+    n = data.len()
+    i = pos
+    while i + 1 < n {
+        if data.get(i) == 0xFF {
+            nxt = data.get(i + 1)
+            if nxt == 0x00 || (nxt >= 0xD0 && nxt <= 0xD7) { i += 2; continue }
+            if nxt == 0xFF { i += 1; continue }
+            return i
+        }
+        i += 1
+    }
+    return n
+}
+
+## Decode a Progressive DCT JPEG (SOF2, multi-scan spectral selection & successive approximation) into an RGBA8 Image.
+## @param data Raw Progressive JPEG Bytes.
+## @return Decoded RGBA8 Image with exifOrientation preserved.
+func jpegDecodeProgressive(data: Bytes) -> Image {
+    n = data.len()
+    if n < 4 || data.get(0) != 0xFF || data.get(1) != 0xD8 { throw Error("jpegDecodeProgressive: invalid SOI") }
+    orient = jpegParseExifOrientation(data)
+    qTables = [listFill(64, 16), listFill(64, 16), listFill(64, 16), listFill(64, 16)]
+    dcCounts = [listFill(16, 0), listFill(16, 0), listFill(16, 0), listFill(16, 0)]
+    dcSyms = [List<int>(), List<int>(), List<int>(), List<int>()]
+    acCounts = [listFill(16, 0), listFill(16, 0), listFill(16, 0), listFill(16, 0)]
+    acSyms = [List<int>(), List<int>(), List<int>(), List<int>()]
+    w = 0; h = 0; nComp = 0; maxH = 1; maxV = 1
+    compId = [1, 2, 3]; compH = [1, 1, 1]; compV = [1, 1, 1]; compQ = [0, 1, 1]
+    mcuCols = 0; mcuRows = 0
+    compCoeffs = [List<int>(), List<int>(), List<int>()]
+    compBlocks = [0, 0, 0]
+    i = 2
+    while i + 2 <= n {
+        if data.get(i) != 0xFF { i += 1; continue }
+        while i < n && data.get(i) == 0xFF { i += 1 }
+        if i >= n { break }
+        mk = data.get(i); i += 1
+        if mk == 0xD9 { break }
+        if mk == 0xD8 || (mk >= 0xD0 && mk <= 0xD7) { continue }
+        if i + 2 > n { throw Error("jpegDecodeProgressive: truncated segment") }
+        segLen = (data.get(i) << 8) | data.get(i + 1)
+        if segLen < 2 || i + segLen > n { throw Error("jpegDecodeProgressive: truncated segment") }
+        segEnd = i + segLen
+        if mk == 0xDB { jpegParseDqtSegment(data, i + 2, segEnd, qTables) }
+        else if mk == 0xC4 { jpegParseDhtSegment(data, i + 2, segEnd, dcCounts, dcSyms, acCounts, acSyms) }
+        else if mk == 0xC2 {
+            if i + 8 > segEnd { throw Error("jpegDecodeProgressive: truncated SOF2") }
+            h = (data.get(i + 3) << 8) | data.get(i + 4); w = (data.get(i + 5) << 8) | data.get(i + 6)
+            nComp = data.get(i + 7)
+            if nComp < 1 || nComp > 4 || i + 8 + nComp * 3 > segEnd { throw Error("jpegDecodeProgressive: invalid SOF2") }
+            validateImageDimensions(w, h, "jpegDecodeProgressive")
+            p = i + 8; maxH = 1; maxV = 1
+            for c in range(nComp) {
+                if c < 3 {
+                    compId[c] = data.get(p); hv = data.get(p + 1)
+                    chv = (hv >> 4) & 15; cvv = hv & 15
+                    if chv < 1 || chv > 4 || cvv < 1 || cvv > 4 { throw Error("jpegDecodeProgressive: invalid sampling") }
+                    compH[c] = chv; compV[c] = cvv; compQ[c] = data.get(p + 2) & 3
+                    if chv > maxH { maxH = chv }; if cvv > maxV { maxV = cvv }
+                }
+                p += 3
+            }
+            mcuCols = (w + maxH * 8 - 1) / (maxH * 8)
+            mcuRows = (h + maxV * 8 - 1) / (maxV * 8)
+            for c in range(min(3, nComp)) {
+                nb = mcuCols * mcuRows * compH[c] * compV[c]
+                compBlocks[c] = nb; compCoeffs[c] = listFill(nb * 64, 0)
+            }
+        } else if mk == 0xDA {
+            if w <= 0 || h <= 0 || i + 3 > segEnd { throw Error("jpegDecodeProgressive: SOS before SOF2") }
+            ns = data.get(i + 2)
+            if i + 6 + ns * 2 > segEnd { throw Error("jpegDecodeProgressive: truncated SOS") }
+            sComps = List<int>(); sDc = List<int>(); sAc = List<int>()
+            p = i + 3
+            for _ in range(ns) {
+                cs = data.get(p); tdTa = data.get(p + 1); p += 2
+                for c in range(min(3, nComp)) {
+                    if compId[c] == cs { sComps.push(c); sDc.push((tdTa >> 4) & 3); sAc.push(tdTa & 3) }
+                }
+            }
+            ss = data.get(p); se = data.get(p + 1); ahAl = data.get(p + 2)
+            ah = (ahAl >> 4) & 15; al = ahAl & 15
+            if ss > se || se > 63 { throw Error("jpegDecodeProgressive: invalid spectral range") }
+            rState = [segEnd, 0, 0]
+            if ss == 0 {
+                dcPred = [0, 0, 0]
+                for mr in range(mcuRows) {
+                    for mc in range(mcuCols) {
+                        for k in range(len(sComps)) {
+                            c = sComps[k]; ch = compH[c]; cv = compV[c]
+                            for by in range(cv) {
+                                for bx in range(ch) {
+                                    bIdx = (mr * cv + by) * (mcuCols * ch) + (mc * ch + bx)
+                                    if ah == 0 {
+                                        cat = jpegDecodeHuffSym(data, rState, dcCounts[sDc[k]], dcSyms[sDc[k]])
+                                        dcPred[c] = dcPred[c] + jpegReceiveExtend(data, rState, cat)
+                                        compCoeffs[c][bIdx * 64] = dcPred[c] << al
+                                    } else {
+                                        if jpegReadBit(data, rState) != 0 {
+                                            compCoeffs[c][bIdx * 64] = compCoeffs[c][bIdx * 64] | (1 << al)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if len(sComps) == 1 {
+                c = sComps[0]
+                jpegDecodeProgressiveAcScan(data, rState, compCoeffs[c], compBlocks[c], acCounts[sAc[0]], acSyms[sAc[0]], ss, se, ah, al)
+            }
+            i = jpegSkipToNextMarker(data, rState[0])
+            continue
+        }
+        i = segEnd
+    }
+    if w <= 0 || h <= 0 { throw Error("jpegDecodeProgressive: missing SOF2") }
+    zz = jpegZigZagOrder(); cosT = jpegCosTable()
+    yPlane = listFill(w * h, 128.0); cbPlane = listFill(w * h, 0.0); crPlane = listFill(w * h, 0.0)
+    mcuW = maxH * 8; mcuH = maxV * 8
+    for mr in range(mcuRows) {
+        for mc in range(mcuCols) {
+            for c in range(min(3, nComp)) {
+                ch = compH[c]; cv = compV[c]; scaleX = maxH / ch; scaleY = maxV / cv
+                qTbl = qTables[compQ[c]]
+                for by in range(cv) {
+                    for bx in range(ch) {
+                        bIdx = (mr * cv + by) * (mcuCols * ch) + (mc * ch + bx)
+                        coeff = listFill(64, 0.0)
+                        for k in range(64) { coeff[zz[k]] = float(compCoeffs[c][bIdx * 64 + k] * qTbl[k]) }
+                        blk = jpegIdct8x8(coeff, cosT)
+                        for dy in range(8) {
+                            for dx in range(8) {
+                                sv = blk[dy * 8 + dx]
+                                for sy in range(scaleY) {
+                                    py = mr * mcuH + (by * 8 + dy) * scaleY + sy
+                                    if py >= h { continue }
+                                    for sx in range(scaleX) {
+                                        px = mc * mcuW + (bx * 8 + dx) * scaleX + sx
+                                        if px >= w { continue }
+                                        pIdx = py * w + px
+                                        if c == 0 { yPlane[pIdx] = sv + 128.0 }
+                                        else if c == 1 { cbPlane[pIdx] = sv }
+                                        else { crPlane[pIdx] = sv }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return jpegPlanesToImage(w, h, yPlane, cbPlane, crPlane, orient)
+}
+
+## Detect whether a JPEG byte stream uses Progressive DCT (SOF2, 0xFFC2).
+## @param data Raw JPEG Bytes.
+## @return True when SOF2 marker is found before SOS.
+func jpegIsProgressive(data: Bytes) -> bool {
+    n = data.len()
+    if n < 4 || data.get(0) != 0xFF || data.get(1) != 0xD8 { return false }
+    i = 2
+    while i + 2 <= n {
+        if data.get(i) != 0xFF { i += 1; continue }
+        while i < n && data.get(i) == 0xFF { i += 1 }
+        if i >= n { break }
+        mk = data.get(i); i += 1
+        if mk == 0xC2 { return true }
+        if mk == 0xC0 || mk == 0xC1 || mk == 0xDA || mk == 0xD9 { return false }
+        if mk == 0xD8 || (mk >= 0xD0 && mk <= 0xD7) { continue }
+        if i + 2 > n { break }
+        segLen = (data.get(i) << 8) | data.get(i + 1)
+        if segLen < 2 || i + segLen > n { break }
+        i += segLen
+    }
+    return false
+}
+
+## Decode Baseline (SOF0/SOF1) or Progressive (SOF2) JPEG bytes into an RGBA8 Image with EXIF orientation preserved.
+## @param data Raw JPEG Bytes.
+## @return Decoded RGBA8 Image with exifOrientation populated from APP1 when present.
+## @example import { imgNew, jpegDecode, jpegEncode, rgb } from up.image
+## @example func main() {
+## @example     src = imgNew(16, 16, rgb(120, 200, 90))
+## @example     dec = jpegDecode(jpegEncode(src, 90))
+## @example     print(dec.width, dec.height)
+## @example }
+func jpegDecode(data: Bytes) -> Image {
+    if jpegIsProgressive(data) { return jpegDecodeProgressive(data) }
+    return jpegDecodeBaseline(data)
+}
+
+## Decode JPEG bytes (Baseline or Progressive) and automatically apply EXIF Orientation (1..8) rotation/flip.
+## @param data Raw JPEG Bytes.
+## @return Upright RGBA8 Image with exifOrientation reset to 1.
+func jpegDecodeAutoOrient(data: Bytes) -> Image {
+    return jpegDecode(data).exifAutoOrient()
+}
+
+## Read a JPEG file from disk and decode it into an RGBA8 Image.
+## @param path Source JPEG file path.
+## @return Decoded RGBA8 Image with exifOrientation preserved.
+## @example import { imgNew, loadJpeg, rgb, saveJpeg } from up.image
+## @example func main() {
+## @example     _ = saveJpeg("in.jpg", imgNew(16, 16, rgb(90, 160, 220)), 90)
+## @example     img = loadJpeg("in.jpg")
+## @example     print(img.width, img.height)
+## @example }
+func loadJpeg(path: str) -> Image {
+    return jpegDecode(file.readBytes(path))
+}

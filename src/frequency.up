@@ -4,7 +4,7 @@ import c
 import math
 import clampByte, clamp01 from color
 import Image, imgFromData from image
-import gaussianBlur from filter
+import gaussianBlur from filter.blur_sharpen
 
 ## Return the smallest power of two >= n (minimum 2).
 ## @param n Input positive dimension.

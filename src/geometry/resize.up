@@ -1,0 +1,577 @@
+# up.image: Resampling kernels (Lanczos3, Mitchell-Netravali, Catmull-Rom, Area), linear-light resizing,
+# Sharp-style sizing (fit/cover/contain/inside/outside/thumbnail), EXIF auto-orient, and entropy-based smart crop.
+
+import math
+import Color, BlendMode, clamp01, clampByte, linearToSrgb, srgbToLinear from color
+import Image, imgFromData, imgNew, packRgba, validateImageDimensions, cubicWeight, lanczosWeight from image
+import image.blend
+
+## Aspect-ratio sizing modes modeled after Sharp's resize fit semantics.
+enum FitMode {
+    Cover
+    Contain
+    Fill
+    Inside
+    Outside
+}
+
+## Resampling interpolation kernel choices for Image.resize, Image.fit, and Image.thumbnail.
+enum ResampleFilter {
+    Nearest
+    Bilinear
+    Bicubic
+    Lanczos
+    Mitchell
+    CatmullRom
+    Area
+}
+
+## Out-of-bounds pixel addressing modes for convolution and geometric warping.
+enum BorderMode {
+    Clamp
+    Reflect
+    Wrap
+    Constant
+}
+
+## Texture coordinate wrapping modes for normalized UV sampling and UV remapping.
+enum WrapMode {
+    Clamp
+    Repeat
+    Mirror
+}
+
+## Map a potentially out-of-bounds integer coordinate into [0, limit - 1] according to BorderMode,
+## or return -1 when BorderMode.Constant is selected and i is outside [0, limit - 1].
+## @param i Input integer coordinate.
+## @param limit Positive axis dimension.
+## @param border BorderMode enum value.
+## @return Mapped coordinate in [0, limit - 1], or -1 for constant border fallback.
+func borderCoord(i: int, limit: int, border: int) -> int {
+    if i >= 0 && i < limit { return i }
+    if border == BorderMode.Constant { return -1 }
+    if border == BorderMode.Wrap {
+        m = i % limit
+        if m < 0 { m += limit }
+        return m
+    }
+    if border == BorderMode.Reflect {
+        if limit <= 1 { return 0 }
+        r = i
+        while r < 0 || r >= limit {
+            if r < 0 { r = -r - 1 }
+            if r >= limit { r = 2 * limit - 1 - r }
+        }
+        return r
+    }
+    if i < 0 { return 0 }
+    return limit - 1
+}
+
+## Evaluate the Mitchell-Netravali (B = 1/3, C = 1/3) cubic filter weight at distance t.
+## @param t Distance from sample center in pixels.
+## @return Mitchell-Netravali kernel weight.
+func mitchellWeight(t: float) -> float {
+    x = abs(t)
+    if x < 1.0 {
+        return ((7.0 * x - 12.0) * x * x + 5.333333333333333) / 6.0
+    }
+    if x < 2.0 {
+        return (((-2.333333333333333 * x + 12.0) * x - 20.0) * x + 10.666666666666666) / 6.0
+    }
+    return 0.0
+}
+
+## Evaluate the Catmull-Rom (B = 0, C = 1/2) cubic filter weight at distance t.
+## @param t Distance from sample center in pixels.
+## @return Catmull-Rom kernel weight.
+func catmullRomWeight(t: float) -> float {
+    return cubicWeight(t)
+}
+
+## Evaluate a separable resampling filter weight and return the support radius for the selected ResampleFilter.
+## @param t Normalized distance from tap center.
+## @param filter ResampleFilter enum value.
+## @return Kernel weight at distance t.
+func evalResampleKernel(t: float, filter: int) -> float {
+    if filter == ResampleFilter.Lanczos { return lanczosWeight(t, 3.0) }
+    if filter == ResampleFilter.Mitchell { return mitchellWeight(t) }
+    if filter == ResampleFilter.CatmullRom || filter == ResampleFilter.Bicubic { return cubicWeight(t) }
+    if filter == ResampleFilter.Area {
+        ax = abs(t)
+        if ax < 0.5 { return 1.0 }
+        return 0.0
+    }
+    ax = abs(t)
+    if ax < 1.0 { return 1.0 - ax }
+    return 0.0
+}
+
+## Return the base filter support half-width for a ResampleFilter enum value.
+## @param filter ResampleFilter enum value.
+## @return Base support radius in source pixels.
+func resampleSupportRadius(filter: int) -> float {
+    if filter == ResampleFilter.Lanczos { return 3.0 }
+    if filter == ResampleFilter.Mitchell || filter == ResampleFilter.CatmullRom || filter == ResampleFilter.Bicubic { return 2.0 }
+    if filter == ResampleFilter.Area { return 0.5 }
+    return 1.0
+}
+
+## Build a 256-entry sRGB byte to linear float [0, 1] lookup table.
+## @return 256 entry float LUT.
+func buildSrgbToLinearLut() -> List<float> {
+    lut = listFill(256, 0.0)
+    for i in range(256) { lut[i] = srgbToLinear(float(i) / 255.0) }
+    return lut
+}
+
+## Build a 4096-entry linear float [0, 1] to sRGB byte lookup table for fast gamma encoding.
+## @return 4096 entry int LUT.
+func buildLinearToSrgbLut() -> List<int> {
+    lut = listFill(4096, 0)
+    for i in range(4096) {
+        lut[i] = clampByte(int(round(linearToSrgb(float(i) / 4095.0) * 255.0)))
+    }
+    return lut
+}
+
+## Precompute 1D separable tap bounds and normalized weights for resampling from srcLen to dstLen.
+## @param srcLen Source axis length.
+## @param dstLen Target axis length.
+## @param filter ResampleFilter enum value.
+## @return 4 element tuple packed as [starts, counts, weights, stride] via helper class.
+class ResamplePlan {
+    starts: List<int>
+    counts: List<int>
+    weights: List<float>
+    stride: int
+
+    ## Construct a 1D separable resampling tap plan.
+    ## @param starts Starting source index per output coordinate.
+    ## @param counts Tap count per output coordinate.
+    ## @param weights Flattened normalized tap weights.
+    ## @param stride Maximum taps per output coordinate.
+    func init(starts: List<int>, counts: List<int>, weights: List<float>, stride: int) {
+        this.starts = starts
+        this.counts = counts
+        this.weights = weights
+        this.stride = stride
+    }
+}
+
+## Compute a 1D separable resampling tap plan (exact box-overlap for Area downscaling, windowed filter otherwise).
+## @param srcLen Source axis length.
+## @param dstLen Target axis length.
+## @param filter ResampleFilter enum value.
+## @return ResamplePlan with normalized tap weights.
+func buildResamplePlan(srcLen: int, dstLen: int, filter: int) -> ResamplePlan {
+    scale = float(srcLen) / float(dstLen)
+    if filter == ResampleFilter.Area && scale > 1.0 {
+        stride = int(ceil(scale)) + 3
+        starts = listFill(dstLen, 0)
+        counts = listFill(dstLen, 0)
+        weights = listFill(dstLen * stride, 0.0)
+        for i in range(dstLen) {
+            left = float(i) * scale
+            right = float(i + 1) * scale
+            i0 = max(0, int(floor(left)))
+            i1 = min(srcLen - 1, int(ceil(right)) - 1)
+            if i1 < i0 { i1 = i0 }
+            cnt = i1 - i0 + 1
+            starts[i] = i0; counts[i] = cnt
+            wSum = 0.0; base = i * stride
+            for k in range(cnt) {
+                pxL = float(i0 + k)
+                pxR = pxL + 1.0
+                ov = min(right, pxR) - max(left, pxL)
+                if ov < 0.0 { ov = 0.0 }
+                weights[base + k] = ov; wSum += ov
+            }
+            if wSum > 1e-9 {
+                inv = 1.0 / wSum
+                for k in range(cnt) { weights[base + k] *= inv }
+            }
+        }
+        return ResamplePlan(starts, counts, weights, stride)
+    }
+    baseRad = resampleSupportRadius(filter)
+    effScale = max(1.0, scale)
+    sup = baseRad * effScale
+    invS = 1.0 / effScale
+    stride = int(ceil(sup * 2.0)) + 3
+    starts = listFill(dstLen, 0)
+    counts = listFill(dstLen, 0)
+    weights = listFill(dstLen * stride, 0.0)
+    for i in range(dstLen) {
+        c = (float(i) + 0.5) * scale - 0.5
+        i0 = max(0, int(floor(c - sup)))
+        i1 = min(srcLen - 1, int(ceil(c + sup)))
+        if i1 < i0 { i1 = i0 }
+        cnt = i1 - i0 + 1
+        starts[i] = i0; counts[i] = cnt
+        wSum = 0.0; base = i * stride
+        for k in range(cnt) {
+            w = evalResampleKernel((float(i0 + k) - c) * invS, filter)
+            weights[base + k] = w; wSum += w
+        }
+        if abs(wSum) > 1e-9 {
+            inv = 1.0 / wSum
+            for k in range(cnt) { weights[base + k] *= inv }
+        } else if cnt > 0 {
+            weights[base] = 1.0
+        }
+    }
+    return ResamplePlan(starts, counts, weights, stride)
+}
+
+## Separable 2-pass gamma-encoded RGBA8 resampling using any ResampleFilter plan.
+## @param img Source Image.
+## @param nw Target width.
+## @param nh Target height.
+## @param filter ResampleFilter enum value.
+## @return Resampled Image.
+func resizeSeparableSrgb(img: Image, nw: int, nh: int, filter: int) -> Image {
+    validateImageDimensions(nw, nh, "resizeSeparableSrgb")
+    sw = img.width; sh = img.height
+    src = img.data
+    px = buildResamplePlan(sw, nw, filter)
+    py = buildResamplePlan(sh, nh, filter)
+    tmp = listFill(nw * sh, 0)
+    for y in range(sh) {
+        sRow = y * sw; dRow = y * nw
+        for x in range(nw) {
+            x0 = px.starts[x]; cnt = px.counts[x]; base = x * px.stride
+            sr = 0.0; sg = 0.0; sb = 0.0; sa = 0.0
+            for k in range(cnt) {
+                w = px.weights[base + k]; p = src[sRow + x0 + k]
+                sr += float(p & 255) * w; sg += float((p >> 8) & 255) * w
+                sb += float((p >> 16) & 255) * w; sa += float((p >> 24) & 255) * w
+            }
+            tmp[dRow + x] = clampByte(int(round(sr))) | (clampByte(int(round(sg))) << 8) | (clampByte(int(round(sb))) << 16) | (clampByte(int(round(sa))) << 24)
+        }
+    }
+    dst = listFill(nw * nh, 0)
+    for y in range(nh) {
+        y0 = py.starts[y]; cnt = py.counts[y]; base = y * py.stride
+        dRow = y * nw
+        for x in range(nw) {
+            sr = 0.0; sg = 0.0; sb = 0.0; sa = 0.0
+            for k in range(cnt) {
+                w = py.weights[base + k]; p = tmp[(y0 + k) * nw + x]
+                sr += float(p & 255) * w; sg += float((p >> 8) & 255) * w
+                sb += float((p >> 16) & 255) * w; sa += float((p >> 24) & 255) * w
+            }
+            dst[dRow + x] = clampByte(int(round(sr))) | (clampByte(int(round(sg))) << 8) | (clampByte(int(round(sb))) << 16) | (clampByte(int(round(sa))) << 24)
+        }
+    }
+    return imgFromData(nw, nh, dst)
+}
+
+## Resize this Image to (w, h) using the chosen ResampleFilter, optionally in gamma-correct linear-light RGB.
+## @param w Target width in pixels.
+## @param h Target height in pixels.
+## @param filter ResampleFilter enum value (default ResampleFilter.Lanczos).
+## @param linear Perform resampling in linear-light RGB space when true (default false).
+## @return Resized Image.
+## @example import { ResampleFilter, imgNew, rgb } from up.image
+## @example func main() {
+## @example     img = imgNew(32, 32, rgb(40, 120, 220)).resize(16, 16, filter = ResampleFilter.Bilinear)
+## @example     print(img.width, img.height)
+## @example }
+func Image.resize(w: int, h: int, filter: int = ResampleFilter.Lanczos, linear: bool = false) -> Image {
+    validateImageDimensions(w, h, "resize")
+    if filter == ResampleFilter.Nearest { return this.resizeNearest(w, h) }
+    if linear { return this.resizeLinear(w, h, filter = filter) }
+    if filter == ResampleFilter.Bilinear { return this.resizeBilinear(w, h) }
+    if filter == ResampleFilter.Bicubic || filter == ResampleFilter.CatmullRom { return this.resizeBicubic(w, h) }
+    if filter == ResampleFilter.Lanczos { return this.resizeLanczos(w, h) }
+    return resizeSeparableSrgb(this, w, h, filter)
+}
+
+## Resize this Image in gamma-correct premultiplied linear-light RGB space using any ResampleFilter (default Lanczos3).
+## Eliminates dark-halo energy loss when shrinking high-contrast edges or checkerboards.
+## @param nw Target width in pixels.
+## @param nh Target height in pixels.
+## @param filter ResampleFilter enum value (default ResampleFilter.Lanczos).
+## @return Gamma-correct linear-light resized Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     img = imgNew(16, 16, rgb(255, 128, 0)).resizeLinear(8, 8)
+## @example     print(img.width, img.height)
+## @example }
+func Image.resizeLinear(nw: int, nh: int, filter: int = ResampleFilter.Lanczos) -> Image {
+    validateImageDimensions(nw, nh, "resizeLinear")
+    sw = this.width; sh = this.height
+    src = this.data
+    s2l = buildSrgbToLinearLut()
+    l2s = buildLinearToSrgbLut()
+    px = buildResamplePlan(sw, nw, filter)
+    py = buildResamplePlan(sh, nh, filter)
+    # Horizontal pass in premultiplied linear light
+    tmpR = listFill(nw * sh, 0.0); tmpG = listFill(nw * sh, 0.0)
+    tmpB = listFill(nw * sh, 0.0); tmpA = listFill(nw * sh, 0.0)
+    inv255 = 1.0 / 255.0
+    for y in range(sh) {
+        sRow = y * sw; dRow = y * nw
+        for x in range(nw) {
+            x0 = px.starts[x]; cnt = px.counts[x]; base = x * px.stride
+            sr = 0.0; sg = 0.0; sb = 0.0; sa = 0.0
+            for k in range(cnt) {
+                w = px.weights[base + k]; p = src[sRow + x0 + k]
+                a = float((p >> 24) & 255) * inv255
+                wa = w * a
+                sr += s2l[p & 255] * wa
+                sg += s2l[(p >> 8) & 255] * wa
+                sb += s2l[(p >> 16) & 255] * wa
+                sa += wa
+            }
+            idx = dRow + x
+            tmpR[idx] = sr; tmpG[idx] = sg; tmpB[idx] = sb; tmpA[idx] = sa
+        }
+    }
+    # Vertical pass & unpremultiply + encode back to sRGB via 4096 LUT
+    dst = listFill(nw * nh, 0)
+    for y in range(nh) {
+        y0 = py.starts[y]; cnt = py.counts[y]; base = y * py.stride
+        dRow = y * nw
+        for x in range(nw) {
+            sr = 0.0; sg = 0.0; sb = 0.0; sa = 0.0
+            for k in range(cnt) {
+                w = py.weights[base + k]
+                idx = (y0 + k) * nw + x
+                sr += tmpR[idx] * w; sg += tmpG[idx] * w
+                sb += tmpB[idx] * w; sa += tmpA[idx] * w
+            }
+            ac = clamp01(sa)
+            if ac <= 1e-6 {
+                dst[dRow + x] = 0
+            } else {
+                invA = 1.0 / ac
+                ri = l2s[int(round(clamp01(sr * invA) * 4095.0))]
+                gi = l2s[int(round(clamp01(sg * invA) * 4095.0))]
+                bi = l2s[int(round(clamp01(sb * invA) * 4095.0))]
+                ai = clampByte(int(round(ac * 255.0)))
+                dst[dRow + x] = ri | (gi << 8) | (bi << 16) | (ai << 24)
+            }
+        }
+    }
+    return imgFromData(nw, nh, dst)
+}
+
+## Resize this Image using Mitchell-Netravali (B=1/3, C=1/3) cubic resampling.
+## @param nw Target width in pixels.
+## @param nh Target height in pixels.
+## @param linear Perform resampling in linear light when true (default false).
+## @return Resampled Image.
+func Image.resizeMitchell(nw: int, nh: int, linear: bool = false) -> Image {
+    return this.resize(nw, nh, filter = ResampleFilter.Mitchell, linear = linear)
+}
+
+## Resize this Image using Catmull-Rom (B=0, C=1/2) cubic resampling.
+## @param nw Target width in pixels.
+## @param nh Target height in pixels.
+## @param linear Perform resampling in linear light when true (default false).
+## @return Resampled Image.
+func Image.resizeCatmullRom(nw: int, nh: int, linear: bool = false) -> Image {
+    return this.resize(nw, nh, filter = ResampleFilter.CatmullRom, linear = linear)
+}
+
+## Resize this Image using exact box-area averaging (ideal for alias-free downscaling).
+## @param nw Target width in pixels.
+## @param nh Target height in pixels.
+## @param linear Perform area averaging in linear light when true (default true).
+## @return Area-resampled Image.
+func Image.resizeArea(nw: int, nh: int, linear: bool = true) -> Image {
+    return this.resize(nw, nh, filter = ResampleFilter.Area, linear = linear)
+}
+
+## Resize this Image using Lanczos3 in gamma-correct linear-light RGB space.
+## @param nw Target width in pixels.
+## @param nh Target height in pixels.
+## @return Linear-light Lanczos3 resampled Image.
+func Image.resizeLanczosLinear(nw: int, nh: int) -> Image {
+    return this.resizeLinear(nw, nh, filter = ResampleFilter.Lanczos)
+}
+
+## Resize and frame this Image to (w, h) using Sharp-style FitMode semantics (Cover, Contain, Fill, Inside, Outside).
+## @param w Target box width in pixels.
+## @param h Target box height in pixels.
+## @param mode FitMode enum value (default FitMode.Cover).
+## @param bg Letterbox background Color used by FitMode.Contain (default transparent black).
+## @param filter ResampleFilter enum value (default ResampleFilter.Lanczos).
+## @return Fitted Image.
+## @example import { FitMode, imgNew, rgb } from up.image
+## @example func main() {
+## @example     img = imgNew(40, 20, rgb(30, 144, 255)).fit(20, 20, mode = FitMode.Cover)
+## @example     print(img.width, img.height)
+## @example }
+func Image.fit(w: int, h: int, mode: int = FitMode.Cover, bg: Color = Color(0, 0, 0, 0), filter: int = ResampleFilter.Lanczos) -> Image {
+    validateImageDimensions(w, h, "fit")
+    if mode == FitMode.Fill { return this.resize(w, h, filter = filter) }
+    sx = float(w) / float(this.width)
+    sy = float(h) / float(this.height)
+    if mode == FitMode.Inside {
+        sc = min(sx, sy)
+        return this.resize(max(1, int(round(float(this.width) * sc))), max(1, int(round(float(this.height) * sc))), filter = filter)
+    }
+    if mode == FitMode.Outside {
+        sc = max(sx, sy)
+        return this.resize(max(1, int(round(float(this.width) * sc))), max(1, int(round(float(this.height) * sc))), filter = filter)
+    }
+    if mode == FitMode.Contain {
+        sc = min(sx, sy)
+        nw = max(1, int(round(float(this.width) * sc)))
+        nh = max(1, int(round(float(this.height) * sc)))
+        scaled = this.resize(nw, nh, filter = filter)
+        canvasImg = imgNew(w, h, bg)
+        canvasImg.composite(scaled, (w - nw) / 2, (h - nh) / 2, BlendMode.Normal)
+        return canvasImg
+    }
+    sc = max(sx, sy)
+    nw = max(w, int(round(float(this.width) * sc)))
+    nh = max(h, int(round(float(this.height) * sc)))
+    scaled = this.resize(nw, nh, filter = filter)
+    return scaled.crop((nw - w) / 2, (nh - h) / 2, w, h)
+}
+
+## Aspect-preserving downscale thumbnail (never upscales beyond the source dimensions).
+## @param maxW Maximum output width in pixels.
+## @param maxH Maximum output height in pixels.
+## @param filter ResampleFilter enum value (default ResampleFilter.Lanczos).
+## @return Aspect-preserving thumbnail Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     thumb = imgNew(64, 32, rgb(100, 180, 255)).thumbnail(32, 32)
+## @example     print(thumb.width, thumb.height)
+## @example }
+func Image.thumbnail(maxW: int, maxH: int, filter: int = ResampleFilter.Lanczos) -> Image {
+    if this.width <= maxW && this.height <= maxH { return this.clone() }
+    return this.fit(maxW, maxH, mode = FitMode.Inside, filter = filter)
+}
+
+## Scale this Image by floating-point factors (sx, sy) using the chosen ResampleFilter.
+## @param sx Horizontal scale multiplier (> 0.0).
+## @param sy Vertical scale multiplier (> 0.0).
+## @param filter ResampleFilter enum value (default ResampleFilter.Bilinear).
+## @return Scaled Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     s = imgNew(20, 10, rgb(90, 180, 240)).scale(1.5, 2.0)
+## @example     print(s.width, s.height)
+## @example }
+func Image.scale(sx: float, sy: float, filter: int = ResampleFilter.Bilinear) -> Image {
+    if sx <= 0.0 || sy <= 0.0 { throw Error("scale factors must be positive") }
+    nw = max(1, int(round(float(this.width) * sx)))
+    nh = max(1, int(round(float(this.height) * sy)))
+    return this.resize(nw, nh, filter = filter)
+}
+
+## Apply the stored EXIF Orientation tag (1..8) to normalize pixel orientation and reset exifOrientation to 1.
+## @return Upright oriented Image with exifOrientation = 1.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     img = imgNew(12, 8, rgb(255, 0, 0))
+## @example     img.exifOrientation = 6
+## @example     upright = img.exifAutoOrient()
+## @example     print(upright.width, upright.height)
+## @example }
+func Image.exifAutoOrient() -> Image {
+    o = this.exifOrientation
+    out = this.clone()
+    if o == 2 { out = this.flipH() }
+    else if o == 3 { out = this.rotate180() }
+    else if o == 4 { out = this.flipV() }
+    else if o == 5 { out = this.flipH().rotate270() }
+    else if o == 6 { out = this.rotate90() }
+    else if o == 7 { out = this.flipH().rotate90() }
+    else if o == 8 { out = this.rotate270() }
+    out.exifOrientation = 1
+    return out
+}
+
+## Alias for Image.exifAutoOrient() matching Sharp/Pillow autoOrient naming.
+## @return Upright oriented Image with exifOrientation = 1.
+func Image.autoOrient() -> Image {
+    return this.exifAutoOrient()
+}
+
+## Smart attention-guided crop (Sharp-style) selecting the (targetW x targetH) sub-window with highest combined
+## edge energy, color saturation, and gentle center-prior bias using a 2D summed-area integral table.
+## @param targetW Desired crop width in pixels.
+## @param targetH Desired crop height in pixels.
+## @return Smart-cropped Image of size targetW x targetH.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     img = imgNew(40, 20, rgb(10, 10, 10))
+## @example     for y in range(5, 15) { for x in range(25, 35) { img.setPixel(x, y, rgb(255, 80, 40)) } }
+## @example     c = img.smartCrop(16, 16)
+## @example     print(c.width, c.height)
+## @example }
+func Image.smartCrop(targetW: int, targetH: int) -> Image {
+    validateImageDimensions(targetW, targetH, "smartCrop")
+    # Scale to cover targetW x targetH if source is smaller on either axis
+    work = this
+    if work.width < targetW || work.height < targetH {
+        sc = max(float(targetW) / float(work.width), float(targetH) / float(work.height))
+        nw = max(targetW, int(ceil(float(work.width) * sc)))
+        nh = max(targetH, int(ceil(float(work.height) * sc)))
+        work = work.resizeLinear(nw, nh, filter = ResampleFilter.Lanczos)
+    }
+    w = work.width; h = work.height
+    if w == targetW && h == targetH { return work.clone() }
+    src = work.data
+    # Build per-pixel saliency energy (gradient magnitude + colorfulness)
+    luma = listFill(w * h, 0.0)
+    sat = listFill(w * h, 0.0)
+    for i in range(w * h) {
+        p = src[i]
+        r = float(p & 255); g = float((p >> 8) & 255); b = float((p >> 16) & 255)
+        luma[i] = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        mx = max(r, max(g, b))
+        mn = min(r, min(g, b))
+        sat[i] = mx - mn
+    }
+    iw = w + 1
+    integ = listFill(iw * (h + 1), 0.0)
+    for y in range(h) {
+        rowSum = 0.0
+        for x in range(w) {
+            xl = max(0, x - 1); xr = min(w - 1, x + 1)
+            yu = max(0, y - 1); yd = min(h - 1, y + 1)
+            gx = abs(luma[y * w + xr] - luma[y * w + xl])
+            gy = abs(luma[yd * w + x] - luma[yu * w + x])
+            energy = (gx + gy) * 1.5 + sat[y * w + x] * 0.4
+            rowSum += energy
+            integ[(y + 1) * iw + (x + 1)] = integ[y * iw + (x + 1)] + rowSum
+        }
+    }
+    bestX = (w - targetW) / 2
+    bestY = (h - targetH) / 2
+    bestScore = -1.0
+    maxX = w - targetW
+    maxY = h - targetH
+    stepX = max(1, maxX / 48)
+    stepY = max(1, maxY / 48)
+    cxRef = float(maxX) * 0.5
+    cyRef = float(maxY) * 0.5
+    y = 0
+    while y <= maxY {
+        x = 0
+        while x <= maxX {
+            x2 = x + targetW; y2 = y + targetH
+            boxE = integ[y2 * iw + x2] - integ[y * iw + x2] - integ[y2 * iw + x] + integ[y * iw + x]
+            dx = 0.0
+            if maxX > 0 { dx = (float(x) - cxRef) / float(maxX) }
+            dy = 0.0
+            if maxY > 0 { dy = (float(y) - cyRef) / float(maxY) }
+            centerBias = 1.0 - 0.08 * (dx * dx + dy * dy)
+            score = boxE * centerBias
+            if score > bestScore { bestScore = score; bestX = x; bestY = y }
+            if x == maxX { break }
+            x = min(maxX, x + stepX)
+        }
+        if y == maxY { break }
+        y = min(maxY, y + stepY)
+    }
+    return work.crop(bestX, bestY, targetW, targetH)
+}

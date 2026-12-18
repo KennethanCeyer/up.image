@@ -1,0 +1,295 @@
+# up.image: Extended RFC 9649 WebP — VP8X container, ALPH alpha chunks, Animated WebP (ANIM/ANMF), and ICCP/EXIF/XMP metadata
+
+import bytes
+import file
+import Color, BlendMode from color
+import Image, imgNew, validateImageDimensions from image
+import image.blend
+import Animation, AnimationFrame from animation
+import webpEncodeVp8lPayload, webpDecodeVp8lPayload, webpApplyAlphChunk from codec_webp_ico
+
+## Append a 4-byte FourCC + little-endian size + payload (+ 1-byte zero pad if odd) RIFF chunk to out.
+## @param out Destination byte list.
+## @param fourCc 4 character ASCII chunk FourCC (e.g. "VP8X", "ANIM", "ANMF", "ALPH", "ICCP", "EXIF", "XMP ").
+## @param payload Raw chunk payload Bytes.
+func webpAppendRiffChunk(out: List<int>, fourCc: str, payload: Bytes) -> nil {
+    for k in range(4) { out.push(fourCc.byteAt(k)) }
+    sz = payload.len()
+    out.push(sz & 255); out.push((sz >> 8) & 255); out.push((sz >> 16) & 255); out.push((sz >> 24) & 255)
+    for i in range(sz) { out.push(payload.get(i)) }
+    if (sz & 1) == 1 { out.push(0) }
+}
+
+## Wrap a list of RIFF chunk body bytes in a complete "RIFF" + size + "WEBP" header.
+## @param chunksBody Pre-encoded RIFF sub-chunks bytes.
+## @return Complete RIFF WEBP Bytes.
+func webpWrapRiff(chunksBody: List<int>) -> Bytes {
+    riffSize = 4 + len(chunksBody)
+    out = bytes.alloc(8 + riffSize)
+    _ = out.set(0, 0x52); _ = out.set(1, 0x49); _ = out.set(2, 0x46); _ = out.set(3, 0x46)
+    _ = out.set(4, riffSize & 255); _ = out.set(5, (riffSize >> 8) & 255)
+    _ = out.set(6, (riffSize >> 16) & 255); _ = out.set(7, (riffSize >> 24) & 255)
+    _ = out.set(8, 0x57); _ = out.set(9, 0x45); _ = out.set(10, 0x42); _ = out.set(11, 0x50)
+    for i in range(len(chunksBody)) { _ = out.set(12 + i, chunksBody[i]) }
+    return out
+}
+
+## Build a 10-byte VP8X extended WebP header chunk payload.
+## @param w Canvas width in pixels.
+## @param h Canvas height in pixels.
+## @param hasIcc True when ICCP chunk is present (bit 5).
+## @param hasAlpha True when alpha channel is present (bit 4).
+## @param hasExif True when EXIF chunk is present (bit 3).
+## @param hasXmp True when XMP chunk is present (bit 2).
+## @param hasAnim True when ANIM/ANMF chunks are present (bit 1).
+## @return 10-byte VP8X payload Bytes.
+func webpBuildVp8xPayload(w: int, h: int, hasIcc: bool, hasAlpha: bool, hasExif: bool, hasXmp: bool, hasAnim: bool) -> Bytes {
+    flags = 0
+    if hasIcc { flags = flags | 32 }
+    if hasAlpha { flags = flags | 16 }
+    if hasExif { flags = flags | 8 }
+    if hasXmp { flags = flags | 4 }
+    if hasAnim { flags = flags | 2 }
+    wm1 = max(0, w - 1); hm1 = max(0, h - 1)
+    p = bytes.alloc(10)
+    _ = p.set(0, flags)
+    _ = p.set(4, wm1 & 255); _ = p.set(5, (wm1 >> 8) & 255); _ = p.set(6, (wm1 >> 16) & 255)
+    _ = p.set(7, hm1 & 255); _ = p.set(8, (hm1 >> 8) & 255); _ = p.set(9, (hm1 >> 16) & 255)
+    return p
+}
+
+## Encode an RGBA8 Image as an Extended WebP (VP8X) with explicit ALPH chunk, VP8L image payload, and optional ICC/EXIF/XMP metadata.
+## @param img Source RGBA8 Image.
+## @param iccProfile Optional raw ICC profile Bytes.
+## @param exifData Optional raw EXIF payload Bytes.
+## @param xmpXml Optional XMP XML string.
+## @return Extended VP8X WebP Bytes.
+func webpEncodeExtended(img: Image, iccProfile: Bytes = bytes.alloc(0), exifData: Bytes = bytes.alloc(0), xmpXml: str = "") -> Bytes {
+    validateImageDimensions(img.width, img.height, "webpEncodeExtended")
+    w = img.width; h = img.height; nPx = w * h
+    hasAlpha = false
+    for i in range(nPx) {
+        if ((img.data[i] >> 24) & 255) != 255 { hasAlpha = true; break }
+    }
+    xmpBytes = bytes.fromStr(xmpXml)
+    body = List<int>()
+    vp8x = webpBuildVp8xPayload(w, h, iccProfile.len() > 0, hasAlpha, exifData.len() > 0, xmpBytes.len() > 0, false)
+    webpAppendRiffChunk(body, "VP8X", vp8x)
+    if iccProfile.len() > 0 { webpAppendRiffChunk(body, "ICCP", iccProfile) }
+    if hasAlpha {
+        # Emit explicit ALPH chunk (uncompressed method=0, horizontal filter=1)
+        alph = bytes.alloc(1 + nPx)
+        _ = alph.set(0, 1 << 2) # filter=1 (horizontal), method=0 (raw)
+        for y in range(h) {
+            row = y * w
+            prev = 0
+            for x in range(w) {
+                a = (img.data[row + x] >> 24) & 255
+                _ = alph.set(1 + row + x, (a - prev) & 255)
+                prev = a
+            }
+        }
+        webpAppendRiffChunk(body, "ALPH", alph)
+    }
+    vp8l = webpEncodeVp8lPayload(img, 100)
+    webpAppendRiffChunk(body, "VP8L", vp8l)
+    if exifData.len() > 0 { webpAppendRiffChunk(body, "EXIF", exifData) }
+    if xmpBytes.len() > 0 { webpAppendRiffChunk(body, "XMP ", xmpBytes) }
+    return webpWrapRiff(body)
+}
+
+## Find and copy the payload of a named 4-character RIFF chunk inside a WebP byte buffer.
+## @param data Raw WebP Bytes.
+## @param fourCc Target 4-character ASCII FourCC (e.g. "ICCP", "EXIF", "XMP ").
+## @return Copied chunk payload Bytes (empty when absent).
+func webpExtractChunk(data: Bytes, fourCc: str) -> Bytes {
+    n = data.len()
+    if n < 20 || data.get(0) != 0x52 || data.get(1) != 0x49 || data.get(8) != 0x57 || data.get(9) != 0x45 {
+        return bytes.alloc(0)
+    }
+    t0 = fourCc.byteAt(0); t1 = fourCc.byteAt(1); t2 = fourCc.byteAt(2); t3 = fourCc.byteAt(3)
+    pos = 12
+    while pos + 8 <= n {
+        sz = data.get(pos + 4) | (data.get(pos + 5) << 8) | (data.get(pos + 6) << 16) | (data.get(pos + 7) << 24)
+        if sz < 0 || sz > n - pos - 8 { break }
+        if data.get(pos) == t0 && data.get(pos + 1) == t1 && data.get(pos + 2) == t2 && data.get(pos + 3) == t3 {
+            out = bytes.alloc(sz)
+            if sz > 0 { _ = out.copyFrom(0, data, pos + 8, sz) }
+            return out
+        }
+        pos += 8 + sz + (sz & 1)
+    }
+    return bytes.alloc(0)
+}
+
+## Extract an embedded ICC color profile (ICCP chunk) from a WebP byte stream.
+## @param data Raw WebP Bytes.
+## @return Raw ICC profile Bytes (empty if absent).
+func webpExtractIccProfile(data: Bytes) -> Bytes {
+    return webpExtractChunk(data, "ICCP")
+}
+
+## Extract an embedded EXIF metadata block (EXIF chunk) from a WebP byte stream.
+## @param data Raw WebP Bytes.
+## @return Raw EXIF Bytes (empty if absent).
+func webpExtractExif(data: Bytes) -> Bytes {
+    return webpExtractChunk(data, "EXIF")
+}
+
+## Extract an embedded XMP XML metadata packet (XMP  chunk) from a WebP byte stream.
+## @param data Raw WebP Bytes.
+## @return XMP XML string (empty if absent).
+func webpExtractXmp(data: Bytes) -> str {
+    return webpExtractChunk(data, "XMP ").toStr()
+}
+
+## Encode a multi-frame Animation timeline into an RFC 9649 Animated WebP (VP8X + ANIM + ANMF chunks) with lossless VP8L frames.
+## @param anim Source Animation containing 1 or more frames with millisecond durations.
+## @param loopCount Loop count override (< 0 uses anim.loopCount; 0 = infinite loop).
+## @return Animated RIFF WebP Bytes.
+## @example import { Animation, AnimationFrame, imgNew, rgb, webpDecodeAnimated, webpEncodeAnimated } from up.image
+## @example func main() {
+## @example     a = Animation([AnimationFrame(imgNew(8, 8, rgb(255, 0, 0)), 80), AnimationFrame(imgNew(8, 8, rgb(0, 0, 255)), 120)], 0)
+## @example     raw = webpEncodeAnimated(a)
+## @example     dec = webpDecodeAnimated(raw)
+## @example     print(len(dec.frames), dec.frames[1].delayMs)
+## @example }
+func webpEncodeAnimated(anim: Animation, loopCount: int = -1) -> Bytes {
+    if len(anim.frames) == 0 { throw Error("webpEncodeAnimated: animation has no frames") }
+    w = anim.frames[0].image.width
+    h = anim.frames[0].image.height
+    validateImageDimensions(w, h, "webpEncodeAnimated")
+    loops = anim.loopCount
+    if loopCount >= 0 { loops = loopCount }
+    body = List<int>()
+    webpAppendRiffChunk(body, "VP8X", webpBuildVp8xPayload(w, h, false, true, false, false, true))
+    # ANIM chunk: 4-byte BGRA background (0) + 2-byte LE loop count
+    animPayload = bytes.alloc(6)
+    _ = animPayload.set(4, loops & 255)
+    _ = animPayload.set(5, (loops >> 8) & 255)
+    webpAppendRiffChunk(body, "ANIM", animPayload)
+    for i in range(len(anim.frames)) {
+        fr = anim.frames[i]
+        fImg = fr.image
+        if fImg.width != w || fImg.height != h { fImg = fImg.resizeBilinear(w, h) }
+        vp8l = webpEncodeVp8lPayload(fImg, 100)
+        vLen = vp8l.len()
+        vPad = vLen + (vLen & 1)
+        # ANMF payload: 16-byte frame header + 8-byte "VP8L" sub-chunk header + padded VP8L payload
+        anmf = bytes.alloc(16 + 8 + vPad)
+        wm1 = w - 1; hm1 = h - 1; dur = max(1, min(16777215, fr.delayMs))
+        _ = anmf.set(6, wm1 & 255); _ = anmf.set(7, (wm1 >> 8) & 255); _ = anmf.set(8, (wm1 >> 16) & 255)
+        _ = anmf.set(9, hm1 & 255); _ = anmf.set(10, (hm1 >> 8) & 255); _ = anmf.set(11, (hm1 >> 16) & 255)
+        _ = anmf.set(12, dur & 255); _ = anmf.set(13, (dur >> 8) & 255); _ = anmf.set(14, (dur >> 16) & 255)
+        _ = anmf.set(15, 2) # blending=1 (do not blend / overwrite), disposal=0
+        _ = anmf.set(16, 0x56); _ = anmf.set(17, 0x50); _ = anmf.set(18, 0x38); _ = anmf.set(19, 0x4C)
+        _ = anmf.set(20, vLen & 255); _ = anmf.set(21, (vLen >> 8) & 255)
+        _ = anmf.set(22, (vLen >> 16) & 255); _ = anmf.set(23, (vLen >> 24) & 255)
+        _ = anmf.copyFrom(24, vp8l, 0, vLen)
+        webpAppendRiffChunk(body, "ANMF", anmf)
+    }
+    return webpWrapRiff(body)
+}
+
+## Decode an RFC 9649 Animated WebP (VP8X + ANIM + ANMF chunks) into a full Animation timeline with frame compositing and disposal handling.
+## @param data Raw Animated WebP Bytes.
+## @return Decoded Animation preserving frame images, millisecond delays, and loop count.
+func webpDecodeAnimated(data: Bytes) -> Animation {
+    n = data.len()
+    if n < 20 || data.get(0) != 0x52 || data.get(1) != 0x49 || data.get(8) != 0x57 || data.get(9) != 0x45 {
+        throw Error("webpDecodeAnimated: invalid RIFF WEBP header")
+    }
+    canvasW = 0; canvasH = 0; loopCount = 0
+    bgColor = Color(0, 0, 0, 0)
+    frames = List<AnimationFrame>()
+    canvasImg = imgNew(1, 1, Color(0, 0, 0, 0))
+    canvasReady = false
+    pos = 12
+    while pos + 8 <= n {
+        c0 = data.get(pos); c1 = data.get(pos + 1); c2 = data.get(pos + 2); c3 = data.get(pos + 3)
+        sz = data.get(pos + 4) | (data.get(pos + 5) << 8) | (data.get(pos + 6) << 16) | (data.get(pos + 7) << 24)
+        if sz < 0 || sz > n - pos - 8 { throw Error("webpDecodeAnimated: truncated RIFF chunk") }
+        pStart = pos + 8
+        if c0 == 0x56 && c1 == 0x50 && c2 == 0x38 && c3 == 0x58 && sz >= 10 {
+            canvasW = (data.get(pStart + 4) | (data.get(pStart + 5) << 8) | (data.get(pStart + 6) << 16)) + 1
+            canvasH = (data.get(pStart + 7) | (data.get(pStart + 8) << 8) | (data.get(pStart + 9) << 16)) + 1
+            validateImageDimensions(canvasW, canvasH, "webpDecodeAnimated")
+        } else if c0 == 0x41 && c1 == 0x4E && c2 == 0x49 && c3 == 0x4D && sz >= 6 {
+            bgColor = Color(data.get(pStart + 2), data.get(pStart + 1), data.get(pStart), data.get(pStart + 3))
+            loopCount = data.get(pStart + 4) | (data.get(pStart + 5) << 8)
+        } else if c0 == 0x41 && c1 == 0x4E && c2 == 0x4D && c3 == 0x46 && sz > 16 {
+            fx = (data.get(pStart) | (data.get(pStart + 1) << 8) | (data.get(pStart + 2) << 16)) * 2
+            fy = (data.get(pStart + 3) | (data.get(pStart + 4) << 8) | (data.get(pStart + 5) << 16)) * 2
+            fw = (data.get(pStart + 6) | (data.get(pStart + 7) << 8) | (data.get(pStart + 8) << 16)) + 1
+            fh = (data.get(pStart + 9) | (data.get(pStart + 10) << 8) | (data.get(pStart + 11) << 16)) + 1
+            dur = data.get(pStart + 12) | (data.get(pStart + 13) << 8) | (data.get(pStart + 14) << 16)
+            flags = data.get(pStart + 15)
+            disposal = flags & 1
+            noBlend = (flags >> 1) & 1
+            if !canvasReady {
+                if canvasW <= 0 { canvasW = fx + fw }
+                if canvasH <= 0 { canvasH = fy + fh }
+                validateImageDimensions(canvasW, canvasH, "webpDecodeAnimated")
+                canvasImg = imgNew(canvasW, canvasH, bgColor)
+                canvasReady = true
+            }
+            subPos = pStart + 16; subEnd = pStart + sz
+            vpPos = -1; vpLen = 0; alPos = -1; alLen = 0
+            while subPos + 8 <= subEnd {
+                s0 = data.get(subPos); s1 = data.get(subPos + 1); s2 = data.get(subPos + 2); s3 = data.get(subPos + 3)
+                sSz = data.get(subPos + 4) | (data.get(subPos + 5) << 8) | (data.get(subPos + 6) << 16) | (data.get(subPos + 7) << 24)
+                if sSz < 0 || sSz > subEnd - subPos - 8 { throw Error("webpDecodeAnimated: truncated ANMF sub-chunk") }
+                if s0 == 0x56 && s1 == 0x50 && s2 == 0x38 && s3 == 0x4C { vpPos = subPos + 8; vpLen = sSz }
+                else if s0 == 0x41 && s1 == 0x4C && s2 == 0x50 && s3 == 0x48 { alPos = subPos + 8; alLen = sSz }
+                subPos += 8 + sSz + (sSz & 1)
+            }
+            if vpPos >= 0 {
+                fImg = webpDecodeVp8lPayload(data, vpPos, vpLen)
+                if alPos >= 0 { fImg = webpApplyAlphChunk(fImg, data, alPos, alLen) }
+                if noBlend == 1 {
+                    for y in range(fImg.height) {
+                        dy = fy + y
+                        if dy < 0 || dy >= canvasImg.height { continue }
+                        for x in range(fImg.width) {
+                            dx = fx + x
+                            if dx >= 0 && dx < canvasImg.width { canvasImg.data[dy * canvasImg.width + dx] = fImg.data[y * fImg.width + x] }
+                        }
+                    }
+                } else {
+                    canvasImg.composite(fImg, fx, fy, BlendMode.Normal)
+                }
+                frames.push(AnimationFrame(canvasImg.clone(), max(1, dur)))
+                if disposal == 1 {
+                    bgPack = (bgColor.r & 255) | ((bgColor.g & 255) << 8) | ((bgColor.b & 255) << 16) | ((bgColor.a & 255) << 24)
+                    for y in range(fh) {
+                        dy = fy + y
+                        if dy < 0 || dy >= canvasImg.height { continue }
+                        for x in range(fw) {
+                            dx = fx + x
+                            if dx >= 0 && dx < canvasImg.width { canvasImg.data[dy * canvasImg.width + dx] = bgPack }
+                        }
+                    }
+                }
+            }
+        }
+        pos += 8 + sz + (sz & 1)
+    }
+    if len(frames) == 0 { throw Error("webpDecodeAnimated: no ANMF frames found") }
+    return Animation(frames, loopCount)
+}
+
+## Encode an Animation as Animated WebP and save to disk at path.
+## @param path Destination .webp file path.
+## @param anim Source Animation.
+## @param loopCount Optional loop count override (< 0 uses anim.loopCount).
+## @return Number of bytes written.
+func saveWebpAnimated(path: str, anim: Animation, loopCount: int = -1) -> int {
+    return file.writeBytes(path, webpEncodeAnimated(anim, loopCount))
+}
+
+## Read an Animated WebP file from disk into an Animation timeline.
+## @param path Source .webp file path.
+## @return Decoded Animation.
+func loadWebpAnimated(path: str) -> Animation {
+    return webpDecodeAnimated(file.readBytes(path))
+}

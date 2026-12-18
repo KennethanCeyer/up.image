@@ -1,0 +1,174 @@
+# Comprehensive tests for 16-bit (RGBA16 / Gray16) and HDR 32-bit float (RGBA32F) pixel format pipelines
+
+import {
+    BlendMode, Image16, Image32F, PixelFormat, ToneMap,
+    acesFilmicChannel, clampU16, img16New, img32fNew, imgGray16New, imgNew,
+    reinhardChannel, rgb, rgba
+} from mod
+
+test "Image16 RGBA16 and Gray16 pixel precision, crop, conversion, and linear resize" {
+    assertEq(clampU16(-10), 0)
+    assertEq(clampU16(70000), 65535)
+    assertEq(clampU16(32768), 32768)
+
+    im16 = img16New(8, 6, 65535, 32768, 1024, 50000)
+    assertEq(im16.width, 8)
+    assertEq(im16.height, 6)
+    assertEq(im16.channels, 4)
+    assertEq(im16.format, PixelFormat.RGBA16)
+
+    p0 = im16.getPixel16(0, 0)
+    assertEq(p0[0], 65535)
+    assertEq(p0[1], 32768)
+    assertEq(p0[2], 1024)
+    assertEq(p0[3], 50000)
+
+    # Out-of-bounds reads return zeros safely
+    oob = im16.getPixel16(-1, 99)
+    assertEq(oob[0], 0)
+    assertEq(oob[3], 0)
+
+    im16.setPixel16(2, 3, 12345, 23456, 34567, 45678)
+    p1 = im16.getPixel16(2, 3)
+    assertEq(p1[0], 12345)
+    assertEq(p1[1], 23456)
+    assertEq(p1[2], 34567)
+    assertEq(p1[3], 45678)
+
+    # Crop preserves exact 16-bit values
+    cropped = im16.crop(2, 3, 2, 2)
+    assertEq(cropped.width, 2)
+    assertEq(cropped.height, 2)
+    cp = cropped.getPixel16(0, 0)
+    assertEq(cp[0], 12345)
+    assertEq(cp[1], 23456)
+    assertEq(cp[2], 34567)
+    assertEq(cp[3], 45678)
+
+    # 8-bit -> 16-bit -> 8-bit exact roundtrip
+    src8 = imgNew(4, 4, rgba(42, 128, 211, 180))
+    up16 = src8.toImage16()
+    upP = up16.getPixel16(1, 1)
+    assertEq(upP[0], 42 * 257)
+    assertEq(upP[1], 128 * 257)
+    assertEq(upP[2], 211 * 257)
+    assertEq(upP[3], 180 * 257)
+    back8 = up16.toImage8()
+    bp = back8.getPixel(1, 1)
+    assertEq(bp.r, 42)
+    assertEq(bp.g, 128)
+    assertEq(bp.b, 211)
+    assertEq(bp.a, 180)
+
+    # Gray16 buffer
+    g16 = imgGray16New(6, 6, 40000)
+    assertEq(g16.channels, 1)
+    assertEq(g16.format, PixelFormat.Gray16)
+    gp = g16.getPixel16(3, 3)
+    assertEq(gp[0], 40000)
+    assertEq(gp[1], 40000)
+    assertEq(gp[2], 40000)
+    assertEq(gp[3], 65535)
+    g16.setPixel16(1, 1, 65535, 65535, 65535, 65535)
+    assertEq(g16.getPixel16(1, 1)[0], 65535)
+    g8 = g16.toImage8()
+    assertEq(g8.getPixel(1, 1).r, 255)
+    assertEq(g8.getPixel(3, 3).r, (40000 + 128) / 257)
+
+    # Linear resize on 16-bit RGBA & Gray16
+    rs16 = im16.resizeLinear(4, 3)
+    assertEq(rs16.width, 4)
+    assertEq(rs16.height, 3)
+    assertEq(rs16.channels, 4)
+    rsG16 = g16.resizeLinear(3, 3)
+    assertEq(rsG16.width, 3)
+    assertEq(rsG16.height, 3)
+    assertEq(rsG16.channels, 1)
+}
+
+test "Image32F HDR linear radiance, exposure stops, ACES Filmic & Reinhard tone mapping, and linear resize" {
+    # ACES & Reinhard channel math checks
+    assert(abs(acesFilmicChannel(0.0)) < 1e-6)
+    assert(acesFilmicChannel(0.5) > 0.3 && acesFilmicChannel(0.5) < 0.7)
+    assert(acesFilmicChannel(4.0) > acesFilmicChannel(1.0))
+    assert(acesFilmicChannel(100.0) <= 1.0 && acesFilmicChannel(100.0) > 0.99)
+
+    assert(abs(reinhardChannel(0.0, 1.5)) < 1e-6)
+    assert(abs(reinhardChannel(1.0, 0.0) - 0.5) < 1e-6)
+    assert(abs(reinhardChannel(2.0, 2.0) - 1.0) < 1e-6)
+    assert(reinhardChannel(1.5, 2.0) > reinhardChannel(0.5, 2.0))
+
+    # HDR Image32F with radiance > 1.0
+    hdr = img32fNew(8, 8, 4.0, 1.0, 0.25, 1.0)
+    assertEq(hdr.format, PixelFormat.RGBA32F)
+    pf = hdr.getPixelF(2, 2)
+    assert(abs(pf[0] - 4.0) < 1e-6)
+    assert(abs(pf[1] - 1.0) < 1e-6)
+    assert(abs(pf[2] - 0.25) < 1e-6)
+    assert(abs(pf[3] - 1.0) < 1e-6)
+
+    # Exposure +1 EV doubles linear radiance, -1 EV halves it
+    bright = hdr.adjustExposure(1.0)
+    dark = hdr.adjustExposure(-1.0)
+    assert(abs(bright.getPixelF(0, 0)[0] - 8.0) < 1e-5)
+    assert(abs(dark.getPixelF(0, 0)[0] - 2.0) < 1e-5)
+
+    # ACES Filmic tone mapping preserves ordering and avoids hard highlight clipping
+    hdr.setPixelF(0, 0, 1.0, 1.0, 1.0, 1.0)
+    hdr.setPixelF(1, 0, 4.0, 4.0, 4.0, 1.0)
+    hdr.setPixelF(2, 0, 16.0, 16.0, 16.0, 1.0)
+    aces = hdr.toneMapAcesFilmic()
+    a0 = aces.getPixelF(0, 0)[0]
+    a1 = aces.getPixelF(1, 0)[0]
+    a2 = aces.getPixelF(2, 0)[0]
+    assert(a0 > 0.7 && a0 < a1 && a1 < a2 && a2 <= 1.0)
+
+    rein = hdr.toneMapReinhard(16.0)
+    r0 = rein.getPixelF(0, 0)[0]
+    r1 = rein.getPixelF(1, 0)[0]
+    r2 = rein.getPixelF(2, 0)[0]
+    assert(r0 < r1 && r1 < r2 && abs(r2 - 1.0) < 1e-5)
+
+    # Tone-mapped export to 8-bit and 16-bit
+    ldrAces = hdr.toImage8(ToneMap.AcesFilmic)
+    assert(ldrAces.getPixel(0, 0).r < ldrAces.getPixel(1, 0).r)
+    assert(ldrAces.getPixel(1, 0).r < ldrAces.getPixel(2, 0).r)
+    ldrRein = hdr.toImage16(ToneMap.Reinhard, 16.0)
+    assert(ldrRein.getPixel16(0, 0)[0] < ldrRein.getPixel16(1, 0)[0])
+    assertEq(ldrRein.getPixel16(2, 0)[0], 65535)
+
+    # Linear HDR composite (Normal 50% alpha of 1.0 over 0.0 -> 0.5 linear)
+    baseHdr = img32fNew(4, 4, 0.0, 0.0, 0.0, 1.0)
+    overHdr = img32fNew(4, 4, 1.0, 0.5, 0.0, 0.5)
+    comp = baseHdr.compositeLinear(overHdr, 0, 0, BlendMode.Normal)
+    cp = comp.getPixelF(2, 2)
+    assert(abs(cp[0] - 0.5) < 1e-5)
+    assert(abs(cp[1] - 0.25) < 1e-5)
+    assert(abs(cp[3] - 1.0) < 1e-5)
+
+    # Multiply blend in linear light
+    mulBase = img32fNew(4, 4, 0.5, 0.8, 0.4, 1.0)
+    mulOver = img32fNew(4, 4, 0.5, 0.5, 0.5, 1.0)
+    mulOut = mulBase.compositeLinear(mulOver, 0, 0, BlendMode.Multiply)
+    assert(abs(mulOut.getPixelF(1, 1)[0] - 0.25) < 1e-4)
+    assert(abs(mulOut.getPixelF(1, 1)[1] - 0.40) < 1e-4)
+
+    # 8-bit Image fluent toneMapAces / toneMapReinhard helpers
+    src8 = imgNew(8, 8, rgb(180, 120, 60))
+    tmA = src8.toneMapAces(1.0)
+    tmR = src8.toneMapReinhard(2.0, 1.0)
+    assertEq(tmA.width, 8)
+    assertEq(tmR.width, 8)
+    assert(tmA.getPixel(4, 4).r > tmA.getPixel(4, 4).g)
+    assert(tmR.getPixel(4, 4).r > tmR.getPixel(4, 4).b)
+
+    # Linear HDR resize preserves constant radiance
+    hdrFlat = img32fNew(16, 16, 2.5, 1.25, 0.5, 1.0)
+    hdrSmall = hdrFlat.resizeLinear(8, 8)
+    assertEq(hdrSmall.width, 8)
+    assertEq(hdrSmall.height, 8)
+    sp = hdrSmall.getPixelF(4, 4)
+    assert(abs(sp[0] - 2.5) < 1e-3)
+    assert(abs(sp[1] - 1.25) < 1e-3)
+    assert(abs(sp[2] - 0.5) < 1e-3)
+}

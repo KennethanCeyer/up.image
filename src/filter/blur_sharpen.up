@@ -1,0 +1,613 @@
+# up.image: Spatial convolution, separable Gaussian/Box/Motion/Radial blurs, sharpening, median, and bilateral filters
+
+import math
+import Color, clampByte from color
+import Image, imgFromData, packRgba from image
+import BorderMode, borderCoord from geometry.resize
+
+## Apply a general 3x3 spatial convolution kernel to RGB channels with clamped edge padding, preserving alpha.
+## @param img Source Image.
+## @param kernel 9 element row-major list of floating point kernel weights.
+## @param divisor Normalization divisor applied to the weighted sum.
+## @param bias Additive offset applied after division.
+## @return Filtered Image.
+func convolve3x3(img: Image, kernel: List<float>, divisor: float, bias: float) -> Image {
+    w = img.width; h = img.height
+    src = img.data
+    dst = listFill(w * h, 0)
+    invD = 1.0 / divisor
+    k0 = kernel[0] * invD; k1 = kernel[1] * invD; k2 = kernel[2] * invD
+    k3 = kernel[3] * invD; k4 = kernel[4] * invD; k5 = kernel[5] * invD
+    k6 = kernel[6] * invD; k7 = kernel[7] * invD; k8 = kernel[8] * invD
+    for y in range(h) {
+        ym = y - 1; if ym < 0 { ym = 0 }
+        yp = y + 1; if yp >= h { yp = h - 1 }
+        r0 = ym * w; r1 = y * w; r2 = yp * w
+        for x in range(w) {
+            xm = x - 1; if xm < 0 { xm = 0 }
+            xp = x + 1; if xp >= w { xp = w - 1 }
+            p0 = src[r0 + xm]; p1 = src[r0 + x]; p2 = src[r0 + xp]
+            p3 = src[r1 + xm]; p4 = src[r1 + x]; p5 = src[r1 + xp]
+            p6 = src[r2 + xm]; p7 = src[r2 + x]; p8 = src[r2 + xp]
+            sr = float(p0 & 255) * k0 + float(p1 & 255) * k1 + float(p2 & 255) * k2 + float(p3 & 255) * k3 + float(p4 & 255) * k4 + float(p5 & 255) * k5 + float(p6 & 255) * k6 + float(p7 & 255) * k7 + float(p8 & 255) * k8 + bias
+            sg = float((p0 >> 8) & 255) * k0 + float((p1 >> 8) & 255) * k1 + float((p2 >> 8) & 255) * k2 + float((p3 >> 8) & 255) * k3 + float((p4 >> 8) & 255) * k4 + float((p5 >> 8) & 255) * k5 + float((p6 >> 8) & 255) * k6 + float((p7 >> 8) & 255) * k7 + float((p8 >> 8) & 255) * k8 + bias
+            sb = float((p0 >> 16) & 255) * k0 + float((p1 >> 16) & 255) * k1 + float((p2 >> 16) & 255) * k2 + float((p3 >> 16) & 255) * k3 + float((p4 >> 16) & 255) * k4 + float((p5 >> 16) & 255) * k5 + float((p6 >> 16) & 255) * k6 + float((p7 >> 16) & 255) * k7 + float((p8 >> 16) & 255) * k8 + bias
+            dst[r1 + x] = clampByte(int(round(sr))) | (clampByte(int(round(sg))) << 8) | (clampByte(int(round(sb))) << 16) | (p4 & (255 << 24))
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Apply an arbitrary kw x kh 2D spatial convolution kernel to RGB channels with configurable BorderMode.
+## @param img Source Image.
+## @param kernel Row-major list of kw * kh floating-point kernel weights.
+## @param kw Kernel width (positive integer).
+## @param kh Kernel height (positive integer).
+## @param divisor Normalization divisor (default 1.0).
+## @param bias Additive bias applied after division (default 0.0).
+## @param border BorderMode enum value (default BorderMode.Clamp).
+## @return Convolved Image preserving alpha.
+## @example import { convolve2d, imgNew, rgb } from up.image
+## @example func main() {
+## @example     img = imgNew(16, 16, rgb(120, 120, 120))
+## @example     out = convolve2d(img, [0.0, -1.0, 0.0, -1.0, 5.0, -1.0, 0.0, -1.0, 0.0], 3, 3)
+## @example     print(out.getPixel(8, 8).r)
+## @example }
+func convolve2d(img: Image, kernel: List<float>, kw: int, kh: int, divisor: float = 1.0, bias: float = 0.0, border: int = BorderMode.Clamp) -> Image {
+    if kw <= 0 || kh <= 0 || len(kernel) < kw * kh {
+        throw Error("convolve2d requires valid kernel dimensions")
+    }
+    w = img.width; h = img.height
+    src = img.data; dst = listFill(w * h, 0)
+    invDiv = 1.0
+    if abs(divisor) > 1e-12 { invDiv = 1.0 / divisor }
+    hx = kw / 2; hy = kh / 2
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            sr = 0.0; sg = 0.0; sb = 0.0
+            for ky in range(kh) {
+                sy = borderCoord(y + ky - hy, h, border)
+                if sy < 0 { continue }
+                kRow = ky * kw; sRow = sy * w
+                for kx in range(kw) {
+                    sx = borderCoord(x + kx - hx, w, border)
+                    if sx < 0 { continue }
+                    wt = kernel[kRow + kx]
+                    if wt == 0.0 { continue }
+                    p = src[sRow + sx]
+                    sr += float(p & 255) * wt
+                    sg += float((p >> 8) & 255) * wt
+                    sb += float((p >> 16) & 255) * wt
+                }
+            }
+            a = (src[row + x] >> 24) & 255
+            dst[row + x] = packRgba(clampByte(int(round(sr * invDiv + bias))), clampByte(int(round(sg * invDiv + bias))), clampByte(int(round(sb * invDiv + bias))), a)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Build a normalized 1D Gaussian kernel with radius ceil(sigma * 2.5) and minimum sigma 0.3.
+## @param sigma Standard deviation in pixels.
+## @return Normalized 1D weight list summing to 1.0.
+func gaussianKernel1D(sigma: float) -> List<float> {
+    s = max(0.3, sigma)
+    rad = int(ceil(s * 2.5))
+    if rad < 1 { rad = 1 }
+    sz = rad * 2 + 1
+    k = listFill(sz, 0.0)
+    tot = 0.0
+    inv2s2 = 1.0 / (2.0 * s * s)
+    for i in range(-rad, rad + 1) {
+        v = math.exp(-float(i * i) * inv2s2)
+        k[i + rad] = v
+        tot += v
+    }
+    for i in range(sz) { k[i] /= tot }
+    return k
+}
+
+## Internal horizontal SWAR fixed-point Gaussian pass for radius 5 or general radius.
+## @param src Source packed RGBA32 pixel list.
+## @param tmp Intermediate packed RGBA32 pixel list.
+## @param w Image width.
+## @param h Image height.
+## @param ki 16-bit fixed-point symmetric Gaussian weights.
+## @param rad Kernel radius.
+func gaussianPassH(src: List<int>, tmp: List<int>, w: int, h: int, ki: List<int>, rad: int) -> nil {
+    half = 32768 | (32768 << 32)
+    w0 = ki[rad]
+    if rad == 5 && w > 10 {
+        w1 = ki[rad + 1]; w2 = ki[rad + 2]; w3 = ki[rad + 3]; w4 = ki[rad + 4]; w5 = ki[rad + 5]
+        for y in range(h) {
+            row = y * w
+            for x in range(5) {
+                srb = half; sga = half
+                for d in range(-5, 6) {
+                    sx = x + d; if sx < 0 { sx = 0 }
+                    p = src[row + sx]; wt = ki[d + 5]
+                    srb += ((p & 255) | (((p >> 16) & 255) << 32)) * wt
+                    sga += (((p >> 8) & 255) | (((p >> 24) & 255) << 32)) * wt
+                }
+                tmp[row + x] = ((srb >> 16) & 255) | (((sga >> 16) & 255) << 8) | (((srb >> 48) & 255) << 16) | (((sga >> 48) & 255) << 24)
+            }
+            for x in range(5, w - 5) {
+                idx = row + x; p = src[idx]
+                srb = half + (((p & 255) | (((p >> 16) & 255) << 32)) * w0)
+                sga = half + ((((p >> 8) & 255) | (((p >> 24) & 255) << 32)) * w0)
+                pa = src[idx - 1]; pb = src[idx + 1]
+                srb += (((pa & 255) + (pb & 255)) | ((((pa >> 16) & 255) + ((pb >> 16) & 255)) << 32)) * w1
+                sga += ((((pa >> 8) & 255) + ((pb >> 8) & 255)) | ((((pa >> 24) & 255) + ((pb >> 24) & 255)) << 32)) * w1
+                pa = src[idx - 2]; pb = src[idx + 2]
+                srb += (((pa & 255) + (pb & 255)) | ((((pa >> 16) & 255) + ((pb >> 16) & 255)) << 32)) * w2
+                sga += ((((pa >> 8) & 255) + ((pb >> 8) & 255)) | ((((pa >> 24) & 255) + ((pb >> 24) & 255)) << 32)) * w2
+                pa = src[idx - 3]; pb = src[idx + 3]
+                srb += (((pa & 255) + (pb & 255)) | ((((pa >> 16) & 255) + ((pb >> 16) & 255)) << 32)) * w3
+                sga += ((((pa >> 8) & 255) + ((pb >> 8) & 255)) | ((((pa >> 24) & 255) + ((pb >> 24) & 255)) << 32)) * w3
+                pa = src[idx - 4]; pb = src[idx + 4]
+                srb += (((pa & 255) + (pb & 255)) | ((((pa >> 16) & 255) + ((pb >> 16) & 255)) << 32)) * w4
+                sga += ((((pa >> 8) & 255) + ((pb >> 8) & 255)) | ((((pa >> 24) & 255) + ((pb >> 24) & 255)) << 32)) * w4
+                pa = src[idx - 5]; pb = src[idx + 5]
+                srb += (((pa & 255) + (pb & 255)) | ((((pa >> 16) & 255) + ((pb >> 16) & 255)) << 32)) * w5
+                sga += ((((pa >> 8) & 255) + ((pb >> 8) & 255)) | ((((pa >> 24) & 255) + ((pb >> 24) & 255)) << 32)) * w5
+                tmp[idx] = ((srb >> 16) & 255) | (((sga >> 16) & 255) << 8) | (((srb >> 48) & 255) << 16) | (((sga >> 48) & 255) << 24)
+            }
+            for x in range(w - 5, w) {
+                srb = half; sga = half
+                for d in range(-5, 6) {
+                    sx = x + d; if sx >= w { sx = w - 1 }
+                    p = src[row + sx]; wt = ki[d + 5]
+                    srb += ((p & 255) | (((p >> 16) & 255) << 32)) * wt
+                    sga += (((p >> 8) & 255) | (((p >> 24) & 255) << 32)) * wt
+                }
+                tmp[row + x] = ((srb >> 16) & 255) | (((sga >> 16) & 255) << 8) | (((srb >> 48) & 255) << 16) | (((sga >> 48) & 255) << 24)
+            }
+        }
+        return
+    }
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            srb = half; sga = half
+            if x >= rad && x < w - rad {
+                idx = row + x; p = src[idx]
+                srb += ((p & 255) | (((p >> 16) & 255) << 32)) * w0
+                sga += (((p >> 8) & 255) | (((p >> 24) & 255) << 32)) * w0
+                for d in range(1, rad + 1) {
+                    wt = ki[rad + d]; pa = src[idx - d]; pb = src[idx + d]
+                    srb += (((pa & 255) + (pb & 255)) | ((((pa >> 16) & 255) + ((pb >> 16) & 255)) << 32)) * wt
+                    sga += ((((pa >> 8) & 255) + ((pb >> 8) & 255)) | ((((pa >> 24) & 255) + ((pb >> 24) & 255)) << 32)) * wt
+                }
+            } else {
+                for d in range(-rad, rad + 1) {
+                    sx = clamp(x + d, 0, w - 1); p = src[row + sx]; wt = ki[d + rad]
+                    srb += ((p & 255) | (((p >> 16) & 255) << 32)) * wt
+                    sga += (((p >> 8) & 255) | (((p >> 24) & 255) << 32)) * wt
+                }
+            }
+            tmp[row + x] = ((srb >> 16) & 255) | (((sga >> 16) & 255) << 8) | (((srb >> 48) & 255) << 16) | (((sga >> 48) & 255) << 24)
+        }
+    }
+}
+
+## Internal vertical SWAR fixed-point Gaussian pass for radius 5 or general radius.
+## @param tmp Intermediate packed RGBA32 pixel list.
+## @param out Output packed RGBA32 pixel list.
+## @param w Image width.
+## @param h Image height.
+## @param ki 16-bit fixed-point symmetric Gaussian weights.
+## @param rad Kernel radius.
+func gaussianPassV(tmp: List<int>, out: List<int>, w: int, h: int, ki: List<int>, rad: int) -> nil {
+    half = 32768 | (32768 << 32)
+    w0 = ki[rad]
+    if rad == 5 && h > 10 {
+        w1 = ki[rad + 1]; w2 = ki[rad + 2]; w3 = ki[rad + 3]; w4 = ki[rad + 4]; w5 = ki[rad + 5]
+        w2s = w * 2; w3s = w * 3; w4s = w * 4; w5s = w * 5
+        for y in range(5) {
+            row = y * w
+            for x in range(w) {
+                srb = half; sga = half
+                for d in range(-5, 6) {
+                    sy = y + d; if sy < 0 { sy = 0 }
+                    p = tmp[sy * w + x]; wt = ki[d + 5]
+                    srb += ((p & 255) | (((p >> 16) & 255) << 32)) * wt
+                    sga += (((p >> 8) & 255) | (((p >> 24) & 255) << 32)) * wt
+                }
+                out[row + x] = ((srb >> 16) & 255) | (((sga >> 16) & 255) << 8) | (((srb >> 48) & 255) << 16) | (((sga >> 48) & 255) << 24)
+            }
+        }
+        for y in range(5, h - 5) {
+            row = y * w
+            for x in range(w) {
+                idx = row + x; p = tmp[idx]
+                srb = half + (((p & 255) | (((p >> 16) & 255) << 32)) * w0)
+                sga = half + ((((p >> 8) & 255) | (((p >> 24) & 255) << 32)) * w0)
+                pa = tmp[idx - w]; pb = tmp[idx + w]
+                srb += (((pa & 255) + (pb & 255)) | ((((pa >> 16) & 255) + ((pb >> 16) & 255)) << 32)) * w1
+                sga += ((((pa >> 8) & 255) + ((pb >> 8) & 255)) | ((((pa >> 24) & 255) + ((pb >> 24) & 255)) << 32)) * w1
+                pa = tmp[idx - w2s]; pb = tmp[idx + w2s]
+                srb += (((pa & 255) + (pb & 255)) | ((((pa >> 16) & 255) + ((pb >> 16) & 255)) << 32)) * w2
+                sga += ((((pa >> 8) & 255) + ((pb >> 8) & 255)) | ((((pa >> 24) & 255) + ((pb >> 24) & 255)) << 32)) * w2
+                pa = tmp[idx - w3s]; pb = tmp[idx + w3s]
+                srb += (((pa & 255) + (pb & 255)) | ((((pa >> 16) & 255) + ((pb >> 16) & 255)) << 32)) * w3
+                sga += ((((pa >> 8) & 255) + ((pb >> 8) & 255)) | ((((pa >> 24) & 255) + ((pb >> 24) & 255)) << 32)) * w3
+                pa = tmp[idx - w4s]; pb = tmp[idx + w4s]
+                srb += (((pa & 255) + (pb & 255)) | ((((pa >> 16) & 255) + ((pb >> 16) & 255)) << 32)) * w4
+                sga += ((((pa >> 8) & 255) + ((pb >> 8) & 255)) | ((((pa >> 24) & 255) + ((pb >> 24) & 255)) << 32)) * w4
+                pa = tmp[idx - w5s]; pb = tmp[idx + w5s]
+                srb += (((pa & 255) + (pb & 255)) | ((((pa >> 16) & 255) + ((pb >> 16) & 255)) << 32)) * w5
+                sga += ((((pa >> 8) & 255) + ((pb >> 8) & 255)) | ((((pa >> 24) & 255) + ((pb >> 24) & 255)) << 32)) * w5
+                out[idx] = ((srb >> 16) & 255) | (((sga >> 16) & 255) << 8) | (((srb >> 48) & 255) << 16) | (((sga >> 48) & 255) << 24)
+            }
+        }
+        for y in range(h - 5, h) {
+            row = y * w
+            for x in range(w) {
+                srb = half; sga = half
+                for d in range(-5, 6) {
+                    sy = y + d; if sy >= h { sy = h - 1 }
+                    p = tmp[sy * w + x]; wt = ki[d + 5]
+                    srb += ((p & 255) | (((p >> 16) & 255) << 32)) * wt
+                    sga += (((p >> 8) & 255) | (((p >> 24) & 255) << 32)) * wt
+                }
+                out[row + x] = ((srb >> 16) & 255) | (((sga >> 16) & 255) << 8) | (((srb >> 48) & 255) << 16) | (((sga >> 48) & 255) << 24)
+            }
+        }
+        return
+    }
+    for y in range(h) {
+        row = y * w
+        if y >= rad && y < h - rad {
+            for x in range(w) {
+                idx = row + x; p = tmp[idx]
+                srb = half + (((p & 255) | (((p >> 16) & 255) << 32)) * w0)
+                sga = half + ((((p >> 8) & 255) | (((p >> 24) & 255) << 32)) * w0)
+                for d in range(1, rad + 1) {
+                    wt = ki[rad + d]; off = d * w
+                    pa = tmp[idx - off]; pb = tmp[idx + off]
+                    srb += (((pa & 255) + (pb & 255)) | ((((pa >> 16) & 255) + ((pb >> 16) & 255)) << 32)) * wt
+                    sga += ((((pa >> 8) & 255) + ((pb >> 8) & 255)) | ((((pa >> 24) & 255) + ((pb >> 24) & 255)) << 32)) * wt
+                }
+                out[idx] = ((srb >> 16) & 255) | (((sga >> 16) & 255) << 8) | (((srb >> 48) & 255) << 16) | (((sga >> 48) & 255) << 24)
+            }
+        } else {
+            for x in range(w) {
+                srb = half; sga = half
+                for d in range(-rad, rad + 1) {
+                    sy = clamp(y + d, 0, h - 1); p = tmp[sy * w + x]; wt = ki[d + rad]
+                    srb += ((p & 255) | (((p >> 16) & 255) << 32)) * wt
+                    sga += (((p >> 8) & 255) | (((p >> 24) & 255) << 32)) * wt
+                }
+                out[row + x] = ((srb >> 16) & 255) | (((sga >> 16) & 255) << 8) | (((srb >> 48) & 255) << 16) | (((sga >> 48) & 255) << 24)
+            }
+        }
+    }
+}
+
+## Apply a 2 pass separable Gaussian blur across all RGBA channels using 64 bit SWAR fixed-point accumulation and symmetric tap pairing.
+## @param img Source Image.
+## @param sigma Standard deviation in pixels.
+## @return Blurred Image.
+## @example import { gaussianBlur, genPlasma } from up.image
+## @example func main() {
+## @example     img = genPlasma(64, 48, 3.0)
+## @example     soft = gaussianBlur(img, 2.0)
+## @example     print(soft.width, soft.height)
+## @example }
+func gaussianBlur(img: Image, sigma: float) -> Image {
+    kf = gaussianKernel1D(sigma)
+    sz = len(kf); rad = sz / 2
+    w = img.width; h = img.height
+    ki = listFill(sz, 0)
+    sumI = 0
+    for i in range(sz) { v = int(round(kf[i] * 65536.0)); ki[i] = v; sumI += v }
+    ki[rad] += 65536 - sumI
+    tmp = listFill(w * h, 0)
+    out = listFill(w * h, 0)
+    gaussianPassH(img.data, tmp, w, h, ki, rad)
+    gaussianPassV(tmp, out, w, h, ki, rad)
+    return imgFromData(w, h, out)
+}
+
+## Apply a 2 pass separable uniform box blur with half-window size radius using O(1) sliding sums.
+## @param img Source Image.
+## @param radius Kernel radius in pixels (minimum 1).
+## @return Box-blurred Image.
+func boxBlur(img: Image, radius: int) -> Image {
+    rad = max(1, radius)
+    w = img.width; h = img.height
+    src = img.data
+    win = rad * 2 + 1
+    invScale = (65536 + (win / 2)) / win
+    tmp = listFill(w * h, 0); out = listFill(w * h, 0)
+    for y in range(h) {
+        row = y * w
+        sr = 0; sg = 0; sb = 0; sa = 0
+        for i in range(-rad, rad + 1) {
+            p = src[row + clamp(i, 0, w - 1)]
+            sr += p & 255; sg += (p >> 8) & 255; sb += (p >> 16) & 255; sa += (p >> 24) & 255
+        }
+        tmp[row] = (((sr * invScale + 32768) >> 16) & 255) | ((((sg * invScale + 32768) >> 16) & 255) << 8) | ((((sb * invScale + 32768) >> 16) & 255) << 16) | ((((sa * invScale + 32768) >> 16) & 255) << 24)
+        for x in range(1, w) {
+            pOut = src[row + clamp(x - rad - 1, 0, w - 1)]
+            pIn = src[row + clamp(x + rad, 0, w - 1)]
+            sr += (pIn & 255) - (pOut & 255); sg += ((pIn >> 8) & 255) - ((pOut >> 8) & 255)
+            sb += ((pIn >> 16) & 255) - ((pOut >> 16) & 255); sa += ((pIn >> 24) & 255) - ((pOut >> 24) & 255)
+            tmp[row + x] = (((sr * invScale + 32768) >> 16) & 255) | ((((sg * invScale + 32768) >> 16) & 255) << 8) | ((((sb * invScale + 32768) >> 16) & 255) << 16) | ((((sa * invScale + 32768) >> 16) & 255) << 24)
+        }
+    }
+    for x in range(w) {
+        sr = 0; sg = 0; sb = 0; sa = 0
+        for i in range(-rad, rad + 1) {
+            p = tmp[clamp(i, 0, h - 1) * w + x]
+            sr += p & 255; sg += (p >> 8) & 255; sb += (p >> 16) & 255; sa += (p >> 24) & 255
+        }
+        out[x] = (((sr * invScale + 32768) >> 16) & 255) | ((((sg * invScale + 32768) >> 16) & 255) << 8) | ((((sb * invScale + 32768) >> 16) & 255) << 16) | ((((sa * invScale + 32768) >> 16) & 255) << 24)
+        for y in range(1, h) {
+            pOut = tmp[clamp(y - rad - 1, 0, h - 1) * w + x]
+            pIn = tmp[clamp(y + rad, 0, h - 1) * w + x]
+            sr += (pIn & 255) - (pOut & 255); sg += ((pIn >> 8) & 255) - ((pOut >> 8) & 255)
+            sb += ((pIn >> 16) & 255) - ((pOut >> 16) & 255); sa += ((pIn >> 24) & 255) - ((pOut >> 24) & 255)
+            out[y * w + x] = (((sr * invScale + 32768) >> 16) & 255) | ((((sg * invScale + 32768) >> 16) & 255) << 8) | ((((sb * invScale + 32768) >> 16) & 255) << 16) | ((((sa * invScale + 32768) >> 16) & 255) << 24)
+        }
+    }
+    return imgFromData(w, h, out)
+}
+
+## Sharpen an image using a 3x3 cross Laplacian boost kernel scaled by amount.
+## @param img Source Image.
+## @param amount Sharpening strength (typically 0.5 to 2.0).
+## @return Sharpened Image.
+func sharpen(img: Image, amount: float) -> Image {
+    a = amount
+    return convolve3x3(img, [0.0, -a, 0.0, -a, 1.0 + 4.0 * a, -a, 0.0, -a, 0.0], 1.0, 0.0)
+}
+
+## Enhance local contrast by subtracting a Gaussian-blurred copy scaled by amount (unsharp masking).
+## @param img Source Image.
+## @param sigma Gaussian blur standard deviation in pixels.
+## @param amount Detail amplification factor.
+## @return Unsharp-masked Image.
+func unsharpMask(img: Image, sigma: float, amount: float) -> Image {
+    blurred = gaussianBlur(img, sigma)
+    n = img.width * img.height
+    orig = img.data; bl = blurred.data
+    dst = listFill(n, 0)
+    amtFixed = int(round(amount * 256.0))
+    for i in range(n) {
+        po = orig[i]; pb = bl[i]
+        r = (po & 255) + (((((po & 255) - (pb & 255)) * amtFixed) + 128) >> 8)
+        g = ((po >> 8) & 255) + ((((((po >> 8) & 255) - ((pb >> 8) & 255)) * amtFixed) + 128) >> 8)
+        b = ((po >> 16) & 255) + ((((((po >> 16) & 255) - ((pb >> 16) & 255)) * amtFixed) + 128) >> 8)
+        dst[i] = clampByte(r) | (clampByte(g) << 8) | (clampByte(b) << 16) | (po & (255 << 24))
+    }
+    return imgFromData(img.width, img.height, dst)
+}
+
+## Remove impulse and salt-and-pepper noise using a per-channel square neighborhood median filter.
+## @param img Source Image.
+## @param radius Neighborhood half-width in pixels (radius 1 uses a 3x3 window).
+## @return Median-filtered Image preserving alpha.
+## @example import { genPlasma, medianBlur } from up.image
+## @example func main() {
+## @example     noisy = genPlasma(64, 48, 3.0)
+## @example     clean = medianBlur(noisy, 1)
+## @example     print(clean.width, clean.height)
+## @example }
+func medianBlur(img: Image, radius: int) -> Image {
+    rad = max(1, radius)
+    w = img.width; h = img.height
+    src = img.data
+    winSz = (rad * 2 + 1) * (rad * 2 + 1)
+    mid = winSz / 2
+    dst = listFill(w * h, 0)
+    vr = listFill(winSz, 0); vg = listFill(winSz, 0); vb = listFill(winSz, 0)
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            k = 0
+            for dy in range(-rad, rad + 1) {
+                sy = clamp(y + dy, 0, h - 1) * w
+                for dx in range(-rad, rad + 1) {
+                    p = src[sy + clamp(x + dx, 0, w - 1)]
+                    vr[k] = p & 255; vg[k] = (p >> 8) & 255; vb[k] = (p >> 16) & 255
+                    k += 1
+                }
+            }
+            for i in range(1, winSz) {
+                kr = vr[i]; j = i - 1
+                while j >= 0 && vr[j] > kr { vr[j + 1] = vr[j]; j -= 1 }
+                vr[j + 1] = kr
+                kg = vg[i]; j = i - 1
+                while j >= 0 && vg[j] > kg { vg[j + 1] = vg[j]; j -= 1 }
+                vg[j + 1] = kg
+                kb = vb[i]; j = i - 1
+                while j >= 0 && vb[j] > kb { vb[j + 1] = vb[j]; j -= 1 }
+                vb[j + 1] = kb
+            }
+            dst[row + x] = vr[mid] | (vg[mid] << 8) | (vb[mid] << 16) | (src[row + x] & (255 << 24))
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Smooth flat regions while preserving sharp edges using a joint spatial and color range bilateral filter.
+## @param img Source Image.
+## @param radius Neighborhood half-width in pixels.
+## @param sigmaSpace Spatial Gaussian standard deviation in pixels.
+## @param sigmaColor Color-distance Gaussian standard deviation in channel units [0..255].
+## @return Edge-preserving smoothed Image.
+func bilateralFilter(img: Image, radius: int, sigmaSpace: float, sigmaColor: float) -> Image {
+    w = img.width; h = img.height
+    src = img.data; dst = listFill(w * h, 0)
+    inv2ss = 1.0 / (2.0 * sigmaSpace * sigmaSpace)
+    inv2sc = 1.0 / (2.0 * sigmaColor * sigmaColor)
+    diam = radius * 2 + 1
+    wsGrid = listFill(diam * diam, 0.0)
+    for dy in range(-radius, radius + 1) {
+        for dx in range(-radius, radius + 1) {
+            wsGrid[(dy + radius) * diam + (dx + radius)] = math.exp(-float(dx * dx + dy * dy) * inv2ss)
+        }
+    }
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            p0 = src[row + x]
+            r0 = p0 & 255; g0 = (p0 >> 8) & 255; b0 = (p0 >> 16) & 255
+            sr = 0.0; sg = 0.0; sb = 0.0; wSum = 0.0
+            for dy in range(-radius, radius + 1) {
+                sy = clamp(y + dy, 0, h - 1) * w; wsRow = (dy + radius) * diam
+                for dx in range(-radius, radius + 1) {
+                    p = src[sy + clamp(x + dx, 0, w - 1)]
+                    pr = p & 255; pg = (p >> 8) & 255; pb = (p >> 16) & 255
+                    dr = float(pr - r0); dg = float(pg - g0); db = float(pb - b0)
+                    wt = wsGrid[wsRow + dx + radius] * math.exp(-(dr * dr + dg * dg + db * db) * inv2sc)
+                    sr += float(pr) * wt; sg += float(pg) * wt; sb += float(pb) * wt; wSum += wt
+                }
+            }
+            invW = 1.0 / wSum
+            dst[row + x] = clampByte(int(round(sr * invW))) | (clampByte(int(round(sg * invW))) << 8) | (clampByte(int(round(sb * invW))) << 16) | (p0 & (255 << 24))
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Apply a directional linear motion blur of length distance along angleDeg degrees.
+## @param img Source Image.
+## @param distance Number of samples along the motion blur line (>= 1, default 9).
+## @param angleDeg Motion direction in degrees (0 = horizontal, 90 = vertical, default 0.0).
+## @return Motion-blurred Image.
+## @example import { genCheckerboard, motionBlur, rgb } from up.image
+## @example func main() {
+## @example     mb = motionBlur(genCheckerboard(24, 24, 6, rgb(255, 255, 255), rgb(0, 0, 0)), 7, 30.0)
+## @example     print(mb.width, mb.height)
+## @example }
+func motionBlur(img: Image, distance: int = 9, angleDeg: float = 0.0) -> Image {
+    steps = max(1, distance)
+    if steps <= 1 { return img.clone() }
+    rad = angleDeg * 3.14159265358979323846 / 180.0
+    dx = math.cos(rad); dy = math.sin(rad)
+    w = img.width; h = img.height
+    src = img.data; dst = listFill(w * h, 0)
+    half = float(steps - 1) * 0.5
+    ox = listFill(steps, 0); oy = listFill(steps, 0)
+    for k in range(steps) {
+        t = float(k) - half
+        ox[k] = int(round(dx * t)); oy[k] = int(round(dy * t))
+    }
+    inv = 1.0 / float(steps)
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            sr = 0; sg = 0; sb = 0; sa = 0
+            for k in range(steps) {
+                p = src[clamp(y + oy[k], 0, h - 1) * w + clamp(x + ox[k], 0, w - 1)]
+                sr += p & 255; sg += (p >> 8) & 255; sb += (p >> 16) & 255; sa += (p >> 24) & 255
+            }
+            dst[row + x] = clampByte(int(round(float(sr) * inv))) | (clampByte(int(round(float(sg) * inv))) << 8) | (clampByte(int(round(float(sb) * inv))) << 16) | (clampByte(int(round(float(sa) * inv))) << 24)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Apply a zoom/radial blur radiating outward from focal center (cx, cy).
+## @param img Source Image.
+## @param cx Focal center X coordinate in pixels.
+## @param cy Focal center Y coordinate in pixels.
+## @param strength Radial zoom blur strength in [0.0, 1.0] (default 0.08).
+## @param samples Number of radial samples per pixel (>= 2, default 12).
+## @return Radial-blurred Image.
+## @example import { genCheckerboard, radialBlur, rgb } from up.image
+## @example func main() {
+## @example     rb = radialBlur(genCheckerboard(24, 24, 6, rgb(255, 255, 255), rgb(0, 0, 0)), 12.0, 12.0, 0.1, 8)
+## @example     print(rb.width, rb.height)
+## @example }
+func radialBlur(img: Image, cx: float, cy: float, strength: float = 0.08, samples: int = 12) -> Image {
+    nSamp = max(2, samples)
+    w = img.width; h = img.height
+    src = img.data; dst = listFill(w * h, 0)
+    inv = 1.0 / float(nSamp)
+    stepScale = strength / float(nSamp - 1)
+    for y in range(h) {
+        dy = float(y) - cy; row = y * w
+        for x in range(w) {
+            dx = float(x) - cx
+            sr = 0; sg = 0; sb = 0; sa = 0
+            for k in range(nSamp) {
+                sc = 1.0 - stepScale * float(k)
+                p = src[clamp(int(round(cy + dy * sc)), 0, h - 1) * w + clamp(int(round(cx + dx * sc)), 0, w - 1)]
+                sr += p & 255; sg += (p >> 8) & 255; sb += (p >> 16) & 255; sa += (p >> 24) & 255
+            }
+            dst[row + x] = clampByte(int(round(float(sr) * inv))) | (clampByte(int(round(float(sg) * inv))) << 8) | (clampByte(int(round(float(sb) * inv))) << 16) | (clampByte(int(round(float(sa) * inv))) << 24)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Apply a separable Gaussian blur to this Image via a fluent receiver extension.
+## @param sigma Standard deviation in pixels (default 1.5).
+## @return Blurred Image.
+## @example import { genPlasma } from up.image
+## @example func main() {
+## @example     out = genPlasma(16, 16, 2.0).gaussianBlur(sigma = 1.2)
+## @example     print(out.width, out.height)
+## @example }
+func Image.gaussianBlur(sigma: float = 1.5) -> Image => gaussianBlur(this, sigma)
+
+## Apply a separable box blur to this Image via a fluent receiver extension.
+## @param radius Blur radius in pixels (default 2).
+## @return Blurred Image.
+func Image.boxBlur(radius: int = 2) -> Image => boxBlur(this, radius)
+
+## Apply an edge-preserving median filter to this Image via a fluent receiver extension.
+## @param radius Neighborhood radius (default 1).
+## @return Median-filtered Image.
+func Image.medianFilter(radius: int = 1) -> Image => medianBlur(this, radius)
+
+## Apply a bilateral edge-preserving smoothing filter to this Image via a fluent receiver extension.
+## @param radius Spatial neighborhood radius (default 2).
+## @param sigmaSpace Spatial Gaussian sigma (default 3.0).
+## @param sigmaColor Photometric range sigma (default 30.0).
+## @return Bilateral-filtered Image.
+func Image.bilateralFilter(radius: int = 2, sigmaSpace: float = 3.0, sigmaColor: float = 30.0) -> Image => bilateralFilter(this, radius, sigmaSpace, sigmaColor)
+
+## Apply a 3x3 sharpening kernel to this Image via a fluent receiver extension.
+## @param amount Sharpening strength (default 0.8).
+## @return Sharpened Image.
+func Image.sharpen(amount: float = 0.8) -> Image => sharpen(this, amount)
+
+## Apply an unsharp mask filter to this Image via a fluent receiver extension.
+## @param sigma Gaussian blur radius (default 1.2).
+## @param amount High-frequency boost multiplier (default 0.6).
+## @return Sharpened Image.
+## @example import { genPlasma } from up.image
+## @example func main() {
+## @example     out = genPlasma(16, 16, 2.0).unsharpMask(sigma = 1.0, amount = 0.6)
+## @example     print(out.width, out.height)
+## @example }
+func Image.unsharpMask(sigma: float = 1.2, amount: float = 0.6) -> Image => unsharpMask(this, sigma, amount)
+
+## Apply an arbitrary 2D convolution kernel with border handling to this Image.
+## @param kernel Row-major kernel weights.
+## @param kw Kernel width.
+## @param kh Kernel height.
+## @param divisor Normalization divisor (default 1.0).
+## @param bias Additive bias (default 0.0).
+## @param border BorderMode enum value (default BorderMode.Clamp).
+## @return Convolved Image.
+func Image.convolve2d(kernel: List<float>, kw: int, kh: int, divisor: float = 1.0, bias: float = 0.0, border: int = BorderMode.Clamp) -> Image => convolve2d(this, kernel, kw, kh, divisor, bias, border)
+
+## Apply directional motion blur to this Image.
+## @param distance Motion length in pixels (default 9).
+## @param angleDeg Motion angle in degrees (default 0.0).
+## @return Motion-blurred Image.
+func Image.motionBlur(distance: int = 9, angleDeg: float = 0.0) -> Image => motionBlur(this, distance, angleDeg)
+
+## Apply radial zoom blur centered at (cx, cy) to this Image.
+## @param cx Center X coordinate.
+## @param cy Center Y coordinate.
+## @param strength Blur strength (default 0.08).
+## @param samples Radial sample count (default 12).
+## @return Radial-blurred Image.
+func Image.radialBlur(cx: float, cy: float, strength: float = 0.08, samples: int = 12) -> Image => radialBlur(this, cx, cy, strength, samples)

@@ -1,0 +1,340 @@
+# up.image: SVG vector rasterization and anti-aliased vector/text/logo watermarking
+
+import math
+import Color, BlendMode, rgb, clampByte, clamp01, hexColor from color
+import Image from image
+import image.blend
+import ResampleFilter from geometry.resize
+import geometry.transform
+import Canvas, Path2D from canvas
+import canvas.paths
+
+## Anchor positions for placing text or image watermarks on a target Image.
+enum WatermarkPos {
+    TopLeft
+    TopRight
+    BottomLeft
+    BottomRight
+    Center
+}
+
+## Extract an XML attribute value (e.g. fill="#ff0000") from an SVG element tag string.
+## @param tag Raw XML tag contents.
+## @param attr Attribute name.
+## @return Unquoted attribute value or empty string when absent.
+func svgReadAttr(tag: str, attr: str) -> str {
+    needle = attr + "=\""
+    pos = tag.indexOf(needle)
+    if pos < 0 {
+        needle = attr + "='"
+        pos = tag.indexOf(needle)
+        if pos < 0 { return "" }
+        start = pos + len(needle)
+        rest = tag.slice(start, len(tag))
+        endPos = rest.indexOf("'")
+        if endPos < 0 { return "" }
+        return rest.slice(0, endPos)
+    }
+    start = pos + len(needle)
+    rest = tag.slice(start, len(tag))
+    endPos = rest.indexOf("\"")
+    if endPos < 0 { return "" }
+    return rest.slice(0, endPos)
+}
+
+## Parse a float attribute from an SVG tag, returning fallback when missing or empty.
+## @param tag Raw XML tag contents.
+## @param attr Attribute name.
+## @param fallback Default float when attribute is absent.
+## @return Parsed float value.
+func svgAttrFloat(tag: str, attr: str, fallback: float) -> float {
+    s = svgReadAttr(tag, attr).trim()
+    if len(s) == 0 { return fallback }
+    if s.endsWith("px") { s = s.slice(0, len(s) - 2) }
+    return s.toFloat()
+}
+
+## Parse a basic SVG color attribute (hex, named color, or "none") with optional opacity multiplier.
+## @param raw Color string attribute.
+## @param opacity Opacity multiplier in [0.0, 1.0].
+## @return Parsed Color (alpha 0 when "none" or empty).
+func svgParseColor(raw: str, opacity: float = 1.0) -> Color {
+    s = raw.trim().toLower()
+    if len(s) == 0 || s == "none" || s == "transparent" { return Color(0, 0, 0, 0) }
+    c = Color(0, 0, 0, 255)
+    if s.startsWith("#") { c = hexColor(s) }
+    else if s == "white" { c = rgb(255, 255, 255) }
+    else if s == "black" { c = rgb(0, 0, 0) }
+    else if s == "red" { c = rgb(255, 0, 0) }
+    else if s == "green" { c = rgb(0, 128, 0) }
+    else if s == "blue" { c = rgb(0, 0, 255) }
+    else if s == "yellow" { c = rgb(255, 255, 0) }
+    else if s == "cyan" { c = rgb(0, 255, 255) }
+    else if s == "gray" || s == "grey" { c = rgb(128, 128, 128) }
+    return c.withAlpha(clampByte(int(round(float(c.a) * clamp01(opacity)))))
+}
+
+## Split whitespace/comma-separated numeric coordinates from SVG points or path data strings.
+## @param s Coordinate sequence string.
+## @return List of parsed float numbers.
+func svgParseNums(s: str) -> List<float> {
+    out = List<float>()
+    cur = StrBuf()
+    for i in range(len(s)) {
+        b = s.byteAt(i)
+        isDigit = (b >= 48 && b <= 57) || b == 46 || b == 45 || b == 43
+        if isDigit {
+            if (b == 45 || b == 43) && len(cur.str()) > 0 {
+                out.push(cur.str().toFloat())
+                cur = StrBuf()
+            }
+            cur.appendByte(byte(b))
+        } else {
+            tok = cur.str()
+            if len(tok) > 0 { out.push(tok.toFloat()); cur = StrBuf() }
+        }
+    }
+    tok = cur.str()
+    if len(tok) > 0 { out.push(tok.toFloat()) }
+    return out
+}
+
+## Internal helper dispatching SVG path commands (M/L/H/V/Q/C/Z) onto a Path2D builder.
+## @param p Destination Path2D instance.
+## @param dStr Raw SVG d="..." attribute string.
+func svgBuildPathData(p: Path2D, dStr: str) -> nil {
+    i = 0
+    dn = len(dStr)
+    while i < dn {
+        ch = dStr.byteAt(i)
+        isCmd = (ch >= 65 && ch <= 90) || (ch >= 97 && ch <= 122)
+        if !isCmd { i += 1; continue }
+        cmd = ch
+        i += 1
+        segStart = i
+        while i < dn {
+            c2 = dStr.byteAt(i)
+            if (c2 >= 65 && c2 <= 90) || (c2 >= 97 && c2 <= 122) { break }
+            i += 1
+        }
+        nums = svgParseNums(dStr.readN(segStart, i - segStart).toStr())
+        if cmd == 77 && len(nums) >= 2 { _ = p.moveTo(nums[0], nums[1]) }
+        else if cmd == 76 && len(nums) >= 2 { _ = p.lineTo(nums[0], nums[1]) }
+        else if cmd == 72 && len(nums) >= 1 { _ = p.lineTo(nums[0], p.curY) }
+        else if cmd == 86 && len(nums) >= 1 { _ = p.lineTo(p.curX, nums[0]) }
+        else if cmd == 81 && len(nums) >= 4 { _ = p.quadTo(nums[0], nums[1], nums[2], nums[3]) }
+        else if cmd == 67 && len(nums) >= 6 { _ = p.cubicTo(nums[0], nums[1], nums[2], nums[3], nums[4], nums[5]) }
+        else if cmd == 90 || cmd == 122 { _ = p.close() }
+    }
+}
+
+## Internal helper drawing one parsed SVG shape tag onto Canvas cv with viewBox scaling (sx, sy, tx, ty).
+## @param cv Target Canvas.
+## @param tag Parsed XML tag string without angle brackets.
+## @param sx Horizontal viewBox scale.
+## @param sy Vertical viewBox scale.
+## @param tx Horizontal viewBox offset.
+## @param ty Vertical viewBox offset.
+func svgDrawElement(cv: Canvas, tag: str, sx: float, sy: float, tx: float, ty: float) -> nil {
+    op = svgAttrFloat(tag, "opacity", 1.0)
+    fillStr = svgReadAttr(tag, "fill")
+    strokeStr = svgReadAttr(tag, "stroke")
+    sAvg = (sx + sy) * 0.5
+    sw = svgAttrFloat(tag, "stroke-width", 1.5) * sAvg
+    if tag.startsWith("rect") {
+        x = svgAttrFloat(tag, "x", 0.0) * sx + tx; y = svgAttrFloat(tag, "y", 0.0) * sy + ty
+        rw = svgAttrFloat(tag, "width", 0.0) * sx; rh = svgAttrFloat(tag, "height", 0.0) * sy
+        rx = svgAttrFloat(tag, "rx", 0.0) * sAvg
+        fc = svgParseColor(fillStr, op)
+        if fc.a > 0 {
+            if rx > 0.0 { cv.fillRoundedRect(x, y, rw, rh, rx, fc) }
+            else { cv.fillRect(int(round(x)), int(round(y)), int(round(rw)), int(round(rh)), fc) }
+        }
+        sc = svgParseColor(strokeStr, op)
+        if sc.a > 0 {
+            if rx > 0.0 { cv.strokeRoundedRect(x, y, rw, rh, rx, sc, sw) }
+            else { cv.strokeRect(int(round(x)), int(round(y)), int(round(rw)), int(round(rh)), sc, sw) }
+        }
+    } else if tag.startsWith("circle") {
+        cx = svgAttrFloat(tag, "cx", 0.0) * sx + tx; cy = svgAttrFloat(tag, "cy", 0.0) * sy + ty
+        r = svgAttrFloat(tag, "r", 0.0) * sAvg
+        fc = svgParseColor(fillStr, op); if fc.a > 0 { cv.fillCircle(cx, cy, r, fc) }
+        sc = svgParseColor(strokeStr, op); if sc.a > 0 { cv.strokeCircle(cx, cy, r, sc, sw) }
+    } else if tag.startsWith("ellipse") {
+        fc = svgParseColor(fillStr, op)
+        if fc.a > 0 { cv.fillEllipse(svgAttrFloat(tag, "cx", 0.0) * sx + tx, svgAttrFloat(tag, "cy", 0.0) * sy + ty, svgAttrFloat(tag, "rx", 0.0) * sx, svgAttrFloat(tag, "ry", 0.0) * sy, fc) }
+    } else if tag.startsWith("line") {
+        sc = svgParseColor(strokeStr, op)
+        if sc.a > 0 { cv.drawLine(svgAttrFloat(tag, "x1", 0.0) * sx + tx, svgAttrFloat(tag, "y1", 0.0) * sy + ty, svgAttrFloat(tag, "x2", 0.0) * sx + tx, svgAttrFloat(tag, "y2", 0.0) * sy + ty, sc, sw) }
+    } else if tag.startsWith("polygon") || tag.startsWith("polyline") {
+        nums = svgParseNums(svgReadAttr(tag, "points"))
+        xs = List<float>(); ys = List<float>(); idx = 0
+        while idx + 1 < len(nums) { xs.push(nums[idx] * sx + tx); ys.push(nums[idx + 1] * sy + ty); idx += 2 }
+        if len(xs) >= 2 {
+            fc = svgParseColor(fillStr, op)
+            if fc.a > 0 && len(xs) >= 3 { cv.fillPolygon(xs, ys, fc) }
+            sc = svgParseColor(strokeStr, op)
+            if sc.a > 0 {
+                if tag.startsWith("polygon") { cv.strokePolygon(xs, ys, sc, sw) }
+                else { for k in range(len(xs) - 1) { cv.drawLine(xs[k], ys[k], xs[k + 1], ys[k + 1], sc, sw) } }
+            }
+        }
+    } else if tag.startsWith("path") {
+        dStr = svgReadAttr(tag, "d")
+        fc = svgParseColor(fillStr, op); sc = svgParseColor(strokeStr, op)
+        if fc.a > 0 { _ = cv.fillPath(fc) { p => svgBuildPathData(p, dStr) } }
+        if sc.a > 0 { _ = cv.strokePath(sc, sw) { p => svgBuildPathData(p, dStr) } }
+    }
+}
+
+## Rasterize an SVG vector document supporting <svg> (with width/height/viewBox), <rect>, <circle>, <ellipse>, <line>, <polygon>, <polyline>, <path d="M L H V Q C Z">, and <text>.
+## @param svg Raw SVG XML string.
+## @return Rasterized RGBA8 Image.
+## @example import { rasterizeSvg } from up.image
+## @example func main() {
+## @example     img = rasterizeSvg("<svg width=\"48\" height=\"48\"><rect x=\"4\" y=\"4\" width=\"40\" height=\"40\" rx=\"6\" fill=\"#38bdf8\"/><circle cx=\"24\" cy=\"24\" r=\"10\" fill=\"#ffffff\"/></svg>")
+## @example     print(img.width, img.height)
+## @example }
+func rasterizeSvg(svg: str) -> Image {
+    w = 128; h = 128
+    svgStart = svg.indexOf("<svg")
+    vbSx = 1.0; vbSy = 1.0; vbTx = 0.0; vbTy = 0.0
+    if svgStart >= 0 {
+        rest = svg.slice(svgStart, len(svg))
+        gt = rest.indexOf(">")
+        if gt > 0 {
+            hdr = rest.slice(0, gt)
+            w = max(1, int(round(svgAttrFloat(hdr, "width", 128.0))))
+            h = max(1, int(round(svgAttrFloat(hdr, "height", 128.0))))
+            vb = svgParseNums(svgReadAttr(hdr, "viewBox"))
+            if len(vb) >= 4 && vb[2] > 0.0 && vb[3] > 0.0 {
+                vbSx = float(w) / vb[2]; vbSy = float(h) / vb[3]
+                vbTx = -vb[0] * vbSx; vbTy = -vb[1] * vbSy
+            }
+        }
+    }
+    cv = Canvas(w, h, Color(0, 0, 0, 0))
+    if abs(vbSx - 1.0) > 1e-6 || abs(vbSy - 1.0) > 1e-6 || abs(vbTx) > 1e-6 || abs(vbTy) > 1e-6 {
+        cv.translate(vbTx, vbTy)
+        cv.scale(vbSx, vbSy)
+    }
+    pos = 0; n = len(svg)
+    while pos < n {
+        lt = svg.readN(pos, n - pos).toStr().indexOf("<")
+        if lt < 0 { break }
+        tagStart = pos + lt
+        gtRel = svg.readN(tagStart, n - tagStart).toStr().indexOf(">")
+        if gtRel < 0 { break }
+        tagEnd = tagStart + gtRel
+        tag = svg.readN(tagStart + 1, tagEnd - (tagStart + 1)).toStr().trim()
+        pos = tagEnd + 1
+        if len(tag) == 0 || tag.startsWith("/") || tag.startsWith("?") || tag.startsWith("!") { continue }
+        if tag.startsWith("text") {
+            op = svgAttrFloat(tag, "opacity", 1.0)
+            x = int(round(svgAttrFloat(tag, "x", 0.0)))
+            y = int(round(svgAttrFloat(tag, "y", 12.0)))
+            scale = max(1, int(round(svgAttrFloat(tag, "font-size", 14.0))) / 7)
+            closeIdx = svg.readN(pos, n - pos).toStr().indexOf("</text>")
+            if closeIdx >= 0 {
+                body = svg.readN(pos, closeIdx).toStr().trim()
+                fc = svgParseColor(svgReadAttr(tag, "fill"), op)
+                if fc.a == 0 { fc = rgb(255, 255, 255) }
+                cv.drawText(body, x, max(0, y - 7 * scale), scale, fc)
+                pos = pos + closeIdx + 7
+            }
+        } else {
+            svgDrawElement(cv, tag, vbSx, vbSy, vbTx, vbTy)
+        }
+    }
+    return cv.img
+}
+
+## Compute anchor offset [ox, oy] for placing a stamp of size (sw, sh) on (dw, dh) with margin.
+## @param dw Destination image width.
+## @param dh Destination image height.
+## @param sw Stamp width.
+## @param sh Stamp height.
+## @param position WatermarkPos enum value.
+## @param margin Edge margin in pixels.
+## @return 2 element list [ox, oy].
+func watermarkAnchor(dw: int, dh: int, sw: int, sh: int, position: int, margin: int) -> List<int> {
+    if position == WatermarkPos.TopLeft { return [margin, margin] }
+    if position == WatermarkPos.TopRight { return [dw - sw - margin, margin] }
+    if position == WatermarkPos.BottomLeft { return [margin, dh - sh - margin] }
+    if position == WatermarkPos.Center { return [(dw - sw) / 2, (dh - sh) / 2] }
+    return [dw - sw - margin, dh - sh - margin]
+}
+
+## Stamp an anti-aliased text watermark (optionally rotated and diagonally tiled) onto a cloned copy of this Image.
+## Renders at 2x supersampling with drop-shadow edge contrast and smooth bilinear downsampling for crisp typography.
+## @param text Watermark text string.
+## @param opacity Global opacity in [0.0, 1.0] (default 0.35).
+## @param position WatermarkPos anchor enum (default WatermarkPos.BottomRight).
+## @param scale Integer text scale >= 1 (default 2).
+## @param color Foreground text Color (default opaque white).
+## @param tile When true, tiles the watermark diagonally across the entire image (default false).
+## @param angleDeg Rotation angle in degrees when tiled or rotated (default 0.0; when tile=true defaults visually well with -25.0).
+## @param margin Edge margin in pixels (default 12).
+## @return Watermarked Image copy.
+## @example import { WatermarkPos, imgNew, rgb } from up.image
+## @example func main() {
+## @example     out = imgNew(120, 60, rgb(24, 30, 48)).watermarkText("UP.IMAGE", opacity = 0.5, position = WatermarkPos.Center)
+## @example     print(out.width, out.height)
+## @example }
+func Image.watermarkText(text: str, opacity: float = 0.35, position: int = WatermarkPos.BottomRight, scale: int = 2, color: Color = Color(255, 255, 255, 255), tile: bool = false, angleDeg: float = 0.0, margin: int = 12) -> Image {
+    out = this.clone()
+    if len(text) == 0 || opacity <= 0.0 { return out }
+    sc = max(1, scale)
+    ss = sc * 2
+    pad = ss * 2
+    tw = len(text) * 6 * ss
+    th = 7 * ss
+    hi = Canvas(tw + pad * 2, th + pad * 2, Color(0, 0, 0, 0))
+    shadow = Color(0, 0, 0, clampByte(color.a / 2))
+    hi.drawText(text, pad + max(1, ss / 2), pad + max(1, ss / 2), ss, shadow)
+    hi.drawText(text, pad, pad, ss, color)
+    stamp = hi.img.resizeBilinear(max(1, (tw + pad * 2) / 2), max(1, (th + pad * 2) / 2))
+    ang = angleDeg
+    if tile && abs(ang) < 1e-6 { ang = -25.0 }
+    if abs(ang) > 1e-3 {
+        stamp = stamp.rotateExpand(ang, Color(0, 0, 0, 0))
+    }
+    if tile {
+        stepX = max(16, stamp.width + margin * 2)
+        stepY = max(16, stamp.height + margin * 2)
+        y = -stamp.height / 2
+        while y < this.height {
+            x = -stamp.width / 2
+            while x < this.width {
+                out.compositeWithOpacity(stamp, x, y, BlendMode.Normal, opacity)
+                x += stepX
+            }
+            y += stepY
+        }
+        return out
+    }
+    pos = watermarkAnchor(this.width, this.height, stamp.width, stamp.height, position, margin)
+    out.compositeWithOpacity(stamp, pos[0], pos[1], BlendMode.Normal, opacity)
+    return out
+}
+
+## Stamp an anti-aliased logo/image watermark onto a cloned copy of this Image with scaling, positioning, and opacity.
+## @param logo Watermark overlay Image (supports alpha transparency).
+## @param opacity Global opacity in [0.0, 1.0] (default 0.4).
+## @param position WatermarkPos anchor enum (default WatermarkPos.BottomRight).
+## @param margin Edge margin in pixels (default 12).
+## @param scale Scale multiplier applied to logo (> 0.0, default 1.0).
+## @return Watermarked Image copy.
+func Image.watermarkImage(logo: Image, opacity: float = 0.4, position: int = WatermarkPos.BottomRight, margin: int = 12, scale: float = 1.0) -> Image {
+    out = this.clone()
+    if opacity <= 0.0 || logo.width <= 0 || logo.height <= 0 { return out }
+    stamp = logo
+    if abs(scale - 1.0) > 1e-4 && scale > 0.0 {
+        nw = max(1, int(round(float(logo.width) * scale)))
+        nh = max(1, int(round(float(logo.height) * scale)))
+        stamp = logo.resizeLinear(nw, nh, filter = ResampleFilter.Lanczos)
+    }
+    pos = watermarkAnchor(this.width, this.height, stamp.width, stamp.height, position, margin)
+    out.compositeWithOpacity(stamp, pos[0], pos[1], BlendMode.Normal, opacity)
+    return out
+}

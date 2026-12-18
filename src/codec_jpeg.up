@@ -534,16 +534,92 @@ func jpegDecodeHuffSym(data: Bytes, rState: List<int>, counts: List<int>, syms: 
     code = 0
     first = 0
     idx = 0
+    symLen = len(syms)
     for bLen in range(16) {
         code = (code << 1) | jpegReadBit(data, rState)
         cnt = counts[bLen]
         if code - first < cnt {
-            return syms[idx + (code - first)]
+            pos = idx + (code - first)
+            if pos < 0 || pos >= symLen { throw Error("jpegDecode: corrupted Huffman symbol index") }
+            return syms[pos]
         }
         idx += cnt
         first = (first + cnt) << 1
     }
     return 0
+}
+
+## Decode a signed JPEG magnitude-coded integer of category nbits.
+## @param data Raw JPEG Bytes.
+## @param rState 3 entry reader state.
+## @param nbits Category bit count in [0, 15].
+## @return Signed integer value.
+func jpegReceiveExtend(data: Bytes, rState: List<int>, nbits: int) -> int {
+    if nbits <= 0 { return 0 }
+    if nbits > 15 { throw Error("jpegDecode: invalid Huffman magnitude category") }
+    bits = jpegReadBits(data, rState, nbits)
+    if bits < (1 << (nbits - 1)) { return bits - ((1 << nbits) - 1) }
+    return bits
+}
+
+## Parse a JPEG DQT (0xDB) segment into qTables with bounds and zero-quantizer guards.
+## @param data Raw JPEG Bytes.
+## @param start Start byte offset after length field.
+## @param segEnd Exclusive segment end offset.
+## @param qTables 4x64 quantization tables updated in-place.
+func jpegParseDqtSegment(data: Bytes, start: int, segEnd: int, qTables: List<List<int>>) -> nil {
+    p = start
+    while p < segEnd {
+        pq = data.get(p); p += 1
+        prec = (pq >> 4) & 15
+        tid = pq & 15
+        need = prec == 0 ? 64 : 128
+        if p + need > segEnd { throw Error("jpegDecode: truncated DQT table") }
+        for k in range(64) {
+            val = 1
+            if prec == 0 { val = data.get(p); p += 1 }
+            else { val = (data.get(p) << 8) | data.get(p + 1); p += 2 }
+            if val <= 0 { val = 1 }
+            if tid >= 0 && tid < 4 { qTables[tid][k] = val }
+        }
+    }
+}
+
+## Parse a JPEG DHT (0xC4) segment with strict Kraft-inequality and symbol-count validation.
+## @param data Raw JPEG Bytes.
+## @param start Start byte offset after length field.
+## @param segEnd Exclusive segment end offset.
+## @param dcCounts 4x16 DC code-length counts.
+## @param dcSyms 4 DC symbol lists.
+## @param acCounts 4x16 AC code-length counts.
+## @param acSyms 4 AC symbol lists.
+func jpegParseDhtSegment(data: Bytes, start: int, segEnd: int, dcCounts: List<List<int>>, dcSyms: List<List<int>>, acCounts: List<List<int>>, acSyms: List<List<int>>) -> nil {
+    p = start
+    while p < segEnd {
+        if p + 17 > segEnd { throw Error("jpegDecode: truncated DHT header") }
+        tcTh = data.get(p); p += 1
+        tc = (tcTh >> 4) & 15
+        th = tcTh & 15
+        if tc > 1 || th > 3 { throw Error("jpegDecode: invalid DHT class/id") }
+        total = 0
+        codeSpace = 0
+        if tc == 0 { while len(dcSyms[th]) > 0 { _ = dcSyms[th].pop() } }
+        else { while len(acSyms[th]) > 0 { _ = acSyms[th].pop() } }
+        for b in range(16) {
+            cnt = data.get(p); p += 1
+            total += cnt
+            codeSpace = (codeSpace << 1) + cnt
+            if codeSpace > (1 << (b + 1)) { throw Error("jpegDecode: invalid oversubscribed Huffman table") }
+            if tc == 0 { dcCounts[th][b] = cnt }
+            else { acCounts[th][b] = cnt }
+        }
+        if total > 256 || p + total > segEnd { throw Error("jpegDecode: invalid or truncated DHT symbols") }
+        for _ in range(total) {
+            sv = data.get(p); p += 1
+            if tc == 0 { dcSyms[th].push(sv) }
+            else { acSyms[th].push(sv) }
+        }
+    }
 }
 
 ## Decode a single 8x8 JPEG block into natural-order spatial samples in [-128.0, 127.0].
@@ -561,70 +637,63 @@ func jpegDecodeHuffSym(data: Bytes, rState: List<int>, counts: List<int>, syms: 
 func jpegDecodeBlock(data: Bytes, rState: List<int>, dcCounts: List<int>, dcSyms: List<int>, acCounts: List<int>, acSyms: List<int>, qTbl: List<int>, zz: List<int>, cosT: List<float>, dcOut: List<int>) -> List<float> {
     coeff = listFill(64, 0.0)
     cat = jpegDecodeHuffSym(data, rState, dcCounts, dcSyms)
-    diff = 0
-    if cat > 0 {
-        bits = jpegReadBits(data, rState, cat)
-        if bits < (1 << (cat - 1)) { diff = bits - ((1 << cat) - 1) }
-        else { diff = bits }
-    }
+    diff = jpegReceiveExtend(data, rState, cat)
     dc = dcOut[0] + diff
     dcOut[0] = dc
     coeff[0] = float(dc * qTbl[0])
-
     k = 1
     while k < 64 {
         sym = jpegDecodeHuffSym(data, rState, acCounts, acSyms)
         if sym == 0 { break }
-        run = (sym >> 4) & 15
-        acat = sym & 15
-        if sym == 0xF0 {
-            k += 16
-            continue
-        }
-        k += run
+        if sym == 0xF0 { k += 16; continue }
+        k += (sym >> 4) & 15
         if k >= 64 { break }
-        ac = 0
-        if acat > 0 {
-            bits = jpegReadBits(data, rState, acat)
-            if bits < (1 << (acat - 1)) { ac = bits - ((1 << acat) - 1) }
-            else { ac = bits }
-        }
+        ac = jpegReceiveExtend(data, rState, sym & 15)
         coeff[zz[k]] = float(ac * qTbl[k])
         k += 1
     }
     return jpegIdct8x8(coeff, cosT)
 }
 
-## Decode Baseline DCT JPEG bytes (grayscale, YCbCr 4:4:4, 4:2:2, or 4:2:0) into an RGBA8 Image with EXIF orientation preserved.
+## Convert YCbCr float planes to packed RGBA8 Image with preserved EXIF orientation.
+## @param w Image width.
+## @param h Image height.
+## @param yPlane Luminance plane (length w*h).
+## @param cbPlane Cb chroma plane (length w*h).
+## @param crPlane Cr chroma plane (length w*h).
+## @param orient EXIF orientation tag 1..8.
+## @return RGBA8 Image.
+func jpegPlanesToImage(w: int, h: int, yPlane: List<float>, cbPlane: List<float>, crPlane: List<float>, orient: int) -> Image {
+    dst = listFill(w * h, 0)
+    for idx in range(w * h) {
+        yv = yPlane[idx]; cb = cbPlane[idx]; cr = crPlane[idx]
+        r = clampByte(int(round(yv + 1.402 * cr)))
+        g = clampByte(int(round(yv - 0.344136 * cb - 0.714136 * cr)))
+        b = clampByte(int(round(yv + 1.772 * cb)))
+        dst[idx] = r | (g << 8) | (b << 16) | (255 << 24)
+    }
+    img = imgFromData(w, h, dst)
+    img.exifOrientation = orient
+    return img
+}
+
+## Decode Baseline DCT JPEG bytes (SOF0/SOF1, grayscale or YCbCr 4:4:4/4:2:2/4:2:0) into an RGBA8 Image.
 ## @param data Raw JPEG Bytes.
 ## @return Decoded RGBA8 Image with exifOrientation populated from APP1 when present.
-## @example import { imgNew, jpegDecode, jpegEncode, rgb } from up.image
-## @example func main() {
-## @example     src = imgNew(16, 16, rgb(120, 200, 90))
-## @example     dec = jpegDecode(jpegEncode(src, 90))
-## @example     print(dec.width, dec.height)
-## @example }
-func jpegDecode(data: Bytes) -> Image {
+func jpegDecodeBaseline(data: Bytes) -> Image {
     n = data.len()
     if n < 4 || data.get(0) != 0xFF || data.get(1) != 0xD8 {
         throw Error("jpegDecode: invalid JPEG SOI signature")
     }
     orient = jpegParseExifOrientation(data)
     qTables = [listFill(64, 16), listFill(64, 16), listFill(64, 16), listFill(64, 16)]
-    dcCounts = [listFill(16, 0), listFill(16, 0)]
-    dcSyms = [List<int>(), List<int>()]
-    acCounts = [listFill(16, 0), listFill(16, 0)]
-    acSyms = [List<int>(), List<int>()]
-
-    w = 0; h = 0; nComp = 0
-    compId = [1, 2, 3]
-    compH = [1, 1, 1]
-    compV = [1, 1, 1]
-    compQ = [0, 1, 1]
-    compDc = [0, 1, 1]
-    compAc = [0, 1, 1]
-    scanPos = 0
-
+    dcCounts = [listFill(16, 0), listFill(16, 0), listFill(16, 0), listFill(16, 0)]
+    dcSyms = [List<int>(), List<int>(), List<int>(), List<int>()]
+    acCounts = [listFill(16, 0), listFill(16, 0), listFill(16, 0), listFill(16, 0)]
+    acSyms = [List<int>(), List<int>(), List<int>(), List<int>()]
+    w = 0; h = 0; nComp = 0; scanPos = 0
+    compId = [1, 2, 3]; compH = [1, 1, 1]; compV = [1, 1, 1]
+    compQ = [0, 1, 1]; compDc = [0, 1, 1]; compAc = [0, 1, 1]
     i = 2
     while i + 2 <= n {
         if data.get(i) != 0xFF { i += 1; continue }
@@ -637,96 +706,41 @@ func jpegDecode(data: Bytes) -> Image {
         segLen = (data.get(i) << 8) | data.get(i + 1)
         if segLen < 2 || i + segLen > n { throw Error("jpegDecode: truncated JPEG segment") }
         segEnd = i + segLen
-
-        if mk == 0xDB {
-            p = i + 2
-            while p < segEnd {
-                pq = data.get(p); p += 1
-                prec = (pq >> 4) & 15
-                tid = pq & 15
-                need = prec == 0 ? 64 : 128
-                if p + need > segEnd { throw Error("jpegDecode: truncated DQT table") }
-                for k in range(64) {
-                    val = 1
-                    if prec == 0 {
-                        val = data.get(p); p += 1
-                    } else {
-                        val = (data.get(p) << 8) | data.get(p + 1); p += 2
-                    }
-                    if tid >= 0 && tid < 4 { qTables[tid][k] = val }
-                }
-            }
-        } else if mk == 0xC0 || mk == 0xC1 {
+        if mk == 0xDB { jpegParseDqtSegment(data, i + 2, segEnd, qTables) }
+        else if mk == 0xC0 || mk == 0xC1 {
             if i + 8 > segEnd { throw Error("jpegDecode: truncated SOF0 header") }
             h = (data.get(i + 3) << 8) | data.get(i + 4)
             w = (data.get(i + 5) << 8) | data.get(i + 6)
             nComp = data.get(i + 7)
-            if nComp < 1 || nComp > 4 { throw Error("jpegDecode: unsupported component count") }
-            if i + 8 + nComp * 3 > segEnd { throw Error("jpegDecode: truncated SOF0 components") }
+            if nComp < 1 || nComp > 4 || i + 8 + nComp * 3 > segEnd { throw Error("jpegDecode: invalid SOF0 components") }
             validateImageDimensions(w, h, "jpegDecode")
             p = i + 8
             for c in range(nComp) {
                 if c < 3 {
                     compId[c] = data.get(p)
                     hv = data.get(p + 1)
-                    chv = (hv >> 4) & 15
-                    cvv = hv & 15
+                    chv = (hv >> 4) & 15; cvv = hv & 15
                     if chv < 1 || chv > 4 || cvv < 1 || cvv > 4 { throw Error("jpegDecode: invalid sampling factor") }
-                    compH[c] = chv
-                    compV[c] = cvv
+                    compH[c] = chv; compV[c] = cvv
                     cq = data.get(p + 2)
                     if cq >= 4 { throw Error("jpegDecode: invalid quantization table index") }
                     compQ[c] = cq
                 }
                 p += 3
             }
-        } else if mk == 0xC4 {
-            p = i + 2
-            while p < segEnd {
-                if p + 17 > segEnd { throw Error("jpegDecode: truncated DHT header") }
-                tcTh = data.get(p); p += 1
-                tc = (tcTh >> 4) & 15
-                th = tcTh & 15
-                total = 0
-                if th >= 0 && th < 2 {
-                    if tc == 0 {
-                        while len(dcSyms[th]) > 0 { _ = dcSyms[th].pop() }
-                    } else {
-                        while len(acSyms[th]) > 0 { _ = acSyms[th].pop() }
-                    }
-                }
-                for b in range(16) {
-                    c = data.get(p); p += 1
-                    total += c
-                    if th >= 0 && th < 2 {
-                        if tc == 0 { dcCounts[th][b] = c }
-                        else { acCounts[th][b] = c }
-                    }
-                }
-                if p + total > segEnd { throw Error("jpegDecode: truncated DHT symbols") }
-                for _ in range(total) {
-                    sv = data.get(p); p += 1
-                    if th >= 0 && th < 2 {
-                        if tc == 0 { dcSyms[th].push(sv) }
-                        else { acSyms[th].push(sv) }
-                    }
-                }
-            }
-        } else if mk == 0xDA {
+        } else if mk == 0xC4 { jpegParseDhtSegment(data, i + 2, segEnd, dcCounts, dcSyms, acCounts, acSyms) }
+        else if mk == 0xDA {
             if i + 3 > segEnd { throw Error("jpegDecode: truncated SOS header") }
             ns = data.get(i + 2)
             if i + 3 + ns * 2 > segEnd { throw Error("jpegDecode: truncated SOS components") }
             p = i + 3
             for _ in range(ns) {
-                cs = data.get(p)
-                tdTa = data.get(p + 1)
+                cs = data.get(p); tdTa = data.get(p + 1)
                 for c in range(nComp) {
                     if c < 3 && compId[c] == cs {
-                        td = (tdTa >> 4) & 15
-                        ta = tdTa & 15
-                        if td >= 2 || ta >= 2 { throw Error("jpegDecode: invalid Huffman table selector") }
-                        compDc[c] = td
-                        compAc[c] = ta
+                        td = (tdTa >> 4) & 15; ta = tdTa & 15
+                        if td >= 4 || ta >= 4 { throw Error("jpegDecode: invalid Huffman table selector") }
+                        compDc[c] = td; compAc[c] = ta
                     }
                 }
                 p += 2
@@ -736,27 +750,17 @@ func jpegDecode(data: Bytes) -> Image {
         }
         i = segEnd
     }
-
-    if w <= 0 || h <= 0 || scanPos <= 0 || scanPos >= n {
-        throw Error("jpegDecode: missing SOF0 or SOS marker")
-    }
+    if w <= 0 || h <= 0 || scanPos <= 0 || scanPos >= n { throw Error("jpegDecode: missing SOF0 or SOS marker") }
     validateImageDimensions(w, h, "jpegDecode")
     maxH = 1; maxV = 1
     for c in range(nComp) {
         if c < 3 && compH[c] > maxH { maxH = compH[c] }
         if c < 3 && compV[c] > maxV { maxV = compV[c] }
     }
-    mcuW = maxH * 8
-    mcuH = maxV * 8
-    zz = jpegZigZagOrder()
-    cosT = jpegCosTable()
-    rState = [scanPos, 0, 0]
-    dcPreds = [[0], [0], [0]]
-
-    yPlane = listFill(w * h, 128.0)
-    cbPlane = listFill(w * h, 0.0)
-    crPlane = listFill(w * h, 0.0)
-
+    mcuW = maxH * 8; mcuH = maxV * 8
+    zz = jpegZigZagOrder(); cosT = jpegCosTable()
+    rState = [scanPos, 0, 0]; dcPreds = [[0], [0], [0]]
+    yPlane = listFill(w * h, 128.0); cbPlane = listFill(w * h, 0.0); crPlane = listFill(w * h, 0.0)
     my = 0
     while my < h {
         mx = 0
@@ -764,16 +768,10 @@ func jpegDecode(data: Bytes) -> Image {
             for c in range(nComp) {
                 if c >= 3 { continue }
                 ch = compH[c]; cv = compV[c]
-                scaleX = maxH / ch
-                scaleY = maxV / cv
+                scaleX = maxH / ch; scaleY = maxV / cv
                 for by in range(cv) {
                     for bx in range(ch) {
-                        blk = jpegDecodeBlock(
-                            data, rState,
-                            dcCounts[compDc[c]], dcSyms[compDc[c]],
-                            acCounts[compAc[c]], acSyms[compAc[c]],
-                            qTables[compQ[c]], zz, cosT, dcPreds[c]
-                        )
+                        blk = jpegDecodeBlock(data, rState, dcCounts[compDc[c]], dcSyms[compDc[c]], acCounts[compAc[c]], acSyms[compAc[c]], qTables[compQ[c]], zz, cosT, dcPreds[c])
                         for dy in range(8) {
                             for dx in range(8) {
                                 sv = blk[dy * 8 + dx]
@@ -798,20 +796,7 @@ func jpegDecode(data: Bytes) -> Image {
         }
         my += mcuH
     }
-
-    dst = listFill(w * h, 0)
-    for idx in range(w * h) {
-        yv = yPlane[idx]
-        cb = cbPlane[idx]
-        cr = crPlane[idx]
-        r = clampByte(int(round(yv + 1.402 * cr)))
-        g = clampByte(int(round(yv - 0.344136 * cb - 0.714136 * cr)))
-        b = clampByte(int(round(yv + 1.772 * cb)))
-        dst[idx] = r | (g << 8) | (b << 16) | (255 << 24)
-    }
-    img = imgFromData(w, h, dst)
-    img.exifOrientation = orient
-    return img
+    return jpegPlanesToImage(w, h, yPlane, cbPlane, crPlane, orient)
 }
 
 ## Encode an Image as JPEG and write it to disk at path.
@@ -826,17 +811,4 @@ func jpegDecode(data: Bytes) -> Image {
 ## @example }
 func saveJpeg(path: str, img: Image, quality: int = 85) -> int {
     return file.writeBytes(path, jpegEncode(img, quality))
-}
-
-## Read a JPEG file from disk and decode it into an RGBA8 Image.
-## @param path Source JPEG file path.
-## @return Decoded RGBA8 Image with exifOrientation preserved.
-## @example import { imgNew, loadJpeg, rgb, saveJpeg } from up.image
-## @example func main() {
-## @example     _ = saveJpeg("in.jpg", imgNew(16, 16, rgb(90, 160, 220)), 90)
-## @example     img = loadJpeg("in.jpg")
-## @example     print(img.width, img.height)
-## @example }
-func loadJpeg(path: str) -> Image {
-    return jpegDecode(file.readBytes(path))
 }

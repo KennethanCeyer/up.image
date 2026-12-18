@@ -1,0 +1,230 @@
+# up.image: Extended perceptual color spaces (OKLab, OKLCH, CIEDE2000) and HDR tone mapping curves
+
+import math
+import Color, clampByte, clamp01, srgbToLinear, linearToSrgb from color
+
+## Compute the real cube root of any signed floating point value.
+## @param x Input floating point value.
+## @return Real cube root preserving sign.
+func signedCbrt(x: float) -> float {
+    if x == 0.0 { return 0.0 }
+    if x < 0.0 { return -pow(-x, 1.0 / 3.0) }
+    return pow(x, 1.0 / 3.0)
+}
+
+## Convert normalized sRGB floats [0, 1] to perceptual OKLab coordinates [L, a, b].
+## @param r Normalized red channel in [0.0, 1.0].
+## @param g Normalized green channel in [0.0, 1.0].
+## @param b Normalized blue channel in [0.0, 1.0].
+## @return 3 element list [L, a, b] in OKLab space.
+func srgbToOklabFloat(r: float, g: float, b: float) -> List<float> {
+    lr = srgbToLinear(r)
+    lg = srgbToLinear(g)
+    lb = srgbToLinear(b)
+    l = 0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb
+    m = 0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb
+    s = 0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb
+    l3 = signedCbrt(l)
+    m3 = signedCbrt(m)
+    s3 = signedCbrt(s)
+    outL = 0.2104542553 * l3 + 0.7936177850 * m3 - 0.0040720468 * s3
+    outA = 1.9779984951 * l3 - 2.4285922050 * m3 + 0.4505937099 * s3
+    outB = 0.0259040371 * l3 + 0.7827717662 * m3 - 0.8086757660 * s3
+    return [outL, outA, outB]
+}
+
+## Convert perceptual OKLab coordinates (L, a, b) to normalized sRGB floats [r, g, b] in [0, 1].
+## @param l OKLab lightness in [0.0, 1.0].
+## @param a OKLab green-red axis.
+## @param b OKLab blue-yellow axis.
+## @return 3 element list [r, g, b] in normalized sRGB [0.0, 1.0].
+func oklabToSrgbFloat(l: float, a: float, b: float) -> List<float> {
+    l3 = l + 0.3963377774 * a + 0.2158037573 * b
+    m3 = l - 0.1055613458 * a - 0.0638541728 * b
+    s3 = l - 0.0894841775 * a - 1.2914855480 * b
+    lc = l3 * l3 * l3
+    mc = m3 * m3 * m3
+    sc = s3 * s3 * s3
+    lr = 4.0767416621 * lc - 3.3077115913 * mc + 0.2309699292 * sc
+    lg = -1.2684380046 * lc + 2.6097574011 * mc - 0.3413193965 * sc
+    lb = -0.0041960863 * lc - 0.7034186147 * mc + 1.7076147010 * sc
+    return [linearToSrgb(clamp01(lr)), linearToSrgb(clamp01(lg)), linearToSrgb(clamp01(lb))]
+}
+
+## Construct an RGBA8 Color from perceptual OKLab coordinates (L, a, b).
+## @param l OKLab lightness in [0.0, 1.0].
+## @param a OKLab green-red axis.
+## @param b OKLab blue-yellow axis.
+## @param alpha Optional alpha byte in [0, 255] (default 255).
+## @return Converted RGBA8 Color.
+## @example import { fromOklab } from up.image
+## @example func main() {
+## @example     c = fromOklab(0.7, 0.08, 0.05)
+## @example     print(c.toHex())
+## @example }
+func fromOklab(l: float, a: float, b: float, alpha: int = 255) -> Color {
+    rgbF = oklabToSrgbFloat(l, a, b)
+    return Color(
+        clampByte(int(round(rgbF[0] * 255.0))),
+        clampByte(int(round(rgbF[1] * 255.0))),
+        clampByte(int(round(rgbF[2] * 255.0))),
+        clampByte(alpha)
+    )
+}
+
+## Construct an RGBA8 Color from cylindrical perceptual OKLCH coordinates (L, C, H degrees).
+## @param l OKLCH lightness in [0.0, 1.0].
+## @param c OKLCH chroma >= 0.0.
+## @param hDeg OKLCH hue angle in degrees [0.0, 360.0).
+## @param alpha Optional alpha byte in [0, 255] (default 255).
+## @return Converted RGBA8 Color.
+## @example import { fromOklch } from up.image
+## @example func main() {
+## @example     c = fromOklch(0.68, 0.14, 220.0)
+## @example     print(c.toHex())
+## @example }
+func fromOklch(l: float, c: float, hDeg: float, alpha: int = 255) -> Color {
+    rad = hDeg * 3.14159265358979323846 / 180.0
+    a = c * math.cos(rad)
+    b = c * math.sin(rad)
+    return fromOklab(l, a, b, alpha)
+}
+
+## Convert this RGBA8 Color to perceptual OKLab coordinates [L, a, b].
+## @return 3 element list [L, a, b].
+func Color.toOklab() -> List<float> {
+    return srgbToOklabFloat(float(this.r) / 255.0, float(this.g) / 255.0, float(this.b) / 255.0)
+}
+
+## Convert this RGBA8 Color to cylindrical perceptual OKLCH coordinates [L, C, H_deg].
+## @return 3 element list [L, C, H] where H is in [0.0, 360.0).
+func Color.toOklch() -> List<float> {
+    lab = this.toOklab()
+    a = lab[1]
+    b = lab[2]
+    c = sqrt(a * a + b * b)
+    h = 0.0
+    if c > 1e-8 {
+        h = math.atan2(b, a) * 180.0 / 3.14159265358979323846
+        if h < 0.0 { h += 360.0 }
+    }
+    return [lab[0], c, h]
+}
+
+## Interpolate between two RGBA8 Colors smoothly in perceptual OKLab space.
+## @param other Target Color.
+## @param t Interpolation factor in [0.0, 1.0].
+## @return Perceptually blended Color.
+func Color.mixOklab(other: Color, t: float = 0.5) -> Color {
+    f = clamp01(t)
+    c0 = this.toOklab()
+    c1 = other.toOklab()
+    l = c0[0] + (c1[0] - c0[0]) * f
+    a = c0[1] + (c1[1] - c0[1]) * f
+    b = c0[2] + (c1[2] - c0[2]) * f
+    al = clampByte(int(round(float(this.a) + float(other.a - this.a) * f)))
+    return fromOklab(l, a, b, al)
+}
+
+## Compute the exact CIEDE2000 perceptual color difference (Sharma-Wu-Dalal 2005) between two CIE Lab triplets.
+## @param l1 First color L* in [0, 100].
+## @param a1 First color a*.
+## @param b1 First color b*.
+## @param l2 Second color L* in [0, 100].
+## @param a2 Second color a*.
+## @param b2 Second color b*.
+## @return CIEDE2000 perceptual distance (values < 1.0 are imperceptible).
+## @example import { deltaE2000Lab } from up.image
+## @example func main() {
+## @example     d = deltaE2000Lab(50.0, 2.6772, -79.7751, 50.0, 0.0, -82.7485)
+## @example     print(d)
+## @example }
+func deltaE2000Lab(l1: float, a1: float, b1: float, l2: float, a2: float, b2: float) -> float {
+    deg2rad = 3.14159265358979323846 / 180.0
+    rad2deg = 180.0 / 3.14159265358979323846
+    c1 = sqrt(a1 * a1 + b1 * b1)
+    c2 = sqrt(a2 * a2 + b2 * b2)
+    cBar = (c1 + c2) * 0.5
+    cBar7 = pow(cBar, 7.0)
+    g = 0.5 * (1.0 - sqrt(cBar7 / (cBar7 + 6103515625.0)))
+    a1p = (1.0 + g) * a1
+    a2p = (1.0 + g) * a2
+    c1p = sqrt(a1p * a1p + b1 * b1)
+    c2p = sqrt(a2p * a2p + b2 * b2)
+
+    h1p = 0.0
+    if abs(b1) > 1e-12 || abs(a1p) > 1e-12 {
+        h1p = math.atan2(b1, a1p) * rad2deg
+        if h1p < 0.0 { h1p += 360.0 }
+    }
+    h2p = 0.0
+    if abs(b2) > 1e-12 || abs(a2p) > 1e-12 {
+        h2p = math.atan2(b2, a2p) * rad2deg
+        if h2p < 0.0 { h2p += 360.0 }
+    }
+
+    dLp = l2 - l1
+    dCp = c2p - c1p
+    dhp = 0.0
+    if c1p * c2p > 1e-12 {
+        dh = h2p - h1p
+        if abs(dh) <= 180.0 { dhp = dh }
+        else if dh > 180.0 { dhp = dh - 360.0 }
+        else { dhp = dh + 360.0 }
+    }
+    dHp = 2.0 * sqrt(c1p * c2p) * math.sin((dhp * 0.5) * deg2rad)
+
+    lBarp = (l1 + l2) * 0.5
+    cBarp = (c1p + c2p) * 0.5
+    hBarp = h1p + h2p
+    if c1p * c2p > 1e-12 {
+        if abs(h1p - h2p) <= 180.0 { hBarp = (h1p + h2p) * 0.5 }
+        else if h1p + h2p < 360.0 { hBarp = (h1p + h2p + 360.0) * 0.5 }
+        else { hBarp = (h1p + h2p - 360.0) * 0.5 }
+    }
+
+    tVal = 1.0 - 0.17 * math.cos((hBarp - 30.0) * deg2rad) + 0.24 * math.cos((2.0 * hBarp) * deg2rad) + 0.32 * math.cos((3.0 * hBarp + 6.0) * deg2rad) - 0.20 * math.cos((4.0 * hBarp - 63.0) * deg2rad)
+    dTheta = 30.0 * math.exp(-pow((hBarp - 275.0) / 25.0, 2.0))
+    cBarp7 = pow(cBarp, 7.0)
+    rC = 2.0 * sqrt(cBarp7 / (cBarp7 + 6103515625.0))
+    lDiff50 = lBarp - 50.0
+    sL = 1.0 + (0.015 * lDiff50 * lDiff50) / sqrt(20.0 + lDiff50 * lDiff50)
+    sC = 1.0 + 0.045 * cBarp
+    sH = 1.0 + 0.015 * cBarp * tVal
+    rT = -math.sin(2.0 * dTheta * deg2rad) * rC
+
+    termL = dLp / sL
+    termC = dCp / sC
+    termH = dHp / sH
+    return sqrt(termL * termL + termC * termC + termH * termH + rT * termC * termH)
+}
+
+## Compute the perceptual CIEDE2000 color difference between this Color and another Color.
+## @param other Comparison Color.
+## @return CIEDE2000 perceptual distance.
+func Color.deltaE2000(other: Color) -> float {
+    a = this.toLab()
+    b = other.toLab()
+    return deltaE2000Lab(a[0], a[1], a[2], b[0], b[1], b[2])
+}
+
+## Apply the ACES Filmic (Narkowicz 2015) HDR tone-mapping curve to a linear light channel value.
+## @param x Linear light luminance/radiance >= 0.0.
+## @return Display-referred linear value in [0.0, 1.0].
+func acesFilmicChannel(x: float) -> float {
+    v = max(0.0, x)
+    return clamp01((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14))
+}
+
+## Apply the extended Reinhard HDR tone-mapping curve to a linear light channel value.
+## @param x Linear light luminance/radiance >= 0.0.
+## @param whitePoint Linear luminance mapped to 1.0 (<= 0 uses classic x / (1 + x)).
+## @return Display-referred linear value in [0.0, 1.0].
+func reinhardChannel(x: float, whitePoint: float = 1.0) -> float {
+    v = max(0.0, x)
+    if whitePoint <= 0.0 {
+        return clamp01(v / (1.0 + v))
+    }
+    wp2 = whitePoint * whitePoint
+    return clamp01((v * (1.0 + v / wp2)) / (1.0 + v))
+}
