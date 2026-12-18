@@ -152,7 +152,7 @@ export func ExamplesPage({ slug, navigate, theme }) {
                     }}
                 >
                     <span className="docs-pager-dir">Previous</span>
-                    <span className="docs-pager-title">{prevEx.num + " · " + prevEx.name}</span>
+                    <span className="docs-pager-title">{prevEx.num + " " + prevEx.name}</span>
                 </a> : <span />}
                 {nextEx ? <a
                     href={nextEx.href}
@@ -166,7 +166,7 @@ export func ExamplesPage({ slug, navigate, theme }) {
                     }}
                 >
                     <span className="docs-pager-dir">Next</span>
-                    <span className="docs-pager-title">{nextEx.num + " · " + nextEx.name}</span>
+                    <span className="docs-pager-title">{nextEx.num + " " + nextEx.name}</span>
                 </a> : <span />}
             </nav>
         </article>

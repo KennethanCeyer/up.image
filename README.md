@@ -6,7 +6,7 @@
 <h1 align="center">up.image</h1>
 
 <p align="center">
-  Native 2D and 3D image processing, vector drawing, typography, and codecs for <a href="https://uplang.dev">up</a>, with no external C dependencies.
+  2D and 3D image processing, vector drawing, typography, and codecs for <a href="https://uplang.dev">up</a>, with no external C dependencies.
 </p>
 
 <p align="center">
@@ -74,7 +74,7 @@ Run with optimization enabled:
 up run -O3 main.up
 ```
 
-## 5 `up` Native Pillars
+## Core Design
 
 1. **Type Receiver Extensions (`func Type.method`)**: Call `img.fit(...)`, `img.unsharpMask(...)`, `img.compositeOver(...)`, `img.encodeWebp(95)`, `img.save("out.jpg", quality = 90)`, `color.toLab()`, `color.lighten(0.2)`, `img.toNdArray()`, and `bytes.detectImageFormat()` directly in left-to-right order.
 2. **Fluent Chaining, Trailing Blocks & `freeze`**: Compose `openImage(p).exifAutoOrient().fit(1200, 800, mode = FitMode.Cover).adjustContrast(1.12).unsharpMask(1.0, 0.6).save("out.webp", quality = 90)`, draw declaratively with `img.draw { ... }`, and capture immutable snapshots with `img.frozen()`.
@@ -82,9 +82,9 @@ up run -O3 main.up
 4. **`upflow` Parallel Kernels & `ImageBatch`**: Parallelize Gaussian, box, bilateral, 2D convolution, Canny, bilinear, bicubic, Lanczos3, affine, and perspective kernels across CPU cores, and process directories with `batchFromDir(inDir).parallel(4).map { it.thumbnail(512, 512) }.saveTo(outDir, "webp")` backed by `ImageFlowPool` and `pipe`.
 5. **Reactive `watch` & `.stream()` Graphs**: Bind `watchFloat` and `watchImage` signals to `img.reactive().bindExposure(sig)` for live fused preview recomputation, atomic `beginUpdate()`/`endUpdate()` batching, and `.stream().recordFrames()` animated GIF export.
 
-## Feature Parity vs. Industry Image Libraries
+## Feature Parity
 
-`up.image` achieves 1:1 API parity across everyday workflows from **Pillow (`PIL`)**, **OpenCV (`cv2.imgproc`)**, **Sharp**, **Skia**, **ImageMagick**, **Rust `image`**, and **Go `imaging`** in 19 pure `up` modules (see full [1:1 Parity Matrix](./docs/image_parity.md)):
+`up.image` covers everyday workflows from **Pillow (`PIL`)**, **OpenCV (`cv2.imgproc`)**, **Sharp**, **Skia**, **ImageMagick**, **Rust `image`**, and **Go `imaging`** in 19 pure `up` modules (see full [1:1 Parity Matrix](./docs/image_parity.md)):
 
 | Capability | `up.image` | ImageMagick | Pillow | Rust `image` | Go `imaging` |
 | --- | --- | --- | --- | --- | --- |
@@ -121,10 +121,10 @@ Every operation reads and writes a contiguous packed RGBA32 pixel buffer with de
 
 Browse all 10 runnable examples at [image.uplang.dev/examples](https://image.uplang.dev/examples) or under [examples/](./examples/README.md).
 
-## Benchmarks (vs. Industry Image Libraries)
+## Benchmarks
 
 > [!NOTE]
-> **Benchmarking environment:** Collected on an isolated ephemeral **GCP `n2-standard-8` VM (Intel Ice Lake, 8 vCPU, 31.3 GB RAM, Ubuntu 24.04.5 LTS, Linux 7.0.0-1021-gcp x64, `us-central1-a`)** with OS page caches dropped before every suite ([GCP Benchmark Run `50118812634`](https://github.com/KennethanCeyer/up/actions/runs/50118812634)). Every run calls **in-process library APIs** (no CLI spawn overhead, 2 warmup runs + median of 7 measured runs with verified output checksums) comparing **`up.image` (`-O3`, `up 0.3.0`)** directly against **Pillow 13.0.0**, **ImageMagick 6.9.12-98 (MagickWand C API)**, **Rust `image` 0.25 (`--release LTO`)**, and **Go `disintegration/imaging` 1.6.2**. Reproduce locally with `node benchmarks/libraries/run_library_benchmarks.mjs` or on GCP via `gh workflow run bench-n2-gcp.yml -R KennethanCeyer/up --ref main -f ref=main -f suite=repo -f target_repo=up.image -f target_ref=main -f bench_profile=image-libs -f bench_script=benchmarks/libraries/run_library_benchmarks.mjs`.
+> **Benchmarking environment:** Collected on an isolated **GCP `n2-standard-8` VM (Intel Ice Lake, 8 vCPU, 31.3 GB RAM, Ubuntu 24.04.5 LTS, Linux 7.0.0-1021-gcp x64, `us-central1-a`)** with OS page caches dropped before every suite ([GCP Benchmark Run `50118812634`](https://github.com/KennethanCeyer/up/actions/runs/50118812634)). Every run calls **in-process library APIs** (no CLI spawn overhead, 2 warmup runs + median of 7 measured runs with verified output checksums) comparing **`up.image` (`-O3`, `up 0.3.0`)** directly against **Pillow 13.0.0**, **ImageMagick 6.9.12-98 (MagickWand C API)**, **Rust `image` 0.25 (`--release LTO`)**, and **Go `disintegration/imaging` 1.6.2**. Reproduce locally with `node benchmarks/libraries/run_library_benchmarks.mjs` or on GCP via `gh workflow run bench-n2-gcp.yml -R KennethanCeyer/up --ref main -f ref=main -f suite=repo -f target_repo=up.image -f target_ref=main -f bench_profile=image-libs -f bench_script=benchmarks/libraries/run_library_benchmarks.mjs`.
 
 ![up.image library benchmarks](./docs/assets/bench_n2_dark.svg#gh-dark-mode-only)
 ![up.image library benchmarks](./docs/assets/bench_n2_light.svg#gh-light-mode-only)

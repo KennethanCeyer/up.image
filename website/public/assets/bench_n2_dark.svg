@@ -9,7 +9,7 @@
     .valHi { font: 700 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #f4f4f5; }
   </style>
 <rect x="0" y="0" width="920" height="750" rx="12" fill="#0a0a0c" stroke="#27272a" />
-<text x="20" y="30" class="title">up.image vs. Industry Image Libraries (Lower is Better, ms)</text>
+<text x="20" y="30" class="title">up.image vs Image Libraries (Lower is Better, ms)</text>
 <text x="20" y="48" class="sub">GCP n2-standard-8 (Intel Ice Lake, 8 vCPU), 31.3 GB RAM: Pillow, ImageMagick (MagickWand), Rust image 0.25, Go imaging</text>
 <rect x="20" y="64" width="432" height="210" rx="8" fill="#111114" stroke="#27272a" />
 <text x="34" y="88" class="ctitle">Separable Gaussian Blur (1920x1080 RGBA8, sigma=2.0)</text>
