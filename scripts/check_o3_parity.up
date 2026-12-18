@@ -5,10 +5,12 @@
 # Baseline DCT JPEG, and lazy fused linear-light pipelines.
 
 import {
-    BlendMode, Canvas, FitMode, Image, ResampleFilter,
-    bilateralFilter, camera3d, cannyEdges, fromCmyk, fromHsl, fromHsv, fromLab,
-    fromLinearRgb, fromYCbCr, gaussianBlur, genMandelbrot, genPlasma, jpegDecode,
-    jpegEncode, linearToSrgb, rgb, rgba, srgbToLinear, unsharpMask
+    BlendMode, Canvas, ColorBand, DitherMode, Easing, FitMode, Image, ResampleFilter,
+    TransitionKind, animation, apngDecode, apngEncode, bilateralFilter, camera3d,
+    cannyEdges, fft2d, fromCmyk, fromHsl, fromHsv, fromLab, fromLinearRgb, fromYCbCr,
+    gaussianBlur, genMandelbrot, genMeshGradient, genPerlinNoise, genPlasma,
+    genScatteredMeshGradient, gradientStop, ifft2d, jpegDecode, jpegEncode, linearToSrgb,
+    meshPoint, quantizeToIndexed, rgb, rgba, srgbToLinear, unsharpMask
 } from mod
 
 func hashImage(img: Image) -> int {
@@ -101,4 +103,24 @@ func main() {
     jpg = jpegEncode(cv.img, 88)
     dec = jpegDecode(jpg)
     print("jpeg_bytes:", jpg.len(), "jpeg_decoded:", hashImage(dec))
+
+    # 8. Mesh gradients, palette indexing, pro color grading, noise, 2D FFT, APNG, and essential effects
+    mg = genMeshGradient(64, 48, 2, 2, [rgb(15, 23, 42), rgb(56, 189, 248), rgb(244, 63, 94), rgb(250, 204, 21)], true)
+    smg = genScatteredMeshGradient(64, 48, [meshPoint(0.2, 0.25, rgb(56, 189, 248), 0.5), meshPoint(0.8, 0.75, rgb(244, 63, 94), 0.5)], 2.5, true)
+    print("mesh_grad:", hashImage(mg), "scattered_mesh:", hashImage(smg))
+
+    qImg = quantizeToIndexed(pl, 32, DitherMode.FloydSteinberg).toImage()
+    graded = pl.adjustVibrance(0.4).adjustTemperatureTint(0.2, -0.1).adjustShadowsHighlights(0.3, -0.2).selectiveColor(ColorBand.Reds, 0.0, 0.1, 0.2, 0.0)
+    perlin = genPerlinNoise(48, 48, 16.0, 4, 0.5, 2.0, 42)
+    noisy = pl.addFilmGrain(0.25, true, 42).denoiseFast(28.0, 1)
+    fftEq = pl.crop(0, 0, 32, 32).frequencyEqualize(1.0, 1.2, 1.35)
+    fftRt = ifft2d(fft2d(pl.crop(0, 0, 32, 32)))
+    print("quant:", hashImage(qImg), "graded:", hashImage(graded), "perlin:", hashImage(perlin), "denoise:", hashImage(noisy))
+    print("fft_eq:", hashImage(fftEq), "fft_rt:", hashImage(fftRt))
+
+    ap = animation(0).addTransition(mg, smg, 3, 40, TransitionKind.Crossfade, Easing.EaseInOutQuad)
+    apRaw = apngEncode(ap)
+    apDec = apngDecode(apRaw)
+    print("apng_bytes:", apRaw.len(), "apng_frame1:", hashImage(apDec.frameAt(1)))
+    print("effects:", hashImage(mg.roundCorners(8.0).gradientMap([gradientStop(0.0, rgb(12, 16, 28)), gradientStop(1.0, rgb(248, 250, 252))]).halftone(6, 45.0)), "dhash:", mg.perceptualHash())
 }

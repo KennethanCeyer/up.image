@@ -1,0 +1,832 @@
+# up.image: Multi-stop linear, radial, conic, bicubic grid mesh, and scattered RBF mesh gradients
+
+import c
+import math
+import Color, clampByte, clamp01, srgbToLinear, linearToSrgb from color
+import Image, imgFromData, packRgba from image
+import Canvas from canvas
+
+## Single color stop along a normalized [0.0, 1.0] gradient ramp.
+class GradientStop {
+    pos: float
+    color: Color
+
+    ## Construct a GradientStop at normalized position pos in [0.0, 1.0].
+    ## @param pos Normalized stop position clamped to [0.0, 1.0].
+    ## @param color RGBA8 Color at this stop.
+    func init(pos: float, color: Color) {
+        this.pos = clamp01(pos)
+        this.color = color
+    }
+}
+
+## Construct a GradientStop at normalized position pos with color c.
+## @param pos Normalized stop position in [0.0, 1.0].
+## @param color Stop Color.
+## @return GradientStop instance.
+## @example import { gradientStop, rgb } from up.image
+## @example func main() {
+## @example     s = gradientStop(0.5, rgb(56, 189, 248))
+## @example     print(s.pos, s.color.b)
+## @example }
+func gradientStop(pos: float, color: Color) -> GradientStop {
+    return GradientStop(pos, color)
+}
+
+## Control point for organic scattered-point mesh gradients in normalized [0.0, 1.0] coordinates.
+class MeshPoint {
+    x: float
+    y: float
+    color: Color
+    radius: float
+
+    ## Create a scattered mesh control point at normalized coordinates (x, y) with influence radius.
+    ## @param x Horizontal position in [0.0, 1.0].
+    ## @param y Vertical position in [0.0, 1.0].
+    ## @param color RGBA8 Color anchored at this control point.
+    ## @param radius Influence radius controlling falloff softness (default 0.45).
+    func init(x: float, y: float, color: Color, radius: float = 0.45) {
+        this.x = x
+        this.y = y
+        this.color = color
+        this.radius = max(0.01, radius)
+    }
+}
+
+## Construct a MeshPoint for scattered organic mesh gradients.
+## @param x Horizontal normalized coordinate in [0.0, 1.0].
+## @param y Vertical normalized coordinate in [0.0, 1.0].
+## @param color Control point Color.
+## @param radius Influence falloff radius (default 0.45).
+## @return MeshPoint instance.
+## @example import { meshPoint, rgb } from up.image
+## @example func main() {
+## @example     pt = meshPoint(0.25, 0.75, rgb(244, 63, 94), 0.5)
+## @example     print(pt.color.r)
+## @example }
+func meshPoint(x: float, y: float, color: Color, radius: float = 0.45) -> MeshPoint {
+    return MeshPoint(x, y, color, radius)
+}
+
+## Precompute a 256 entry sRGB-to-linear lookup table for zero-pow linear-light gradient interpolation.
+## @return 256 entry float list mapping [0..255] to linear [0.0..1.0].
+func gradSrgbToLinTable() -> List<float> {
+    tab = listFill(256, 0.0)
+    for i in range(256) {
+        tab[i] = srgbToLinear(float(i) / 255.0)
+    }
+    return tab
+}
+
+## Precompute a 4096 entry linear-to-sRGB byte lookup table for fast encoding without per-pixel pow().
+## @return 4096 entry int list mapping quantized linear [0..4095] to sRGB byte [0..255].
+func gradLinToSrgbTable() -> List<int> {
+    tab = listFill(4096, 0)
+    for i in range(4096) {
+        tab[i] = clampByte(int(round(linearToSrgb(float(i) / 4095.0) * 255.0)))
+    }
+    return tab
+}
+
+## Sort and bake multi-stop GradientStop entries into a 1024 entry packed RGBA32 lookup table.
+## @param stops List of GradientStop entries.
+## @param linearLight Interpolate RGB channels in linear light when true.
+## @return 1024 entry packed RGBA32 color ramp list.
+func buildGradientLut(stops: List<GradientStop>, linearLight: bool = false) -> List<int> {
+    lut = listFill(1024, packRgba(0, 0, 0, 255))
+    n = len(stops)
+    if n == 0 { return lut }
+    if n == 1 {
+        c = stops[0].color
+        pk = packRgba(c.r, c.g, c.b, c.a)
+        for i in range(1024) { lut[i] = pk }
+        return lut
+    }
+    # Copy & insertion sort stops by pos
+    sorted = List<GradientStop>()
+    for i in range(n) { sorted.push(stops[i]) }
+    for i in range(1, n) {
+        cur = sorted[i]
+        j = i - 1
+        while j >= 0 && sorted[j].pos > cur.pos {
+            sorted[j + 1] = sorted[j]
+            j -= 1
+        }
+        sorted[j + 1] = cur
+    }
+    s2l = gradSrgbToLinTable()
+    l2s = gradLinToSrgbTable()
+    seg = 0
+    for i in range(1024) {
+        t = float(i) / 1023.0
+        while seg + 1 < n - 1 && t > sorted[seg + 1].pos {
+            seg += 1
+        }
+        s0 = sorted[seg]
+        s1 = sorted[seg + 1]
+        span = s1.pos - s0.pos
+        f = 0.0
+        if t <= s0.pos { f = 0.0 }
+        else if t >= s1.pos { f = 1.0 }
+        else if span > 1e-9 { f = (t - s0.pos) / span }
+        c0 = s0.color; c1 = s1.color
+        a = clampByte(int(round(float(c0.a) + (float(c1.a) - float(c0.a)) * f)))
+        if linearLight {
+            lr = s2l[c0.r] + (s2l[c1.r] - s2l[c0.r]) * f
+            lg = s2l[c0.g] + (s2l[c1.g] - s2l[c0.g]) * f
+            lb = s2l[c0.b] + (s2l[c1.b] - s2l[c0.b]) * f
+            r = l2s[clamp(int(round(clamp01(lr) * 4095.0)), 0, 4095)]
+            g = l2s[clamp(int(round(clamp01(lg) * 4095.0)), 0, 4095)]
+            b = l2s[clamp(int(round(clamp01(lb) * 4095.0)), 0, 4095)]
+            lut[i] = packRgba(r, g, b, a)
+        } else {
+            r = clampByte(int(round(float(c0.r) + (float(c1.r) - float(c0.r)) * f)))
+            g = clampByte(int(round(float(c0.g) + (float(c1.g) - float(c0.g)) * f)))
+            b = clampByte(int(round(float(c0.b) + (float(c1.b) - float(c0.b)) * f)))
+            lut[i] = packRgba(r, g, b, a)
+        }
+    }
+    return lut
+}
+
+## Worker kernel: render angled multi-stop linear gradient rows [y0, y1) using a 1024 entry LUT.
+## @param dp Destination List<int> raw pointer.
+## @param lutPtr 1024 entry packed RGBA32 LUT pointer.
+## @param w Image width.
+## @param h Image height.
+## @param dx Normalized direction X per pixel.
+## @param dy Normalized direction Y per pixel.
+## @param baseT Starting t value at (0, 0).
+## @param y0 Inclusive start row.
+## @param y1 Exclusive end row.
+## @return Number of rows rendered.
+func linearGradStrip(dp: Ptr, lutPtr: Ptr, w: int, h: int, dx: float, dy: float, baseT: float, y0: int, y1: int) -> int {
+    _ = h
+    row = listFill(w, 0)
+    rp = c.listPtr(row)
+    rowBytes = w * 8
+    y = y0
+    while y < y1 {
+        tRow = baseT + float(y) * dy
+        for x in range(w) {
+            t = tRow + float(x) * dx
+            if t < 0.0 { t = 0.0 }
+            else if t > 1.0 { t = 1.0 }
+            idx = int(t * 1023.0 + 0.5)
+            row[x] = lutPtr.readI64(idx * 8)
+        }
+        dp.offset(y * rowBytes).copyFrom(rp, rowBytes)
+        y += 1
+    }
+    return y1 - y0
+}
+
+## Generate a multi-stop linear gradient image at an arbitrary angle in degrees.
+## @param w Output image width.
+## @param h Output image height.
+## @param angleDeg Gradient angle in degrees (0 = left-to-right, 90 = top-to-bottom).
+## @param stops List of GradientStop control stops.
+## @param linearLight Interpolate colors in linear light when true (default true).
+## @return Generated RGBA8 gradient Image.
+## @example import { genLinearGradient, gradientStop, rgb } from up.image
+## @example func main() {
+## @example     g = genLinearGradient(64, 32, 45.0, [gradientStop(0.0, rgb(15, 23, 42)), gradientStop(1.0, rgb(56, 189, 248))])
+## @example     print(g.width, g.height)
+## @example }
+func genLinearGradient(w: int, h: int, angleDeg: float, stops: List<GradientStop>, linearLight: bool = true) -> Image {
+    lut = buildGradientLut(stops, linearLight)
+    dst = listFill(w * h, 0)
+    rad = angleDeg * 3.14159265358979323846 / 180.0
+    ca = math.cos(rad)
+    sa = math.sin(rad)
+    hw = float(max(1, w - 1)) * 0.5
+    hh = float(max(1, h - 1)) * 0.5
+    halfSpan = abs(ca) * hw + abs(sa) * hh
+    if halfSpan < 1e-6 { halfSpan = 1.0 }
+    invSpan = 0.5 / halfSpan
+    dx = ca * invSpan
+    dy = sa * invSpan
+    baseT = 0.5 - hw * dx - hh * dy
+    dp = c.listPtr(dst)
+    lp = c.listPtr(lut)
+    if w * h >= 65536 && h >= 8 {
+        q1 = h / 4; q2 = h / 2; q3 = (h * 3) / 4
+        f0 = up linearGradStrip(dp, lp, w, h, dx, dy, baseT, 0, q1)
+        f1 = up linearGradStrip(dp, lp, w, h, dx, dy, baseT, q1, q2)
+        f2 = up linearGradStrip(dp, lp, w, h, dx, dy, baseT, q2, q3)
+        _ = linearGradStrip(dp, lp, w, h, dx, dy, baseT, q3, h)
+        _ = (down f0) + (down f1) + (down f2)
+    } else {
+        _ = linearGradStrip(dp, lp, w, h, dx, dy, baseT, 0, h)
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Generate a multi-stop radial gradient image centered at (cx, cy) with radius r.
+## @param w Output image width.
+## @param h Output image height.
+## @param cx Center X coordinate in pixels.
+## @param cy Center Y coordinate in pixels.
+## @param radius Outer radius in pixels.
+## @param stops List of GradientStop control stops.
+## @param linearLight Interpolate colors in linear light when true (default true).
+## @return Generated RGBA8 radial gradient Image.
+## @example import { genRadialGradient, gradientStop, rgb } from up.image
+## @example func main() {
+## @example     g = genRadialGradient(64, 64, 32.0, 32.0, 32.0, [gradientStop(0.0, rgb(255, 255, 255)), gradientStop(1.0, rgb(15, 23, 42))])
+## @example     print(g.width, g.height)
+## @example }
+func genRadialGradient(w: int, h: int, cx: float, cy: float, radius: float, stops: List<GradientStop>, linearLight: bool = true) -> Image {
+    lut = buildGradientLut(stops, linearLight)
+    dst = listFill(w * h, 0)
+    invR = 1.0 / max(1e-6, radius)
+    for y in range(h) {
+        dy = float(y) - cy
+        dy2 = dy * dy
+        row = y * w
+        for x in range(w) {
+            dx = float(x) - cx
+            t = math.sqrt(dx * dx + dy2) * invR
+            if t > 1.0 { t = 1.0 }
+            dst[row + x] = lut[int(t * 1023.0 + 0.5)]
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Generate a multi-stop angular (conic) gradient sweeping 360 degrees around (cx, cy).
+## @param w Output image width.
+## @param h Output image height.
+## @param cx Center X coordinate in pixels.
+## @param cy Center Y coordinate in pixels.
+## @param startAngleDeg Starting angle offset in degrees.
+## @param stops List of GradientStop control stops.
+## @param linearLight Interpolate colors in linear light when true (default false).
+## @return Generated RGBA8 conic gradient Image.
+## @example import { genConicGradient, gradientStop, rgb } from up.image
+## @example func main() {
+## @example     g = genConicGradient(64, 64, 32.0, 32.0, 0.0, [gradientStop(0.0, rgb(255, 0, 0)), gradientStop(0.5, rgb(0, 255, 0)), gradientStop(1.0, rgb(255, 0, 0))])
+## @example     print(g.width, g.height)
+## @example }
+func genConicGradient(w: int, h: int, cx: float, cy: float, startAngleDeg: float, stops: List<GradientStop>, linearLight: bool = false) -> Image {
+    lut = buildGradientLut(stops, linearLight)
+    dst = listFill(w * h, 0)
+    twoPi = 6.28318530717958647692
+    invTwoPi = 1.0 / twoPi
+    startRad = startAngleDeg * 3.14159265358979323846 / 180.0
+    for y in range(h) {
+        dy = float(y) - cy
+        row = y * w
+        for x in range(w) {
+            dx = float(x) - cx
+            ang = math.atan2(dy, dx) - startRad
+            t = ang * invTwoPi
+            t = t - floor(t)
+            idx = clamp(int(t * 1023.0 + 0.5), 0, 1023)
+            dst[row + x] = lut[idx]
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Evaluate Catmull-Rom cubic interpolation across 4 scalar samples at parameter t in [0.0, 1.0].
+## @param p0 Previous control sample.
+## @param p1 Left interval endpoint sample.
+## @param p2 Right interval endpoint sample.
+## @param p3 Next control sample.
+## @param t Normalized interpolation parameter in [0.0, 1.0].
+## @return Smoothly interpolated scalar value.
+func meshCatmullRom(p0: float, p1: float, p2: float, p3: float, t: float) -> float {
+    t2 = t * t
+    t3 = t2 * t
+    return 0.5 * (
+        (2.0 * p1) +
+        (-p0 + p2) * t +
+        (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 +
+        (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
+    )
+}
+
+## Worker kernel: render bicubic Catmull-Rom mesh gradient rows [y0, y1) directly into packed RGBA32 memory.
+## @param dp Destination List<int> raw pointer.
+## @param crPtr Grid red channel float buffer pointer (cols * rows).
+## @param cgPtr Grid green channel float buffer pointer (cols * rows).
+## @param cbPtr Grid blue channel float buffer pointer (cols * rows).
+## @param caPtr Grid alpha channel float buffer pointer (cols * rows).
+## @param uxPtr Optional warped U-warp offset grid pointer (cols * rows).
+## @param vyPtr Optional warped V-warp offset grid pointer (cols * rows).
+## @param l2sPtr 4096 entry linear-to-sRGB lookup table pointer.
+## @param cols Mesh grid columns (>= 2).
+## @param rows Mesh grid rows (>= 2).
+## @param w Output image width.
+## @param h Output image height.
+## @param useLinear 1 for linear-light encoding via l2sPtr, 0 for direct sRGB.
+## @param hasWarp 1 when control points have non-uniform coordinate offsets.
+## @param y0 Inclusive start row.
+## @param y1 Exclusive end row.
+## @return Number of rows rendered.
+func meshGridStrip(dp: Ptr, crPtr: Ptr, cgPtr: Ptr, cbPtr: Ptr, caPtr: Ptr, uxPtr: Ptr, vyPtr: Ptr, l2sPtr: Ptr, cols: int, rows: int, w: int, h: int, useLinear: int, hasWarp: int, y0: int, y1: int) -> int {
+    # Precompute horizontal indices & Catmull-Rom weights for uniform fast path
+    row = listFill(w, 0)
+    rp = c.listPtr(row)
+    rowBytes = w * 8
+    l2s = listFill(4096, 0)
+    if useLinear == 1 {
+        c.listPtr(l2s).copyFrom(l2sPtr, 4096 * 8)
+    }
+    invW = 1.0 / float(max(1, w - 1))
+    invH = 1.0 / float(max(1, h - 1))
+    fColsM1 = float(cols - 1)
+    fRowsM1 = float(rows - 1)
+
+    if hasWarp == 0 {
+        # Copy control grid into local L1 lists to avoid per-element inttoptr
+        nGrid = cols * rows
+        cr = listFill(nGrid, 0.0); cg = listFill(nGrid, 0.0); cb = listFill(nGrid, 0.0); ca = listFill(nGrid, 0.0)
+        c.listPtr(cr).copyFrom(crPtr, nGrid * 8)
+        c.listPtr(cg).copyFrom(cgPtr, nGrid * 8)
+        c.listPtr(cb).copyFrom(cbPtr, nGrid * 8)
+        c.listPtr(ca).copyFrom(caPtr, nGrid * 8)
+        # Precompute horizontal Catmull-Rom tap indices & weights
+        xIdx = listFill(w * 4, 0)
+        xWgt = listFill(w * 4, 0.0)
+        for x in range(w) {
+            gx = float(x) * invW * fColsM1
+            ix = int(floor(gx))
+            if ix >= cols - 1 { ix = cols - 2 }
+            tx = gx - float(ix)
+            t2 = tx * tx
+            t3 = t2 * tx
+            b = x * 4
+            xIdx[b] = clamp(ix - 1, 0, cols - 1)
+            xIdx[b + 1] = clamp(ix, 0, cols - 1)
+            xIdx[b + 2] = clamp(ix + 1, 0, cols - 1)
+            xIdx[b + 3] = clamp(ix + 2, 0, cols - 1)
+            xWgt[b] = 0.5 * (-tx + 2.0 * t2 - t3)
+            xWgt[b + 1] = 0.5 * (2.0 - 5.0 * t2 + 3.0 * t3)
+            xWgt[b + 2] = 0.5 * (tx + 4.0 * t2 - 3.0 * t3)
+            xWgt[b + 3] = 0.5 * (-t2 + t3)
+        }
+        colR = listFill(cols, 0.0)
+        colG = listFill(cols, 0.0)
+        colB = listFill(cols, 0.0)
+        colA = listFill(cols, 0.0)
+
+        y = y0
+        while y < y1 {
+            gy = float(y) * invH * fRowsM1
+            iy = int(floor(gy))
+            if iy >= rows - 1 { iy = rows - 2 }
+            ty = gy - float(iy)
+            y0i = clamp(iy - 1, 0, rows - 1) * cols
+            y1i = clamp(iy, 0, rows - 1) * cols
+            y2i = clamp(iy + 1, 0, rows - 1) * cols
+            y3i = clamp(iy + 2, 0, rows - 1) * cols
+            for cIdx in range(cols) {
+                o0 = y0i + cIdx; o1 = y1i + cIdx; o2 = y2i + cIdx; o3 = y3i + cIdx
+                colR[cIdx] = meshCatmullRom(cr[o0], cr[o1], cr[o2], cr[o3], ty)
+                colG[cIdx] = meshCatmullRom(cg[o0], cg[o1], cg[o2], cg[o3], ty)
+                colB[cIdx] = meshCatmullRom(cb[o0], cb[o1], cb[o2], cb[o3], ty)
+                colA[cIdx] = meshCatmullRom(ca[o0], ca[o1], ca[o2], ca[o3], ty)
+            }
+            if useLinear == 1 {
+                for x in range(w) {
+                    b = x * 4
+                    i0 = xIdx[b]; i1 = xIdx[b + 1]; i2 = xIdx[b + 2]; i3 = xIdx[b + 3]
+                    w0 = xWgt[b]; w1 = xWgt[b + 1]; w2 = xWgt[b + 2]; w3 = xWgt[b + 3]
+                    rr = colR[i0] * w0 + colR[i1] * w1 + colR[i2] * w2 + colR[i3] * w3
+                    gg = colG[i0] * w0 + colG[i1] * w1 + colG[i2] * w2 + colG[i3] * w3
+                    bb = colB[i0] * w0 + colB[i1] * w1 + colB[i2] * w2 + colB[i3] * w3
+                    aa = colA[i0] * w0 + colA[i1] * w1 + colA[i2] * w2 + colA[i3] * w3
+                    ir = l2s[clamp(int(clamp01(rr) * 4095.0 + 0.5), 0, 4095)]
+                    ig = l2s[clamp(int(clamp01(gg) * 4095.0 + 0.5), 0, 4095)]
+                    ib = l2s[clamp(int(clamp01(bb) * 4095.0 + 0.5), 0, 4095)]
+                    ia = clampByte(int(clamp01(aa) * 255.0 + 0.5))
+                    row[x] = ir | (ig << 8) | (ib << 16) | (ia << 24)
+                }
+            } else {
+                for x in range(w) {
+                    b = x * 4
+                    i0 = xIdx[b]; i1 = xIdx[b + 1]; i2 = xIdx[b + 2]; i3 = xIdx[b + 3]
+                    w0 = xWgt[b]; w1 = xWgt[b + 1]; w2 = xWgt[b + 2]; w3 = xWgt[b + 3]
+                    rr = colR[i0] * w0 + colR[i1] * w1 + colR[i2] * w2 + colR[i3] * w3
+                    gg = colG[i0] * w0 + colG[i1] * w1 + colG[i2] * w2 + colG[i3] * w3
+                    bb = colB[i0] * w0 + colB[i1] * w1 + colB[i2] * w2 + colB[i3] * w3
+                    aa = colA[i0] * w0 + colA[i1] * w1 + colA[i2] * w2 + colA[i3] * w3
+                    ir = clampByte(int(clamp01(rr) * 255.0 + 0.5))
+                    ig = clampByte(int(clamp01(gg) * 255.0 + 0.5))
+                    ib = clampByte(int(clamp01(bb) * 255.0 + 0.5))
+                    ia = clampByte(int(clamp01(aa) * 255.0 + 0.5))
+                    row[x] = ir | (ig << 8) | (ib << 16) | (ia << 24)
+                }
+            }
+            dp.offset(y * rowBytes).copyFrom(rp, rowBytes)
+            y += 1
+        }
+        return y1 - y0
+    }
+
+    # Warped mesh path: evaluate smooth inverse-displacement warped coordinates + bicubic color
+    y = y0
+    while y < y1 {
+        v0 = float(y) * invH
+        for x in range(w) {
+            u0 = float(x) * invW
+            # Estimate inverse UV displacement via 2 fixed-point iterations
+            u = u0
+            v = v0
+            for iter in range(2) {
+                _ = iter
+                gx = clamp01(u) * fColsM1
+                gy = clamp01(v) * fRowsM1
+                ix = min(cols - 2, int(floor(gx)))
+                iy = min(rows - 2, int(floor(gy)))
+                tx = gx - float(ix)
+                ty = gy - float(iy)
+                k00 = (iy * cols + ix) * 8
+                k10 = (iy * cols + ix + 1) * 8
+                k01 = ((iy + 1) * cols + ix) * 8
+                k11 = ((iy + 1) * cols + ix + 1) * 8
+                itx = 1.0 - tx; ity = 1.0 - ty
+                du = (uxPtr.readF64(k00) * itx + uxPtr.readF64(k10) * tx) * ity + (uxPtr.readF64(k01) * itx + uxPtr.readF64(k11) * tx) * ty
+                dv = (vyPtr.readF64(k00) * itx + vyPtr.readF64(k10) * tx) * ity + (vyPtr.readF64(k01) * itx + vyPtr.readF64(k11) * tx) * ty
+                u = clamp01(u0 - du)
+                v = clamp01(v0 - dv)
+            }
+            gx = u * fColsM1
+            gy = v * fRowsM1
+            ix = min(cols - 2, int(floor(gx)))
+            iy = min(rows - 2, int(floor(gy)))
+            tx = gx - float(ix)
+            ty = gy - float(iy)
+            x0i = clamp(ix - 1, 0, cols - 1); x1i = clamp(ix, 0, cols - 1)
+            x2i = clamp(ix + 1, 0, cols - 1); x3i = clamp(ix + 2, 0, cols - 1)
+            y0i = clamp(iy - 1, 0, rows - 1) * cols; y1i = clamp(iy, 0, rows - 1) * cols
+            y2i = clamp(iy + 1, 0, rows - 1) * cols; y3i = clamp(iy + 2, 0, rows - 1) * cols
+            r0 = meshCatmullRom(crPtr.readF64((y0i + x0i) * 8), crPtr.readF64((y0i + x1i) * 8), crPtr.readF64((y0i + x2i) * 8), crPtr.readF64((y0i + x3i) * 8), tx)
+            r1 = meshCatmullRom(crPtr.readF64((y1i + x0i) * 8), crPtr.readF64((y1i + x1i) * 8), crPtr.readF64((y1i + x2i) * 8), crPtr.readF64((y1i + x3i) * 8), tx)
+            r2 = meshCatmullRom(crPtr.readF64((y2i + x0i) * 8), crPtr.readF64((y2i + x1i) * 8), crPtr.readF64((y2i + x2i) * 8), crPtr.readF64((y2i + x3i) * 8), tx)
+            r3 = meshCatmullRom(crPtr.readF64((y3i + x0i) * 8), crPtr.readF64((y3i + x1i) * 8), crPtr.readF64((y3i + x2i) * 8), crPtr.readF64((y3i + x3i) * 8), tx)
+            rr = meshCatmullRom(r0, r1, r2, r3, ty)
+
+            g0 = meshCatmullRom(cgPtr.readF64((y0i + x0i) * 8), cgPtr.readF64((y0i + x1i) * 8), cgPtr.readF64((y0i + x2i) * 8), cgPtr.readF64((y0i + x3i) * 8), tx)
+            g1 = meshCatmullRom(cgPtr.readF64((y1i + x0i) * 8), cgPtr.readF64((y1i + x1i) * 8), cgPtr.readF64((y1i + x2i) * 8), cgPtr.readF64((y1i + x3i) * 8), tx)
+            g2 = meshCatmullRom(cgPtr.readF64((y2i + x0i) * 8), cgPtr.readF64((y2i + x1i) * 8), cgPtr.readF64((y2i + x2i) * 8), cgPtr.readF64((y2i + x3i) * 8), tx)
+            g3 = meshCatmullRom(cgPtr.readF64((y3i + x0i) * 8), cgPtr.readF64((y3i + x1i) * 8), cgPtr.readF64((y3i + x2i) * 8), cgPtr.readF64((y3i + x3i) * 8), tx)
+            gg = meshCatmullRom(g0, g1, g2, g3, ty)
+
+            b0 = meshCatmullRom(cbPtr.readF64((y0i + x0i) * 8), cbPtr.readF64((y0i + x1i) * 8), cbPtr.readF64((y0i + x2i) * 8), cbPtr.readF64((y0i + x3i) * 8), tx)
+            b1 = meshCatmullRom(cbPtr.readF64((y1i + x0i) * 8), cbPtr.readF64((y1i + x1i) * 8), cbPtr.readF64((y1i + x2i) * 8), cbPtr.readF64((y1i + x3i) * 8), tx)
+            b2 = meshCatmullRom(cbPtr.readF64((y2i + x0i) * 8), cbPtr.readF64((y2i + x1i) * 8), cbPtr.readF64((y2i + x2i) * 8), cbPtr.readF64((y2i + x3i) * 8), tx)
+            b3 = meshCatmullRom(cbPtr.readF64((y3i + x0i) * 8), cbPtr.readF64((y3i + x1i) * 8), cbPtr.readF64((y3i + x2i) * 8), cbPtr.readF64((y3i + x3i) * 8), tx)
+            bb = meshCatmullRom(b0, b1, b2, b3, ty)
+
+            a0 = meshCatmullRom(caPtr.readF64((y0i + x0i) * 8), caPtr.readF64((y0i + x1i) * 8), caPtr.readF64((y0i + x2i) * 8), caPtr.readF64((y0i + x3i) * 8), tx)
+            a1 = meshCatmullRom(caPtr.readF64((y1i + x0i) * 8), caPtr.readF64((y1i + x1i) * 8), caPtr.readF64((y1i + x2i) * 8), caPtr.readF64((y1i + x3i) * 8), tx)
+            a2 = meshCatmullRom(caPtr.readF64((y2i + x0i) * 8), caPtr.readF64((y2i + x1i) * 8), caPtr.readF64((y2i + x2i) * 8), caPtr.readF64((y2i + x3i) * 8), tx)
+            a3 = meshCatmullRom(caPtr.readF64((y3i + x0i) * 8), caPtr.readF64((y3i + x1i) * 8), caPtr.readF64((y3i + x2i) * 8), caPtr.readF64((y3i + x3i) * 8), tx)
+            aa = meshCatmullRom(a0, a1, a2, a3, ty)
+
+            ia = clampByte(int(round(clamp01(aa) * 255.0)))
+            if useLinear == 1 {
+                ir = l2sPtr.readI64(clamp(int(round(clamp01(rr) * 4095.0)), 0, 4095) * 8)
+                ig = l2sPtr.readI64(clamp(int(round(clamp01(gg) * 4095.0)), 0, 4095) * 8)
+                ib = l2sPtr.readI64(clamp(int(round(clamp01(bb) * 4095.0)), 0, 4095) * 8)
+                row[x] = ir | (ig << 8) | (ib << 16) | (ia << 24)
+            } else {
+                ir = clampByte(int(round(clamp01(rr) * 255.0)))
+                ig = clampByte(int(round(clamp01(gg) * 255.0)))
+                ib = clampByte(int(round(clamp01(bb) * 255.0)))
+                row[x] = ir | (ig << 8) | (ib << 16) | (ia << 24)
+            }
+        }
+        dp.offset(y * rowBytes).copyFrom(rp, rowBytes)
+        y += 1
+    }
+    return y1 - y0
+}
+
+## 2D bicubic Catmull-Rom mesh gradient with configurable cols x rows control lattice and optional node warping.
+class MeshGradient {
+    cols: int
+    rows: int
+    du: List<float>
+    dv: List<float>
+    colors: List<Color>
+    warped: bool
+
+    ## Construct a MeshGradient with cols x rows control points and initial node colors.
+    ## @param cols Number of grid columns (>= 2).
+    ## @param rows Number of grid rows (>= 2).
+    ## @param colors Flat row-major list of cols * rows Color nodes.
+    func init(cols: int, rows: int, colors: List<Color>) {
+        if cols < 2 || rows < 2 { throw Error("MeshGradient requires cols >= 2 and rows >= 2") }
+        if len(colors) < cols * rows { throw Error("MeshGradient requires at least cols * rows colors") }
+        this.cols = cols
+        this.rows = rows
+        this.du = listFill(cols * rows, 0.0)
+        this.dv = listFill(cols * rows, 0.0)
+        this.colors = colors
+        this.warped = false
+    }
+
+    ## Reposition and recolor a specific control node (col, row) in normalized [0.0, 1.0] UV coordinates.
+    ## @param col Grid column index in [0, cols - 1].
+    ## @param row Grid row index in [0, rows - 1].
+    ## @param u Target normalized horizontal coordinate in [0.0, 1.0].
+    ## @param v Target normalized vertical coordinate in [0.0, 1.0].
+    ## @param c Node Color.
+    ## @return This MeshGradient for chaining.
+    func setNode(col: int, row: int, u: float, v: float, c: Color) -> MeshGradient {
+        if col < 0 || col >= this.cols || row < 0 || row >= this.rows { return this }
+        idx = row * this.cols + col
+        baseU = float(col) / float(this.cols - 1)
+        baseV = float(row) / float(this.rows - 1)
+        this.du[idx] = u - baseU
+        this.dv[idx] = v - baseV
+        this.colors[idx] = c
+        if abs(this.du[idx]) > 1e-6 || abs(this.dv[idx]) > 1e-6 {
+            this.warped = true
+        }
+        return this
+    }
+
+    ## Rasterize this bicubic MeshGradient into an RGBA8 Image of size (w, h) using multi-core strips.
+    ## @param w Output image width.
+    ## @param h Output image height.
+    ## @param linearLight Interpolate RGB in linear light to avoid muddy midtones (default true).
+    ## @return Rendered RGBA8 mesh gradient Image.
+    func render(w: int, h: int, linearLight: bool = true) -> Image {
+        n = this.cols * this.rows
+        cr = listFill(n, 0.0)
+        cg = listFill(n, 0.0)
+        cb = listFill(n, 0.0)
+        ca = listFill(n, 0.0)
+        s2l = gradSrgbToLinTable()
+        l2s = gradLinToSrgbTable()
+        for i in range(n) {
+            c0 = this.colors[i]
+            if linearLight {
+                cr[i] = s2l[c0.r]; cg[i] = s2l[c0.g]; cb[i] = s2l[c0.b]
+            } else {
+                cr[i] = float(c0.r) / 255.0; cg[i] = float(c0.g) / 255.0; cb[i] = float(c0.b) / 255.0
+            }
+            ca[i] = float(c0.a) / 255.0
+        }
+        dst = listFill(w * h, 0)
+        dp = c.listPtr(dst)
+        crP = c.listPtr(cr); cgP = c.listPtr(cg); cbP = c.listPtr(cb); caP = c.listPtr(ca)
+        uxP = c.listPtr(this.du); vyP = c.listPtr(this.dv)
+        l2sP = c.listPtr(l2s)
+        useLin = 0
+        if linearLight { useLin = 1 }
+        hasW = 0
+        if this.warped { hasW = 1 }
+        if w * h >= 65536 && h >= 8 {
+            q1 = h / 4; q2 = h / 2; q3 = (h * 3) / 4
+            f0 = up meshGridStrip(dp, crP, cgP, cbP, caP, uxP, vyP, l2sP, this.cols, this.rows, w, h, useLin, hasW, 0, q1)
+            f1 = up meshGridStrip(dp, crP, cgP, cbP, caP, uxP, vyP, l2sP, this.cols, this.rows, w, h, useLin, hasW, q1, q2)
+            f2 = up meshGridStrip(dp, crP, cgP, cbP, caP, uxP, vyP, l2sP, this.cols, this.rows, w, h, useLin, hasW, q2, q3)
+            _ = meshGridStrip(dp, crP, cgP, cbP, caP, uxP, vyP, l2sP, this.cols, this.rows, w, h, useLin, hasW, q3, h)
+            _ = (down f0) + (down f1) + (down f2)
+        } else {
+            _ = meshGridStrip(dp, crP, cgP, cbP, caP, uxP, vyP, l2sP, this.cols, this.rows, w, h, useLin, hasW, 0, h)
+        }
+        return imgFromData(w, h, dst)
+    }
+}
+
+## Construct a uniform cols x rows bicubic MeshGradient from a row-major list of colors.
+## @param cols Grid columns (>= 2).
+## @param rows Grid rows (>= 2).
+## @param colors Flat row-major list of cols * rows Color nodes.
+## @return MeshGradient instance.
+## @example import { meshGradient, rgb } from up.image
+## @example func main() {
+## @example     m = meshGradient(2, 2, [rgb(15, 23, 42), rgb(56, 189, 248), rgb(244, 63, 94), rgb(250, 204, 21)])
+## @example     img = m.render(64, 64)
+## @example     print(img.width, img.height)
+## @example }
+func meshGradient(cols: int, rows: int, colors: List<Color>) -> MeshGradient {
+    return MeshGradient(cols, rows, colors)
+}
+
+## Generate a smooth bicubic Catmull-Rom grid mesh gradient Image directly from a cols x rows color grid.
+## @param w Output image width.
+## @param h Output image height.
+## @param cols Mesh columns (>= 2).
+## @param rows Mesh rows (>= 2).
+## @param colors Row-major list of cols * rows Colors.
+## @param linearLight Interpolate RGB in linear light (default true).
+## @return Rendered RGBA8 mesh gradient Image.
+## @example import { genMeshGradient, rgb } from up.image
+## @example func main() {
+## @example     img = genMeshGradient(64, 48, 2, 2, [rgb(12, 18, 36), rgb(37, 99, 235), rgb(236, 72, 153), rgb(251, 191, 36)])
+## @example     print(img.width, img.height)
+## @example }
+func genMeshGradient(w: int, h: int, cols: int, rows: int, colors: List<Color>, linearLight: bool = true) -> Image {
+    return meshGradient(cols, rows, colors).render(w, h, linearLight)
+}
+
+## Worker kernel: render scattered organic RBF/IDW mesh gradient rows [y0, y1).
+## @param dp Destination List<int> raw pointer.
+## @param pxPtr Control point X pointer (n floats).
+## @param pyPtr Control point Y pointer (n floats).
+## @param invR2Ptr Inverse squared radius pointer (n floats).
+## @param crPtr Red channel float pointer (n floats).
+## @param cgPtr Green channel float pointer (n floats).
+## @param cbPtr Blue channel float pointer (n floats).
+## @param caPtr Alpha channel float pointer (n floats).
+## @param l2sPtr 4096 entry linear-to-sRGB lookup table pointer.
+## @param nPts Number of scattered control points.
+## @param w Output width.
+## @param h Output height.
+## @param power Inverse-distance falloff exponent.
+## @param useLinear 1 for linear-light encoding, 0 for sRGB.
+## @param y0 Inclusive start row.
+## @param y1 Exclusive end row.
+## @return Number of rows rendered.
+func meshScatteredStrip(dp: Ptr, pxPtr: Ptr, pyPtr: Ptr, invR2Ptr: Ptr, crPtr: Ptr, cgPtr: Ptr, cbPtr: Ptr, caPtr: Ptr, l2sPtr: Ptr, nPts: int, w: int, h: int, power: float, useLinear: int, y0: int, y1: int) -> int {
+    row = listFill(w, 0)
+    rp = c.listPtr(row)
+    rowBytes = w * 8
+    l2s = listFill(4096, 0)
+    if useLinear == 1 {
+        c.listPtr(l2s).copyFrom(l2sPtr, 4096 * 8)
+    }
+    invW = 1.0 / float(max(1, w - 1))
+    invH = 1.0 / float(max(1, h - 1))
+    halfPow = power * 0.5
+    fastMode = 0
+    if abs(power - 2.0) < 1e-6 { fastMode = 1 }
+    else if abs(power - 2.5) < 1e-6 { fastMode = 2 }
+    else if abs(power - 3.0) < 1e-6 { fastMode = 3 }
+    else if abs(power - 4.0) < 1e-6 { fastMode = 4 }
+    # Copy control points into local lists for L1 speed
+    pxs = listFill(nPts, 0.0); pys = listFill(nPts, 0.0); ir2 = listFill(nPts, 0.0)
+    crs = listFill(nPts, 0.0); cgs = listFill(nPts, 0.0); cbs = listFill(nPts, 0.0); cas = listFill(nPts, 0.0)
+    for k in range(nPts) {
+        o = k * 8
+        pxs[k] = pxPtr.readF64(o); pys[k] = pyPtr.readF64(o); ir2[k] = invR2Ptr.readF64(o)
+        crs[k] = crPtr.readF64(o); cgs[k] = cgPtr.readF64(o); cbs[k] = cbPtr.readF64(o); cas[k] = caPtr.readF64(o)
+    }
+    y = y0
+    while y < y1 {
+        v = float(y) * invH
+        for x in range(w) {
+            u = float(x) * invW
+            sr = 0.0; sg = 0.0; sb = 0.0; sa = 0.0; wSum = 0.0
+            for k in range(nPts) {
+                du = u - pxs[k]
+                dv = v - pys[k]
+                d = (du * du + dv * dv) * ir2[k] + 0.015
+                wt = 0.0
+                if fastMode == 2 {
+                    s = math.sqrt(d)
+                    wt = 1.0 / (d * math.sqrt(s))
+                } else if fastMode == 1 {
+                    wt = 1.0 / d
+                } else if fastMode == 3 {
+                    wt = 1.0 / (d * math.sqrt(d))
+                } else if fastMode == 4 {
+                    wt = 1.0 / (d * d)
+                } else {
+                    wt = 1.0 / pow(d, halfPow)
+                }
+                sr += crs[k] * wt
+                sg += cgs[k] * wt
+                sb += cbs[k] * wt
+                sa += cas[k] * wt
+                wSum += wt
+            }
+            invSum = 1.0 / max(1e-12, wSum)
+            rr = clamp01(sr * invSum); gg = clamp01(sg * invSum)
+            bb = clamp01(sb * invSum); aa = clamp01(sa * invSum)
+            ia = clampByte(int(aa * 255.0 + 0.5))
+            if useLinear == 1 {
+                ir = l2s[clamp(int(rr * 4095.0 + 0.5), 0, 4095)]
+                ig = l2s[clamp(int(gg * 4095.0 + 0.5), 0, 4095)]
+                ib = l2s[clamp(int(bb * 4095.0 + 0.5), 0, 4095)]
+                row[x] = ir | (ig << 8) | (ib << 16) | (ia << 24)
+            } else {
+                ir = clampByte(int(rr * 255.0 + 0.5))
+                ig = clampByte(int(gg * 255.0 + 0.5))
+                ib = clampByte(int(bb * 255.0 + 0.5))
+                row[x] = ir | (ig << 8) | (ib << 16) | (ia << 24)
+            }
+        }
+        dp.offset(y * rowBytes).copyFrom(rp, rowBytes)
+        y += 1
+    }
+    return y1 - y0
+}
+
+## Generate an organic free-form scattered-point mesh gradient using smooth inverse-distance RBF weights.
+## @param w Output image width.
+## @param h Output image height.
+## @param points List of MeshPoint control anchors with (x, y, color, radius).
+## @param power Falloff sharpness exponent (default 2.5; higher values localize color pools).
+## @param linearLight Interpolate RGB in linear light (default true).
+## @return Rendered RGBA8 scattered mesh gradient Image.
+## @example import { genScatteredMeshGradient, meshPoint, rgb } from up.image
+## @example func main() {
+## @example     pts = [meshPoint(0.2, 0.2, rgb(56, 189, 248), 0.5), meshPoint(0.8, 0.3, rgb(168, 85, 247), 0.5), meshPoint(0.5, 0.85, rgb(244, 63, 94), 0.5)]
+## @example     img = genScatteredMeshGradient(64, 48, pts)
+## @example     print(img.width, img.height)
+## @example }
+func genScatteredMeshGradient(w: int, h: int, points: List<MeshPoint>, power: float = 2.5, linearLight: bool = true) -> Image {
+    nPts = len(points)
+    if nPts == 0 { return imgFromData(w, h, listFill(w * h, packRgba(0, 0, 0, 255))) }
+    pxs = listFill(nPts, 0.0); pys = listFill(nPts, 0.0); ir2 = listFill(nPts, 0.0)
+    crs = listFill(nPts, 0.0); cgs = listFill(nPts, 0.0); cbs = listFill(nPts, 0.0); cas = listFill(nPts, 0.0)
+    s2l = gradSrgbToLinTable()
+    l2s = gradLinToSrgbTable()
+    for i in range(nPts) {
+        pt = points[i]
+        pxs[i] = pt.x
+        pys[i] = pt.y
+        ir2[i] = 1.0 / (pt.radius * pt.radius)
+        if linearLight {
+            crs[i] = s2l[pt.color.r]; cgs[i] = s2l[pt.color.g]; cbs[i] = s2l[pt.color.b]
+        } else {
+            crs[i] = float(pt.color.r) / 255.0; cgs[i] = float(pt.color.g) / 255.0; cbs[i] = float(pt.color.b) / 255.0
+        }
+        cas[i] = float(pt.color.a) / 255.0
+    }
+    dst = listFill(w * h, 0)
+    dp = c.listPtr(dst)
+    useLin = 0
+    if linearLight { useLin = 1 }
+    if w * h >= 65536 && h >= 8 {
+        q1 = h / 4; q2 = h / 2; q3 = (h * 3) / 4
+        f0 = up meshScatteredStrip(dp, c.listPtr(pxs), c.listPtr(pys), c.listPtr(ir2), c.listPtr(crs), c.listPtr(cgs), c.listPtr(cbs), c.listPtr(cas), c.listPtr(l2s), nPts, w, h, power, useLin, 0, q1)
+        f1 = up meshScatteredStrip(dp, c.listPtr(pxs), c.listPtr(pys), c.listPtr(ir2), c.listPtr(crs), c.listPtr(cgs), c.listPtr(cbs), c.listPtr(cas), c.listPtr(l2s), nPts, w, h, power, useLin, q1, q2)
+        f2 = up meshScatteredStrip(dp, c.listPtr(pxs), c.listPtr(pys), c.listPtr(ir2), c.listPtr(crs), c.listPtr(cgs), c.listPtr(cbs), c.listPtr(cas), c.listPtr(l2s), nPts, w, h, power, useLin, q2, q3)
+        _ = meshScatteredStrip(dp, c.listPtr(pxs), c.listPtr(pys), c.listPtr(ir2), c.listPtr(crs), c.listPtr(cgs), c.listPtr(cbs), c.listPtr(cas), c.listPtr(l2s), nPts, w, h, power, useLin, q3, h)
+        _ = (down f0) + (down f1) + (down f2)
+    } else {
+        _ = meshScatteredStrip(dp, c.listPtr(pxs), c.listPtr(pys), c.listPtr(ir2), c.listPtr(crs), c.listPtr(cgs), c.listPtr(cbs), c.listPtr(cas), c.listPtr(l2s), nPts, w, h, power, useLin, 0, h)
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Fill a rectangle on the Canvas with an angled multi-stop linear gradient.
+## @param x Left rectangle offset.
+## @param y Top rectangle offset.
+## @param w Rectangle width.
+## @param h Rectangle height.
+## @param angleDeg Gradient angle in degrees.
+## @param stops List of GradientStop entries.
+## @param linearLight Interpolate RGB in linear light (default true).
+## @return This Canvas for chaining.
+func Canvas.fillLinearGradientStops(x: int, y: int, w: int, h: int, angleDeg: float, stops: List<GradientStop>, linearLight: bool = true) -> Canvas {
+    grad = genLinearGradient(w, h, angleDeg, stops, linearLight)
+    this.img.composite(grad, x, y, 0)
+    return this
+}
+
+## Fill the Canvas with a multi-stop radial gradient centered at (cx, cy).
+## @param cx Center X coordinate.
+## @param cy Center Y coordinate.
+## @param radius Outer gradient radius.
+## @param stops List of GradientStop entries.
+## @param linearLight Interpolate RGB in linear light (default true).
+## @return This Canvas for chaining.
+func Canvas.fillRadialGradientStops(cx: float, cy: float, radius: float, stops: List<GradientStop>, linearLight: bool = true) -> Canvas {
+    grad = genRadialGradient(this.img.width, this.img.height, cx, cy, radius, stops, linearLight)
+    this.img.composite(grad, 0, 0, 0)
+    return this
+}
+
+## Fill the Canvas with a multi-stop conic (angular) gradient around (cx, cy).
+## @param cx Center X coordinate.
+## @param cy Center Y coordinate.
+## @param startAngleDeg Starting angle in degrees.
+## @param stops List of GradientStop entries.
+## @return This Canvas for chaining.
+func Canvas.fillConicGradient(cx: float, cy: float, startAngleDeg: float, stops: List<GradientStop>) -> Canvas {
+    grad = genConicGradient(this.img.width, this.img.height, cx, cy, startAngleDeg, stops, false)
+    this.img.composite(grad, 0, 0, 0)
+    return this
+}
+
+## Render a bicubic MeshGradient onto the Canvas.
+## @param mesh MeshGradient definition.
+## @param linearLight Interpolate RGB in linear light (default true).
+## @return This Canvas for chaining.
+func Canvas.fillMeshGradient(mesh: MeshGradient, linearLight: bool = true) -> Canvas {
+    grad = mesh.render(this.img.width, this.img.height, linearLight)
+    this.img.composite(grad, 0, 0, 0)
+    return this
+}
+
+## Render an organic scattered-point mesh gradient onto the Canvas.
+## @param points List of MeshPoint anchors.
+## @param power Falloff exponent (default 2.5).
+## @param linearLight Interpolate RGB in linear light (default true).
+## @return This Canvas for chaining.
+func Canvas.fillScatteredMeshGradient(points: List<MeshPoint>, power: float = 2.5, linearLight: bool = true) -> Canvas {
+    grad = genScatteredMeshGradient(this.img.width, this.img.height, points, power, linearLight)
+    this.img.composite(grad, 0, 0, 0)
+    return this
+}

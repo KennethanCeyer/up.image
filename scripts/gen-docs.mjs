@@ -15,13 +15,21 @@ const MODULE_ORDER = [
   "image.up",
   "geometry.up",
   "canvas.up",
+  "gradient.up",
   "text.up",
   "filter.up",
+  "color_adjust.up",
+  "palette.up",
+  "noise.up",
+  "frequency.up",
+  "animation.up",
+  "essentials.up",
   "pipeline.up",
   "parallel.up",
   "parallel_kernels.up",
   "batch.up",
   "reactive.up",
+  "zlib_fast.up",
   "codec_png.up",
   "codec_formats.up",
   "codec_jpeg.up",
@@ -51,6 +59,10 @@ const MODULE_META = {
     title: "2D Vector Canvas",
     description: "Draw anti-aliased shapes, triangles, stars, arcs, Bezier and Catmull-Rom curves, gradients, and SVG scenes with transform and clip stacks.",
   },
+  gradient: {
+    title: "Gradients & Mesh Gradients",
+    description: "Generate angled multi-stop linear, radial, and conic gradients, Catmull-Rom bicubic grid mesh gradients with optional control-node warping, and organic scattered RBF mesh gradients in linear light.",
+  },
   text: {
     title: "Typography & Glyph Processing",
     description: "Render styled text with strokes, underlines, strikethroughs, drop shadows, gradient fills, texture masking, pair kerning, word wrap, and glyph outline contours.",
@@ -58,6 +70,34 @@ const MODULE_META = {
   filter: {
     title: "Image Filters",
     description: "Blur, pixelate, sharpen, detect edges (Sobel, Scharr, Prewitt, Laplacian, Canny), denoise, apply morphology, equalize local contrast with CLAHE, dither, label connected components, and generate procedural test images.",
+  },
+  color_adjust: {
+    title: "Color Grading, Selective Color & Channel Operations",
+    description: "Adjust vibrance, temperature/tint, shadows/highlights, auto white balance, auto contrast/levels, duotone, gradient maps, split toning, 3D color LUTs, perceptual CIE Lab color replacement, selective color bands, channel mixer, channel swizzling, HSL/YCbCr plane split/merge, and chromatic aberration.",
+  },
+  palette: {
+    title: "Color Indexing, Quantization & Dithering",
+    description: "Extract adaptive palettes with fast RGB555 histogram Median-Cut and K-Means dominant colors, quantize into palette-indexed IndexedImage buffers with Floyd-Steinberg, Atkinson, or Bayer 4x4/8x8 dithering, swap palettes, and encode lossless PLTE+tRNS indexed PNGs.",
+  },
+  noise: {
+    title: "Noise Filters, Film Grain & Procedural Noise",
+    description: "Add Gaussian, uniform, salt-and-pepper, speckle, and midtone-weighted film grain noise, synthesize multi-octave Value, Perlin, Simplex, and Worley cellular noise textures, and denoise with a fast multi-core range-LUT edge-preserving filter.",
+  },
+  frequency: {
+    title: "2D FFT Frequency Domain & Spatial Frequency Separation",
+    description: "Compute parallel 3-channel 2D Radix-2 FFT/IFFT spectra, render magnitude and phase maps, apply Gaussian/Butterworth low-pass, high-pass, band-pass, band-stop, conjugate notch, and 3-band frequency equalizer filters, and perform spatial frequency separation and clarity retouching.",
+  },
+  animation: {
+    title: "Animation Timelines, Transitions, APNG & Adaptive GIF",
+    description: "Build frame-accurate Animation timelines with 12 easing curves, 8 transitions, procedural frame rendering, reverse/ping-pong/sprite-sheet packing & slicing, adaptive-palette dithered GIF89a, and full 32-bit lossless RGBA APNG encoding and decoding.",
+  },
+  essentials: {
+    title: "Metrics, Statistics, Perceptual Hashing & Creative Utilities",
+    description: "Compute channel statistics and entropy, MSE/MAE/PSNR/SSIM/visual diff metrics, 64 bit dHash fingerprints, iterative flood fill, tiling, anti-aliased rounded corners, Gaussian drop shadows, rotated halftone screening, and tilt-shift depth of field.",
+  },
+  zlib_fast: {
+    title: "Pure-up Zlib/DEFLATE Engine",
+    description: "High-speed RFC 1950/1951 hash-chain LZ77 compressor, canonical 10-bit Huffman decompressor, Adler-32, and slicing-by-4 CRC-32 used by PNG, APNG, and indexed PNG codecs.",
   },
   pipeline: {
     title: "Lazy Fused Pipelines",

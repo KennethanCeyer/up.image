@@ -84,19 +84,25 @@ up run -O3 main.up
 
 ## Feature Parity
 
-`up.image` covers everyday workflows from **Pillow (`PIL`)**, **OpenCV (`cv2.imgproc`)**, **Sharp**, **Skia**, **ImageMagick**, **Rust `image`**, and **Go `imaging`** in 19 pure `up` modules (see full [1:1 Parity Matrix](./docs/image_parity.md)):
+`up.image` covers everyday workflows from **Pillow (`PIL`)**, **OpenCV (`cv2.imgproc`)**, **Sharp**, **Skia**, **ImageMagick**, **Rust `image`**, and **Go `imaging`** in 26 pure `up` modules (see full [1:1 Parity Matrix](./docs/image_parity.md)):
 
 | Capability | `up.image` | ImageMagick | Pillow | Rust `image` | Go `imaging` |
 | --- | --- | --- | --- | --- | --- |
+| **Gradients & Mesh Gradients** | Multi-stop angled Linear, Radial, Conic, Catmull-Rom bicubic grid `MeshGradient` (with warped nodes), scattered organic RBF mesh in linear light | Sparse-color / Gradient | Manual / NumPy | External crate | Manual |
+| **Animation & Timelines** | `Animation` timeline, 12 easing curves, 8 transitions (Crossfade/Slide/Wipe/Zoom), procedural `renderAnimation`, reverse/ping-pong, sprite-sheet pack/slice, lossless 32-bit **APNG**, adaptive-palette dithered **GIF89a** | GIF / MNG | GIF / APNG / WebP | GIF / APNG (basic) | Single-frame only |
+| **Color Grading & Channels** | Brightness, Contrast, Exposure, Gamma, Saturation, Vibrance, Temperature/Tint, Shadows/Highlights, Auto White Balance/Contrast/Levels, Duotone, Gradient Map, Split Tone, 3D LUT, `replaceColorLab` (CIE Lab Delta-E), Photoshop `selectiveColor`, `channelMixer`, `swapChannels`, HSL/YCbCr split/merge, Chromatic Aberration | Full suite | Point LUT / HSL | Basic tone | Gamma / Saturation |
+| **Color Indexing & Dithering** | Fast RGB555 histogram Median-Cut `extractPalette`, K-Means `dominantColors`, `IndexedImage`, palette swap, Floyd-Steinberg / Atkinson / Ordered Bayer 4x4 & 8x8 dithering, lossless `PLTE+tRNS` indexed PNG | `-colors` / `-dither` | Median-Cut / Octree | External crate | None |
+| **Noise, Grain & Denoising** | Gaussian, Uniform, Salt-and-Pepper, Speckle, midtone-weighted Film Grain, Value / Perlin / Simplex / Worley cellular noise generators, fast multi-core range-LUT edge-preserving `denoiseFast`, Median & Bilateral | Noise + Denoise | External / NumPy | External crate | None |
+| **Frequency Domain (2D FFT)** | Parallel 3-channel 2D Radix-2 `fft2d` / `ifft2d`, magnitude & phase spectra, Gaussian/Butterworth Low-Pass & High-Pass, Band-Pass, Band-Stop, conjugate Notch moire removal, 3-band `frequencyEqualize`, spatial `frequencySeparate`, `highPassFilter`, `clarity` | `-fft` / `-ift` (FFTW) | External (NumPy/SciPy) | External crate | None |
+| **Metrics & Creative Utils** | `stats` (mean/std/entropy), `imageMse`, `imageMae`, `imagePsnr`, `imageSsim`, `imageDiff`, 64-bit `perceptualHash` (dHash), `floodFill`, `tile`, `roundCorners`, `dropShadow`, `halftone`, `tiltShift` | `compare` + FX | Basic stats | External crate | None |
 | **Typography & Glyphs** | Strokes, underline, strikethrough, gradient fill, text masking, kerning, glyph metrics & outline points, word-wrap | Full (FreeType) | Basic + stroke | External crate | External pkg |
 | **Rotation & Scaling** | `rotate`, `rotateExpand`, `scale`, `fit` (Cover/Contain/Fill/Inside/Outside), `thumbnail`, Nearest/Bilinear/Bicubic/Lanczos3/Linear | Full | Full | Full | Full |
 | **Free-Form / UV / 3D Camera** | 4 corner `freeTransform` / `quadWarp`, `meshWarp`, `barrelDistort`, `sampleUv` / `remapUv`, `Camera3D` (`projectCamera`, `projectPoint3D`) | Perspective / Distort | Affine / Quad | External crate | Rotate / Crop |
-| **Color, Opacity & Curves** | `setOpacity`, `fadeAlpha`, `replaceColor`, `replaceHueRange`, `adjustHsl`, monotone spline `adjustCurves`, `adjustLevels`, `chromaKey`, 10 color spaces | `-level`, `-opaque`, curves | Point LUT / HSL | Hue / Contrast | Gamma / Saturation |
 | **Blend Modes** | 23 modes: Normal, Multiply, Screen, Overlay, Darken, Lighten, Add, Difference, ColorDodge, ColorBurn, HardLight, SoftLight, Exclusion + 10 Porter-Duff (sRGB & linear) | 30+ Compose ops | `ImageChops` subset | SourceOver | Normal alpha |
 | **Vector & Curves** | SDF rect/rounded/circle/ellipse/triangle/polygon/star/arc, Quad & Cubic Bezier, Catmull-Rom spline, `Path2D`, transforms, clip paths, SVG rasterizer | MVG / SVG | `ImageDraw` basics | External crate | External pkg |
 | **Blur, Pixelate & Vision FX** | Gaussian, Box, Motion, Radial, Pixelate, `pixelateRegion`, Median, Bilateral, Unsharp, Sobel, Scharr, Prewitt, Laplacian, Canny, Morphology, CLAHE, Connected Components, Dither | Full suite | Gaussian / Box / Kernel | Gaussian / Unsharp | Blur / Sharpen |
 | **Parallel, Lazy & Reactive** | `.lazy()` single-pass fusion (1.82x faster, 0 intermediate full-frame allocs), 64 bit SWAR, multi-core `upflow` strip kernels (Gaussian, box, bilateral, convolve2d, Canny, bilinear, bicubic, Lanczos3, affine, perspective), `ImageFlowPool` + `ImageBatch`, `watchFloat` + `ReactiveFilterGraph` `.stream()` | OpenMP / OpenCL | Single-thread C | Single-thread | Goroutine strips |
-| **Codecs & C Dependencies** | Pure `up` PNG, JPEG (DCT + EXIF), WebP (VP8L), GIF89a (single + animated `ImageFrames`), ICO, QOI, BMP, TGA, PPM, PGM, SVG (11 formats, 0 external C libs) | 100+ (C/libpng/zlib) | 30+ (C/zlib/jpeg) | Pure Rust | Pure Go |
+| **Codecs & C Dependencies** | Pure `up` PNG (incl. indexed PLTE+tRNS), **APNG**, JPEG (DCT + EXIF), WebP (VP8L), GIF89a (single + adaptive animated), ICO, QOI, BMP, TGA, PPM, PGM, SVG (12 formats, 0 external C libs) | 100+ (C/libpng/zlib) | 30+ (C/zlib/jpeg) | Pure Rust | Pure Go |
 
 ## Architecture
 

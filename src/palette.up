@@ -1,0 +1,778 @@
+# up.image: Indexed color quantization (histogram Median-Cut & K-Means), palette extraction, dithering, and indexed PNG
+
+import bytes
+import c
+import Color, clampByte from color
+import Image, imgFromData, packRgba from image
+import fastZlibCompressPtr from zlib_fast
+import pngWriteChunkPtr from codec_png
+
+## Dithering algorithm selection for color quantization and bit-depth reduction.
+enum DitherMode {
+    None
+    FloydSteinberg
+    Atkinson
+    OrderedBayer4x4
+    OrderedBayer8x8
+}
+
+## Palette-indexed 8-bit image buffer storing a color palette (up to 256 entries) and per-pixel indices.
+class IndexedImage {
+    width: int
+    height: int
+    palette: List<Color>
+    indices: List<int>
+
+    ## Construct an IndexedImage from dimensions, color palette, and flat row-major palette indices.
+    ## @param width Image width in pixels.
+    ## @param height Image height in pixels.
+    ## @param palette List of up to 256 palette Color entries.
+    ## @param indices Row-major list of width * height palette indices.
+    func init(width: int, height: int, palette: List<Color>, indices: List<int>) {
+        this.width = width
+        this.height = height
+        this.palette = palette
+        this.indices = indices
+    }
+
+    ## Return the number of entries in this indexed image's color palette.
+    ## @return Palette entry count.
+    func paletteSize() -> int {
+        return len(this.palette)
+    }
+
+    ## Read the palette index at (x, y), returning 0 when out of bounds.
+    ## @param x Horizontal pixel coordinate.
+    ## @param y Vertical pixel coordinate.
+    ## @return Palette index.
+    func getIndex(x: int, y: int) -> int {
+        if x < 0 || y < 0 || x >= this.width || y >= this.height { return 0 }
+        return this.indices[y * this.width + x]
+    }
+
+    ## Write a palette index at (x, y), clamping to valid palette bounds.
+    ## @param x Horizontal pixel coordinate.
+    ## @param y Vertical pixel coordinate.
+    ## @param idx Palette index.
+    func setIndex(x: int, y: int, idx: int) -> nil {
+        if x < 0 || y < 0 || x >= this.width || y >= this.height { return }
+        nPal = len(this.palette)
+        if nPal <= 0 { return }
+        this.indices[y * this.width + x] = clamp(idx, 0, nPal - 1)
+    }
+
+    ## Return a copy of this IndexedImage with palette entry idx replaced by color.
+    ## @param idx Palette entry index to replace.
+    ## @param color Replacement Color.
+    ## @return New IndexedImage with updated palette.
+    func replaceColorIndex(idx: int, color: Color) -> IndexedImage {
+        nPal = len(this.palette)
+        newPal = List<Color>()
+        for i in range(nPal) {
+            if i == idx { newPal.push(color) }
+            else { newPal.push(this.palette[i]) }
+        }
+        n = this.width * this.height
+        newIdx = listFill(n, 0)
+        for i in range(n) { newIdx[i] = this.indices[i] }
+        return IndexedImage(this.width, this.height, newPal, newIdx)
+    }
+
+    ## Return a new IndexedImage with its palette replaced by newPalette (classic palette swap).
+    ## @param newPalette Replacement Color palette list.
+    ## @return Remapped IndexedImage sharing the same spatial indices.
+    func remapPalette(newPalette: List<Color>) -> IndexedImage {
+        nPal = len(newPalette)
+        if nPal <= 0 { throw Error("remapPalette requires at least 1 palette color") }
+        n = this.width * this.height
+        newIdx = listFill(n, 0)
+        for i in range(n) {
+            v = this.indices[i]
+            if v >= nPal { v = nPal - 1 }
+            newIdx[i] = v
+        }
+        return IndexedImage(this.width, this.height, newPalette, newIdx)
+    }
+
+    ## Expand this palette-indexed image back into a full RGBA8 Image via a fast packed palette LUT.
+    ## @return Expanded RGBA8 Image.
+    func toImage() -> Image {
+        nPal = len(this.palette)
+        packed = listFill(max(1, nPal), packRgba(0, 0, 0, 255))
+        for i in range(nPal) {
+            c0 = this.palette[i]
+            packed[i] = packRgba(c0.r, c0.g, c0.b, c0.a)
+        }
+        n = this.width * this.height
+        dst = listFill(n, 0)
+        idx = this.indices
+        for i in range(n) {
+            ci = idx[i]
+            if ci >= 0 && ci < nPal {
+                dst[i] = packed[ci]
+            }
+        }
+        return imgFromData(this.width, this.height, dst)
+    }
+
+    ## Encode this IndexedImage as an RFC 2083 Color Type 3 (PLTE + optional tRNS) indexed PNG.
+    ## @return Lossless indexed PNG Bytes.
+    func encodePngIndexed() -> Bytes {
+        w = this.width; h = this.height
+        nPal = min(256, max(1, len(this.palette)))
+        hasAlpha = false
+        for i in range(nPal) {
+            if this.palette[i].a < 255 { hasAlpha = true; break }
+        }
+        # Build raw scanlines (1 filter byte 0 + w index bytes per row)
+        rawLen = h * (w + 1)
+        rawMem = c.alloc(rawLen)
+        rp = rawMem.ptr()
+        idx = this.indices
+        for y in range(h) {
+            rowOff = y * (w + 1)
+            rp.writeU8(rowOff, 0)
+            sRow = y * w
+            for x in range(w) {
+                ci = idx[sRow + x]
+                if ci < 0 { ci = 0 }
+                if ci >= nPal { ci = nPal - 1 }
+                rp.writeU8(rowOff + 1 + x, ci)
+            }
+        }
+        idat = fastZlibCompressPtr(rp, 0, rawLen)
+
+        ihdr = bytes.alloc(13)
+        ip = c.bytesPtr(ihdr)
+        ip.writeU8(0, (w >> 24) & 255); ip.writeU8(1, (w >> 16) & 255); ip.writeU8(2, (w >> 8) & 255); ip.writeU8(3, w & 255)
+        ip.writeU8(4, (h >> 24) & 255); ip.writeU8(5, (h >> 16) & 255); ip.writeU8(6, (h >> 8) & 255); ip.writeU8(7, h & 255)
+        ip.writeU8(8, 8); ip.writeU8(9, 3); ip.writeU8(10, 0); ip.writeU8(11, 0); ip.writeU8(12, 0)
+
+        plteLen = nPal * 3
+        plte = bytes.alloc(plteLen)
+        pp = c.bytesPtr(plte)
+        for i in range(nPal) {
+            c0 = this.palette[i]
+            pp.writeU8(i * 3, c0.r & 255)
+            pp.writeU8(i * 3 + 1, c0.g & 255)
+            pp.writeU8(i * 3 + 2, c0.b & 255)
+        }
+
+        trnsLen = 0
+        if hasAlpha { trnsLen = nPal }
+        trns = bytes.alloc(max(1, trnsLen))
+        tp = c.bytesPtr(trns)
+        if hasAlpha {
+            for i in range(nPal) { tp.writeU8(i, this.palette[i].a & 255) }
+        }
+
+        total = 8 + (12 + 13) + (12 + plteLen) + (12 + idat.len()) + 12
+        if hasAlpha { total += 12 + trnsLen }
+        out = bytes.alloc(total)
+        op = c.bytesPtr(out)
+        op.writeU8(0, 137); op.writeU8(1, 80); op.writeU8(2, 78); op.writeU8(3, 71)
+        op.writeU8(4, 13); op.writeU8(5, 10); op.writeU8(6, 26); op.writeU8(7, 10)
+        pos = pngWriteChunkPtr(op, 8, 0x49484452, ip, 13)
+        pos = pngWriteChunkPtr(op, pos, 0x504C5445, pp, plteLen)
+        if hasAlpha {
+            pos = pngWriteChunkPtr(op, pos, 0x74524E53, tp, trnsLen)
+        }
+        pos = pngWriteChunkPtr(op, pos, 0x49444154, c.bytesPtr(idat), idat.len())
+        _ = pngWriteChunkPtr(op, pos, 0x49454E44, ip, 0)
+        return out
+    }
+}
+
+## Find the nearest palette color index for an RGBA color using weighted perceptual squared distance.
+## @param r Red channel in [0, 255].
+## @param g Green channel in [0, 255].
+## @param b Blue channel in [0, 255].
+## @param a Alpha channel in [0, 255].
+## @param palR Palette red list.
+## @param palG Palette green list.
+## @param palB Palette blue list.
+## @param palA Palette alpha list.
+## @return Nearest palette entry index.
+func nearestPaletteIndex(r: int, g: int, b: int, a: int, palR: List<int>, palG: List<int>, palB: List<int>, palA: List<int>) -> int {
+    n = len(palR)
+    bestIdx = 0
+    bestDist = 1000000000
+    for i in range(n) {
+        dr = r - palR[i]
+        dg = g - palG[i]
+        db = b - palB[i]
+        da = a - palA[i]
+        # Perceptually weighted squared RGB + alpha distance
+        d = dr * dr * 3 + dg * dg * 4 + db * db * 2 + da * da * 4
+        if d < bestDist {
+            bestDist = d
+            bestIdx = i
+            if d == 0 { return i }
+        }
+    }
+    return bestIdx
+}
+
+## Extract an adaptive color palette of up to maxColors entries using fast RGB555 histogram Median-Cut.
+## @param img Source RGBA8 Image.
+## @param maxColors Maximum number of palette colors in [2, 256] (default 256).
+## @return Adaptive List of Color entries sorted by descending population weight.
+## @example import { extractPalette, genPlasma } from up.image
+## @example func main() {
+## @example     pal = extractPalette(genPlasma(64, 48, 3.0), 16)
+## @example     print(len(pal) <= 16 && len(pal) >= 2)
+## @example }
+func extractPalette(img: Image, maxColors: int = 256) -> List<Color> {
+    target = clamp(maxColors, 2, 256)
+    n = img.width * img.height
+    src = img.data
+    # 15-bit RGB555 histogram (32768 bins) + accurate channel accumulators
+    bins = 32768
+    counts = listFill(bins, 0)
+    sumR = listFill(bins, 0)
+    sumG = listFill(bins, 0)
+    sumB = listFill(bins, 0)
+    hasTransparent = false
+
+    for i in range(n) {
+        p = src[i]
+        a = (p >> 24) & 255
+        if a < 128 {
+            hasTransparent = true
+            continue
+        }
+        r = p & 255
+        g = (p >> 8) & 255
+        b = (p >> 16) & 255
+        key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3)
+        counts[key] += 1
+        sumR[key] += r
+        sumG[key] += g
+        sumB[key] += b
+    }
+
+    # Collect non-empty histogram bins
+    bKeys = List<int>()
+    bCnt = List<int>()
+    bR = List<int>()
+    bG = List<int>()
+    bB = List<int>()
+    for k in range(bins) {
+        cnt = counts[k]
+        if cnt > 0 {
+            bKeys.push(k)
+            bCnt.push(cnt)
+            bR.push(sumR[k] / cnt)
+            bG.push(sumG[k] / cnt)
+            bB.push(sumB[k] / cnt)
+        }
+    }
+
+    opaqueTarget = target
+    if hasTransparent { opaqueTarget = max(1, target - 1) }
+
+    nBins = len(bKeys)
+    if nBins == 0 {
+        res = List<Color>()
+        res.push(Color(0, 0, 0, 0))
+        return res
+    }
+
+    # Fast path when unique RGB555 bins already fit in target
+    if nBins <= opaqueTarget {
+        pal = List<Color>()
+        for i in range(nBins) {
+            pal.push(Color(bR[i], bG[i], bB[i], 255))
+        }
+        if hasTransparent { pal.push(Color(0, 0, 0, 0)) }
+        return pal
+    }
+
+    # Median-cut boxes represented by [start, end) ranges inside an index permutation array
+    order = listFill(nBins, 0)
+    for i in range(nBins) { order[i] = i }
+
+    boxStart = List<int>()
+    boxEnd = List<int>()
+    boxStart.push(0)
+    boxEnd.push(nBins)
+
+    while len(boxStart) < opaqueTarget {
+        # Pick box with largest (range * log/weight) spread having >= 2 bins
+        bestBox = -1
+        bestScore = -1
+        bestAxis = 0
+        bestMidVal = 128
+        numBoxes = len(boxStart)
+        for bi in range(numBoxes) {
+            s = boxStart[bi]; e = boxEnd[bi]
+            if e - s < 2 { continue }
+            minR = 255; maxR = 0; minG = 255; maxG = 0; minB = 255; maxB = 0
+            pop = 0
+            for j in range(s, e) {
+                id = order[j]
+                rv = bR[id]; gv = bG[id]; bv = bB[id]
+                if rv < minR { minR = rv }
+                if rv > maxR { maxR = rv }
+                if gv < minG { minG = gv }
+                if gv > maxG { maxG = gv }
+                if bv < minB { minB = bv }
+                if bv > maxB { maxB = bv }
+                pop += bCnt[id]
+            }
+            dR = (maxR - minR) * 3
+            dG = (maxG - minG) * 4
+            dB = (maxB - minB) * 2
+            axis = 0
+            span = dR
+            midV = (minR + maxR) >> 1
+            if dG >= span { span = dG; axis = 1; midV = (minG + maxG) >> 1 }
+            if dB > span { span = dB; axis = 2; midV = (minB + maxB) >> 1 }
+            if span == 0 { continue }
+            score = span * pop
+            if score > bestScore {
+                bestScore = score
+                bestBox = bi
+                bestAxis = axis
+                bestMidVal = midV
+            }
+        }
+        if bestBox < 0 { break }
+
+        # Partition order[s..e) in-place around bestMidVal along bestAxis (O(e - s))
+        s = boxStart[bestBox]; e = boxEnd[bestBox]
+        lo = s; hi = e - 1
+        while lo <= hi {
+            id = order[lo]
+            v = bR[id]
+            if bestAxis == 1 { v = bG[id] }
+            else if bestAxis == 2 { v = bB[id] }
+            if v <= bestMidVal {
+                lo += 1
+            } else {
+                tmp = order[lo]
+                order[lo] = order[hi]
+                order[hi] = tmp
+                hi -= 1
+            }
+        }
+        split = lo
+        if split <= s || split >= e { split = (s + e) >> 1 }
+        boxEnd[bestBox] = split
+        boxStart.push(split)
+        boxEnd.push(e)
+    }
+
+    # Compute weighted centroid color for each box and sort by population descending
+    numBoxes = len(boxStart)
+    outR = listFill(numBoxes, 0)
+    outG = listFill(numBoxes, 0)
+    outB = listFill(numBoxes, 0)
+    outPop = listFill(numBoxes, 0)
+    for bi in range(numBoxes) {
+        s = boxStart[bi]; e = boxEnd[bi]
+        sr = 0; sg = 0; sb = 0; pop = 0
+        for j in range(s, e) {
+            id = order[j]
+            k = bKeys[id]
+            cnt = counts[k]
+            sr += sumR[k]
+            sg += sumG[k]
+            sb += sumB[k]
+            pop += cnt
+        }
+        if pop > 0 {
+            outR[bi] = (sr + (pop >> 1)) / pop
+            outG[bi] = (sg + (pop >> 1)) / pop
+            outB[bi] = (sb + (pop >> 1)) / pop
+        }
+        outPop[bi] = pop
+    }
+    # Insertion sort palette entries by descending pixel population
+    pOrd = listFill(numBoxes, 0)
+    for i in range(numBoxes) { pOrd[i] = i }
+    for i in range(1, numBoxes) {
+        cur = pOrd[i]
+        j = i - 1
+        while j >= 0 && outPop[pOrd[j]] < outPop[cur] {
+            pOrd[j + 1] = pOrd[j]
+            j -= 1
+        }
+        pOrd[j + 1] = cur
+    }
+    pal = List<Color>()
+    for i in range(numBoxes) {
+        id = pOrd[i]
+        pal.push(Color(clampByte(outR[id]), clampByte(outG[id]), clampByte(outB[id]), 255))
+    }
+    if hasTransparent {
+        pal.push(Color(0, 0, 0, 0))
+    }
+    return pal
+}
+
+## Extract the top dominant colors of an image using Median-Cut initialization followed by K-Means refinement.
+## @param img Source RGBA8 Image.
+## @param count Number of dominant colors to extract (default 5).
+## @param maxIter Number of K-Means refinement iterations (default 8).
+## @return List of dominant Color centroids ordered by descending cluster population.
+## @example import { extractDominantColors, genPlasma } from up.image
+## @example func main() {
+## @example     dom = extractDominantColors(genPlasma(64, 48, 3.0), 4)
+## @example     print(len(dom))
+## @example }
+func extractDominantColors(img: Image, count: int = 5, maxIter: int = 8) -> List<Color> {
+    k = clamp(count, 1, 64)
+    seeds = extractPalette(img, max(2, k))
+    nSeeds = min(k, len(seeds))
+    centR = listFill(nSeeds, 0.0)
+    centG = listFill(nSeeds, 0.0)
+    centB = listFill(nSeeds, 0.0)
+    for i in range(nSeeds) {
+        centR[i] = float(seeds[i].r)
+        centG[i] = float(seeds[i].g)
+        centB[i] = float(seeds[i].b)
+    }
+
+    # Subsample up to 4096 pixels for blazing-fast K-Means convergence
+    n = img.width * img.height
+    step = max(1, n / 4096)
+    src = img.data
+    sR = List<float>(); sG = List<float>(); sB = List<float>()
+    idx = 0
+    while idx < n {
+        p = src[idx]
+        if ((p >> 24) & 255) >= 128 {
+            sR.push(float(p & 255))
+            sG.push(float((p >> 8) & 255))
+            sB.push(float((p >> 16) & 255))
+        }
+        idx += step
+    }
+    nSamples = len(sR)
+    if nSamples == 0 { return seeds }
+
+    cPop = listFill(nSeeds, 0)
+    for it in range(max(1, maxIter)) {
+        _ = it
+        accR = listFill(nSeeds, 0.0)
+        accG = listFill(nSeeds, 0.0)
+        accB = listFill(nSeeds, 0.0)
+        for cIdx in range(nSeeds) { cPop[cIdx] = 0 }
+        for si in range(nSamples) {
+            rv = sR[si]; gv = sG[si]; bv = sB[si]
+            best = 0; bestD = 1e18
+            for ci in range(nSeeds) {
+                dr = rv - centR[ci]; dg = gv - centG[ci]; db = bv - centB[ci]
+                d = dr * dr * 3.0 + dg * dg * 4.0 + db * db * 2.0
+                if d < bestD { bestD = d; best = ci }
+            }
+            accR[best] += rv; accG[best] += gv; accB[best] += bv
+            cPop[best] += 1
+        }
+        for ci in range(nSeeds) {
+            if cPop[ci] > 0 {
+                inv = 1.0 / float(cPop[ci])
+                centR[ci] = accR[ci] * inv
+                centG[ci] = accG[ci] * inv
+                centB[ci] = accB[ci] * inv
+            }
+        }
+    }
+
+    # Order centroids by descending cluster weight
+    ord = listFill(nSeeds, 0)
+    for i in range(nSeeds) { ord[i] = i }
+    for i in range(1, nSeeds) {
+        cur = ord[i]; j = i - 1
+        while j >= 0 && cPop[ord[j]] < cPop[cur] {
+            ord[j + 1] = ord[j]
+            j -= 1
+        }
+        ord[j + 1] = cur
+    }
+    out = List<Color>()
+    for i in range(nSeeds) {
+        ci = ord[i]
+        out.push(Color(clampByte(int(round(centR[ci]))), clampByte(int(round(centG[ci]))), clampByte(int(round(centB[ci]))), 255))
+    }
+    return out
+}
+
+## Quantize an Image to an explicit Color palette using the selected DitherMode and an RGB555 lookup cache.
+## @param img Source RGBA8 Image.
+## @param palette Target Color palette (1..256 entries).
+## @param dither DitherMode enum value (default DitherMode.FloydSteinberg).
+## @return Quantized IndexedImage.
+## @example import { DitherMode, genPlasma, quantizeWithPalette, rgb } from up.image
+## @example func main() {
+## @example     pal = [rgb(15, 23, 42), rgb(56, 189, 248), rgb(244, 63, 94), rgb(250, 204, 21)]
+## @example     q = quantizeWithPalette(genPlasma(32, 32, 3.0), pal, DitherMode.FloydSteinberg)
+## @example     print(q.paletteSize(), q.width)
+## @example }
+func quantizeWithPalette(img: Image, palette: List<Color>, dither: int = DitherMode.FloydSteinberg) -> IndexedImage {
+    nPal = len(palette)
+    if nPal <= 0 { throw Error("quantizeWithPalette requires a non-empty palette") }
+    w = img.width; h = img.height
+    n = w * h
+    palR = listFill(nPal, 0); palG = listFill(nPal, 0); palB = listFill(nPal, 0); palA = listFill(nPal, 255)
+    transIdx = -1
+    for i in range(nPal) {
+        c0 = palette[i]
+        palR[i] = c0.r; palG[i] = c0.g; palB[i] = c0.b; palA[i] = c0.a
+        if c0.a < 128 && transIdx < 0 { transIdx = i }
+    }
+    # Lazy 32768-entry RGB555 cache (-1 = uncomputed) for O(1) repeated palette lookups
+    cache = listFill(32768, -1)
+    src = img.data
+    indices = listFill(n, 0)
+
+    if dither == DitherMode.None {
+        for i in range(n) {
+            p = src[i]
+            a = (p >> 24) & 255
+            if a < 128 && transIdx >= 0 {
+                indices[i] = transIdx
+                continue
+            }
+            r = p & 255; g = (p >> 8) & 255; b = (p >> 16) & 255
+            key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3)
+            ci = cache[key]
+            if ci < 0 {
+                ci = nearestPaletteIndex(r, g, b, 255, palR, palG, palB, palA)
+                cache[key] = ci
+            }
+            indices[i] = ci
+        }
+        return IndexedImage(w, h, palette, indices)
+    }
+
+    if dither == DitherMode.OrderedBayer4x4 || dither == DitherMode.OrderedBayer8x8 {
+        bayer4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+        spread = 40
+        for y in range(h) {
+            row = y * w
+            by = (y & 3) * 4
+            for x in range(w) {
+                p = src[row + x]
+                a = (p >> 24) & 255
+                if a < 128 && transIdx >= 0 {
+                    indices[row + x] = transIdx
+                    continue
+                }
+                bv = bayer4[by + (x & 3)]
+                if dither == DitherMode.OrderedBayer8x8 {
+                    sub = bayer4[((y >> 2) & 3) * 4 + ((x >> 2) & 3)]
+                    bv = (bv * 4 + sub) >> 2
+                }
+                off = ((bv - 8) * spread) >> 4
+                r = clampByte((p & 255) + off)
+                g = clampByte(((p >> 8) & 255) + off)
+                b = clampByte(((p >> 16) & 255) + off)
+                key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3)
+                ci = cache[key]
+                if ci < 0 {
+                    ci = nearestPaletteIndex(r, g, b, 255, palR, palG, palB, palA)
+                    cache[key] = ci
+                }
+                indices[row + x] = ci
+            }
+        }
+        return IndexedImage(w, h, palette, indices)
+    }
+
+    # Error-diffusion dithering (Floyd-Steinberg or Atkinson) using 16-bit integer buffers
+    bufR = listFill(n, 0); bufG = listFill(n, 0); bufB = listFill(n, 0)
+    for i in range(n) {
+        p = src[i]
+        bufR[i] = p & 255
+        bufG[i] = (p >> 8) & 255
+        bufB[i] = (p >> 16) & 255
+    }
+    isAtkinson = dither == DitherMode.Atkinson
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            idx = row + x
+            a = (src[idx] >> 24) & 255
+            if a < 128 && transIdx >= 0 {
+                indices[idx] = transIdx
+                continue
+            }
+            r = clampByte(bufR[idx]); g = clampByte(bufG[idx]); b = clampByte(bufB[idx])
+            key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3)
+            ci = cache[key]
+            if ci < 0 {
+                ci = nearestPaletteIndex(r, g, b, 255, palR, palG, palB, palA)
+                cache[key] = ci
+            }
+            indices[idx] = ci
+            er = r - palR[ci]; eg = g - palG[ci]; eb = b - palB[ci]
+            if isAtkinson {
+                # Atkinson diffuses 6/8 of the error (1/8 to 6 neighbors) for crisp contrast
+                er8 = er / 8; eg8 = eg / 8; eb8 = eb / 8
+                if x + 1 < w { bufR[idx + 1] += er8; bufG[idx + 1] += eg8; bufB[idx + 1] += eb8 }
+                if x + 2 < w { bufR[idx + 2] += er8; bufG[idx + 2] += eg8; bufB[idx + 2] += eb8 }
+                if y + 1 < h {
+                    nRow = idx + w
+                    if x > 0 { bufR[nRow - 1] += er8; bufG[nRow - 1] += eg8; bufB[nRow - 1] += eb8 }
+                    bufR[nRow] += er8; bufG[nRow] += eg8; bufB[nRow] += eb8
+                    if x + 1 < w { bufR[nRow + 1] += er8; bufG[nRow + 1] += eg8; bufB[nRow + 1] += eb8 }
+                }
+                if y + 2 < h {
+                    nRow2 = idx + w * 2
+                    bufR[nRow2] += er8; bufG[nRow2] += eg8; bufB[nRow2] += eb8
+                }
+            } else {
+                if x + 1 < w {
+                    bufR[idx + 1] += (er * 7) / 16; bufG[idx + 1] += (eg * 7) / 16; bufB[idx + 1] += (eb * 7) / 16
+                }
+                if y + 1 < h {
+                    nRow = idx + w
+                    if x > 0 {
+                        bufR[nRow - 1] += (er * 3) / 16; bufG[nRow - 1] += (eg * 3) / 16; bufB[nRow - 1] += (eb * 3) / 16
+                    }
+                    bufR[nRow] += (er * 5) / 16; bufG[nRow] += (eg * 5) / 16; bufB[nRow] += (eb * 5) / 16
+                    if x + 1 < w {
+                        bufR[nRow + 1] += er / 16; bufG[nRow + 1] += eg / 16; bufB[nRow + 1] += eb / 16
+                    }
+                }
+            }
+        }
+    }
+    return IndexedImage(w, h, palette, indices)
+}
+
+## Quantize an Image to an adaptive Median-Cut palette of up to maxColors entries with optional dithering.
+## @param img Source RGBA8 Image.
+## @param maxColors Maximum palette colors in [2, 256] (default 256).
+## @param dither DitherMode enum value (default DitherMode.FloydSteinberg).
+## @return Quantized IndexedImage.
+## @example import { DitherMode, genPlasma, quantizeToIndexed } from up.image
+## @example func main() {
+## @example     idx = quantizeToIndexed(genPlasma(32, 32, 3.0), 16, DitherMode.FloydSteinberg)
+## @example     print(idx.paletteSize() <= 16)
+## @example }
+func quantizeToIndexed(img: Image, maxColors: int = 256, dither: int = DitherMode.FloydSteinberg) -> IndexedImage {
+    pal = extractPalette(img, maxColors)
+    return quantizeWithPalette(img, pal, dither)
+}
+
+## Apply ordered Bayer matrix dithering (4x4 or 8x8) reducing each RGB channel to levels discrete steps.
+## @param img Source RGBA8 Image.
+## @param levels Quantization levels per channel (>= 2, default 4).
+## @param use8x8 Use 8x8 Bayer matrix when true, 4x4 when false (default false).
+## @return Dithered RGBA8 Image.
+## @example import { ditherOrdered, genPlasma } from up.image
+## @example func main() {
+## @example     d = ditherOrdered(genPlasma(32, 32, 3.0), 4, false)
+## @example     print(d.width, d.height)
+## @example }
+func ditherOrdered(img: Image, levels: int = 4, use8x8: bool = false) -> Image {
+    lv = max(2, levels)
+    step = 255.0 / float(lv - 1)
+    b4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+    w = img.width; h = img.height
+    src = img.data
+    dst = listFill(w * h, 0)
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            p = src[row + x]
+            thresh = 0.0
+            if use8x8 {
+                v = b4[(y & 3) * 4 + (x & 3)] * 4 + b4[((y >> 2) & 3) * 4 + ((x >> 2) & 3)]
+                thresh = (float(v) / 64.0 - 0.5) * step
+            } else {
+                v = b4[(y & 3) * 4 + (x & 3)]
+                thresh = (float(v) / 16.0 - 0.5) * step
+            }
+            r = clampByte(int(round(floor((float(p & 255) + thresh) / step + 0.5) * step)))
+            g = clampByte(int(round(floor((float((p >> 8) & 255) + thresh) / step + 0.5) * step)))
+            b = clampByte(int(round(floor((float((p >> 16) & 255) + thresh) / step + 0.5) * step)))
+            dst[row + x] = r | (g << 8) | (b << 16) | (p & (255 << 24))
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Apply classic Macintosh Atkinson error-diffusion dithering with levels discrete steps per channel.
+## @param img Source RGBA8 Image.
+## @param levels Quantization levels per channel (>= 2, default 2).
+## @return Atkinson-dithered RGBA8 Image.
+## @example import { ditherAtkinson, genPlasma } from up.image
+## @example func main() {
+## @example     d = ditherAtkinson(genPlasma(32, 32, 3.0), 2)
+## @example     print(d.width, d.height)
+## @example }
+func ditherAtkinson(img: Image, levels: int = 2) -> Image {
+    lv = max(2, levels)
+    step = 255.0 / float(lv - 1)
+    w = img.width; h = img.height
+    n = w * h
+    src = img.data
+    br = listFill(n, 0.0); bg = listFill(n, 0.0); bb = listFill(n, 0.0)
+    for i in range(n) {
+        p = src[i]
+        br[i] = float(p & 255); bg[i] = float((p >> 8) & 255); bb[i] = float((p >> 16) & 255)
+    }
+    dst = listFill(n, 0)
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            idx = row + x
+            or = br[idx]; og = bg[idx]; ob = bb[idx]
+            nr = float(clampByte(int(round(round(clamp(or, 0.0, 255.0) / step) * step))))
+            ng = float(clampByte(int(round(round(clamp(og, 0.0, 255.0) / step) * step))))
+            nb = float(clampByte(int(round(round(clamp(ob, 0.0, 255.0) / step) * step))))
+            dst[idx] = int(nr) | (int(ng) << 8) | (int(nb) << 16) | (src[idx] & (255 << 24))
+            er = (or - nr) * 0.125; eg = (og - ng) * 0.125; eb = (ob - nb) * 0.125
+            if x + 1 < w { br[idx + 1] += er; bg[idx + 1] += eg; bb[idx + 1] += eb }
+            if x + 2 < w { br[idx + 2] += er; bg[idx + 2] += eg; bb[idx + 2] += eb }
+            if y + 1 < h {
+                nRow = idx + w
+                if x > 0 { br[nRow - 1] += er; bg[nRow - 1] += eg; bb[nRow - 1] += eb }
+                br[nRow] += er; bg[nRow] += eg; bb[nRow] += eb
+                if x + 1 < w { br[nRow + 1] += er; bg[nRow + 1] += eg; bb[nRow + 1] += eb }
+            }
+            if y + 2 < h {
+                nRow2 = idx + w * 2
+                br[nRow2] += er; bg[nRow2] += eg; bb[nRow2] += eb
+            }
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Fluent method: quantize this Image into a palette-indexed IndexedImage.
+## @param maxColors Maximum palette colors in [2, 256] (default 256).
+## @param dither DitherMode enum value (default DitherMode.FloydSteinberg).
+## @return Quantized IndexedImage.
+func Image.toIndexed(maxColors: int = 256, dither: int = DitherMode.FloydSteinberg) -> IndexedImage => quantizeToIndexed(this, maxColors, dither)
+
+## Fluent method: quantize this Image to an explicit palette and expand back to RGBA8.
+## @param palette Target Color palette.
+## @param dither DitherMode enum value (default DitherMode.FloydSteinberg).
+## @return Palette-quantized RGBA8 Image.
+func Image.quantizePalette(palette: List<Color>, dither: int = DitherMode.FloydSteinberg) -> Image => quantizeWithPalette(this, palette, dither).toImage()
+
+## Fluent method: extract an adaptive Median-Cut palette from this Image.
+## @param maxColors Maximum palette colors (default 16).
+## @return Adaptive Color palette list.
+func Image.extractPalette(maxColors: int = 16) -> List<Color> => extractPalette(this, maxColors)
+
+## Fluent method: extract the top dominant colors via Median-Cut + K-Means refinement.
+## @param count Number of dominant colors (default 5).
+## @return List of dominant Color centroids.
+func Image.dominantColors(count: int = 5) -> List<Color> => extractDominantColors(this, count, 8)
+
+## Fluent method: apply ordered Bayer dithering (4x4 or 8x8) to this Image.
+## @param levels Quantization levels per channel (default 4).
+## @param use8x8 Use 8x8 Bayer matrix when true (default false).
+## @return Dithered RGBA8 Image.
+func Image.ditherOrdered(levels: int = 4, use8x8: bool = false) -> Image => ditherOrdered(this, levels, use8x8)
+
+## Fluent method: apply classic Macintosh Atkinson error-diffusion dithering to this Image.
+## @param levels Quantization levels per channel (default 2).
+## @return Dithered RGBA8 Image.
+func Image.ditherAtkinson(levels: int = 2) -> Image => ditherAtkinson(this, levels)

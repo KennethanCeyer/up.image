@@ -1,11 +1,13 @@
-# up.image: Unified entry point for 2D vector and raster graphics, geometry/UV/3D camera warps,
-# rich typography/glyphs, spatial filters, lazy fused pipelines, multi-core upflow parallelism,
-# reactive watch/stream graphs, and 11 native image codecs (PNG, JPEG, WebP, GIF, BMP, TGA, QOI, PPM, PGM, ICO, SVG)
+# up.image: Unified entry point for 2D vector and raster graphics, mesh gradients, geometry/UV/3D camera warps,
+# rich typography/glyphs, spatial & 2D FFT frequency filters, noise/grain generators, palette quantization & indexing,
+# professional color/tone grading, animation & APNG/GIF89a timelines, lazy fused pipelines, multi-core upflow parallelism,
+# reactive watch/stream graphs, and 12 native image codecs (PNG, APNG, JPEG, WebP, GIF, BMP, TGA, QOI, PPM, PGM, ICO, SVG)
 
 import color
 import image
 import geometry
 import canvas
+import gradient
 import text
 import filter
 import parallel
@@ -17,6 +19,12 @@ import codec_jpeg
 import codec_gif
 import codec_webp_ico
 import codec_io
+import palette
+import color_adjust
+import noise
+import frequency
+import animation
+import essentials
 import pipeline
 import batch
 import reactive

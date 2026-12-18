@@ -1,0 +1,465 @@
+# up.image: Essential image utilities — statistics, PSNR/SSIM/MSE/diff metrics, dHash, flood fill, tiling, drop shadow, rounded corners, halftone, and tilt-shift
+
+import math
+import Color, BlendMode, clampByte, clamp01 from color
+import Image, imgFromData, packRgba from image
+import gaussianBlur from filter
+
+## Statistical summary of an Image's RGBA channel distributions, luminance bounds, and Shannon entropy.
+class ImageStats {
+    meanR: float
+    meanG: float
+    meanB: float
+    meanA: float
+    stdR: float
+    stdG: float
+    stdB: float
+    stdA: float
+    minLuma: int
+    maxLuma: int
+    meanLuma: float
+    entropy: float
+
+    ## Initialize an ImageStats record.
+    ## @param meanR Mean red value in [0, 255].
+    ## @param meanG Mean green value in [0, 255].
+    ## @param meanB Mean blue value in [0, 255].
+    ## @param meanA Mean alpha value in [0, 255].
+    ## @param stdR Standard deviation of red channel.
+    ## @param stdG Standard deviation of green channel.
+    ## @param stdB Standard deviation of blue channel.
+    ## @param stdA Standard deviation of alpha channel.
+    ## @param minLuma Minimum Rec. 709 luminance in [0, 255].
+    ## @param maxLuma Maximum Rec. 709 luminance in [0, 255].
+    ## @param meanLuma Mean Rec. 709 luminance in [0, 255].
+    ## @param entropy Luminance Shannon entropy in bits [0.0, 8.0].
+    func init(meanR: float, meanG: float, meanB: float, meanA: float, stdR: float, stdG: float, stdB: float, stdA: float, minLuma: int, maxLuma: int, meanLuma: float, entropy: float) {
+        this.meanR = meanR; this.meanG = meanG; this.meanB = meanB; this.meanA = meanA
+        this.stdR = stdR; this.stdG = stdG; this.stdB = stdB; this.stdA = stdA
+        this.minLuma = minLuma; this.maxLuma = maxLuma; this.meanLuma = meanLuma
+        this.entropy = entropy
+    }
+}
+
+## Compute per-channel means, standard deviations, luminance bounds, and Shannon entropy for this Image.
+## @return ImageStats summary object.
+## @example import { genPlasma } from up.image
+## @example func main() {
+## @example     st = genPlasma(32, 32, 3.0).stats()
+## @example     print(st.entropy > 1.0, st.maxLuma >= st.minLuma)
+## @example }
+func Image.stats() -> ImageStats {
+    n = this.width * this.height
+    if n <= 0 {
+        return ImageStats(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0, 0.0, 0.0)
+    }
+    src = this.data
+    sR = 0.0; sG = 0.0; sB = 0.0; sA = 0.0; sL = 0.0
+    qR = 0.0; qG = 0.0; qB = 0.0; qA = 0.0
+    minL = 255; maxL = 0
+    hist = listFill(256, 0)
+    for i in range(n) {
+        p = src[i]
+        r = float(p & 255); g = float((p >> 8) & 255); b = float((p >> 16) & 255); a = float((p >> 24) & 255)
+        l = (55732 * (p & 255) + 187485 * ((p >> 8) & 255) + 18927 * ((p >> 16) & 255) + 131072) >> 18
+        hist[l] += 1
+        if l < minL { minL = l }
+        if l > maxL { maxL = l }
+        sR += r; sG += g; sB += b; sA += a; sL += float(l)
+        qR += r * r; qG += g * g; qB += b * b; qA += a * a
+    }
+    invN = 1.0 / float(n)
+    mR = sR * invN; mG = sG * invN; mB = sB * invN; mA = sA * invN; mL = sL * invN
+    stdR = math.sqrt(max(0.0, qR * invN - mR * mR))
+    stdG = math.sqrt(max(0.0, qG * invN - mG * mG))
+    stdB = math.sqrt(max(0.0, qB * invN - mB * mB))
+    stdA = math.sqrt(max(0.0, qA * invN - mA * mA))
+    ent = 0.0
+    invLn2 = 1.0 / 0.6931471805599453
+    for i in range(256) {
+        c0 = hist[i]
+        if c0 > 0 {
+            prob = float(c0) * invN
+            ent -= prob * math.log(prob) * invLn2
+        }
+    }
+    return ImageStats(mR, mG, mB, mA, stdR, stdG, stdB, stdA, minL, maxL, mL, ent)
+}
+
+## Compute Mean Squared Error (MSE) across RGB channels between two identically sized Images.
+## @param a First Image.
+## @param b Second Image.
+## @return Mean squared RGB channel error (0.0 for identical images).
+func imageMse(a: Image, b: Image) -> float {
+    n = min(a.width * a.height, b.width * b.height)
+    if n <= 0 { return 0.0 }
+    ad = a.data; bd = b.data
+    acc = 0.0
+    for i in range(n) {
+        pa = ad[i]; pb = bd[i]
+        dr = float((pa & 255) - (pb & 255))
+        dg = float(((pa >> 8) & 255) - ((pb >> 8) & 255))
+        db = float(((pa >> 16) & 255) - ((pb >> 16) & 255))
+        acc += dr * dr + dg * dg + db * db
+    }
+    return acc / float(n * 3)
+}
+
+## Compute Mean Absolute Error (MAE) across RGB channels between two Images.
+## @param a First Image.
+## @param b Second Image.
+## @return Mean absolute channel error in [0.0, 255.0].
+func imageMae(a: Image, b: Image) -> float {
+    n = min(a.width * a.height, b.width * b.height)
+    if n <= 0 { return 0.0 }
+    ad = a.data; bd = b.data
+    acc = 0.0
+    for i in range(n) {
+        pa = ad[i]; pb = bd[i]
+        acc += float(abs((pa & 255) - (pb & 255)) + abs(((pa >> 8) & 255) - ((pb >> 8) & 255)) + abs(((pa >> 16) & 255) - ((pb >> 16) & 255)))
+    }
+    return acc / float(n * 3)
+}
+
+## Compute Peak Signal-to-Noise Ratio (PSNR) in decibels between two Images (returns 100.0 when identical).
+## @param a Reference Image.
+## @param b Comparison Image.
+## @return PSNR in decibels (dB).
+## @example import { genPlasma, imagePsnr } from up.image
+## @example func main() {
+## @example     img = genPlasma(32, 32, 3.0)
+## @example     print(imagePsnr(img, img))
+## @example }
+func imagePsnr(a: Image, b: Image) -> float {
+    mse = imageMse(a, b)
+    if mse <= 1e-12 { return 100.0 }
+    return 10.0 * math.log(65025.0 / mse) / 2.302585092994046
+}
+
+## Compute Structural Similarity Index (SSIM) in [-1.0, 1.0] (1.0 = identical) over 8x8 luminance blocks.
+## @param a Reference Image.
+## @param b Comparison Image.
+## @return Mean SSIM score in [-1.0, 1.0].
+## @example import { genPlasma, imageSsim } from up.image
+## @example func main() {
+## @example     img = genPlasma(32, 32, 3.0)
+## @example     print(imageSsim(img, img) > 0.999)
+## @example }
+func imageSsim(a: Image, b: Image) -> float {
+    w = min(a.width, b.width); h = min(a.height, b.height)
+    if w <= 0 || h <= 0 { return 1.0 }
+    ad = a.data; bd = b.data
+    c1 = 6.5025     # (0.01 * 255)^2
+    c2 = 58.5225    # (0.03 * 255)^2
+    blk = 8
+    ssimSum = 0.0
+    blkCnt = 0
+    by = 0
+    while by < h {
+        bh = min(blk, h - by)
+        bx = 0
+        while bx < w {
+            bw = min(blk, w - bx)
+            cnt = bw * bh
+            sa = 0.0; sb = 0.0; saa = 0.0; sbb = 0.0; sab = 0.0
+            for y in range(by, by + bh) {
+                ra = y * a.width; rb = y * b.width
+                for x in range(bx, bx + bw) {
+                    pa = ad[ra + x]; pb = bd[rb + x]
+                    la = float((55732 * (pa & 255) + 187485 * ((pa >> 8) & 255) + 18927 * ((pa >> 16) & 255) + 131072) >> 18)
+                    lb = float((55732 * (pb & 255) + 187485 * ((pb >> 8) & 255) + 18927 * ((pb >> 16) & 255) + 131072) >> 18)
+                    sa += la; sb += lb; saa += la * la; sbb += lb * lb; sab += la * lb
+                }
+            }
+            inv = 1.0 / float(cnt)
+            ma = sa * inv; mb = sb * inv
+            va = max(0.0, saa * inv - ma * ma)
+            vb = max(0.0, sbb * inv - mb * mb)
+            cov = sab * inv - ma * mb
+            num = (2.0 * ma * mb + c1) * (2.0 * cov + c2)
+            den = (ma * ma + mb * mb + c1) * (va + vb + c2)
+            ssimSum += num / den
+            blkCnt += 1
+            bx += blk
+        }
+        by += blk
+    }
+    if blkCnt <= 0 { return 1.0 }
+    return ssimSum / float(blkCnt)
+}
+
+## Generate a visual absolute-difference Image between a and b scaled by amplify for regression inspection.
+## @param a First Image.
+## @param b Second Image.
+## @param amplify Difference amplification multiplier (default 4.0).
+## @return Visual diff RGBA8 Image (black where pixels match identically).
+func imageDiff(a: Image, b: Image, amplify: float = 4.0) -> Image {
+    w = min(a.width, b.width); h = min(a.height, b.height)
+    ad = a.data; bd = b.data
+    dst = listFill(w * h, 0)
+    opaque = 255 << 24
+    for y in range(h) {
+        ra = y * a.width; rb = y * b.width; rd = y * w
+        for x in range(w) {
+            pa = ad[ra + x]; pb = bd[rb + x]
+            dr = clampByte(int(round(float(abs((pa & 255) - (pb & 255))) * amplify)))
+            dg = clampByte(int(round(float(abs(((pa >> 8) & 255) - ((pb >> 8) & 255))) * amplify)))
+            db = clampByte(int(round(float(abs(((pa >> 16) & 255) - ((pb >> 16) & 255))) * amplify)))
+            dst[rd + x] = dr | (dg << 8) | (db << 16) | opaque
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Compute a 64 bit perceptual difference hash (dHash) robust to scaling and mild recompression.
+## @return 64 bit integer fingerprint.
+## @example import { genPlasma, hammingDistance64 } from up.image
+## @example func main() {
+## @example     a = genPlasma(64, 64, 3.0)
+## @example     b = a.resizeBilinear(32, 32)
+## @example     print(hammingDistance64(a.perceptualHash(), b.perceptualHash()) <= 8)
+## @example }
+func Image.perceptualHash() -> int {
+    small = this.resizeBilinear(9, 8)
+    sd = small.data
+    h = 0
+    bit = 0
+    for y in range(8) {
+        row = y * 9
+        for x in range(8) {
+            p0 = sd[row + x]; p1 = sd[row + x + 1]
+            l0 = 55732 * (p0 & 255) + 187485 * ((p0 >> 8) & 255) + 18927 * ((p0 >> 16) & 255)
+            l1 = 55732 * (p1 & 255) + 187485 * ((p1 >> 8) & 255) + 18927 * ((p1 >> 16) & 255)
+            if l0 > l1 {
+                h = h | (1 << bit)
+            }
+            bit += 1
+        }
+    }
+    return h
+}
+
+## Compute the bitwise Hamming distance (number of differing bits in [0, 64]) between two 64 bit hashes.
+## @param h1 First 64 bit hash.
+## @param h2 Second 64 bit hash.
+## @return Differing bit count in [0, 64].
+func hammingDistance64(h1: int, h2: int) -> int {
+    x = h1 ^ h2
+    cnt = 0
+    for i in range(64) {
+        if ((x >> i) & 1) != 0 { cnt += 1 }
+    }
+    return cnt
+}
+
+## Iterative flood-fill (paint bucket) starting at seed pixel (sx, sy) replacing contiguous pixels within RGB tolerance.
+## @param sx Seed X coordinate.
+## @param sy Seed Y coordinate.
+## @param fillColor Replacement Color.
+## @param tolerance Maximum Euclidean RGB distance from seed color (default 12.0).
+## @return Flood-filled RGBA8 Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     img = imgNew(16, 16, rgb(20, 20, 20))
+## @example     filled = img.floodFill(4, 4, rgb(56, 189, 248), 10.0)
+## @example     print(filled.getPixel(12, 12).b)
+## @example }
+func Image.floodFill(sx: int, sy: int, fillColor: Color, tolerance: float = 12.0) -> Image {
+    w = this.width; h = this.height
+    out = this.clone()
+    if sx < 0 || sy < 0 || sx >= w || sy >= h { return out }
+    dst = out.data
+    seedP = dst[sy * w + sx]
+    sr = seedP & 255; sg = (seedP >> 8) & 255; sb = (seedP >> 16) & 255
+    fillP = packRgba(fillColor.r, fillColor.g, fillColor.b, fillColor.a)
+    tol2 = int(round(max(0.0, tolerance) * max(0.0, tolerance)))
+    visited = listFill(w * h, 0)
+    qx = List<int>(); qy = List<int>()
+    qx.push(sx); qy.push(sy)
+    visited[sy * w + sx] = 1
+    head = 0
+    while head < len(qx) {
+        cx = qx[head]; cy = qy[head]; head += 1
+        idx = cy * w + cx
+        dst[idx] = fillP
+        if cx > 0 && visited[idx - 1] == 0 {
+            p = dst[idx - 1]
+            dr = (p & 255) - sr; dg = ((p >> 8) & 255) - sg; db = ((p >> 16) & 255) - sb
+            if dr * dr + dg * dg + db * db <= tol2 { visited[idx - 1] = 1; qx.push(cx - 1); qy.push(cy) }
+        }
+        if cx + 1 < w && visited[idx + 1] == 0 {
+            p = dst[idx + 1]
+            dr = (p & 255) - sr; dg = ((p >> 8) & 255) - sg; db = ((p >> 16) & 255) - sb
+            if dr * dr + dg * dg + db * db <= tol2 { visited[idx + 1] = 1; qx.push(cx + 1); qy.push(cy) }
+        }
+        if cy > 0 && visited[idx - w] == 0 {
+            p = dst[idx - w]
+            dr = (p & 255) - sr; dg = ((p >> 8) & 255) - sg; db = ((p >> 16) & 255) - sb
+            if dr * dr + dg * dg + db * db <= tol2 { visited[idx - w] = 1; qx.push(cx); qy.push(cy - 1) }
+        }
+        if cy + 1 < h && visited[idx + w] == 0 {
+            p = dst[idx + w]
+            dr = (p & 255) - sr; dg = ((p >> 8) & 255) - sg; db = ((p >> 16) & 255) - sb
+            if dr * dr + dg * dg + db * db <= tol2 { visited[idx + w] = 1; qx.push(cx); qy.push(cy + 1) }
+        }
+    }
+    return out
+}
+
+## Repeat this Image across a repeatX x repeatY tiled grid.
+## @param repeatX Horizontal repetition count (>= 1).
+## @param repeatY Vertical repetition count (>= 1).
+## @return Tiled RGBA8 Image of size (width * repeatX) x (height * repeatY).
+func Image.tile(repeatX: int, repeatY: int) -> Image {
+    rx = max(1, repeatX); ry = max(1, repeatY)
+    sw = this.width; sh = this.height
+    nw = sw * rx; nh = sh * ry
+    src = this.data
+    dst = listFill(nw * nh, 0)
+    for y in range(nh) {
+        sRow = (y % sh) * sw
+        dRow = y * nw
+        for tx in range(rx) {
+            base = dRow + tx * sw
+            for x in range(sw) {
+                dst[base + x] = src[sRow + x]
+            }
+        }
+    }
+    return imgFromData(nw, nh, dst)
+}
+
+## Clip the four corners of an Image with anti-aliased SDF rounded corners by modulating pixel alpha.
+## @param radius Corner radius in pixels.
+## @return Rounded-corner RGBA8 Image.
+func Image.roundCorners(radius: float) -> Image {
+    w = this.width; h = this.height
+    r = clamp(radius, 0.0, min(float(w), float(h)) * 0.5)
+    if r <= 0.0 { return this.clone() }
+    src = this.data
+    dst = listFill(w * h, 0)
+    hx = float(w) * 0.5 - r
+    hy = float(h) * 0.5 - r
+    cx = float(w) * 0.5
+    cy = float(h) * 0.5
+    for y in range(h) {
+        dy = abs(float(y) + 0.5 - cy) - hy
+        row = y * w
+        for x in range(w) {
+            dx = abs(float(x) + 0.5 - cx) - hx
+            p = src[row + x]
+            if dx <= 0.0 && dy <= 0.0 {
+                dst[row + x] = p
+            } else {
+                qx = max(dx, 0.0); qy = max(dy, 0.0)
+                dist = math.sqrt(qx * qx + qy * qy) - r
+                cov = clamp01(0.5 - dist)
+                oa = (p >> 24) & 255
+                na = clampByte(int(round(float(oa) * cov)))
+                dst[row + x] = (p & 16777215) | (na << 24)
+            }
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Render a soft Gaussian drop shadow beneath this Image, expanding canvas bounds automatically to avoid clipping.
+## @param offsetX Horizontal shadow offset in pixels (default 6).
+## @param offsetY Vertical shadow offset in pixels (default 6).
+## @param blurSigma Gaussian shadow blur radius (default 6.0).
+## @param shadowColor Shadow tint Color including desired shadow opacity (default rgba(0, 0, 0, 140)).
+## @return Expanded RGBA8 Image containing soft shadow and original foreground composited on top.
+func Image.dropShadow(offsetX: int = 6, offsetY: int = 6, blurSigma: float = 6.0, shadowColor: Color = Color(0, 0, 0, 140)) -> Image {
+    sig = max(0.5, blurSigma)
+    padAmt = int(ceil(sig * 3.0)) + max(abs(offsetX), abs(offsetY)) + 2
+    nw = this.width + padAmt * 2
+    nh = this.height + padAmt * 2
+    # Build solid shadow silhouette matching source alpha
+    sil = listFill(nw * nh, 0)
+    src = this.data
+    sw = this.width; sh = this.height
+    rgbMask = (shadowColor.r & 255) | ((shadowColor.g & 255) << 8) | ((shadowColor.b & 255) << 16)
+    for y in range(sh) {
+        sRow = y * sw
+        dy = y + padAmt + offsetY
+        if dy < 0 || dy >= nh { continue }
+        dRow = dy * nw + padAmt + offsetX
+        for x in range(sw) {
+            dx = padAmt + offsetX + x
+            if dx < 0 || dx >= nw { continue }
+            sa = (src[sRow + x] >> 24) & 255
+            if sa > 0 {
+                a = (sa * shadowColor.a + 127) / 255
+                sil[dRow + x] = rgbMask | (a << 24)
+            }
+        }
+    }
+    blurred = gaussianBlur(imgFromData(nw, nh, sil), sig)
+    blurred.composite(this, padAmt, padAmt, BlendMode.Normal)
+    return blurred
+}
+
+## Apply a classic monochrome rotated halftone dot screen effect.
+## @param dotSize Screening cell pitch in pixels (default 6).
+## @param angleDeg Screen grid rotation in degrees (default 45.0).
+## @return Halftone-screened RGBA8 Image.
+func Image.halftone(dotSize: int = 6, angleDeg: float = 45.0) -> Image {
+    pitch = float(max(2, dotSize))
+    rad = angleDeg * 3.14159265358979323846 / 180.0
+    ca = math.cos(rad); sa = math.sin(rad)
+    w = this.width; h = this.height
+    src = this.data
+    dst = listFill(w * h, 0)
+    alphaMask = 255 << 24
+    for y in range(h) {
+        fy = float(y)
+        row = y * w
+        for x in range(w) {
+            fx = float(x)
+            p = src[row + x]
+            luma = float((55732 * (p & 255) + 187485 * ((p >> 8) & 255) + 18927 * ((p >> 16) & 255) + 131072) >> 18) / 255.0
+            u = (fx * ca + fy * sa) / pitch
+            v = (-fx * sa + fy * ca) / pitch
+            du = (u - floor(u)) - 0.5
+            dv = (v - floor(v)) - 0.5
+            dist = math.sqrt(du * du + dv * dv)
+            radius = math.sqrt(1.0 - luma) * 0.65
+            val = 255
+            if dist < radius { val = 0 }
+            dst[row + x] = (val * 65793) | (p & alphaMask)
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Apply a miniature depth-of-field tilt-shift effect keeping a horizontal focal band sharp while blurring above and below.
+## @param focusY Normalized vertical focal plane center in [0.0, 1.0] (default 0.5).
+## @param focusHeight Normalized sharp focal band height in [0.05, 0.9] (default 0.25).
+## @param blurSigma Gaussian blur sigma outside the focal band (default 5.0).
+## @return Tilt-shifted RGBA8 Image.
+func Image.tiltShift(focusY: float = 0.5, focusHeight: float = 0.25, blurSigma: float = 5.0) -> Image {
+    blurred = gaussianBlur(this, max(0.5, blurSigma))
+    w = this.width; h = this.height
+    src = this.data; bd = blurred.data
+    dst = listFill(w * h, 0)
+    fyCenter = clamp01(focusY)
+    halfBand = clamp(focusHeight, 0.05, 0.9) * 0.5
+    invH = 1.0 / float(max(1, h - 1))
+    for y in range(h) {
+        ny = float(y) * invH
+        d = abs(ny - fyCenter) - halfBand
+        t = clamp01(d / max(0.15, 0.5 - halfBand))
+        wB = int(round(t * t * (3.0 - 2.0 * t) * 256.0))
+        wA = 256 - wB
+        row = y * w
+        for x in range(w) {
+            pa = src[row + x]; pb = bd[row + x]
+            r = ((pa & 255) * wA + (pb & 255) * wB + 128) >> 8
+            g = (((pa >> 8) & 255) * wA + ((pb >> 8) & 255) * wB + 128) >> 8
+            b = (((pa >> 16) & 255) * wA + ((pb >> 16) & 255) * wB + 128) >> 8
+            a = (((pa >> 24) & 255) * wA + ((pb >> 24) & 255) * wB + 128) >> 8
+            dst[row + x] = r | (g << 8) | (b << 16) | (a << 24)
+        }
+    }
+    return imgFromData(w, h, dst)
+}

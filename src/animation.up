@@ -1,0 +1,795 @@
+# up.image: Animation timeline, easing curves, transitions, sprite sheets, adaptive GIF89a, and native lossless APNG
+
+import bytes
+import c
+import file
+import math
+import Color, BlendMode, clampByte, clamp01 from color
+import Image, imgFromData, packRgba from image
+import fastZlibCompressPtr, fastZlibDecompressInto from zlib_fast
+import PngFilter, pngWriteChunkPtr, pngFilterScanlinesPtr, pngUnfilterRgbaRowPtr from codec_png
+import GifFrame, ImageFrames, gifLzwCompress from codec_gif
+import DitherMode, extractPalette, quantizeWithPalette from palette
+
+## Timing curve selector for keyframe and transition interpolation.
+enum Easing {
+    Linear
+    EaseInQuad
+    EaseOutQuad
+    EaseInOutQuad
+    EaseInCubic
+    EaseOutCubic
+    EaseInOutCubic
+    EaseInSine
+    EaseOutSine
+    EaseInOutSine
+    SmoothStep
+    EaseOutBounce
+}
+
+## Transition effect selector for Animation.addTransition.
+enum TransitionKind {
+    Crossfade
+    SlideLeft
+    SlideRight
+    SlideUp
+    SlideDown
+    WipeRight
+    WipeDown
+    ZoomIn
+}
+
+## Evaluate a normalized easing curve at t in [0.0, 1.0].
+## @param kind Easing enum value.
+## @param t Normalized progress in [0.0, 1.0].
+## @return Eased progress value.
+## @example import { Easing, evalEasing } from up.image
+## @example func main() {
+## @example     print(evalEasing(Easing.EaseInOutQuad, 0.5))
+## @example }
+func evalEasing(kind: int, t: float) -> float {
+    x = clamp01(t)
+    pi = 3.14159265358979323846
+    if kind == Easing.EaseInQuad { return x * x }
+    if kind == Easing.EaseOutQuad { return 1.0 - (1.0 - x) * (1.0 - x) }
+    if kind == Easing.EaseInOutQuad {
+        if x < 0.5 { return 2.0 * x * x }
+        u = -2.0 * x + 2.0
+        return 1.0 - (u * u) * 0.5
+    }
+    if kind == Easing.EaseInCubic { return x * x * x }
+    if kind == Easing.EaseOutCubic {
+        u = 1.0 - x
+        return 1.0 - u * u * u
+    }
+    if kind == Easing.EaseInOutCubic {
+        if x < 0.5 { return 4.0 * x * x * x }
+        u = -2.0 * x + 2.0
+        return 1.0 - (u * u * u) * 0.5
+    }
+    if kind == Easing.EaseInSine { return 1.0 - math.cos(x * pi * 0.5) }
+    if kind == Easing.EaseOutSine { return math.sin(x * pi * 0.5) }
+    if kind == Easing.EaseInOutSine { return -(math.cos(pi * x) - 1.0) * 0.5 }
+    if kind == Easing.SmoothStep { return x * x * (3.0 - 2.0 * x) }
+    if kind == Easing.EaseOutBounce {
+        n1 = 7.5625; d1 = 2.75
+        if x < 1.0 / d1 { return n1 * x * x }
+        if x < 2.0 / d1 {
+            u = x - 1.5 / d1
+            return n1 * u * u + 0.75
+        }
+        if x < 2.5 / d1 {
+            u = x - 2.25 / d1
+            return n1 * u * u + 0.9375
+        }
+        u = x - 2.625 / d1
+        return n1 * u * u + 0.984375
+    }
+    return x
+}
+
+## Linearly interpolate between scalar floats a and b at factor t.
+## @param a Start value.
+## @param b End value.
+## @param t Interpolation factor.
+## @return Interpolated float.
+func lerpFloat(a: float, b: float, t: float) -> float {
+    return a + (b - a) * t
+}
+
+## Linearly interpolate between two RGBA8 Colors at factor t in [0.0, 1.0].
+## @param a Start Color.
+## @param b End Color.
+## @param t Interpolation factor in [0.0, 1.0].
+## @return Interpolated Color.
+func lerpColor(a: Color, b: Color, t: float) -> Color {
+    f = clamp01(t)
+    r = clampByte(int(round(float(a.r) + (float(b.r) - float(a.r)) * f)))
+    g = clampByte(int(round(float(a.g) + (float(b.g) - float(a.g)) * f)))
+    bl = clampByte(int(round(float(a.b) + (float(b.b) - float(a.b)) * f)))
+    al = clampByte(int(round(float(a.a) + (float(b.a) - float(a.a)) * f)))
+    return Color(r, g, bl, al)
+}
+
+## Single frame inside an Animation timeline with millisecond display duration.
+class AnimationFrame {
+    image: Image
+    delayMs: int
+
+    ## Create an AnimationFrame pairing an RGBA8 Image with a millisecond duration.
+    ## @param image Frame RGBA8 Image.
+    ## @param delayMs Frame display duration in milliseconds (default 100 ms = 10 fps).
+    func init(image: Image, delayMs: int = 100) {
+        this.image = image
+        this.delayMs = max(1, delayMs)
+    }
+}
+
+## Full-featured animation timeline supporting transitions, easing, sprite sheets, lossless APNG, and adaptive GIF89a.
+class Animation {
+    frames: List<AnimationFrame>
+    loopCount: int
+
+    ## Construct an Animation timeline with optional initial frames and loop count (0 = infinite).
+    ## @param frames Initial AnimationFrame list.
+    ## @param loopCount Number of animation loops (0 = loop forever).
+    func init(frames: List<AnimationFrame>, loopCount: int = 0) {
+        this.frames = frames
+        this.loopCount = max(0, loopCount)
+    }
+
+    ## Append a frame with duration delayMs to the timeline and return this for chaining.
+    ## @param img Frame RGBA8 Image.
+    ## @param delayMs Display duration in milliseconds (default 100).
+    ## @return This Animation for chaining.
+    func addFrame(img: Image, delayMs: int = 100) -> Animation {
+        this.frames.push(AnimationFrame(img, delayMs))
+        return this
+    }
+
+    ## Return the number of frames in this Animation.
+    ## @return Frame count.
+    func frameCount() -> int {
+        return len(this.frames)
+    }
+
+    ## Return the RGBA8 Image at frame index idx.
+    ## @param idx Zero-based frame index.
+    ## @return Frame Image.
+    func frameAt(idx: int) -> Image {
+        return this.frames[idx].image
+    }
+
+    ## Return the total playback duration of all frames in milliseconds.
+    ## @return Total animation duration in ms.
+    func totalDurationMs() -> int {
+        total = 0
+        for i in range(len(this.frames)) { total += this.frames[i].delayMs }
+        return total
+    }
+
+    ## Uniformly set every frame's delay to match the requested frames-per-second rate.
+    ## @param fps Target framerate (> 0.0).
+    ## @return This Animation for chaining.
+    func setFps(fps: float) -> Animation {
+        ms = max(1, int(round(1000.0 / max(0.1, fps))))
+        for i in range(len(this.frames)) { this.frames[i].delayMs = ms }
+        return this
+    }
+
+    ## Return a new Animation with frame order reversed.
+    ## @return Reversed Animation.
+    func reverse() -> Animation {
+        out = List<AnimationFrame>()
+        n = len(this.frames)
+        for i in range(n) {
+            fr = this.frames[n - 1 - i]
+            out.push(AnimationFrame(fr.image.clone(), fr.delayMs))
+        }
+        return Animation(out, this.loopCount)
+    }
+
+    ## Return a new seamless ping-pong (forward + reversed interior frames) Animation.
+    ## @return Ping-pong looping Animation.
+    func pingPong() -> Animation {
+        out = List<AnimationFrame>()
+        n = len(this.frames)
+        for i in range(n) {
+            fr = this.frames[i]
+            out.push(AnimationFrame(fr.image.clone(), fr.delayMs))
+        }
+        if n > 2 {
+            k = n - 2
+            while k >= 1 {
+                fr = this.frames[k]
+                out.push(AnimationFrame(fr.image.clone(), fr.delayMs))
+                k -= 1
+            }
+        }
+        return Animation(out, this.loopCount)
+    }
+
+    ## Resize every frame in the Animation using high-speed bilinear resampling.
+    ## @param w Target frame width.
+    ## @param h Target frame height.
+    ## @return Resized Animation.
+    func resize(w: int, h: int) -> Animation {
+        out = List<AnimationFrame>()
+        for i in range(len(this.frames)) {
+            fr = this.frames[i]
+            out.push(AnimationFrame(fr.image.resizeBilinear(w, h), fr.delayMs))
+        }
+        return Animation(out, this.loopCount)
+    }
+
+    ## Transform every frame with a user callback receiving (frameImage, frameIndex).
+    ## @param fn Transformation callback returning the processed Image for each frame.
+    ## @return New Animation with transformed frames.
+    func mapFrames(fn: (Image, int) -> Image) -> Animation {
+        out = List<AnimationFrame>()
+        for i in range(len(this.frames)) {
+            fr = this.frames[i]
+            out.push(AnimationFrame(fn(fr.image, i), fr.delayMs))
+        }
+        return Animation(out, this.loopCount)
+    }
+
+    ## Synthesize and append a smooth multi-frame transition between fromImg and toImg.
+    ## @param fromImg Starting Image.
+    ## @param toImg Ending Image (resized automatically if dimensions differ).
+    ## @param count Number of transition frames (>= 2).
+    ## @param delayMs Milliseconds per transition frame (default 50).
+    ## @param kind TransitionKind enum value (default TransitionKind.Crossfade).
+    ## @param easing Easing enum value (default Easing.EaseInOutQuad).
+    ## @return This Animation for chaining.
+    func addTransition(fromImg: Image, toImg: Image, count: int, delayMs: int = 50, kind: int = TransitionKind.Crossfade, easing: int = Easing.EaseInOutQuad) -> Animation {
+        w = fromImg.width; h = fromImg.height
+        bImg = toImg
+        if bImg.width != w || bImg.height != h { bImg = bImg.resizeBilinear(w, h) }
+        steps = max(2, count)
+        aData = fromImg.data; bData = bImg.data
+        n = w * h
+        for s in range(steps) {
+            rawT = float(s) / float(steps - 1)
+            t = evalEasing(easing, rawT)
+            if kind == TransitionKind.Crossfade {
+                wB = int(round(clamp01(t) * 256.0))
+                wA = 256 - wB
+                dst = listFill(n, 0)
+                for i in range(n) {
+                    pa = aData[i]; pb = bData[i]
+                    r = ((pa & 255) * wA + (pb & 255) * wB + 128) >> 8
+                    g = (((pa >> 8) & 255) * wA + ((pb >> 8) & 255) * wB + 128) >> 8
+                    b = (((pa >> 16) & 255) * wA + ((pb >> 16) & 255) * wB + 128) >> 8
+                    al = (((pa >> 24) & 255) * wA + ((pb >> 24) & 255) * wB + 128) >> 8
+                    dst[i] = r | (g << 8) | (b << 16) | (al << 24)
+                }
+                this.frames.push(AnimationFrame(imgFromData(w, h, dst), delayMs))
+            } else if kind == TransitionKind.WipeRight {
+                cut = int(round(clamp01(t) * float(w)))
+                dst = listFill(n, 0)
+                for y in range(h) {
+                    row = y * w
+                    for x in range(w) {
+                        if x < cut { dst[row + x] = bData[row + x] }
+                        else { dst[row + x] = aData[row + x] }
+                    }
+                }
+                this.frames.push(AnimationFrame(imgFromData(w, h, dst), delayMs))
+            } else if kind == TransitionKind.WipeDown {
+                cut = int(round(clamp01(t) * float(h)))
+                dst = listFill(n, 0)
+                for y in range(h) {
+                    row = y * w
+                    for x in range(w) {
+                        if y < cut { dst[row + x] = bData[row + x] }
+                        else { dst[row + x] = aData[row + x] }
+                    }
+                }
+                this.frames.push(AnimationFrame(imgFromData(w, h, dst), delayMs))
+            } else if kind == TransitionKind.ZoomIn {
+                sc = 1.0 + clamp01(t) * 0.5
+                zw = max(1, int(round(float(w) / sc)))
+                zh = max(1, int(round(float(h) / sc)))
+                zx = (w - zw) / 2; zy = (h - zh) / 2
+                zoomed = fromImg.crop(zx, zy, zw, zh).resizeBilinear(w, h)
+                zoomed.compositeWithOpacity(bImg, 0, 0, BlendMode.Normal, clamp01(t))
+                this.frames.push(AnimationFrame(zoomed, delayMs))
+            } else {
+                # SlideLeft / SlideRight / SlideUp / SlideDown
+                frame = imgFromData(w, h, listFill(n, 0))
+                dx = int(round(clamp01(t) * float(w)))
+                dy = int(round(clamp01(t) * float(h)))
+                if kind == TransitionKind.SlideLeft {
+                    frame.composite(fromImg, -dx, 0, BlendMode.Normal)
+                    frame.composite(bImg, w - dx, 0, BlendMode.Normal)
+                } else if kind == TransitionKind.SlideRight {
+                    frame.composite(fromImg, dx, 0, BlendMode.Normal)
+                    frame.composite(bImg, dx - w, 0, BlendMode.Normal)
+                } else if kind == TransitionKind.SlideUp {
+                    frame.composite(fromImg, 0, -dy, BlendMode.Normal)
+                    frame.composite(bImg, 0, h - dy, BlendMode.Normal)
+                } else {
+                    frame.composite(fromImg, 0, dy, BlendMode.Normal)
+                    frame.composite(bImg, 0, dy - h, BlendMode.Normal)
+                }
+                this.frames.push(AnimationFrame(frame, delayMs))
+            }
+        }
+        return this
+    }
+
+    ## Pack all animation frames into a 2D grid sprite sheet Image.
+    ## @param cols Columns per row (0 = single horizontal strip).
+    ## @param gap Pixel spacing between cells (default 0).
+    ## @param bg Background fill Color (default transparent black).
+    ## @return Packed sprite sheet RGBA8 Image.
+    func toSpriteSheet(cols: int = 0, gap: int = 0, bg: Color = Color(0, 0, 0, 0)) -> Image {
+        n = len(this.frames)
+        if n == 0 { return imgFromData(1, 1, [packRgba(bg.r, bg.g, bg.b, bg.a)]) }
+        fw = this.frames[0].image.width
+        fh = this.frames[0].image.height
+        cCnt = cols
+        if cCnt <= 0 { cCnt = n }
+        rCnt = (n + cCnt - 1) / cCnt
+        gp = max(0, gap)
+        sw = cCnt * fw + max(0, cCnt - 1) * gp
+        sh = rCnt * fh + max(0, rCnt - 1) * gp
+        sheet = imgFromData(sw, sh, listFill(sw * sh, packRgba(bg.r, bg.g, bg.b, bg.a)))
+        for i in range(n) {
+            col = i % cCnt
+            row = i / cCnt
+            sheet.composite(this.frames[i].image, col * (fw + gp), row * (fh + gp), BlendMode.Normal)
+        }
+        return sheet
+    }
+
+    ## Convert this Animation into an ImageFrames container compatible with legacy GIF helpers.
+    ## @return Equivalent ImageFrames container (delays rounded to centiseconds).
+    func toImageFrames() -> ImageFrames {
+        gfs = List<GifFrame>()
+        for i in range(len(this.frames)) {
+            fr = this.frames[i]
+            cs = max(1, (fr.delayMs + 5) / 10)
+            gfs.push(GifFrame(fr.image, cs))
+        }
+        return ImageFrames(gfs, this.loopCount)
+    }
+
+    ## Encode this Animation as a high-quality animated GIF89a with adaptive Median-Cut palette and optional dithering.
+    ## @param dither Apply Floyd-Steinberg dithering when true (default true).
+    ## @param adaptivePalette Extract an adaptive 255-color palette from the animation frames when true (default true).
+    ## @return Encoded animated GIF89a Bytes.
+    func encodeGif(dither: bool = true, adaptivePalette: bool = true) -> Bytes {
+        if adaptivePalette {
+            return gifEncodeAdaptive(this, dither)
+        }
+        return this.toImageFrames().encodeGif()
+    }
+
+    ## Encode and save this Animation as an animated GIF89a file at path.
+    ## @param path Destination .gif file path.
+    ## @param dither Apply Floyd-Steinberg dithering (default true).
+    ## @param adaptivePalette Use adaptive Median-Cut palette (default true).
+    ## @return Number of bytes written.
+    func saveGif(path: str, dither: bool = true, adaptivePalette: bool = true) -> int {
+        return file.writeBytes(path, this.encodeGif(dither, adaptivePalette))
+    }
+
+    ## Encode this Animation as a full 32-bit lossless RGBA APNG byte stream (acTL + fcTL + IDAT + fdAT).
+    ## @return Lossless APNG Bytes.
+    func encodeApng() -> Bytes {
+        return apngEncode(this)
+    }
+
+    ## Encode and save this Animation as a lossless APNG file at path.
+    ## @param path Destination .png / .apng file path.
+    ## @return Number of bytes written.
+    func saveApng(path: str) -> int {
+        return file.writeBytes(path, apngEncode(this))
+    }
+}
+
+## Construct an empty Animation timeline with loopCount (0 = loop forever).
+## @param loopCount Number of loops (default 0 = infinite).
+## @return Empty Animation container.
+## @example import { animation, imgNew, rgb } from up.image
+## @example func main() {
+## @example     a = animation(0).addFrame(imgNew(16, 16, rgb(255, 0, 0)), 80).addFrame(imgNew(16, 16, rgb(0, 128, 255)), 80)
+## @example     print(a.frameCount(), a.totalDurationMs())
+## @example }
+func animation(loopCount: int = 0) -> Animation {
+    return Animation(List<AnimationFrame>(), loopCount)
+}
+
+## Generate an Animation procedurally by invoking renderFn(frameIndex, normalizedTime) for each frame.
+## @param frameCount Number of frames to render (>= 1).
+## @param fps Playback framerate in frames per second (default 24.0).
+## @param loopCount Loop count (0 = infinite).
+## @param renderFn Callback receiving (frameIdx, t in [0.0, 1.0]) and returning the rendered frame Image.
+## @return Generated Animation.
+## @example import { imgNew, renderAnimation, rgb } from up.image
+## @example func main() {
+## @example     anim = renderAnimation(4, 20.0, 0, (i: int, t: float) -> Image => imgNew(16, 16, rgb(int(t * 255.0), 40, 180)))
+## @example     print(anim.frameCount())
+## @example }
+func renderAnimation(frameCount: int, fps: float, loopCount: int, renderFn: (int, float) -> Image) -> Animation {
+    cnt = max(1, frameCount)
+    delayMs = max(1, int(round(1000.0 / max(0.1, fps))))
+    anim = animation(loopCount)
+    denom = float(max(1, cnt - 1))
+    for i in range(cnt) {
+        t = 0.0
+        if cnt > 1 { t = float(i) / denom }
+        _ = anim.addFrame(renderFn(i, t), delayMs)
+    }
+    return anim
+}
+
+## Slice a regular cols x rows sprite sheet Image into an Animation sequence.
+## @param sheet Source sprite sheet Image.
+## @param cols Number of frame columns (>= 1).
+## @param rows Number of frame rows (>= 1).
+## @param delayMs Frame duration in milliseconds (default 100).
+## @param loopCount Loop count (default 0 = infinite).
+## @return Sliced Animation containing cols * rows frames.
+func animationFromSpriteSheet(sheet: Image, cols: int, rows: int, delayMs: int = 100, loopCount: int = 0) -> Animation {
+    cCnt = max(1, cols); rCnt = max(1, rows)
+    fw = max(1, sheet.width / cCnt)
+    fh = max(1, sheet.height / rCnt)
+    anim = animation(loopCount)
+    for r in range(rCnt) {
+        for col in range(cCnt) {
+            _ = anim.addFrame(sheet.crop(col * fw, r * fh, fw, fh), delayMs)
+        }
+    }
+    return anim
+}
+
+## Convert an ImageFrames sequence into a full-featured Animation container.
+## @return Equivalent Animation with millisecond delays.
+func ImageFrames.toAnimation() -> Animation {
+    out = List<AnimationFrame>()
+    for i in range(len(this.frames)) {
+        fr = this.frames[i]
+        out.push(AnimationFrame(fr.image, max(10, fr.delayCs * 10)))
+    }
+    return Animation(out, this.loopCount)
+}
+
+## Encode an Animation as an adaptive-palette GIF89a using Median-Cut quantization across frames and optional Floyd-Steinberg dithering.
+## @param anim Source Animation with >= 1 frame.
+## @param dither Apply Floyd-Steinberg dithering when true (default true).
+## @return High-quality animated GIF89a Bytes.
+func gifEncodeAdaptive(anim: Animation, dither: bool = true) -> Bytes {
+    nFrames = len(anim.frames)
+    if nFrames == 0 { throw Error("gifEncodeAdaptive: at least 1 frame is required") }
+    w = anim.frames[0].image.width
+    h = anim.frames[0].image.height
+
+    # Sample up to 4 representative frames into a composite strip for a globally shared 255-color palette
+    sampleIndices = List<int>()
+    sampleIndices.push(0)
+    if nFrames > 1 { sampleIndices.push(nFrames - 1) }
+    if nFrames > 2 { sampleIndices.push(nFrames / 2) }
+    if nFrames > 4 { sampleIndices.push(nFrames / 4) }
+    nSamp = len(sampleIndices)
+    sampData = listFill(w * h * nSamp, 0)
+    for si in range(nSamp) {
+        fData = anim.frames[sampleIndices[si]].image.data
+        base = si * w * h
+        fn = min(w * h, len(fData))
+        for k in range(fn) { sampData[base + k] = fData[k] }
+    }
+    rawPal = extractPalette(imgFromData(w, h * nSamp, sampData), 255)
+    # Build 256-entry palette where index 255 is transparent
+    pal = List<Color>()
+    for i in range(min(255, len(rawPal))) {
+        c0 = rawPal[i]
+        if c0.a >= 128 { pal.push(Color(c0.r, c0.g, c0.b, 255)) }
+    }
+    while len(pal) < 255 { pal.push(Color(0, 0, 0, 255)) }
+    pal.push(Color(0, 0, 0, 0))
+
+    out = List<int>()
+    hdr = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]
+    for i in range(6) { out.push(hdr[i]) }
+    out.push(w & 255); out.push((w >> 8) & 255)
+    out.push(h & 255); out.push((h >> 8) & 255)
+    out.push(0xF7); out.push(255); out.push(0)
+    for i in range(256) {
+        c0 = pal[i]
+        out.push(c0.r & 255); out.push(c0.g & 255); out.push(c0.b & 255)
+    }
+    if nFrames > 1 {
+        net = [0x21, 0xFF, 11, 0x4E,0x45,0x54,0x53,0x43,0x41,0x50,0x45,0x32,0x2E,0x30, 3, 1, anim.loopCount & 255, (anim.loopCount >> 8) & 255, 0]
+        for i in range(len(net)) { out.push(net[i]) }
+    }
+    dMode = DitherMode.None
+    if dither { dMode = DitherMode.FloydSteinberg }
+    for fIdx in range(nFrames) {
+        fr = anim.frames[fIdx]
+        img = fr.image
+        if img.width != w || img.height != h { img = img.resizeBilinear(w, h) }
+        delayCs = max(1, (fr.delayMs + 5) / 10)
+        out.push(0x21); out.push(0xF9); out.push(4); out.push(0x09)
+        out.push(delayCs & 255); out.push((delayCs >> 8) & 255)
+        out.push(255); out.push(0)
+        out.push(0x2C); out.push(0); out.push(0); out.push(0); out.push(0)
+        out.push(w & 255); out.push((w >> 8) & 255)
+        out.push(h & 255); out.push((h >> 8) & 255)
+        out.push(0)
+        q = quantizeWithPalette(img, pal, dMode)
+        lzw = gifLzwCompress(q.indices)
+        out.push(8)
+        pos = 0; ln = len(lzw)
+        while pos < ln {
+            blk = min(255, ln - pos)
+            out.push(blk)
+            for k in range(blk) { out.push(lzw[pos + k]) }
+            pos += blk
+        }
+        out.push(0)
+    }
+    out.push(0x3B)
+    res = bytes.alloc(len(out))
+    rp = c.bytesPtr(res)
+    for i in range(len(out)) { rp.writeU8(i, out[i]) }
+    return res
+}
+
+## Helper: write a big-endian 32 bit unsigned integer into Ptr at byte offset off.
+## @param p Destination Ptr.
+## @param off Byte offset.
+## @param v 32 bit integer value.
+func apngWriteU32(p: Ptr, off: int, v: int) -> nil {
+    p.writeU8(off, (v >> 24) & 255)
+    p.writeU8(off + 1, (v >> 16) & 255)
+    p.writeU8(off + 2, (v >> 8) & 255)
+    p.writeU8(off + 3, v & 255)
+}
+
+## Helper: read a big-endian 32 bit unsigned integer from Ptr at byte offset off.
+## @param p Source Ptr.
+## @param off Byte offset.
+## @return 32 bit integer value.
+func apngReadU32(p: Ptr, off: int) -> int {
+    return (p.readU8(off) << 24) | (p.readU8(off + 1) << 16) | (p.readU8(off + 2) << 8) | p.readU8(off + 3)
+}
+
+## Encode an Animation into a standards-compliant lossless 32-bit RGBA APNG byte buffer (acTL, fcTL, IDAT, fdAT).
+## @param anim Source Animation containing >= 1 frame.
+## @return Lossless APNG Bytes.
+## @example import { animation, apngDecode, apngEncode, imgNew, rgb } from up.image
+## @example func main() {
+## @example     a = animation(0).addFrame(imgNew(16, 16, rgb(255, 0, 0)), 60).addFrame(imgNew(16, 16, rgb(0, 255, 0)), 80)
+## @example     raw = apngEncode(a)
+## @example     dec = apngDecode(raw)
+## @example     print(dec.frameCount(), dec.frames[1].delayMs)
+## @example }
+func apngEncode(anim: Animation) -> Bytes {
+    nFrames = len(anim.frames)
+    if nFrames == 0 { throw Error("apngEncode: at least 1 frame is required") }
+    w = anim.frames[0].image.width
+    h = anim.frames[0].image.height
+    stride = w * 4
+    rawLen = h * (stride + 1)
+    rawMem = c.alloc(rawLen)
+    rp = rawMem.ptr()
+
+    # Pre-compress all frames using SWAR Sub filter + fastZlibCompressPtr
+    zFrames = List<Bytes>()
+    totalBytes = 8 + (12 + 13) + (12 + 8) + 12
+    for fIdx in range(nFrames) {
+        img = anim.frames[fIdx].image
+        if img.width != w || img.height != h { img = img.resizeBilinear(w, h) }
+        pngFilterScanlinesPtr(c.listPtr(img.data), rp, w, h, PngFilter.Sub)
+        zf = fastZlibCompressPtr(rp, 0, rawLen)
+        zFrames.push(zf)
+        totalBytes += (12 + 26) # fcTL
+        if fIdx == 0 {
+            totalBytes += (12 + zf.len()) # IDAT
+        } else {
+            totalBytes += (12 + 4 + zf.len()) # fdAT (4-byte seq + zlib data)
+        }
+    }
+
+    out = bytes.alloc(totalBytes)
+    op = c.bytesPtr(out)
+    op.writeU8(0, 137); op.writeU8(1, 80); op.writeU8(2, 78); op.writeU8(3, 71)
+    op.writeU8(4, 13); op.writeU8(5, 10); op.writeU8(6, 26); op.writeU8(7, 10)
+
+    ihdr = bytes.alloc(13)
+    ip = c.bytesPtr(ihdr)
+    apngWriteU32(ip, 0, w); apngWriteU32(ip, 4, h)
+    ip.writeU8(8, 8); ip.writeU8(9, 6); ip.writeU8(10, 0); ip.writeU8(11, 0); ip.writeU8(12, 0)
+    pos = pngWriteChunkPtr(op, 8, 0x49484452, ip, 13)
+
+    actl = bytes.alloc(8)
+    ap = c.bytesPtr(actl)
+    apngWriteU32(ap, 0, nFrames)
+    apngWriteU32(ap, 4, anim.loopCount)
+    pos = pngWriteChunkPtr(op, pos, 0x6163544C, ap, 8)
+
+    fctl = bytes.alloc(26)
+    fp = c.bytesPtr(fctl)
+    seq = 0
+    for fIdx in range(nFrames) {
+        delay = clamp(anim.frames[fIdx].delayMs, 1, 65535)
+        apngWriteU32(fp, 0, seq); seq += 1
+        apngWriteU32(fp, 4, w); apngWriteU32(fp, 8, h)
+        apngWriteU32(fp, 12, 0); apngWriteU32(fp, 16, 0)
+        fp.writeU8(20, (delay >> 8) & 255); fp.writeU8(21, delay & 255)
+        fp.writeU8(22, (1000 >> 8) & 255); fp.writeU8(23, 1000 & 255)
+        fp.writeU8(24, 1) # APNG_DISPOSE_OP_BACKGROUND
+        fp.writeU8(25, 0) # APNG_BLEND_OP_SOURCE
+        pos = pngWriteChunkPtr(op, pos, 0x6663544C, fp, 26)
+
+        zf = zFrames[fIdx]
+        if fIdx == 0 {
+            pos = pngWriteChunkPtr(op, pos, 0x49444154, c.bytesPtr(zf), zf.len())
+        } else {
+            fdat = bytes.alloc(4 + zf.len())
+            fdp = c.bytesPtr(fdat)
+            apngWriteU32(fdp, 0, seq); seq += 1
+            fdp.offset(4).copyFrom(c.bytesPtr(zf), zf.len())
+            pos = pngWriteChunkPtr(op, pos, 0x66644154, fdp, 4 + zf.len())
+        }
+    }
+    _ = pngWriteChunkPtr(op, pos, 0x49454E44, ip, 0)
+    return out
+}
+
+## Helper: inflate and unfilter a single RGBA8 APNG frame buffer of size fw x fh.
+## @param zPtr Compressed zlib payload Ptr.
+## @param zLen Compressed zlib payload byte length.
+## @param fw Frame width.
+## @param fh Frame height.
+## @return Decoded RGBA8 Image of size fw x fh.
+func apngDecodeFrameRgba(zPtr: Ptr, zLen: int, fw: int, fh: int) -> Image {
+    stride = fw * 4
+    expected = fh * (stride + 1)
+    rawMem = c.alloc(expected + 16)
+    rawPtr = rawMem.ptr()
+    got = fastZlibDecompressInto(zPtr, 0, zLen, rawPtr, expected + 16)
+    if got < expected { throw Error("apngDecode: truncated frame scanline payload") }
+    dst = listFill(fw * fh, 0)
+    dp = c.listPtr(dst)
+    y = 0
+    while y < fh {
+        rowOff = y * (stride + 1)
+        ftype = rawPtr.readU8(rowOff)
+        pngUnfilterRgbaRowPtr(rawPtr, rowOff + 1, ftype, dp, y * fw * 8, (y - 1) * fw * 8, y, fw)
+        y += 1
+    }
+    return imgFromData(fw, fh, dst)
+}
+
+## Decode an APNG (or single-frame RGBA PNG) byte buffer into an Animation timeline with exact delays and frames.
+## @param data Raw APNG Bytes.
+## @return Decoded Animation sequence.
+func apngDecode(data: Bytes) -> Animation {
+    n = data.len()
+    if n < 33 { throw Error("apngDecode: input too short") }
+    dp = c.bytesPtr(data)
+    if dp.readU8(0) != 137 || dp.readU8(1) != 80 || dp.readU8(2) != 78 || dp.readU8(3) != 71 {
+        throw Error("apngDecode: invalid PNG/APNG signature")
+    }
+    canvasW = 0; canvasH = 0; loopCnt = 0
+    frames = List<AnimationFrame>()
+
+    # Active frame state
+    hasFctl = false
+    fw = 0; fh = 0; fx = 0; fy = 0
+    delayMs = 100; disposeOp = 0; blendOp = 0
+    curChunks = List<int>() # pairs: [start, len]
+    canvas = listFill(1, 0)
+    prevCanvas = listFill(1, 0)
+
+    pos = 8
+    while pos + 12 <= n {
+        clen = apngReadU32(dp, pos)
+        if pos + 12 + clen > n { throw Error("apngDecode: truncated chunk") }
+        tag = apngReadU32(dp, pos + 4)
+        pStart = pos + 8
+
+        if tag == 0x49484452 {
+            canvasW = apngReadU32(dp, pStart)
+            canvasH = apngReadU32(dp, pStart + 4)
+            canvas = listFill(canvasW * canvasH, 0)
+            prevCanvas = listFill(canvasW * canvasH, 0)
+            fw = canvasW; fh = canvasH
+        } else if tag == 0x6163544C {
+            loopCnt = apngReadU32(dp, pStart + 4)
+        } else if tag == 0x6663544C || tag == 0x49454E44 {
+            # Flush previous accumulated frame data if any
+            if len(curChunks) > 0 {
+                totalZ = 0
+                i = 0
+                while i < len(curChunks) { totalZ += curChunks[i + 1]; i += 2 }
+                zBuf = bytes.alloc(totalZ)
+                zp = c.bytesPtr(zBuf)
+                off = 0
+                i = 0
+                while i < len(curChunks) {
+                    st = curChunks[i]; ln = curChunks[i + 1]
+                    zp.offset(off).copyFrom(dp.offset(st), ln)
+                    off += ln
+                    i += 2
+                }
+                subImg = apngDecodeFrameRgba(zp, totalZ, fw, fh)
+                if disposeOp == 2 {
+                    for k in range(canvasW * canvasH) { prevCanvas[k] = canvas[k] }
+                }
+                curImg = imgFromData(canvasW, canvasH, canvas)
+                if blendOp == 0 {
+                    sd = subImg.data
+                    for yy in range(fh) {
+                        dy = fy + yy
+                        if dy < 0 || dy >= canvasH { continue }
+                        for xx in range(fw) {
+                            dx = fx + xx
+                            if dx >= 0 && dx < canvasW { canvas[dy * canvasW + dx] = sd[yy * fw + xx] }
+                        }
+                    }
+                } else {
+                    curImg.composite(subImg, fx, fy, BlendMode.Normal)
+                }
+                snap = listFill(canvasW * canvasH, 0)
+                for k in range(canvasW * canvasH) { snap[k] = canvas[k] }
+                frames.push(AnimationFrame(imgFromData(canvasW, canvasH, snap), delayMs))
+                if disposeOp == 1 {
+                    for yy in range(fh) {
+                        dy = fy + yy
+                        if dy < 0 || dy >= canvasH { continue }
+                        for xx in range(fw) {
+                            dx = fx + xx
+                            if dx >= 0 && dx < canvasW { canvas[dy * canvasW + dx] = 0 }
+                        }
+                    }
+                } else if disposeOp == 2 {
+                    for k in range(canvasW * canvasH) { canvas[k] = prevCanvas[k] }
+                }
+                curChunks = List<int>()
+            }
+            if tag == 0x49454E44 { break }
+            hasFctl = true
+            fw = apngReadU32(dp, pStart + 4)
+            fh = apngReadU32(dp, pStart + 8)
+            fx = apngReadU32(dp, pStart + 12)
+            fy = apngReadU32(dp, pStart + 16)
+            dNum = (dp.readU8(pStart + 20) << 8) | dp.readU8(pStart + 21)
+            dDen = (dp.readU8(pStart + 22) << 8) | dp.readU8(pStart + 23)
+            if dDen == 0 { dDen = 100 }
+            delayMs = max(1, (dNum * 1000 + (dDen >> 1)) / dDen)
+            disposeOp = dp.readU8(pStart + 24)
+            blendOp = dp.readU8(pStart + 25)
+        } else if tag == 0x49444154 {
+            if !hasFctl {
+                fw = canvasW; fh = canvasH; fx = 0; fy = 0; delayMs = 100; disposeOp = 0; blendOp = 0
+            }
+            curChunks.push(pStart); curChunks.push(clen)
+        } else if tag == 0x66644154 {
+            if clen > 4 {
+                curChunks.push(pStart + 4); curChunks.push(clen - 4)
+            }
+        }
+        pos += 12 + clen
+    }
+    return Animation(frames, loopCnt)
+}
+
+## Encode and save an Animation as a lossless APNG file at path.
+## @param path Destination APNG/PNG path.
+## @param anim Source Animation.
+## @return Number of bytes written.
+func saveApng(path: str, anim: Animation) -> int {
+    return file.writeBytes(path, apngEncode(anim))
+}
+
+## Read and decode an APNG file from disk into an Animation container.
+## @param path Source APNG/PNG file path.
+## @return Decoded Animation sequence.
+func loadApng(path: str) -> Animation {
+    return apngDecode(file.readBytes(path))
+}

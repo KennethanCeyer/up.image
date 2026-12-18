@@ -1,0 +1,612 @@
+# up.image: Noise filters (Gaussian, Uniform, Salt-and-Pepper, Speckle, Film Grain), procedural noise (Value, Perlin, Simplex, Worley), and fast edge-preserving denoise
+
+import c
+import math
+import clampByte, clamp01 from color
+import Image, imgFromData from image
+
+## Additive noise distribution selector for Image.addNoise.
+enum NoiseType {
+    Gaussian
+    Uniform
+    SaltAndPepper
+    Speckle
+}
+
+## Fast deterministic integer hash mapping a 32 bit state to a pseudo-random integer in [0, 0x7FFFFFFF].
+## @param x Seed or lattice index integer.
+## @return Deterministic 31 bit positive pseudo-random hash.
+func noiseHashInt(x: int) -> int {
+    h = (x ^ 0x27D4EB2D) & 0x7FFFFFFF
+    h = ((h ^ (h >> 15)) * 0x2C1B3C6D) & 0x7FFFFFFF
+    h = ((h ^ (h >> 12)) * 0x297A2D39) & 0x7FFFFFFF
+    return (h ^ (h >> 15)) & 0x7FFFFFFF
+}
+
+## Deterministic 2D integer lattice hash returning a float in [0.0, 1.0).
+## @param ix Lattice X coordinate.
+## @param iy Lattice Y coordinate.
+## @param seed Integer PRNG seed.
+## @return Uniform pseudo-random float in [0.0, 1.0).
+func noiseHash2D(ix: int, iy: int, seed: int) -> float {
+    h = noiseHashInt((ix * 374761393) ^ (iy * 668265263) ^ (seed * 1442695041))
+    return float(h) / 2147483648.0
+}
+
+## Compute an approximate standard normal N(0, 1) sample from 4 hashed uniforms (Central Limit Irwin-Hall, zero log/trig overhead).
+## @param idx Pixel or channel index.
+## @param seed Integer PRNG seed.
+## @return Approximate unit-variance zero-mean Gaussian float sample.
+func noiseNormalSample(idx: int, seed: int) -> float {
+    h0 = noiseHashInt(idx * 4 + 1 + seed * 1013904223)
+    h1 = noiseHashInt(idx * 4 + 2 + seed * 1013904223)
+    h2 = noiseHashInt(idx * 4 + 3 + seed * 1013904223)
+    h3 = noiseHashInt(idx * 4 + 4 + seed * 1013904223)
+    # Sum of 4 uniforms in [0, 1) has mean 2.0 and variance 4/12 = 1/3 => scale by sqrt(3) ~ 1.7320508
+    u = float((h0 & 65535) + (h1 & 65535) + (h2 & 65535) + (h3 & 65535)) / 65536.0 - 2.0
+    return u * 1.7320508075688772
+}
+
+## Add zero-mean Gaussian noise with standard deviation sigma (in 0..255 units) to an Image.
+## @param sigma Noise standard deviation in byte units (default 15.0).
+## @param monochrome Apply identical luminance noise across RGB when true, per-channel chromatic noise when false.
+## @param seed Deterministic PRNG seed (default 42).
+## @return Noisy RGBA8 Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     n = imgNew(32, 32, rgb(128, 128, 128)).addGaussianNoise(18.0, false, 7)
+## @example     print(n.width, n.height)
+## @example }
+func Image.addGaussianNoise(sigma: float = 15.0, monochrome: bool = false, seed: int = 42) -> Image {
+    sig = max(0.0, sigma)
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n, 0)
+    alphaMask = 255 << 24
+    if monochrome {
+        for i in range(n) {
+            p = src[i]
+            d = int(round(noiseNormalSample(i, seed) * sig))
+            r = clampByte((p & 255) + d)
+            g = clampByte(((p >> 8) & 255) + d)
+            b = clampByte(((p >> 16) & 255) + d)
+            dst[i] = r | (g << 8) | (b << 16) | (p & alphaMask)
+        }
+    } else {
+        for i in range(n) {
+            p = src[i]
+            dr = int(round(noiseNormalSample(i * 3, seed) * sig))
+            dg = int(round(noiseNormalSample(i * 3 + 1, seed) * sig))
+            db = int(round(noiseNormalSample(i * 3 + 2, seed) * sig))
+            r = clampByte((p & 255) + dr)
+            g = clampByte(((p >> 8) & 255) + dg)
+            b = clampByte(((p >> 16) & 255) + db)
+            dst[i] = r | (g << 8) | (b << 16) | (p & alphaMask)
+        }
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Add symmetric uniform random noise in [-amount, +amount] to an Image.
+## @param amount Maximum absolute channel offset in [0, 255] (default 20.0).
+## @param monochrome Apply identical offset across RGB when true (default false).
+## @param seed Deterministic PRNG seed (default 42).
+## @return Uniform-noise RGBA8 Image.
+func Image.addUniformNoise(amount: float = 20.0, monochrome: bool = false, seed: int = 42) -> Image {
+    amt = max(0.0, amount)
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n, 0)
+    alphaMask = 255 << 24
+    for i in range(n) {
+        p = src[i]
+        if monochrome {
+            u = (float(noiseHashInt(i + seed * 1664525) & 65535) / 32768.0 - 1.0) * amt
+            d = int(round(u))
+            dst[i] = clampByte((p & 255) + d) | (clampByte(((p >> 8) & 255) + d) << 8) | (clampByte(((p >> 16) & 255) + d) << 16) | (p & alphaMask)
+        } else {
+            dr = int(round((float(noiseHashInt(i * 3 + seed * 1664525) & 65535) / 32768.0 - 1.0) * amt))
+            dg = int(round((float(noiseHashInt(i * 3 + 1 + seed * 1664525) & 65535) / 32768.0 - 1.0) * amt))
+            db = int(round((float(noiseHashInt(i * 3 + 2 + seed * 1664525) & 65535) / 32768.0 - 1.0) * amt))
+            dst[i] = clampByte((p & 255) + dr) | (clampByte(((p >> 8) & 255) + dg) << 8) | (clampByte(((p >> 16) & 255) + db) << 16) | (p & alphaMask)
+        }
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Add impulse Salt-and-Pepper noise replacing a fraction density of pixels with pure black or white.
+## @param density Fraction of affected pixels in [0.0, 1.0] (default 0.02).
+## @param seed Deterministic PRNG seed (default 42).
+## @return Impulse-noise RGBA8 Image.
+func Image.addSaltAndPepperNoise(density: float = 0.02, seed: int = 42) -> Image {
+    dens = clamp01(density)
+    halfThresh = int(round(dens * 0.5 * 65536.0))
+    fullThresh = int(round(dens * 65536.0))
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n, 0)
+    alphaMask = 255 << 24
+    for i in range(n) {
+        p = src[i]
+        v = noiseHashInt(i + seed * 2246822519) & 65535
+        if v < halfThresh {
+            dst[i] = p & alphaMask
+        } else if v < fullThresh {
+            dst[i] = 16777215 | (p & alphaMask)
+        } else {
+            dst[i] = p
+        }
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Add multiplicative Speckle noise (I' = I + I * n) commonly seen in radar, sonar, and low-light sensors.
+## @param variance Multiplicative noise strength (default 0.15).
+## @param seed Deterministic PRNG seed (default 42).
+## @return Speckle-noise RGBA8 Image.
+func Image.addSpeckleNoise(variance: float = 0.15, seed: int = 42) -> Image {
+    v = max(0.0, variance)
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n, 0)
+    alphaMask = 255 << 24
+    for i in range(n) {
+        p = src[i]
+        s = 1.0 + noiseNormalSample(i, seed) * v
+        r = clampByte(int(round(float(p & 255) * s)))
+        g = clampByte(int(round(float((p >> 8) & 255) * s)))
+        b = clampByte(int(round(float((p >> 16) & 255) * s)))
+        dst[i] = r | (g << 8) | (b << 16) | (p & alphaMask)
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Dispatch helper applying any NoiseType distribution (Gaussian, Uniform, SaltAndPepper, Speckle).
+## @param kind NoiseType enum value (default NoiseType.Gaussian).
+## @param amount Noise intensity parameter (sigma for Gaussian, range for Uniform, density for SaltAndPepper, variance for Speckle).
+## @param monochrome Apply monochrome luminance noise when applicable (default false).
+## @param seed Deterministic PRNG seed (default 42).
+## @return Noisy RGBA8 Image.
+func Image.addNoise(kind: int = NoiseType.Gaussian, amount: float = 15.0, monochrome: bool = false, seed: int = 42) -> Image {
+    if kind == NoiseType.Uniform { return this.addUniformNoise(amount, monochrome, seed) }
+    if kind == NoiseType.SaltAndPepper { return this.addSaltAndPepperNoise(amount, seed) }
+    if kind == NoiseType.Speckle { return this.addSpeckleNoise(amount, seed) }
+    return this.addGaussianNoise(amount, monochrome, seed)
+}
+
+## Worker kernel: L1-tiled photographic film grain synthesis over pixel range [start, end).
+## @param sp Source List<int> raw pointer.
+## @param dp Destination List<int> raw pointer.
+## @param amp Grain amplitude multiplier.
+## @param mono 1 for monochrome silver-halide grain, 0 for chromatic grain.
+## @param seed Deterministic PRNG seed.
+## @param start Inclusive pixel index.
+## @param end Exclusive pixel index.
+## @return Number of pixels processed.
+func filmGrainStrip(sp: Ptr, dp: Ptr, amp: float, mono: int, seed: int, start: int, end: int) -> int {
+    rem = end - start
+    if rem <= 0 { return 0 }
+    tileN = 4096
+    if rem < tileN { tileN = rem }
+    tile = listFill(tileN, 0)
+    tp = c.listPtr(tile)
+    alphaMask = 255 << 24
+    i = start
+    while i < end {
+        cnt = end - i
+        if cnt > tileN { cnt = tileN }
+        bytes = cnt * 8
+        off = i * 8
+        tp.copyFrom(sp.offset(off), bytes)
+        if mono == 1 {
+            for k in range(cnt) {
+                p = tile[k]
+                r = p & 255; g = (p >> 8) & 255; b = (p >> 16) & 255
+                luma = float((55732 * r + 187485 * g + 18927 * b + 131072) >> 18) * (1.0 / 255.0)
+                weight = 0.25 + 3.0 * luma * (1.0 - luma)
+                d = int(round(noiseNormalSample(i + k, seed) * amp * weight))
+                tile[k] = clampByte(r + d) | (clampByte(g + d) << 8) | (clampByte(b + d) << 16) | (p & alphaMask)
+            }
+        } else {
+            for k in range(cnt) {
+                p = tile[k]
+                r = p & 255; g = (p >> 8) & 255; b = (p >> 16) & 255
+                luma = float((55732 * r + 187485 * g + 18927 * b + 131072) >> 18) * (1.0 / 255.0)
+                weight = 0.25 + 3.0 * luma * (1.0 - luma)
+                idx = i + k
+                dr = int(round(noiseNormalSample(idx * 3, seed) * amp * weight))
+                dg = int(round(noiseNormalSample(idx * 3 + 1, seed) * amp * weight))
+                db = int(round(noiseNormalSample(idx * 3 + 2, seed) * amp * weight))
+                tile[k] = clampByte(r + dr) | (clampByte(g + dg) << 8) | (clampByte(b + db) << 16) | (p & alphaMask)
+            }
+        }
+        dp.offset(off).copyFrom(tp, bytes)
+        i += cnt
+    }
+    return rem
+}
+
+## Simulate photographic film grain with realistic midtone bell-curve luminance response.
+## @param intensity Grain intensity in [0.0, 1.0] (default 0.25).
+## @param monochrome Silver-halide monochrome grain when true, color dye cloud grain when false (default true).
+## @param seed Deterministic PRNG seed (default 42).
+## @return Film-grain textured RGBA8 Image.
+## @example import { genPlasma } from up.image
+## @example func main() {
+## @example     g = genPlasma(32, 32, 3.0).addFilmGrain(0.3, true, 11)
+## @example     print(g.width, g.height)
+## @example }
+func Image.addFilmGrain(intensity: float = 0.25, monochrome: bool = true, seed: int = 42) -> Image {
+    amp = clamp01(intensity) * 48.0
+    n = this.width * this.height
+    dst = listFill(n, 0)
+    mono = 0
+    if monochrome { mono = 1 }
+    sp = c.listPtr(this.data)
+    dp = c.listPtr(dst)
+    if n >= 131072 {
+        q1 = n / 4; q2 = n / 2; q3 = (n * 3) / 4
+        f0 = up filmGrainStrip(sp, dp, amp, mono, seed, 0, q1)
+        f1 = up filmGrainStrip(sp, dp, amp, mono, seed, q1, q2)
+        f2 = up filmGrainStrip(sp, dp, amp, mono, seed, q2, q3)
+        _ = filmGrainStrip(sp, dp, amp, mono, seed, q3, n)
+        _ = (down f0) + (down f1) + (down f2)
+    } else {
+        _ = filmGrainStrip(sp, dp, amp, mono, seed, 0, n)
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Quintic smoothstep interpolation curve 6t^5 - 15t^4 + 10t^3 for C2-continuous Perlin/Value noise.
+## @param t Fractional coordinate in [0.0, 1.0].
+## @return Smoothed parameter in [0.0, 1.0].
+func noiseFade(t: float) -> float {
+    return t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
+}
+
+## Evaluate a single octave of smooth 2D Value noise at continuous coordinates (x, y).
+## @param x Continuous horizontal coordinate.
+## @param y Continuous vertical coordinate.
+## @param seed Integer lattice seed.
+## @return Smooth noise value in [0.0, 1.0].
+func valueNoise2D(x: float, y: float, seed: int) -> float {
+    ix = int(floor(x)); iy = int(floor(y))
+    fx = noiseFade(x - float(ix))
+    fy = noiseFade(y - float(iy))
+    v00 = noiseHash2D(ix, iy, seed)
+    v10 = noiseHash2D(ix + 1, iy, seed)
+    v01 = noiseHash2D(ix, iy + 1, seed)
+    v11 = noiseHash2D(ix + 1, iy + 1, seed)
+    a = v00 + (v10 - v00) * fx
+    b = v01 + (v11 - v01) * fx
+    return a + (b - a) * fy
+}
+
+## Evaluate a 2D gradient dot product for Perlin noise at lattice corner (ix, iy) and offset (dx, dy).
+## @param ix Lattice X coordinate.
+## @param iy Lattice Y coordinate.
+## @param dx Horizontal offset from corner.
+## @param dy Vertical offset from corner.
+## @param seed Integer lattice seed.
+## @return Gradient dot product.
+func perlinGrad2D(ix: int, iy: int, dx: float, dy: float, seed: int) -> float {
+    h = noiseHashInt((ix * 374761393) ^ (iy * 668265263) ^ (seed * 1442695041)) & 7
+    if h == 0 { return dx + dy }
+    if h == 1 { return -dx + dy }
+    if h == 2 { return dx - dy }
+    if h == 3 { return -dx - dy }
+    if h == 4 { return dx }
+    if h == 5 { return -dx }
+    if h == 6 { return dy }
+    return -dy
+}
+
+## Evaluate a single octave of 2D classic Gradient Perlin noise at continuous coordinates (x, y).
+## @param x Continuous horizontal coordinate.
+## @param y Continuous vertical coordinate.
+## @param seed Integer lattice seed.
+## @return Noise sample approximately in [-1.0, 1.0].
+func perlinNoise2D(x: float, y: float, seed: int) -> float {
+    ix = int(floor(x)); iy = int(floor(y))
+    tx = x - float(ix); ty = y - float(iy)
+    u = noiseFade(tx); v = noiseFade(ty)
+    n00 = perlinGrad2D(ix, iy, tx, ty, seed)
+    n10 = perlinGrad2D(ix + 1, iy, tx - 1.0, ty, seed)
+    n01 = perlinGrad2D(ix, iy + 1, tx, ty - 1.0, seed)
+    n11 = perlinGrad2D(ix + 1, iy + 1, tx - 1.0, ty - 1.0, seed)
+    nx0 = n00 + (n10 - n00) * u
+    nx1 = n01 + (n11 - n01) * u
+    return nx0 + (nx1 - nx0) * v
+}
+
+## Evaluate a single octave of 2D Simplex noise at continuous coordinates (x, y).
+## @param xin Continuous horizontal coordinate.
+## @param yin Continuous vertical coordinate.
+## @param seed Integer lattice seed.
+## @return Noise sample approximately in [-1.0, 1.0].
+func simplexNoise2D(xin: float, yin: float, seed: int) -> float {
+    f2 = 0.3660254037844386
+    g2 = 0.21132486540518713
+    s = (xin + yin) * f2
+    i = int(floor(xin + s))
+    j = int(floor(yin + s))
+    t = float(i + j) * g2
+    x0 = xin - (float(i) - t)
+    y0 = yin - (float(j) - t)
+    i1 = 0; j1 = 1
+    if x0 > y0 { i1 = 1; j1 = 0 }
+    x1 = x0 - float(i1) + g2
+    y1 = y0 - float(j1) + g2
+    x2 = x0 - 1.0 + 2.0 * g2
+    y2 = y0 - 1.0 + 2.0 * g2
+
+    n0 = 0.0; n1 = 0.0; n2 = 0.0
+    t0 = 0.5 - x0 * x0 - y0 * y0
+    if t0 > 0.0 {
+        t0 *= t0
+        n0 = t0 * t0 * perlinGrad2D(i, j, x0, y0, seed)
+    }
+    t1 = 0.5 - x1 * x1 - y1 * y1
+    if t1 > 0.0 {
+        t1 *= t1
+        n1 = t1 * t1 * perlinGrad2D(i + i1, j + j1, x1, y1, seed)
+    }
+    t2 = 0.5 - x2 * x2 - y2 * y2
+    if t2 > 0.0 {
+        t2 *= t2
+        n2 = t2 * t2 * perlinGrad2D(i + 1, j + 1, x2, y2, seed)
+    }
+    return 70.0 * (n0 + n1 + n2)
+}
+
+## Generate a procedural multi-octave fBm Value Noise grayscale texture Image.
+## @param w Output image width.
+## @param h Output image height.
+## @param scale Base feature size in pixels (default 24.0).
+## @param octaves Number of fractal octaves (default 4).
+## @param persistence Amplitude decay factor per octave (default 0.5).
+## @param seed Deterministic seed (default 42).
+## @return Procedural Value Noise RGBA8 Image.
+func genValueNoise(w: int, h: int, scale: float = 24.0, octaves: int = 4, persistence: float = 0.5, seed: int = 42) -> Image {
+    invS = 1.0 / max(1.0, scale)
+    oct = clamp(octaves, 1, 8)
+    dst = listFill(w * h, 0)
+    opaque = 255 << 24
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            amp = 1.0; freq = invS; acc = 0.0; norm = 0.0
+            for o in range(oct) {
+                acc += valueNoise2D(float(x) * freq, float(y) * freq, seed + o * 131) * amp
+                norm += amp
+                amp *= persistence
+                freq *= 2.0
+            }
+            v = clampByte(int(round(clamp01(acc / norm) * 255.0)))
+            dst[row + x] = (v * 65793) | opaque
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Worker kernel: render multi-octave 2D Perlin fBm noise rows [y0, y1).
+## @param dp Destination List<int> raw pointer.
+## @param w Output image width.
+## @param invS Inverse base scale (1 / scale).
+## @param oct Number of octaves.
+## @param persistence Octave amplitude decay.
+## @param lacunarity Octave frequency multiplier.
+## @param seed Deterministic seed.
+## @param y0 Inclusive start row.
+## @param y1 Exclusive end row.
+## @return Number of rows rendered.
+func perlinNoiseStrip(dp: Ptr, w: int, invS: float, oct: int, persistence: float, lacunarity: float, seed: int, y0: int, y1: int) -> int {
+    row = listFill(w, 0)
+    rp = c.listPtr(row)
+    rowBytes = w * 8
+    opaque = 255 << 24
+    y = y0
+    while y < y1 {
+        fy = float(y)
+        for x in range(w) {
+            fx = float(x)
+            amp = 1.0; freq = invS; acc = 0.0; norm = 0.0
+            for o in range(oct) {
+                acc += perlinNoise2D(fx * freq, fy * freq, seed + o * 197) * amp
+                norm += amp
+                amp *= persistence
+                freq *= lacunarity
+            }
+            v = clampByte(int(round(clamp01(acc / norm * 0.5 + 0.5) * 255.0)))
+            row[x] = (v * 65793) | opaque
+        }
+        dp.offset(y * rowBytes).copyFrom(rp, rowBytes)
+        y += 1
+    }
+    return y1 - y0
+}
+
+## Generate a procedural multi-octave fBm 2D Gradient Perlin Noise texture Image.
+## @param w Output image width.
+## @param h Output image height.
+## @param scale Base feature size in pixels (default 32.0).
+## @param octaves Number of fractal octaves (default 4).
+## @param persistence Amplitude decay per octave (default 0.5).
+## @param lacunarity Frequency multiplier per octave (default 2.0).
+## @param seed Deterministic seed (default 42).
+## @return Procedural Perlin fBm RGBA8 Image.
+## @example import { genPerlinNoise } from up.image
+## @example func main() {
+## @example     p = genPerlinNoise(64, 64, 16.0, 4)
+## @example     print(p.width, p.height)
+## @example }
+func genPerlinNoise(w: int, h: int, scale: float = 32.0, octaves: int = 4, persistence: float = 0.5, lacunarity: float = 2.0, seed: int = 42) -> Image {
+    invS = 1.0 / max(1.0, scale)
+    oct = clamp(octaves, 1, 8)
+    dst = listFill(w * h, 0)
+    dp = c.listPtr(dst)
+    if w * h >= 32768 && h >= 8 {
+        q1 = h / 4; q2 = h / 2; q3 = (h * 3) / 4
+        f0 = up perlinNoiseStrip(dp, w, invS, oct, persistence, lacunarity, seed, 0, q1)
+        f1 = up perlinNoiseStrip(dp, w, invS, oct, persistence, lacunarity, seed, q1, q2)
+        f2 = up perlinNoiseStrip(dp, w, invS, oct, persistence, lacunarity, seed, q2, q3)
+        _ = perlinNoiseStrip(dp, w, invS, oct, persistence, lacunarity, seed, q3, h)
+        _ = (down f0) + (down f1) + (down f2)
+    } else {
+        _ = perlinNoiseStrip(dp, w, invS, oct, persistence, lacunarity, seed, 0, h)
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Generate a procedural multi-octave fBm 2D Simplex Noise texture Image.
+## @param w Output image width.
+## @param h Output image height.
+## @param scale Base feature size in pixels (default 32.0).
+## @param octaves Number of fractal octaves (default 4).
+## @param persistence Amplitude decay per octave (default 0.5).
+## @param seed Deterministic seed (default 42).
+## @return Procedural Simplex fBm RGBA8 Image.
+func genSimplexNoise(w: int, h: int, scale: float = 32.0, octaves: int = 4, persistence: float = 0.5, seed: int = 42) -> Image {
+    invS = 1.0 / max(1.0, scale)
+    oct = clamp(octaves, 1, 8)
+    dst = listFill(w * h, 0)
+    opaque = 255 << 24
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            amp = 1.0; freq = invS; acc = 0.0; norm = 0.0
+            for o in range(oct) {
+                acc += simplexNoise2D(float(x) * freq, float(y) * freq, seed + o * 257) * amp
+                norm += amp
+                amp *= persistence
+                freq *= 2.0
+            }
+            v = clampByte(int(round(clamp01(acc / norm * 0.5 + 0.5) * 255.0)))
+            dst[row + x] = (v * 65793) | opaque
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Generate a procedural 2D Worley (Cellular / Voronoi) distance-field noise texture Image.
+## @param w Output image width.
+## @param h Output image height.
+## @param cellSize Average cellular grid cell size in pixels (default 24.0).
+## @param seed Deterministic seed (default 42).
+## @return Cellular Worley noise RGBA8 Image.
+func genWorleyNoise(w: int, h: int, cellSize: float = 24.0, seed: int = 42) -> Image {
+    invC = 1.0 / max(2.0, cellSize)
+    dst = listFill(w * h, 0)
+    opaque = 255 << 24
+    for y in range(h) {
+        fy = float(y) * invC
+        cy = int(floor(fy))
+        row = y * w
+        for x in range(w) {
+            fx = float(x) * invC
+            cx = int(floor(fx))
+            minD2 = 10.0
+            for dy in range(-1, 2) {
+                ny = cy + dy
+                for dx in range(-1, 2) {
+                    nx = cx + dx
+                    px = float(nx) + noiseHash2D(nx, ny, seed)
+                    py = float(ny) + noiseHash2D(nx, ny, seed + 7919)
+                    ddx = fx - px; ddy = fy - py
+                    d2 = ddx * ddx + ddy * ddy
+                    if d2 < minD2 { minD2 = d2 }
+                }
+            }
+            v = clampByte(int(round(clamp01(math.sqrt(minD2)) * 255.0)))
+            dst[row + x] = (v * 65793) | opaque
+        }
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Worker kernel: fast range-LUT edge-preserving bilateral denoise over rows [y0, y1).
+## @param sp Source List<int> raw pointer.
+## @param dp Destination List<int> raw pointer.
+## @param rLutPtr 766 entry integer range weight LUT pointer.
+## @param w Image width.
+## @param h Image height.
+## @param rad Kernel radius in pixels.
+## @param y0 Inclusive start row.
+## @param y1 Exclusive end row.
+## @return Number of rows denoised.
+func denoiseFastStrip(sp: Ptr, dp: Ptr, rLutPtr: Ptr, w: int, h: int, rad: int, y0: int, y1: int) -> int {
+    rLut = listFill(766, 0)
+    c.listPtr(rLut).copyFrom(rLutPtr, 766 * 8)
+    row = listFill(w, 0)
+    rp = c.listPtr(row)
+    rowBytes = w * 8
+    alphaMask = 255 << 24
+    y = y0
+    while y < y1 {
+        for x in range(w) {
+            cp = sp.readI64((y * w + x) * 8)
+            cr = cp & 255; cg = (cp >> 8) & 255; cb = (cp >> 16) & 255
+            sr = 0; sg = 0; sb = 0; ws = 0
+            ky = -rad
+            while ky <= rad {
+                sy = clamp(y + ky, 0, h - 1)
+                sRow = sy * w
+                kx = -rad
+                while kx <= rad {
+                    sx = clamp(x + kx, 0, w - 1)
+                    np = sp.readI64((sRow + sx) * 8)
+                    nr = np & 255; ng = (np >> 8) & 255; nb = (np >> 16) & 255
+                    diff = abs(nr - cr) + abs(ng - cg) + abs(nb - cb)
+                    wt = rLut[diff]
+                    sr += nr * wt; sg += ng * wt; sb += nb * wt; ws += wt
+                    kx += 1
+                }
+                ky += 1
+            }
+            if ws > 0 {
+                row[x] = (sr / ws) | ((sg / ws) << 8) | ((sb / ws) << 16) | (cp & alphaMask)
+            } else {
+                row[x] = cp
+            }
+        }
+        dp.offset(y * rowBytes).copyFrom(rp, rowBytes)
+        y += 1
+    }
+    return y1 - y0
+}
+
+## Fast integer range-LUT edge-preserving noise reduction filter with multi-core row strip dispatch.
+## @param strength Edge-preservation range threshold (default 24.0; higher values smooth stronger noise).
+## @param radius Neighborhood radius in pixels (default 2 => 5x5 window).
+## @return Denoised RGBA8 Image with sharp edge preservation.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     noisy = imgNew(32, 32, rgb(128, 128, 128)).addGaussianNoise(20.0, false, 42)
+## @example     clean = noisy.denoiseFast(35.0, 2)
+## @example     print(clean.width, clean.height)
+## @example }
+func Image.denoiseFast(strength: float = 24.0, radius: int = 2) -> Image {
+    rad = clamp(radius, 1, 6)
+    sig = max(1.0, strength)
+    inv2s2 = 1.0 / (2.0 * sig * sig * 3.0)
+    rLut = listFill(766, 0)
+    for d in range(766) {
+        rLut[d] = max(1, int(round(math.exp(-float(d * d) * inv2s2) * 1024.0)))
+    }
+    w = this.width; h = this.height
+    dst = listFill(w * h, 0)
+    sp = c.listPtr(this.data)
+    dp = c.listPtr(dst)
+    lp = c.listPtr(rLut)
+    if w * h >= 32768 && h >= 8 {
+        q1 = h / 4; q2 = h / 2; q3 = (h * 3) / 4
+        f0 = up denoiseFastStrip(sp, dp, lp, w, h, rad, 0, q1)
+        f1 = up denoiseFastStrip(sp, dp, lp, w, h, rad, q1, q2)
+        f2 = up denoiseFastStrip(sp, dp, lp, w, h, rad, q2, q3)
+        _ = denoiseFastStrip(sp, dp, lp, w, h, rad, q3, h)
+        _ = (down f0) + (down f1) + (down f2)
+    } else {
+        _ = denoiseFastStrip(sp, dp, lp, w, h, rad, 0, h)
+    }
+    return imgFromData(w, h, dst)
+}

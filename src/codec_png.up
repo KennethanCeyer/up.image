@@ -483,6 +483,8 @@ func pngDecode(data: Bytes) -> Image {
     w = 0; h = 0; bitDepth = 8; colorType = 6
     plteStart = -1
     plteLen = 0
+    trnsStart = -1
+    trnsLen = 0
     idatStarts = List<int>()
     idatLens = List<int>()
     pos = 8
@@ -500,6 +502,9 @@ func pngDecode(data: Bytes) -> Image {
         } else if tag == 0x504C5445 {
             plteStart = pStart
             plteLen = clen
+        } else if tag == 0x74524E53 {
+            trnsStart = pStart
+            trnsLen = clen
         } else if tag == 0x49444154 {
             idatStarts.push(pStart)
             idatLens.push(clen)
@@ -638,10 +643,15 @@ func pngDecode(data: Bytes) -> Image {
         } else if colorType == 3 {
             x = 0
             while x < w {
-                idx = curPtr.readU8(x) * 3
+                ci = curPtr.readU8(x)
+                idx = ci * 3
                 if plteStart >= 0 && idx + 2 < plteLen {
                     po = plteStart + idx
-                    dstPtr.writeI64(dRow + x * 8, dp.readU8(po) | (dp.readU8(po + 1) << 8) | (dp.readU8(po + 2) << 16) | alphaOpaque)
+                    av = alphaOpaque
+                    if trnsStart >= 0 && ci < trnsLen {
+                        av = dp.readU8(trnsStart + ci) << 24
+                    }
+                    dstPtr.writeI64(dRow + x * 8, dp.readU8(po) | (dp.readU8(po + 1) << 8) | (dp.readU8(po + 2) << 16) | av)
                 } else {
                     dstPtr.writeI64(dRow + x * 8, alphaOpaque)
                 }

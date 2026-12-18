@@ -1,0 +1,552 @@
+# Comprehensive tests for Mesh Gradients, Color Indexing/Quantization/Dithering,
+# Pro Color/Tone Grading & Channel Ops, Noise & Procedural Noise & Denoise,
+# 2D FFT Frequency Domain & Spatial Frequency Separation, Animation/APNG/Adaptive GIF,
+# and Essential Metrics/Stats/dHash/FloodFill/Effects.
+
+import file
+import os
+import path
+import {
+    Animation, Canvas, Color, ColorBand, DitherMode, Easing, GradientStop, IndexedImage,
+    MeshPoint, NoiseType, TransitionKind, animation, animationFromSpriteSheet,
+    apngDecode, apngEncode, buildGradientLut, ditherAtkinson, ditherOrdered,
+    evalEasing, extractDominantColors, extractPalette, fft2d, genConicGradient,
+    genLinearGradient, genMeshGradient, genPerlinNoise, genPlasma, genRadialGradient,
+    genScatteredMeshGradient, genSimplexNoise, genValueNoise, genWorleyNoise,
+    gifDecodeAnimated, gifEncodeAdaptive, gradientStop, hammingDistance64, ifft2d,
+    imageDiff, imageFrames, imageMae, imageMse, imagePsnr, imageSsim, imgNew,
+    lerpColor, lerpFloat, loadApng, mergeHsl, mergeYCbCr, meshGradient, meshPoint,
+    pngDecode, quantizeToIndexed, quantizeWithPalette, recombineFrequencyLayers,
+    renderAnimation, rgb, rgba, saveApng
+} from mod
+
+test "gradients: multi-stop linear, radial, conic, uniform & warped mesh, scattered mesh" {
+    stops = [
+        gradientStop(0.0, rgb(10, 20, 40)),
+        gradientStop(0.5, rgb(56, 189, 248)),
+        gradientStop(1.0, rgb(244, 63, 94))
+    ]
+    lutEmpty = buildGradientLut(List<GradientStop>(), false)
+    assertEq(len(lutEmpty), 1024)
+    lutOne = buildGradientLut([gradientStop(0.5, rgb(12, 34, 56))], true)
+    assertEq(lutOne[0] & 255, 12)
+    # Out-of-order stops get sorted properly
+    lutUnsorted = buildGradientLut([gradientStop(1.0, rgb(255, 0, 0)), gradientStop(0.0, rgb(0, 0, 255))], false)
+    assertEq((lutUnsorted[0] >> 16) & 255, 255)
+    assertEq(lutUnsorted[1023] & 255, 255)
+
+    lin = genLinearGradient(48, 32, 45.0, stops, true)
+    assertEq(lin.width, 48)
+    assertEq(lin.height, 32)
+    assertTrue(lin.getPixel(47, 31).r > lin.getPixel(0, 0).r)
+
+    # Trigger parallel strip path (>= 65536 pixels)
+    linBig = genLinearGradient(256, 256, 0.0, stops, false)
+    assertTrue(linBig.getPixel(255, 128).r > linBig.getPixel(0, 128).r)
+
+    rad = genRadialGradient(32, 32, 16.0, 16.0, 16.0, stops, true)
+    assertEq(rad.width, 32)
+    assertTrue(rad.getPixel(31, 31).r > rad.getPixel(16, 16).r)
+
+    con = genConicGradient(32, 32, 16.0, 16.0, 30.0, stops, false)
+    assertEq(con.width, 32)
+
+    # Bicubic grid mesh gradient (uniform + warped + linear & sRGB + parallel)
+    gridColors = [
+        rgb(15, 23, 42), rgb(37, 99, 235), rgb(56, 189, 248),
+        rgb(168, 85, 247), rgb(236, 72, 153), rgb(244, 63, 94),
+        rgb(251, 146, 60), rgb(250, 204, 21), rgb(34, 197, 94)
+    ]
+    meshImg = genMeshGradient(48, 48, 3, 3, gridColors, true)
+    assertEq(meshImg.width, 48)
+    assertTrue(meshImg.getPixel(47, 47).g > 150)
+
+    meshSrgb = genMeshGradient(32, 32, 3, 3, gridColors, false)
+    assertEq(meshSrgb.width, 32)
+
+    # Parallel uniform mesh path (>= 65536)
+    meshBig = genMeshGradient(256, 256, 3, 3, gridColors, true)
+    assertEq(meshBig.width, 256)
+
+    # Warped mesh nodes (linear & sRGB)
+    mg = meshGradient(3, 3, gridColors).setNode(1, 1, 0.65, 0.35, rgb(255, 255, 255)).setNode(-1, 0, 0.0, 0.0, rgb(0, 0, 0))
+    warpedLin = mg.render(32, 32, true)
+    warpedSrgb = mg.render(32, 32, false)
+    assertEq(warpedLin.width, 32)
+    assertEq(warpedSrgb.width, 32)
+    assertTrue(warpedLin.getPixel(21, 11).r > 180)
+
+    # Scattered organic RBF mesh gradient (small, sRGB, empty, and parallel)
+    pts = [
+        meshPoint(0.2, 0.2, rgb(56, 189, 248), 0.5),
+        meshPoint(0.8, 0.25, rgb(168, 85, 247), 0.5),
+        meshPoint(0.5, 0.85, rgb(244, 63, 94), 0.5)
+    ]
+    scEmpty = genScatteredMeshGradient(8, 8, List<MeshPoint>())
+    assertEq(scEmpty.getPixel(0, 0).r, 0)
+    scSmall = genScatteredMeshGradient(32, 32, pts, 2.5, true)
+    scSrgb = genScatteredMeshGradient(32, 32, pts, 2.5, false)
+    _ = genScatteredMeshGradient(16, 16, pts, 2.0, true)
+    _ = genScatteredMeshGradient(16, 16, pts, 3.0, true)
+    _ = genScatteredMeshGradient(16, 16, pts, 4.0, true)
+    _ = genScatteredMeshGradient(16, 16, pts, 2.2, true)
+    scBig = genScatteredMeshGradient(256, 256, pts, 2.5, true)
+    assertTrue(scSmall.getPixel(6, 6).b > 120)
+    assertEq(scSrgb.width, 32)
+    assertEq(scBig.width, 256)
+
+    # Canvas fluent gradient helpers
+    cv = Canvas(32, 32, rgb(0, 0, 0))
+    _ = cv.fillLinearGradientStops(0, 0, 32, 32, 90.0, stops, true)
+    _ = cv.fillRadialGradientStops(16.0, 16.0, 16.0, stops, true)
+    _ = cv.fillConicGradient(16.0, 16.0, 0.0, stops)
+    _ = cv.fillMeshGradient(mg, true)
+    _ = cv.fillScatteredMeshGradient(pts, 2.5, true)
+    assertEq(cv.img.width, 32)
+}
+
+test "palette: color indexing, median-cut, k-means dominant colors, dithering, and indexed PNG roundtrip" {
+    pl = genPlasma(48, 36, 3.0)
+    pal16 = pl.extractPalette(16)
+    assertTrue(len(pal16) >= 2 && len(pal16) <= 16)
+
+    # Transparent pixel handling in extractPalette
+    transImg = imgNew(16, 16, rgba(0, 0, 0, 0))
+    tPalOnly = extractPalette(transImg, 8)
+    assertEq(len(tPalOnly), 1)
+    transImg.setPixel(2, 2, rgb(255, 0, 0))
+    transImg.setPixel(3, 3, rgb(0, 255, 0))
+    tPalSmall = extractPalette(transImg, 8)
+    assertTrue(len(tPalSmall) >= 3)
+
+    dom = pl.dominantColors(4)
+    assertEq(len(dom), 4)
+    dom2 = extractDominantColors(imgNew(8, 8, rgba(0, 0, 0, 0)), 3, 2)
+    assertTrue(len(dom2) >= 1)
+
+    # All dithering modes on quantizeToIndexed & quantizeWithPalette
+    qNone = pl.toIndexed(16, DitherMode.None)
+    qFS = quantizeToIndexed(pl, 16, DitherMode.FloydSteinberg)
+    qAtk = quantizeToIndexed(pl, 16, DitherMode.Atkinson)
+    qB4 = quantizeToIndexed(pl, 16, DitherMode.OrderedBayer4x4)
+    qB8 = quantizeToIndexed(pl, 16, DitherMode.OrderedBayer8x8)
+    assertTrue(qNone.paletteSize() <= 16)
+    assertTrue(qFS.paletteSize() <= 16)
+    assertTrue(qAtk.paletteSize() <= 16)
+    assertTrue(qB4.paletteSize() <= 16)
+    assertTrue(qB8.paletteSize() <= 16)
+
+    # IndexedImage accessors, palette edit, palette swap, expansion
+    idx0 = qNone.getIndex(4, 4)
+    assertEq(qNone.getIndex(-1, 0), 0)
+    qNone.setIndex(4, 4, idx0)
+    qNone.setIndex(-1, 0, 0)
+    replaced = qNone.replaceColorIndex(0, rgb(255, 0, 255))
+    assertEq(replaced.palette[0].r, 255)
+    swapped = qNone.remapPalette([rgb(0, 0, 0), rgb(255, 255, 255)])
+    assertEq(swapped.paletteSize(), 2)
+    expanded = qFS.toImage()
+    assertEq(expanded.width, 48)
+    assertTrue(imagePsnr(pl, expanded) > 18.0)
+
+    # Transparent palette quantization + lossless indexed PNG (PLTE + tRNS) roundtrip!
+    mixAlpha = imgNew(16, 16, rgba(0, 0, 0, 0))
+    for y in range(16) {
+        for x in range(8) {
+            mixAlpha.setPixel(x, y, rgb(200, 80, 40))
+        }
+    }
+    qAlpha = quantizeWithPalette(mixAlpha, [rgb(200, 80, 40), rgba(0, 0, 0, 0)], DitherMode.None)
+    _ = quantizeWithPalette(mixAlpha, [rgb(200, 80, 40), rgba(0, 0, 0, 0)], DitherMode.OrderedBayer4x4)
+    _ = quantizeWithPalette(mixAlpha, [rgb(200, 80, 40), rgba(0, 0, 0, 0)], DitherMode.FloydSteinberg)
+    idxPng = qAlpha.encodePngIndexed()
+    decIdx = pngDecode(idxPng)
+    assertEq(decIdx.width, 16)
+    assertEq(decIdx.getPixel(2, 2).r, 200)
+    assertEq(decIdx.getPixel(2, 2).a, 255)
+    assertEq(decIdx.getPixel(12, 12).a, 0)
+
+    # Opaque indexed PNG roundtrip
+    opPng = qNone.encodePngIndexed()
+    decOp = pngDecode(opPng)
+    assertEq(imageMse(qNone.toImage(), decOp), 0.0)
+
+    # Fluent palette quantize & standalone Bayer/Atkinson dithering
+    qp = pl.quantizePalette([rgb(0, 0, 0), rgb(255, 255, 255)], DitherMode.FloydSteinberg)
+    assertEq(qp.width, 48)
+    d4 = pl.ditherOrdered(4, false)
+    d8 = ditherOrdered(pl, 4, true)
+    da = pl.ditherAtkinson(2)
+    da2 = ditherAtkinson(pl, 3)
+    assertEq(d4.width, 48)
+    assertEq(d8.width, 48)
+    assertEq(da.width, 48)
+    assertEq(da2.width, 48)
+}
+
+test "color_adjust: vibrance, temp/tint, shadows/highlights, auto tone, duotone, gradientMap, splitTone, 3D LUT, Lab replace, selectiveColor, channel ops" {
+    pl = genPlasma(32, 32, 3.0)
+
+    # Vibrance small & parallel (>= 131072) + upgraded parallel LUT & HSL in image.up
+    vib = pl.adjustVibrance(0.6)
+    assertEq(vib.width, 32)
+    big = imgNew(384, 384, rgb(120, 90, 150))
+    bigVib = big.adjustVibrance(0.4)
+    bigBright = big.adjustBrightness(20)
+    bigContrast = big.adjustContrast(1.2)
+    bigGamma = big.adjustGamma(1.1)
+    bigSat = big.adjustSaturation(1.3)
+    bigHue = big.hueShift(45.0)
+    bigTemp = big.adjustTemperatureTint(0.3, -0.1)
+    bigMix = big.channelMixer([0.3, 0.6, 0.1], [0.2, 0.7, 0.1], [0.1, 0.2, 0.7], false)
+    assertEq(bigVib.width, 384)
+    assertEq(bigBright.getPixel(0, 0).r, 140)
+    assertTrue(bigContrast.width == 384 && bigGamma.width == 384 && bigSat.width == 384 && bigHue.width == 384 && bigTemp.width == 384 && bigMix.width == 384)
+
+    # Temperature / Tint & Shadows / Highlights
+    warm = imgNew(16, 16, rgb(128, 128, 128)).adjustTemperatureTint(0.5, -0.2)
+    assertTrue(warm.getPixel(0, 0).r > warm.getPixel(0, 0).b)
+    lifted = imgNew(16, 16, rgb(32, 32, 32)).adjustShadowsHighlights(0.7, -0.4)
+    assertTrue(lifted.getPixel(0, 0).r > 32)
+
+    # Auto White Balance / Auto Contrast / Auto Levels
+    cast = imgNew(16, 16, rgb(200, 120, 80))
+    wb = cast.autoWhiteBalance()
+    assertTrue(abs(wb.getPixel(0, 0).r - wb.getPixel(0, 0).b) <= 6)
+    ac = pl.autoContrast(0.02)
+    al = pl.autoLevels(0.02)
+    assertEq(ac.width, 32)
+    assertEq(al.width, 32)
+
+    # Duotone, Gradient Map, Split Tone, Tint, Colorize
+    duo = pl.duotone(rgb(15, 23, 42), rgb(250, 204, 21))
+    gm = pl.gradientMap([gradientStop(0.0, rgb(10, 10, 30)), gradientStop(0.5, rgb(236, 72, 153)), gradientStop(1.0, rgb(255, 250, 220))], true)
+    st = pl.splitTone(215.0, 0.4, 40.0, 0.4, 0.1)
+    tn = imgNew(8, 8, rgb(100, 100, 100)).tint(rgb(255, 0, 0), 0.5)
+    assertTrue(tn.getPixel(0, 0).r > 150)
+    cz = pl.colorize(180.0, 0.7)
+    assertTrue(duo.width == 32 && gm.width == 32 && st.width == 32 && cz.width == 32)
+
+    # Identity 2x2x2 3D LUT exact reproduction
+    lut3d = List<float>()
+    for b in range(2) {
+        for g in range(2) {
+            for r in range(2) {
+                lut3d.push(float(r)); lut3d.push(float(g)); lut3d.push(float(b))
+            }
+        }
+    }
+    lutOut = pl.applyLut3d(lut3d, 2)
+    assertTrue(imageMse(pl, lutOut) < 1.0)
+
+    # Lab Color Replacement (both preserveLuminance false & true) + multi-color swap
+    redBox = imgNew(16, 16, rgb(220, 40, 40))
+    redBox.setPixel(0, 0, rgb(20, 20, 220))
+    rep1 = redBox.replaceColorLab(rgb(220, 40, 40), rgb(40, 200, 80), 25.0, 10.0, false)
+    rep2 = redBox.replaceColorLab(rgb(220, 40, 40), rgb(40, 200, 80), 25.0, 10.0, true)
+    assertTrue(rep1.getPixel(8, 8).g > 150)
+    assertTrue(rep1.getPixel(0, 0).b > 180)
+    assertTrue(rep2.getPixel(8, 8).g > rep2.getPixel(8, 8).r)
+    swC = redBox.swapColors([rgb(220, 40, 40)], [rgb(30, 144, 255)], 20.0)
+    assertEq(swC.getPixel(8, 8).b, 255)
+    assertEq(swC.getPixel(0, 0).b, 220)
+    _ = redBox.swapColors(List<Color>(), List<Color>(), 10.0)
+
+    # Selective Color across all 9 ColorBand variants
+    bands = [ColorBand.Reds, ColorBand.Yellows, ColorBand.Greens, ColorBand.Cyans, ColorBand.Blues, ColorBand.Magentas, ColorBand.Whites, ColorBand.Neutrals, ColorBand.Blacks]
+    for bi in range(len(bands)) {
+        sc = pl.selectiveColor(bands[bi], 0.2, -0.1, 0.3, 0.05)
+        assertEq(sc.width, 32)
+    }
+
+    # Channel Mixer, Swizzle, Replace, Adjust, Invert, Luminance, Alpha, RemoveAlpha, HSL/YCbCr split-merge, Chromatic Aberration
+    px = imgNew(8, 8, rgba(100, 150, 200, 128))
+    mixColor = px.channelMixer([0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0], false)
+    assertEq(mixColor.getPixel(0, 0).r, 200)
+    assertEq(mixColor.getPixel(0, 0).b, 100)
+    mixMono = px.channelMixer([0.3, 0.6, 0.1], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], true)
+    assertEq(mixMono.getPixel(0, 0).r, mixMono.getPixel(0, 0).b)
+
+    sw = px.swapChannels(2, 1, 0, 3)
+    assertEq(sw.getPixel(0, 0).r, 200)
+    repCh = px.replaceChannel(0, imgNew(8, 8, rgb(42, 0, 0)))
+    assertEq(repCh.getPixel(0, 0).r, 42)
+    adjCh = px.adjustChannel(1, 1.0, 25)
+    assertEq(adjCh.getPixel(0, 0).g, 175)
+    invCh = px.invertChannel(0)
+    assertEq(invCh.getPixel(0, 0).r, 155)
+    lumaImg = px.extractLuminance()
+    assertEq(lumaImg.getPixel(0, 0).a, 255)
+    alphaImg = px.extractAlpha()
+    assertEq(alphaImg.getPixel(0, 0).r, 128)
+    flat = px.removeAlpha(rgb(255, 255, 255))
+    assertEq(flat.getPixel(0, 0).a, 255)
+    assertTrue(flat.getPixel(0, 0).r > 150)
+
+    hslPlanes = pl.splitHsl()
+    reHsl = mergeHsl(hslPlanes[0], hslPlanes[1], hslPlanes[2])
+    assertTrue(imagePsnr(pl, reHsl) > 30.0)
+
+    yccPlanes = pl.splitYCbCr()
+    reYcc = mergeYCbCr(yccPlanes[0], yccPlanes[1], yccPlanes[2])
+    assertTrue(imagePsnr(pl, reYcc) > 35.0)
+
+    ca = pl.chromaticAberration(3, -3)
+    assertEq(ca.width, 32)
+}
+
+test "noise: Gaussian, Uniform, Salt&Pepper, Speckle, Film Grain, Value/Perlin/Simplex/Worley, and fast denoise" {
+    base = imgNew(48, 48, rgb(128, 128, 128))
+    gColor = base.addNoise(NoiseType.Gaussian, 20.0, false, 42)
+    gMono = base.addGaussianNoise(20.0, true, 42)
+    uColor = base.addNoise(NoiseType.Uniform, 25.0, false, 42)
+    uMono = base.addUniformNoise(25.0, true, 42)
+    sp = base.addNoise(NoiseType.SaltAndPepper, 0.08, false, 42)
+    sk = base.addNoise(NoiseType.Speckle, 0.2, false, 42)
+    fgMono = base.addFilmGrain(0.35, true, 42)
+    fgCol = base.addFilmGrain(0.35, false, 42)
+
+    assertTrue(imageMse(base, gColor) > 50.0)
+    assertTrue(imageMse(base, gMono) > 50.0)
+    assertTrue(imageMse(base, uColor) > 50.0)
+    assertTrue(imageMse(base, uMono) > 50.0)
+    assertTrue(imageMse(base, sp) > 100.0)
+    assertTrue(imageMse(base, sk) > 50.0)
+    assertTrue(imageMse(base, fgMono) > 20.0)
+    assertTrue(imageMse(base, fgCol) > 20.0)
+
+    # Denoising reduces noise MSE substantially
+    denoised = gColor.denoiseFast(40.0, 2)
+    assertTrue(imageMse(base, denoised) < imageMse(base, gColor) * 0.4)
+
+    # Parallel denoise, film grain, and Perlin paths
+    bigNoisy = imgNew(200, 200, rgb(128, 128, 128)).addGaussianNoise(15.0, true, 7)
+    bigClean = bigNoisy.denoiseFast(30.0, 1)
+    assertTrue(imageMse(imgNew(200, 200, rgb(128, 128, 128)), bigClean) < imageMse(imgNew(200, 200, rgb(128, 128, 128)), bigNoisy))
+    bigGrain = imgNew(384, 384, rgb(128, 128, 128)).addFilmGrain(0.25, true, 9)
+    bigPerlin = genPerlinNoise(200, 200, 24.0, 3, 0.5, 2.0, 19)
+    assertTrue(bigGrain.width == 384 && bigPerlin.width == 200)
+
+    # Procedural noise textures
+    vn = genValueNoise(32, 32, 12.0, 4, 0.5, 11)
+    pn = genPerlinNoise(32, 32, 16.0, 4, 0.5, 2.0, 12)
+    sn = genSimplexNoise(32, 32, 16.0, 4, 0.5, 13)
+    wn = genWorleyNoise(32, 32, 12.0, 14)
+    assertTrue(vn.stats().entropy > 2.0)
+    assertTrue(pn.stats().entropy > 2.0)
+    assertTrue(sn.stats().entropy > 2.0)
+    assertTrue(wn.stats().entropy > 2.0)
+}
+
+test "frequency: 2D FFT/IFFT roundtrip, magnitude/phase, low/high/band/notch/equalize, spatial frequency separation & clarity" {
+    # Non-power-of-two dimensions verify clamp-padding + cropping roundtrip
+    pl = genPlasma(40, 30, 3.0)
+    spec = fft2d(pl)
+    assertEq(spec.fftW, 64)
+    assertEq(spec.fftH, 32)
+    rec = spec.toImage()
+    assertEq(rec.width, 40)
+    assertEq(rec.height, 30)
+    # 2D FFT -> IFFT roundtrip must be nearly bit-exact (> 50 dB PSNR)
+    assertTrue(imagePsnr(pl, rec) > 50.0)
+
+    # Parallel 3-channel FFT path (>= 4096 padded pixels)
+    pl64 = genPlasma(64, 64, 3.0)
+    rec64 = ifft2d(fft2d(pl64))
+    assertTrue(imagePsnr(pl64, rec64) > 50.0)
+
+    magLog = spec.magnitudeImage(true)
+    magLin = spec.magnitudeImage(false)
+    phs = spec.phaseImage()
+    assertEq(magLog.width, 64)
+    assertEq(magLin.height, 32)
+    assertEq(phs.width, 64)
+
+    # Frequency-domain filters (Gaussian & Butterworth)
+    lpG = pl.frequencyLowPass(0.25, 2, true)
+    lpB = pl.frequencyLowPass(0.25, 2, false)
+    hpG = pl.frequencyHighPass(0.12, 2, true)
+    hpB = pl.frequencyHighPass(0.12, 2, false)
+    bp = pl.frequencyBandPass(0.06, 0.30)
+    bs = pl.frequencyBandStop(0.12, 0.28)
+    nt = pl.frequencyNotch(0.25, 0.0, 0.06)
+    eq = pl.frequencyEqualize(1.0, 1.2, 1.4)
+    assertTrue(lpG.width == 40 && lpB.width == 40 && hpG.width == 40 && hpB.width == 40)
+    assertTrue(bp.width == 40 && bs.width == 40 && nt.width == 40 && eq.width == 40)
+
+    # Spatial frequency separation, recombination, high-pass, clarity
+    layers = pl.frequencySeparate(2.5)
+    recomb = recombineFrequencyLayers(layers.lowFreq, layers.highFreq, 1.0)
+    assertTrue(imagePsnr(pl, recomb) > 40.0)
+    hpSpatial = pl.highPassFilter(2.5)
+    clar = pl.clarity(0.5, 4.0)
+    assertEq(hpSpatial.width, 40)
+    assertEq(clar.width, 40)
+}
+
+test "animation: easing, transitions, procedural render, sprite sheets, adaptive GIF89a, and lossless APNG roundtrip" {
+    # All 12 easing curves stay bounded and hit endpoints
+    easings = [
+        Easing.Linear, Easing.EaseInQuad, Easing.EaseOutQuad, Easing.EaseInOutQuad,
+        Easing.EaseInCubic, Easing.EaseOutCubic, Easing.EaseInOutCubic,
+        Easing.EaseInSine, Easing.EaseOutSine, Easing.EaseInOutSine,
+        Easing.SmoothStep, Easing.EaseOutBounce
+    ]
+    for i in range(len(easings)) {
+        e0 = evalEasing(easings[i], 0.0)
+        eMid = evalEasing(easings[i], 0.5)
+        e1 = evalEasing(easings[i], 1.0)
+        assertTrue(abs(e0) < 1e-4 && abs(e1 - 1.0) < 1e-4)
+        assertTrue(eMid >= -0.05 && eMid <= 1.05)
+    }
+    _ = evalEasing(Easing.EaseOutBounce, 0.2)
+    _ = evalEasing(Easing.EaseOutBounce, 0.6)
+    _ = evalEasing(Easing.EaseOutBounce, 0.85)
+    _ = evalEasing(Easing.EaseOutBounce, 0.95)
+    _ = evalEasing(Easing.EaseInOutQuad, 0.25)
+    _ = evalEasing(Easing.EaseInOutQuad, 0.75)
+    _ = evalEasing(Easing.EaseInOutCubic, 0.25)
+    _ = evalEasing(Easing.EaseInOutCubic, 0.75)
+    assertEq(int(round(lerpFloat(10.0, 20.0, 0.5))), 15)
+    lc = lerpColor(rgb(0, 100, 200), rgb(200, 100, 0), 0.5)
+    assertEq(lc.r, 100)
+    assertEq(lc.b, 100)
+
+    # Procedural animation + timeline operations
+    anim = renderAnimation(4, 20.0, 0, (idx: int, t: float) -> Image => imgNew(24, 16, rgba(int(t * 240.0), 60 + idx * 30, 220 - int(t * 180.0), 255)))
+    assertEq(anim.frameCount(), 4)
+    assertEq(anim.totalDurationMs(), 200)
+    assertEq(anim.frameAt(0).width, 24)
+
+    _ = anim.setFps(25.0)
+    assertEq(anim.frames[0].delayMs, 40)
+
+    rev = anim.reverse()
+    assertEq(rev.frameAt(0).getPixel(0, 0).r, anim.frameAt(3).getPixel(0, 0).r)
+    pp = anim.pingPong()
+    assertEq(pp.frameCount(), 6)
+    resz = anim.resize(16, 12)
+    assertEq(resz.frameAt(0).width, 16)
+    mapped = anim.mapFrames((im: Image, _i: int) -> Image => im.invert())
+    assertEq(mapped.frameAt(0).getPixel(0, 0).r, 255 - anim.frameAt(0).getPixel(0, 0).r)
+
+    # All 8 TransitionKinds
+    fA = imgNew(16, 16, rgb(220, 40, 40))
+    fB = imgNew(16, 16, rgb(40, 120, 240))
+    transAnim = animation(0)
+        .addTransition(fA, fB, 3, 40, TransitionKind.Crossfade, Easing.Linear)
+        .addTransition(fA, fB, 2, 40, TransitionKind.SlideLeft, Easing.EaseInOutQuad)
+        .addTransition(fA, fB, 2, 40, TransitionKind.SlideRight, Easing.Linear)
+        .addTransition(fA, fB, 2, 40, TransitionKind.SlideUp, Easing.Linear)
+        .addTransition(fA, fB, 2, 40, TransitionKind.SlideDown, Easing.Linear)
+        .addTransition(fA, fB, 2, 40, TransitionKind.WipeRight, Easing.Linear)
+        .addTransition(fA, fB, 2, 40, TransitionKind.WipeDown, Easing.Linear)
+        .addTransition(fA, fB, 2, 40, TransitionKind.ZoomIn, Easing.EaseOutQuad)
+    assertEq(transAnim.frameCount(), 17)
+
+    # Sprite sheet packing & slicing roundtrip
+    sheet = anim.toSpriteSheet(2, 0, rgba(0, 0, 0, 0))
+    assertEq(sheet.width, 48)
+    assertEq(sheet.height, 32)
+    sliced = animationFromSpriteSheet(sheet, 2, 2, 50, 0)
+    assertEq(sliced.frameCount(), 4)
+    assertEq(imageMse(anim.frameAt(2), sliced.frameAt(2)), 0.0)
+    emptySheet = animation(0).toSpriteSheet()
+    assertEq(emptySheet.width, 1)
+
+    # Lossless 32-bit RGBA APNG encode -> decode exact pixel & timing roundtrip!
+    apngBytes = anim.encodeApng()
+    decApng = apngDecode(apngBytes)
+    assertEq(decApng.frameCount(), 4)
+    assertEq(decApng.frames[1].delayMs, 40)
+    for fi in range(4) {
+        assertEq(imageMse(anim.frameAt(fi), decApng.frameAt(fi)), 0.0)
+    }
+
+    # Adaptive-palette animated GIF89a roundtrip + legacy ImageFrames bridge
+    gifBytes = anim.encodeGif(true, true)
+    decGif = gifDecodeAnimated(gifBytes)
+    assertEq(decGif.frameCount(), 4)
+    gifWeb = anim.encodeGif(false, false)
+    assertTrue(gifWeb.len() > 800)
+    backAnim = decGif.toAnimation()
+    assertEq(backAnim.frameCount(), 4)
+    _ = gifEncodeAdaptive(anim, false)
+
+    # Disk save/load roundtrip (using OS-neutral temp dir)
+    pid = str(os.pid())
+    tmpDir = file.tempDir()
+    apngPath = path.join(tmpDir, "up_image_test_anim_" + pid + ".apng")
+    gifPath = path.join(tmpDir, "up_image_test_anim_" + pid + ".gif")
+    assertTrue(saveApng(apngPath, anim) > 100)
+    assertTrue(anim.saveApng(apngPath) > 100)
+    assertTrue(anim.saveGif(gifPath, true, true) > 100)
+    loadedApng = loadApng(apngPath)
+    assertEq(loadedApng.frameCount(), 4)
+    assertEq(imageMse(anim.frameAt(0), loadedApng.frameAt(0)), 0.0)
+    _ = file.remove(apngPath)
+    _ = file.remove(gifPath)
+}
+
+test "essentials: stats, MSE/MAE/PSNR/SSIM/diff, dHash, floodFill, tile, roundCorners, dropShadow, halftone, tiltShift" {
+    pl = genPlasma(48, 48, 3.0)
+    st = pl.stats()
+    assertTrue(st.maxLuma > st.minLuma)
+    assertTrue(st.entropy > 2.0)
+    assertTrue(st.stdR > 1.0)
+    emptySt = imgNew(0, 0, rgb(0, 0, 0)).stats()
+    assertEq(emptySt.minLuma, 0)
+
+    assertEq(imageMse(pl, pl), 0.0)
+    assertEq(imageMae(pl, pl), 0.0)
+    assertEq(imagePsnr(pl, pl), 100.0)
+    assertTrue(imageSsim(pl, pl) > 0.999)
+
+    darker = pl.adjustBrightness(-12)
+    assertTrue(imageMse(pl, darker) > 10.0)
+    assertTrue(imageMae(pl, darker) > 1.0)
+    assertTrue(imagePsnr(pl, darker) > 20.0 && imagePsnr(pl, darker) < 50.0)
+    assertTrue(imageSsim(pl, darker) > 0.8)
+
+    diffImg = imageDiff(pl, darker, 4.0)
+    assertEq(diffImg.width, 48)
+    assertTrue(diffImg.stats().meanLuma > 10.0)
+
+    # Perceptual hash invariant under resize
+    h1 = pl.perceptualHash()
+    h2 = pl.resizeBilinear(32, 32).perceptualHash()
+    h3 = pl.invert().perceptualHash()
+    assertTrue(hammingDistance64(h1, h2) <= 10)
+    assertTrue(hammingDistance64(h1, h3) > 20)
+
+    # Flood fill enclosed region
+    box = imgNew(24, 24, rgb(20, 20, 20))
+    for i in range(24) {
+        box.setPixel(12, i, rgb(255, 255, 255))
+    }
+    filled = box.floodFill(4, 4, rgb(56, 189, 248), 10.0)
+    assertEq(filled.getPixel(2, 20).b, 248)
+    assertEq(filled.getPixel(20, 20).b, 20)
+    _ = box.floodFill(-1, -1, rgb(255, 0, 0), 10.0)
+
+    # Tile, roundCorners, dropShadow, halftone, tiltShift
+    tiled = imgNew(8, 6, rgb(100, 150, 200)).tile(3, 2)
+    assertEq(tiled.width, 24)
+    assertEq(tiled.height, 12)
+
+    rc = imgNew(32, 32, rgb(255, 255, 255)).roundCorners(8.0)
+    assertEq(rc.getPixel(0, 0).a, 0)
+    assertEq(rc.getPixel(16, 16).a, 255)
+    _ = imgNew(8, 8, rgb(255, 255, 255)).roundCorners(0.0)
+
+    sh = imgNew(24, 24, rgb(56, 189, 248)).dropShadow(4, 4, 3.0, rgba(0, 0, 0, 160))
+    assertTrue(sh.width > 24 && sh.height > 24)
+
+    ht = pl.halftone(6, 45.0)
+    assertEq(ht.width, 48)
+
+    ts = pl.tiltShift(0.5, 0.25, 3.0)
+    assertEq(ts.width, 48)
+    # Center row remains sharper/closer to original than top/bottom
+    assertTrue(imageMse(pl.crop(0, 22, 48, 4), ts.crop(0, 22, 48, 4)) < 1.0)
+}

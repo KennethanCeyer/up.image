@@ -1,0 +1,970 @@
+# up.image: Professional tone grading, vibrance, white balance, selective color, Lab replacement, channel ops, and 3D LUT
+
+import c
+import Color, clampByte, clamp01, fromHsl, fromYCbCr from color
+import Image, imgFromData, packRgba from image
+import GradientStop, buildGradientLut from gradient
+
+## Target color/tonal range band for Photoshop-style Selective Color adjustments.
+enum ColorBand {
+    Reds
+    Yellows
+    Greens
+    Cyans
+    Blues
+    Magentas
+    Whites
+    Neutrals
+    Blacks
+}
+
+## Worker kernel: L1-tiled multi-core 256-entry RGB 1D LUT applier over pixel range [start, end).
+## @param sp Source List<int> raw pointer.
+## @param dp Destination List<int> raw pointer.
+## @param lrPtr 256 entry red LUT pointer.
+## @param lgPtr 256 entry green LUT pointer.
+## @param lbPtr 256 entry blue LUT pointer.
+## @param start Inclusive pixel index.
+## @param end Exclusive pixel index.
+## @return Number of pixels processed.
+func lutRgbFastStrip(sp: Ptr, dp: Ptr, lrPtr: Ptr, lgPtr: Ptr, lbPtr: Ptr, start: int, end: int) -> int {
+    rem = end - start
+    if rem <= 0 { return 0 }
+    lr = listFill(256, 0); lg = listFill(256, 0); lb = listFill(256, 0)
+    c.listPtr(lr).copyFrom(lrPtr, 2048)
+    c.listPtr(lg).copyFrom(lgPtr, 2048)
+    c.listPtr(lb).copyFrom(lbPtr, 2048)
+    tileN = 4096
+    if rem < tileN { tileN = rem }
+    tile = listFill(tileN, 0)
+    tp = c.listPtr(tile)
+    alphaMask = 255 << 24
+    i = start
+    while i < end {
+        cnt = end - i
+        if cnt > tileN { cnt = tileN }
+        bytes = cnt * 8
+        off = i * 8
+        tp.copyFrom(sp.offset(off), bytes)
+        for k in range(cnt) {
+            p = tile[k]
+            tile[k] = lr[p & 255] | (lg[(p >> 8) & 255] << 8) | (lb[(p >> 16) & 255] << 16) | (p & alphaMask)
+        }
+        dp.offset(off).copyFrom(tp, bytes)
+        i += cnt
+    }
+    return rem
+}
+
+## Apply three 256-entry RGB 1D lookup tables using L1-tiled multi-core dispatch on large images.
+## @param img Source RGBA8 Image.
+## @param lutR 256 entry red channel LUT.
+## @param lutG 256 entry green channel LUT.
+## @param lutB 256 entry blue channel LUT.
+## @return LUT-mapped RGBA8 Image.
+func applyRgbLutFast(img: Image, lutR: List<int>, lutG: List<int>, lutB: List<int>) -> Image {
+    n = img.width * img.height
+    dst = listFill(n, 0)
+    if n >= 131072 {
+        sp = c.listPtr(img.data)
+        dp = c.listPtr(dst)
+        lrp = c.listPtr(lutR); lgp = c.listPtr(lutG); lbp = c.listPtr(lutB)
+        q1 = n / 4; q2 = n / 2; q3 = (n * 3) / 4
+        f0 = up lutRgbFastStrip(sp, dp, lrp, lgp, lbp, 0, q1)
+        f1 = up lutRgbFastStrip(sp, dp, lrp, lgp, lbp, q1, q2)
+        f2 = up lutRgbFastStrip(sp, dp, lrp, lgp, lbp, q2, q3)
+        _ = lutRgbFastStrip(sp, dp, lrp, lgp, lbp, q3, n)
+        _ = (down f0) + (down f1) + (down f2)
+        return imgFromData(img.width, img.height, dst)
+    }
+    src = img.data
+    alphaMask = 255 << 24
+    for i in range(n) {
+        p = src[i]
+        dst[i] = (lutR[p & 255] & 255) | ((lutG[(p >> 8) & 255] & 255) << 8) | ((lutB[(p >> 16) & 255] & 255) << 16) | (p & alphaMask)
+    }
+    return imgFromData(img.width, img.height, dst)
+}
+
+## Worker kernel: L1-tiled smart skin-protecting vibrance adjustment over [start, end).
+## @param sp Source List<int> raw pointer.
+## @param dp Destination List<int> raw pointer.
+## @param amtFixed Fixed-point vibrance strength (amount * 256).
+## @param start Inclusive pixel index.
+## @param end Exclusive pixel index.
+## @return Number of pixels processed.
+func vibranceListStrip(sp: Ptr, dp: Ptr, amtFixed: int, start: int, end: int) -> int {
+    rem = end - start
+    if rem <= 0 { return 0 }
+    tileN = 4096
+    if rem < tileN { tileN = rem }
+    tile = listFill(tileN, 0)
+    tp = c.listPtr(tile)
+    alphaMask = 255 << 24
+    i = start
+    while i < end {
+        cnt = end - i
+        if cnt > tileN { cnt = tileN }
+        bytes = cnt * 8
+        off = i * 8
+        tp.copyFrom(sp.offset(off), bytes)
+        for k in range(cnt) {
+            p = tile[k]
+            r = p & 255; g = (p >> 8) & 255; b = (p >> 16) & 255
+            mx = r
+            if g > mx { mx = g }
+            if b > mx { mx = b }
+            avg = (r + g + b) / 3
+            # Boost muted pixels more than already-saturated pixels
+            satGap = 255 - (mx - avg) * 2
+            if satGap < 0 { satGap = 0 }
+            scale = (amtFixed * satGap) >> 8
+            nr = clampByte(r + (((r - avg) * scale) >> 8))
+            ng = clampByte(g + (((g - avg) * scale) >> 8))
+            nb = clampByte(b + (((b - avg) * scale) >> 8))
+            tile[k] = nr | (ng << 8) | (nb << 16) | (p & alphaMask)
+        }
+        dp.offset(off).copyFrom(tp, bytes)
+        i += cnt
+    }
+    return rem
+}
+
+## Adjust perceptual vibrance, boosting muted colors more strongly while protecting saturated and skin tones.
+## @param amount Vibrance strength in [-1.0, 2.0] (0.0 leaves unchanged, > 0 boosts).
+## @return Vibrance-adjusted RGBA8 Image.
+## @example import { genPlasma } from up.image
+## @example func main() {
+## @example     v = genPlasma(32, 32, 3.0).adjustVibrance(0.5)
+## @example     print(v.width, v.height)
+## @example }
+func Image.adjustVibrance(amount: float = 0.35) -> Image {
+    amtFixed = int(round(clamp(amount, -1.0, 2.0) * 256.0))
+    n = this.width * this.height
+    dst = listFill(n, 0)
+    sp = c.listPtr(this.data)
+    dp = c.listPtr(dst)
+    if n >= 131072 {
+        q1 = n / 4; q2 = n / 2; q3 = (n * 3) / 4
+        f0 = up vibranceListStrip(sp, dp, amtFixed, 0, q1)
+        f1 = up vibranceListStrip(sp, dp, amtFixed, q1, q2)
+        f2 = up vibranceListStrip(sp, dp, amtFixed, q2, q3)
+        _ = vibranceListStrip(sp, dp, amtFixed, q3, n)
+        _ = (down f0) + (down f1) + (down f2)
+    } else {
+        _ = vibranceListStrip(sp, dp, amtFixed, 0, n)
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Adjust color temperature (cool blue to warm amber) and green/magenta white-balance tint via fast RGB LUTs.
+## @param temperature Warmth offset in [-1.0, 1.0] (positive = warmer, negative = cooler).
+## @param tint Green/magenta shift in [-1.0, 1.0] (positive = magenta, negative = green).
+## @return White-balance adjusted RGBA8 Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     warm = imgNew(16, 16, rgb(128, 128, 128)).adjustTemperatureTint(0.4, -0.1)
+## @example     print(warm.getPixel(0, 0).r > warm.getPixel(0, 0).b)
+## @example }
+func Image.adjustTemperatureTint(temperature: float = 0.0, tint: float = 0.0) -> Image {
+    t = clamp(temperature, -1.0, 1.0)
+    ti = clamp(tint, -1.0, 1.0)
+    rGain = 1.0 + t * 0.28 + ti * 0.10
+    gGain = 1.0 - ti * 0.22
+    bGain = 1.0 - t * 0.28 + ti * 0.10
+    rShift = t * 18.0
+    bShift = -t * 18.0
+    lutR = listFill(256, 0); lutG = listFill(256, 0); lutB = listFill(256, 0)
+    for i in range(256) {
+        fi = float(i)
+        lutR[i] = clampByte(int(round(fi * rGain + rShift)))
+        lutG[i] = clampByte(int(round(fi * gGain)))
+        lutB[i] = clampByte(int(round(fi * bGain + bShift)))
+    }
+    return applyRgbLutFast(this, lutR, lutG, lutB)
+}
+
+## Independently recover dark shadows and tame bright highlights via a smooth luminance tone curve LUT.
+## @param shadows Shadow lift/crush in [-1.0, 1.0] (positive brightens shadows).
+## @param highlights Highlight boost/recovery in [-1.0, 1.0] (negative recovers clipped highlights).
+## @return Tonally balanced RGBA8 Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     lifted = imgNew(16, 16, rgb(32, 32, 32)).adjustShadowsHighlights(0.6, -0.3)
+## @example     print(lifted.getPixel(0, 0).r > 32)
+## @example }
+func Image.adjustShadowsHighlights(shadows: float = 0.0, highlights: float = 0.0) -> Image {
+    sh = clamp(shadows, -1.0, 1.0)
+    hi = clamp(highlights, -1.0, 1.0)
+    lut = listFill(256, 0)
+    for i in range(256) {
+        x = float(i) / 255.0
+        # Smooth bell weights peaking in shadow and highlight zones
+        wSh = (1.0 - x) * (1.0 - x) * (1.0 - x) * 1.6 * x + (1.0 - x) * (1.0 - x) * 0.45
+        wHi = x * x * (1.0 - x) * 1.6 + x * x * 0.45
+        y = clamp01(x + sh * wSh * 0.65 + hi * wHi * 0.65)
+        lut[i] = clampByte(int(round(y * 255.0)))
+    }
+    return applyRgbLutFast(this, lut, lut, lut)
+}
+
+## Automatically balance color cast using the Gray-World illuminant estimation algorithm.
+## @return White-balanced RGBA8 Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     bal = imgNew(16, 16, rgb(180, 120, 90)).autoWhiteBalance()
+## @example     print(abs(bal.getPixel(0, 0).r - bal.getPixel(0, 0).b) <= 4)
+## @example }
+func Image.autoWhiteBalance() -> Image {
+    n = this.width * this.height
+    if n == 0 { return this.clone() }
+    src = this.data
+    sumR = 0.0; sumG = 0.0; sumB = 0.0
+    for i in range(n) {
+        p = src[i]
+        sumR += float(p & 255)
+        sumG += float((p >> 8) & 255)
+        sumB += float((p >> 16) & 255)
+    }
+    avgR = max(1.0, sumR / float(n))
+    avgG = max(1.0, sumG / float(n))
+    avgB = max(1.0, sumB / float(n))
+    gray = (avgR + avgG + avgB) / 3.0
+    gR = clamp(gray / avgR, 0.25, 4.0)
+    gG = clamp(gray / avgG, 0.25, 4.0)
+    gB = clamp(gray / avgB, 0.25, 4.0)
+    lutR = listFill(256, 0); lutG = listFill(256, 0); lutB = listFill(256, 0)
+    for i in range(256) {
+        fi = float(i)
+        lutR[i] = clampByte(int(round(fi * gR)))
+        lutG[i] = clampByte(int(round(fi * gG)))
+        lutB[i] = clampByte(int(round(fi * gB)))
+    }
+    return applyRgbLutFast(this, lutR, lutG, lutB)
+}
+
+## Stretch luminance contrast automatically by clipping the bottom and top clipPercent percentiles.
+## @param clipPercent Fraction of extreme pixels to clip at each end in [0.0, 0.25] (default 0.01).
+## @return Auto-contrasted RGBA8 Image.
+## @example import { genPlasma } from up.image
+## @example func main() {
+## @example     ac = genPlasma(32, 32, 3.0).autoContrast(0.02)
+## @example     print(ac.width, ac.height)
+## @example }
+func Image.autoContrast(clipPercent: float = 0.01) -> Image {
+    cp = clamp(clipPercent, 0.0, 0.25)
+    hist = this.histogramLuma()
+    total = this.width * this.height
+    clipCnt = int(floor(float(total) * cp))
+    lo = 0; acc = 0
+    while lo < 255 {
+        acc += hist[lo]
+        if acc > clipCnt { break }
+        lo += 1
+    }
+    hi = 255; acc = 0
+    while hi > lo {
+        acc += hist[hi]
+        if acc > clipCnt { break }
+        hi -= 1
+    }
+    lut = listFill(256, 0)
+    span = max(1, hi - lo)
+    for i in range(256) {
+        lut[i] = clampByte(((i - lo) * 255 + (span >> 1)) / span)
+    }
+    return applyRgbLutFast(this, lut, lut, lut)
+}
+
+## Independently stretch R, G, and B channel histograms by clipping clipPercent percentiles per channel.
+## @param clipPercent Fraction of extreme pixels clipped at each channel end in [0.0, 0.25] (default 0.01).
+## @return Auto-leveled RGBA8 Image.
+## @example import { genPlasma } from up.image
+## @example func main() {
+## @example     al = genPlasma(32, 32, 3.0).autoLevels(0.01)
+## @example     print(al.width, al.height)
+## @example }
+func Image.autoLevels(clipPercent: float = 0.01) -> Image {
+    cp = clamp(clipPercent, 0.0, 0.25)
+    hists = this.histogramRgb()
+    total = this.width * this.height
+    clipCnt = int(floor(float(total) * cp))
+    luts = List<List<int>>()
+    for ch in range(3) {
+        h = hists[ch]
+        lo = 0; acc = 0
+        while lo < 255 {
+            acc += h[lo]
+            if acc > clipCnt { break }
+            lo += 1
+        }
+        hi = 255; acc = 0
+        while hi > lo {
+            acc += h[hi]
+            if acc > clipCnt { break }
+            hi -= 1
+        }
+        lut = listFill(256, 0)
+        span = max(1, hi - lo)
+        for i in range(256) {
+            lut[i] = clampByte(((i - lo) * 255 + (span >> 1)) / span)
+        }
+        luts.push(lut)
+    }
+    return applyRgbLutFast(this, luts[0], luts[1], luts[2])
+}
+
+## Map image luminance onto a 2-color duotone ramp from shadowColor to highlightColor via a 256 entry LUT.
+## @param shadowColor Color assigned to dark luminance values.
+## @param highlightColor Color assigned to bright luminance values.
+## @return Duotone-graded RGBA8 Image.
+## @example import { genPlasma, rgb } from up.image
+## @example func main() {
+## @example     duo = genPlasma(32, 32, 3.0).duotone(rgb(15, 23, 42), rgb(250, 204, 21))
+## @example     print(duo.width, duo.height)
+## @example }
+func Image.duotone(shadowColor: Color, highlightColor: Color) -> Image {
+    lut = listFill(256, 0)
+    for i in range(256) {
+        r = shadowColor.r + (((highlightColor.r - shadowColor.r) * i + 127) / 255)
+        g = shadowColor.g + (((highlightColor.g - shadowColor.g) * i + 127) / 255)
+        b = shadowColor.b + (((highlightColor.b - shadowColor.b) * i + 127) / 255)
+        lut[i] = (clampByte(r)) | (clampByte(g) << 8) | (clampByte(b) << 16)
+    }
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n, 0)
+    alphaMask = 255 << 24
+    for i in range(n) {
+        p = src[i]
+        luma = (55732 * (p & 255) + 187485 * ((p >> 8) & 255) + 18927 * ((p >> 16) & 255) + 131072) >> 18
+        dst[i] = lut[luma] | (p & alphaMask)
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Map image luminance through an arbitrary multi-stop GradientStop ramp (Photoshop Gradient Map).
+## @param stops List of GradientStop color stops.
+## @param linearLight Interpolate gradient stops in linear light (default false).
+## @return Gradient-mapped RGBA8 Image.
+## @example import { genPlasma, gradientStop, rgb } from up.image
+## @example func main() {
+## @example     gm = genPlasma(32, 32, 3.0).gradientMap([gradientStop(0.0, rgb(10, 10, 40)), gradientStop(0.5, rgb(220, 38, 127)), gradientStop(1.0, rgb(255, 240, 180))])
+## @example     print(gm.width, gm.height)
+## @example }
+func Image.gradientMap(stops: List<GradientStop>, linearLight: bool = false) -> Image {
+    gl = buildGradientLut(stops, linearLight)
+    lut = listFill(256, 0)
+    for i in range(256) {
+        idx = (i * 1023 + 127) / 255
+        lut[i] = gl[idx] & 16777215
+    }
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n, 0)
+    alphaMask = 255 << 24
+    for i in range(n) {
+        p = src[i]
+        luma = (55732 * (p & 255) + 187485 * ((p >> 8) & 255) + 18927 * ((p >> 16) & 255) + 131072) >> 18
+        dst[i] = lut[luma] | (p & alphaMask)
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Apply cinematic split toning by tinting shadows and highlights with independent hues and saturations.
+## @param shadowHue Hue in degrees [0, 360) for shadow tint.
+## @param shadowSat Strength in [0.0, 1.0] for shadow tint.
+## @param highlightHue Hue in degrees [0, 360) for highlight tint.
+## @param highlightSat Strength in [0.0, 1.0] for highlight tint.
+## @param balance Midpoint shift in [-1.0, 1.0] (default 0.0).
+## @return Split-toned RGBA8 Image.
+## @example import { genPlasma } from up.image
+## @example func main() {
+## @example     st = genPlasma(32, 32, 3.0).splitTone(215.0, 0.35, 38.0, 0.35, 0.0)
+## @example     print(st.width, st.height)
+## @example }
+func Image.splitTone(shadowHue: float, shadowSat: float, highlightHue: float, highlightSat: float, balance: float = 0.0) -> Image {
+    shCol = fromHsl(shadowHue, 1.0, 0.5, 255)
+    hiCol = fromHsl(highlightHue, 1.0, 0.5, 255)
+    sAmt = clamp01(shadowSat) * 0.5
+    hAmt = clamp01(highlightSat) * 0.5
+    mid = clamp(0.5 - balance * 0.25, 0.1, 0.9)
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n, 0)
+    alphaMask = 255 << 24
+    for i in range(n) {
+        p = src[i]
+        r = float(p & 255); g = float((p >> 8) & 255); b = float((p >> 16) & 255)
+        luma = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0
+        wSh = clamp01((mid - luma) / mid) * sAmt
+        wHi = clamp01((luma - mid) / (1.0 - mid)) * hAmt
+        nr = clampByte(int(round(r * (1.0 - wSh - wHi) + float(shCol.r) * wSh + float(hiCol.r) * wHi)))
+        ng = clampByte(int(round(g * (1.0 - wSh - wHi) + float(shCol.g) * wSh + float(hiCol.g) * wHi)))
+        nb = clampByte(int(round(b * (1.0 - wSh - wHi) + float(shCol.b) * wSh + float(hiCol.b) * wHi)))
+        dst[i] = nr | (ng << 8) | (nb << 16) | (p & alphaMask)
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Tint the image toward a target color by blend amount in [0.0, 1.0] via fast 1D channel LUTs.
+## @param color Target tint Color.
+## @param amount Tint blend factor in [0.0, 1.0] (default 0.35).
+## @return Tinted RGBA8 Image.
+func Image.tint(color: Color, amount: float = 0.35) -> Image {
+    a = clamp01(amount)
+    inv = 1.0 - a
+    lutR = listFill(256, 0); lutG = listFill(256, 0); lutB = listFill(256, 0)
+    for i in range(256) {
+        fi = float(i) * inv
+        lutR[i] = clampByte(int(round(fi + float(color.r) * a)))
+        lutG[i] = clampByte(int(round(fi + float(color.g) * a)))
+        lutB[i] = clampByte(int(round(fi + float(color.b) * a)))
+    }
+    return applyRgbLutFast(this, lutR, lutG, lutB)
+}
+
+## Colorize the image by replacing its hue and saturation while preserving per-pixel luminance.
+## @param hueDeg Target hue angle in degrees.
+## @param saturation Target saturation in [0.0, 1.0] (default 0.5).
+## @return Monochrome-hue colorized RGBA8 Image.
+func Image.colorize(hueDeg: float, saturation: float = 0.5) -> Image {
+    sat = clamp01(saturation)
+    lut = listFill(256, 0)
+    for i in range(256) {
+        c0 = fromHsl(hueDeg, sat, float(i) / 255.0, 255)
+        lut[i] = c0.r | (c0.g << 8) | (c0.b << 16)
+    }
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n, 0)
+    alphaMask = 255 << 24
+    for i in range(n) {
+        p = src[i]
+        luma = (55732 * (p & 255) + 187485 * ((p >> 8) & 255) + 18927 * ((p >> 16) & 255) + 131072) >> 18
+        dst[i] = lut[luma] | (p & alphaMask)
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Apply a 3D color lookup table (size x size x size x 3 floats in [0.0, 1.0], R-fastest order) with trilinear interpolation.
+## @param lut Flat float list of length size * size * size * 3 in [0.0, 1.0].
+## @param size Cube dimension per axis (>= 2, e.g. 17 or 33).
+## @return Color-graded RGBA8 Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     lut = List<float>()
+## @example     for b in range(2) { for g in range(2) { for r in range(2) { lut.push(float(r)); lut.push(float(g)); lut.push(float(b)) } } }
+## @example     out = imgNew(4, 4, rgb(120, 80, 200)).applyLut3d(lut, 2)
+## @example     print(out.getPixel(0, 0).r)
+## @example }
+func Image.applyLut3d(lut: List<float>, size: int) -> Image {
+    if size < 2 || len(lut) < size * size * size * 3 {
+        throw Error("applyLut3d requires size >= 2 and size^3 * 3 float entries")
+    }
+    scale = float(size - 1) / 255.0
+    s2 = size * size
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n, 0)
+    alphaMask = 255 << 24
+    for i in range(n) {
+        p = src[i]
+        fr = float(p & 255) * scale
+        fg = float((p >> 8) & 255) * scale
+        fb = float((p >> 16) & 255) * scale
+        r0 = int(floor(fr)); g0 = int(floor(fg)); b0 = int(floor(fb))
+        r1 = min(size - 1, r0 + 1); g1 = min(size - 1, g0 + 1); b1 = min(size - 1, b0 + 1)
+        dr = fr - float(r0); dg = fg - float(g0); db = fb - float(b0)
+        idr = 1.0 - dr; idg = 1.0 - dg; idb = 1.0 - db
+        i000 = (b0 * s2 + g0 * size + r0) * 3
+        i100 = (b0 * s2 + g0 * size + r1) * 3
+        i010 = (b0 * s2 + g1 * size + r0) * 3
+        i110 = (b0 * s2 + g1 * size + r1) * 3
+        i001 = (b1 * s2 + g0 * size + r0) * 3
+        i101 = (b1 * s2 + g0 * size + r1) * 3
+        i011 = (b1 * s2 + g1 * size + r0) * 3
+        i111 = (b1 * s2 + g1 * size + r1) * 3
+        w000 = idr * idg * idb; w100 = dr * idg * idb
+        w010 = idr * dg * idb;  w110 = dr * dg * idb
+        w001 = idr * idg * db;  w101 = dr * idg * db
+        w011 = idr * dg * db;   w111 = dr * dg * db
+        or = lut[i000] * w000 + lut[i100] * w100 + lut[i010] * w010 + lut[i110] * w110 + lut[i001] * w001 + lut[i101] * w101 + lut[i011] * w011 + lut[i111] * w111
+        og = lut[i000 + 1] * w000 + lut[i100 + 1] * w100 + lut[i010 + 1] * w010 + lut[i110 + 1] * w110 + lut[i001 + 1] * w001 + lut[i101 + 1] * w101 + lut[i011 + 1] * w011 + lut[i111 + 1] * w111
+        ob = lut[i000 + 2] * w000 + lut[i100 + 2] * w100 + lut[i010 + 2] * w010 + lut[i110 + 2] * w110 + lut[i001 + 2] * w001 + lut[i101 + 2] * w101 + lut[i011 + 2] * w011 + lut[i111 + 2] * w111
+        dst[i] = clampByte(int(round(clamp01(or) * 255.0))) | (clampByte(int(round(clamp01(og) * 255.0))) << 8) | (clampByte(int(round(clamp01(ob) * 255.0))) << 16) | (p & alphaMask)
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Replace a target color using perceptual CIE Lab Delta-E distance with smooth edge feathering.
+## @param target Source Color to match perceptually.
+## @param replacement Replacement Color.
+## @param tolerance Delta-E radius for full replacement (default 20.0).
+## @param softness Feather transition width beyond tolerance (default 8.0).
+## @param preserveLuminance Preserve original pixel luminance shading when true (default true).
+## @return Color-replaced RGBA8 Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     out = imgNew(8, 8, rgb(220, 40, 40)).replaceColorLab(rgb(220, 40, 40), rgb(40, 180, 220), 25.0, 8.0, false)
+## @example     print(out.getPixel(0, 0).b > out.getPixel(0, 0).r)
+## @example }
+func Image.replaceColorLab(target: Color, replacement: Color, tolerance: float = 20.0, softness: float = 8.0, preserveLuminance: bool = true) -> Image {
+    tol = max(0.0, tolerance)
+    soft = max(0.0, softness)
+    tLab = target.toLab()
+    tL = tLab[0]; tA = tLab[1]; tB = tLab[2]
+    rHsl = replacement.toHsl()
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n, 0)
+    for i in range(n) {
+        p = src[i]
+        c0 = Color(p & 255, (p >> 8) & 255, (p >> 16) & 255, (p >> 24) & 255)
+        lab = c0.toLab()
+        dL = lab[0] - tL; dA = lab[1] - tA; dB = lab[2] - tB
+        de = pow(dL * dL + dA * dA + dB * dB, 0.5)
+        w = 0.0
+        if de <= tol { w = 1.0 }
+        else if soft > 0.0 && de < tol + soft { w = 1.0 - (de - tol) / soft }
+        if w <= 0.0 {
+            dst[i] = p
+        } else {
+            rep = replacement
+            if preserveLuminance {
+                hsl = c0.toHsl()
+                rep = fromHsl(rHsl[0], rHsl[1], hsl[2], c0.a)
+            }
+            nr = clampByte(int(round(float(c0.r) + (float(rep.r) - float(c0.r)) * w)))
+            ng = clampByte(int(round(float(c0.g) + (float(rep.g) - float(c0.g)) * w)))
+            nb = clampByte(int(round(float(c0.b) + (float(rep.b) - float(c0.b)) * w)))
+            dst[i] = packRgba(nr, ng, nb, c0.a)
+        }
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Adjust CMYK color balance selectively within a specific Photoshop ColorBand (Reds..Blacks).
+## @param band ColorBand enum value targeting a hue or luminance zone.
+## @param cyan Cyan shift in [-1.0, 1.0] (positive reduces Red).
+## @param magenta Magenta shift in [-1.0, 1.0] (positive reduces Green).
+## @param yellow Yellow shift in [-1.0, 1.0] (positive reduces Blue).
+## @param black Black/density shift in [-1.0, 1.0] (positive darkens all RGB).
+## @return Selectively color-graded RGBA8 Image.
+## @example import { ColorBand, imgNew, rgb } from up.image
+## @example func main() {
+## @example     out = imgNew(8, 8, rgb(220, 40, 40)).selectiveColor(ColorBand.Reds, 0.0, 0.0, 0.5, 0.0)
+## @example     print(out.getPixel(0, 0).b <= 40)
+## @example }
+func Image.selectiveColor(band: int, cyan: float = 0.0, magenta: float = 0.0, yellow: float = 0.0, black: float = 0.0) -> Image {
+    dc = clamp(cyan, -1.0, 1.0)
+    dm = clamp(magenta, -1.0, 1.0)
+    dy = clamp(yellow, -1.0, 1.0)
+    dk = clamp(black, -1.0, 1.0)
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n, 0)
+    alphaMask = 255 << 24
+    for i in range(n) {
+        p = src[i]
+        r = float(p & 255) / 255.0
+        g = float((p >> 8) & 255) / 255.0
+        b = float((p >> 16) & 255) / 255.0
+        mx = max(r, max(g, b))
+        mn = min(r, min(g, b))
+        mid = r + g + b - mx - mn
+        w = 0.0
+        if band == ColorBand.Reds {
+            if r == mx { w = mx - mid }
+        } else if band == ColorBand.Greens {
+            if g == mx { w = mx - mid }
+        } else if band == ColorBand.Blues {
+            if b == mx { w = mx - mid }
+        } else if band == ColorBand.Yellows {
+            if b == mn { w = mid - mn }
+        } else if band == ColorBand.Cyans {
+            if r == mn { w = mid - mn }
+        } else if band == ColorBand.Magentas {
+            if g == mn { w = mid - mn }
+        } else if band == ColorBand.Whites {
+            if mn > 0.5 { w = (mn - 0.5) * 2.0 }
+        } else if band == ColorBand.Blacks {
+            if mx < 0.5 { w = (0.5 - mx) * 2.0 }
+        } else {
+            # Neutrals: strongest for non-extreme grays/midtones
+            w = 1.0 - abs(mx - 0.5) - abs(mn - 0.5)
+            if w < 0.0 { w = 0.0 }
+        }
+        if w <= 1e-6 {
+            dst[i] = p
+        } else {
+            nr = clamp01(r - (dc + dk) * w * 0.5)
+            ng = clamp01(g - (dm + dk) * w * 0.5)
+            nb = clamp01(b - (dy + dk) * w * 0.5)
+            dst[i] = clampByte(int(round(nr * 255.0))) | (clampByte(int(round(ng * 255.0))) << 8) | (clampByte(int(round(nb * 255.0))) << 16) | (p & alphaMask)
+        }
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Replace multiple source colors with corresponding destination colors in a single pass.
+## @param srcColors List of target Colors to replace.
+## @param dstColors Parallel list of replacement Colors.
+## @param tolerance Euclidean RGB distance threshold (default 24.0).
+## @return Palette-swapped RGBA8 Image.
+func Image.swapColors(srcColors: List<Color>, dstColors: List<Color>, tolerance: float = 24.0) -> Image {
+    k = min(len(srcColors), len(dstColors))
+    if k <= 0 { return this.clone() }
+    tol2 = int(round(tolerance * tolerance))
+    sr = listFill(k, 0); sg = listFill(k, 0); sb = listFill(k, 0)
+    dpk = listFill(k, 0)
+    for j in range(k) {
+        sr[j] = srcColors[j].r; sg[j] = srcColors[j].g; sb[j] = srcColors[j].b
+        dpk[j] = (dstColors[j].r & 255) | ((dstColors[j].g & 255) << 8) | ((dstColors[j].b & 255) << 16)
+    }
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n, 0)
+    alphaMask = 255 << 24
+    for i in range(n) {
+        p = src[i]
+        r = p & 255; g = (p >> 8) & 255; b = (p >> 16) & 255
+        best = -1; bestD = tol2 + 1
+        for j in range(k) {
+            dr = r - sr[j]; dg = g - sg[j]; db = b - sb[j]
+            d = dr * dr + dg * dg + db * db
+            if d < bestD { bestD = d; best = j }
+        }
+        if best >= 0 {
+            dst[i] = dpk[best] | (p & alphaMask)
+        } else {
+            dst[i] = p
+        }
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Worker kernel: L1-tiled fixed-point 3x3 channel mixer over pixel range [start, end).
+## @param sp Source List<int> raw pointer.
+## @param dp Destination List<int> raw pointer.
+## @param rr Fixed-point R->R weight (scaled by 1024).
+## @param rg Fixed-point G->R weight (scaled by 1024).
+## @param rb Fixed-point B->R weight (scaled by 1024).
+## @param gr Fixed-point R->G weight (scaled by 1024).
+## @param gg Fixed-point G->G weight (scaled by 1024).
+## @param gb Fixed-point B->G weight (scaled by 1024).
+## @param br Fixed-point R->B weight (scaled by 1024).
+## @param bg Fixed-point G->B weight (scaled by 1024).
+## @param bb Fixed-point B->B weight (scaled by 1024).
+## @param mono 1 for monochrome output using R weights, 0 for full RGB.
+## @param start Inclusive pixel index.
+## @param end Exclusive pixel index.
+## @return Number of pixels mixed.
+func channelMixerStrip(sp: Ptr, dp: Ptr, rr: int, rg: int, rb: int, gr: int, gg: int, gb: int, br: int, bg: int, bb: int, mono: int, start: int, end: int) -> int {
+    rem = end - start
+    if rem <= 0 { return 0 }
+    tileN = 4096
+    if rem < tileN { tileN = rem }
+    tile = listFill(tileN, 0)
+    tp = c.listPtr(tile)
+    alphaMask = 255 << 24
+    i = start
+    while i < end {
+        cnt = end - i
+        if cnt > tileN { cnt = tileN }
+        bytes = cnt * 8
+        off = i * 8
+        tp.copyFrom(sp.offset(off), bytes)
+        if mono == 1 {
+            for k in range(cnt) {
+                p = tile[k]
+                r = p & 255; g = (p >> 8) & 255; b = (p >> 16) & 255
+                v = clampByte((rr * r + rg * g + rb * b + 512) >> 10)
+                tile[k] = (v * 65793) | (p & alphaMask)
+            }
+        } else {
+            for k in range(cnt) {
+                p = tile[k]
+                r = p & 255; g = (p >> 8) & 255; b = (p >> 16) & 255
+                nr = clampByte((rr * r + rg * g + rb * b + 512) >> 10)
+                ng = clampByte((gr * r + gg * g + gb * b + 512) >> 10)
+                nb = clampByte((br * r + bg * g + bb * b + 512) >> 10)
+                tile[k] = nr | (ng << 8) | (nb << 16) | (p & alphaMask)
+            }
+        }
+        dp.offset(off).copyFrom(tp, bytes)
+        i += cnt
+    }
+    return rem
+}
+
+## Recombine RGB channels using a 3x3 Photoshop-style Channel Mixer with optional monochrome output.
+## @param rWeights 3 element [r, g, b] weight list for output Red (or monochrome luma).
+## @param gWeights 3 element [r, g, b] weight list for output Green.
+## @param bWeights 3 element [r, g, b] weight list for output Blue.
+## @param monochrome Output grayscale using rWeights when true (default false).
+## @return Channel-mixed RGBA8 Image.
+## @example import { imgNew, rgb } from up.image
+## @example func main() {
+## @example     m = imgNew(8, 8, rgb(100, 150, 200)).channelMixer([0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0])
+## @example     print(m.getPixel(0, 0).r, m.getPixel(0, 0).b)
+## @example }
+func Image.channelMixer(rWeights: List<float>, gWeights: List<float>, bWeights: List<float>, monochrome: bool = false) -> Image {
+    if len(rWeights) < 3 || len(gWeights) < 3 || len(bWeights) < 3 {
+        throw Error("channelMixer requires 3 weights per channel")
+    }
+    rr = int(round(rWeights[0] * 1024.0)); rg = int(round(rWeights[1] * 1024.0)); rb = int(round(rWeights[2] * 1024.0))
+    gr = int(round(gWeights[0] * 1024.0)); gg = int(round(gWeights[1] * 1024.0)); gb = int(round(gWeights[2] * 1024.0))
+    br = int(round(bWeights[0] * 1024.0)); bg = int(round(bWeights[1] * 1024.0)); bb = int(round(bWeights[2] * 1024.0))
+    mono = 0
+    if monochrome { mono = 1 }
+    n = this.width * this.height
+    dst = listFill(n, 0)
+    sp = c.listPtr(this.data)
+    dp = c.listPtr(dst)
+    if n >= 131072 {
+        q1 = n / 4; q2 = n / 2; q3 = (n * 3) / 4
+        f0 = up channelMixerStrip(sp, dp, rr, rg, rb, gr, gg, gb, br, bg, bb, mono, 0, q1)
+        f1 = up channelMixerStrip(sp, dp, rr, rg, rb, gr, gg, gb, br, bg, bb, mono, q1, q2)
+        f2 = up channelMixerStrip(sp, dp, rr, rg, rb, gr, gg, gb, br, bg, bb, mono, q2, q3)
+        _ = channelMixerStrip(sp, dp, rr, rg, rb, gr, gg, gb, br, bg, bb, mono, q3, n)
+        _ = (down f0) + (down f1) + (down f2)
+    } else {
+        _ = channelMixerStrip(sp, dp, rr, rg, rb, gr, gg, gb, br, bg, bb, mono, 0, n)
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Fast zero-branch channel swizzle mapping each output channel from source channel indices (0=R, 1=G, 2=B, 3=A).
+## @param rSrc Source channel index for output Red.
+## @param gSrc Source channel index for output Green.
+## @param bSrc Source channel index for output Blue.
+## @param aSrc Source channel index for output Alpha (default 3).
+## @return Swizzled RGBA8 Image.
+## @example import { imgNew, rgba } from up.image
+## @example func main() {
+## @example     sw = imgNew(4, 4, rgba(10, 20, 30, 255)).swapChannels(2, 1, 0, 3)
+## @example     print(sw.getPixel(0, 0).r, sw.getPixel(0, 0).b)
+## @example }
+func Image.swapChannels(rSrc: int, gSrc: int, bSrc: int, aSrc: int = 3) -> Image {
+    rs = clamp(rSrc, 0, 3) * 8
+    gs = clamp(gSrc, 0, 3) * 8
+    bs = clamp(bSrc, 0, 3) * 8
+    as0 = clamp(aSrc, 0, 3) * 8
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n, 0)
+    for i in range(n) {
+        p = src[i]
+        dst[i] = ((p >> rs) & 255) | (((p >> gs) & 255) << 8) | (((p >> bs) & 255) << 16) | (((p >> as0) & 255) << 24)
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Replace a single channel (0=R, 1=G, 2=B, 3=A) with the red/luminance byte from channelImg.
+## @param ch Target channel index in [0, 3].
+## @param channelImg Source Image providing replacement byte values.
+## @return Image with replaced channel.
+func Image.replaceChannel(ch: int, channelImg: Image) -> Image {
+    shift = clamp(ch, 0, 3) * 8
+    clearMask = ~(255 << shift)
+    n = this.width * this.height
+    src = this.data
+    cs = channelImg.data
+    cn = len(cs)
+    dst = listFill(n, 0)
+    for i in range(n) {
+        v = 0
+        if i < cn { v = cs[i] & 255 }
+        dst[i] = (src[i] & clearMask) | (v << shift)
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Scale and bias a single RGBA channel (0=R, 1=G, 2=B, 3=A) using a precomputed 256 entry LUT.
+## @param ch Channel index in [0, 3].
+## @param gain Multiplicative gain (default 1.0).
+## @param offset Additive offset in [-255, 255] (default 0).
+## @return Channel-adjusted RGBA8 Image.
+func Image.adjustChannel(ch: int, gain: float = 1.0, offset: int = 0) -> Image {
+    shift = clamp(ch, 0, 3) * 8
+    clearMask = ~(255 << shift)
+    lut = listFill(256, 0)
+    for i in range(256) {
+        lut[i] = clampByte(int(round(float(i) * gain)) + offset) << shift
+    }
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n, 0)
+    for i in range(n) {
+        p = src[i]
+        dst[i] = (p & clearMask) | lut[(p >> shift) & 255]
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Invert a single RGBA channel (0=R, 1=G, 2=B, 3=A) via bitwise XOR while leaving other channels untouched.
+## @param ch Channel index in [0, 3].
+## @return Image with channel ch inverted.
+func Image.invertChannel(ch: int) -> Image {
+    xorMask = 255 << (clamp(ch, 0, 3) * 8)
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n, 0)
+    for i in range(n) {
+        dst[i] = src[i] ^ xorMask
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Extract the Rec. 709 luminance plane as an opaque grayscale Image.
+## @return Opaque grayscale luminance Image.
+func Image.extractLuminance() -> Image {
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n, 0)
+    opaque = 255 << 24
+    for i in range(n) {
+        p = src[i]
+        g = (55732 * (p & 255) + 187485 * ((p >> 8) & 255) + 18927 * ((p >> 16) & 255) + 131072) >> 18
+        dst[i] = (g * 65793) | opaque
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Extract the alpha channel as an opaque grayscale visualization Image.
+## @return Opaque grayscale Image containing original alpha values.
+func Image.extractAlpha() -> Image {
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n, 0)
+    opaque = 255 << 24
+    for i in range(n) {
+        a = (src[i] >> 24) & 255
+        dst[i] = (a * 65793) | opaque
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Flatten transparency against a solid opaque background Color.
+## @param bg Solid matte Color (default white).
+## @return Fully opaque flattened RGBA8 Image.
+func Image.removeAlpha(bg: Color = Color(255, 255, 255, 255)) -> Image {
+    n = this.width * this.height
+    src = this.data
+    dst = listFill(n, 0)
+    opaque = 255 << 24
+    for i in range(n) {
+        p = src[i]
+        sa = (p >> 24) & 255
+        if sa == 255 {
+            dst[i] = p
+        } else {
+            inv = 255 - sa
+            r = ((p & 255) * sa + bg.r * inv + 127) / 255
+            g = (((p >> 8) & 255) * sa + bg.g * inv + 127) / 255
+            b = (((p >> 16) & 255) * sa + bg.b * inv + 127) / 255
+            dst[i] = r | (g << 8) | (b << 16) | opaque
+        }
+    }
+    return imgFromData(this.width, this.height, dst)
+}
+
+## Split this Image into 3 grayscale Images representing normalized Hue, Saturation, and Lightness planes.
+## @return 3 element list [hImg, sImg, lImg].
+func Image.splitHsl() -> List<Image> {
+    n = this.width * this.height
+    src = this.data
+    hd = listFill(n, 0); sd = listFill(n, 0); ld = listFill(n, 0)
+    opaque = 255 << 24
+    for i in range(n) {
+        p = src[i]
+        hsl = Color(p & 255, (p >> 8) & 255, (p >> 16) & 255, 255).toHsl()
+        hv = clampByte(int(round(hsl[0] * 255.0 / 360.0)))
+        sv = clampByte(int(round(hsl[1] * 255.0)))
+        lv = clampByte(int(round(hsl[2] * 255.0)))
+        hd[i] = (hv * 65793) | opaque
+        sd[i] = (sv * 65793) | opaque
+        ld[i] = (lv * 65793) | opaque
+    }
+    return [imgFromData(this.width, this.height, hd), imgFromData(this.width, this.height, sd), imgFromData(this.width, this.height, ld)]
+}
+
+## Merge separate grayscale Hue, Saturation, and Lightness plane Images back into an RGBA8 Image.
+## @param hImg Hue plane Image (red byte mapped to [0, 360) deg).
+## @param sImg Saturation plane Image (red byte mapped to [0, 1]).
+## @param lImg Lightness plane Image (red byte mapped to [0, 1]).
+## @return Reconstructed RGBA8 Image.
+func mergeHsl(hImg: Image, sImg: Image, lImg: Image) -> Image {
+    w = hImg.width; h = hImg.height
+    n = w * h
+    hd = hImg.data; sd = sImg.data; ld = lImg.data
+    dst = listFill(n, 0)
+    for i in range(n) {
+        hue = float(hd[i] & 255) * 360.0 / 255.0
+        sat = float(sd[i] & 255) / 255.0
+        lit = float(ld[i] & 255) / 255.0
+        c0 = fromHsl(hue, sat, lit, 255)
+        dst[i] = packRgba(c0.r, c0.g, c0.b, 255)
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Split this Image into 3 grayscale Images representing BT.601 Y, Cb, and Cr planes.
+## @return 3 element list [yImg, cbImg, crImg].
+func Image.splitYCbCr() -> List<Image> {
+    n = this.width * this.height
+    src = this.data
+    yd = listFill(n, 0); cbd = listFill(n, 0); crd = listFill(n, 0)
+    opaque = 255 << 24
+    for i in range(n) {
+        p = src[i]
+        ycc = Color(p & 255, (p >> 8) & 255, (p >> 16) & 255, 255).toYCbCr()
+        yv = clampByte(int(round(ycc[0])))
+        cbv = clampByte(int(round(ycc[1])))
+        crv = clampByte(int(round(ycc[2])))
+        yd[i] = (yv * 65793) | opaque
+        cbd[i] = (cbv * 65793) | opaque
+        crd[i] = (crv * 65793) | opaque
+    }
+    return [imgFromData(this.width, this.height, yd), imgFromData(this.width, this.height, cbd), imgFromData(this.width, this.height, crd)]
+}
+
+## Merge separate grayscale Y, Cb, and Cr plane Images back into an RGBA8 Image.
+## @param yImg Luminance Y plane Image.
+## @param cbImg Blue-difference chroma Cb plane Image.
+## @param crImg Red-difference chroma Cr plane Image.
+## @return Reconstructed RGBA8 Image.
+func mergeYCbCr(yImg: Image, cbImg: Image, crImg: Image) -> Image {
+    w = yImg.width; h = yImg.height
+    n = w * h
+    yd = yImg.data; cbd = cbImg.data; crd = crImg.data
+    dst = listFill(n, 0)
+    for i in range(n) {
+        c0 = fromYCbCr(float(yd[i] & 255), float(cbd[i] & 255), float(crd[i] & 255), 255)
+        dst[i] = packRgba(c0.r, c0.g, c0.b, 255)
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Simulate optical lateral chromatic aberration by horizontally offsetting the Red and Blue channels.
+## @param shiftR Horizontal pixel offset for the Red channel (default 3).
+## @param shiftB Horizontal pixel offset for the Blue channel (default -3).
+## @return Image with RGB channel fringing.
+func Image.chromaticAberration(shiftR: int = 3, shiftB: int = -3) -> Image {
+    w = this.width; h = this.height
+    src = this.data
+    dst = listFill(w * h, 0)
+    for y in range(h) {
+        row = y * w
+        for x in range(w) {
+            xr = clamp(x - shiftR, 0, w - 1)
+            xb = clamp(x - shiftB, 0, w - 1)
+            r = src[row + xr] & 255
+            ga = src[row + x] & (65280 | (255 << 24))
+            b = (src[row + xb] >> 16) & 255
+            dst[row + x] = r | ga | (b << 16)
+        }
+    }
+    return imgFromData(w, h, dst)
+}

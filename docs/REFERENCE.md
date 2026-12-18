@@ -1,28 +1,35 @@
 # up.image API Reference
 
-Complete API reference for `up.image` across 19 modules (694 public symbols).
+Complete API reference for `up.image` across 26 modules (881 public symbols).
 
 ## Modules
 
 - [Module Entry (`src/mod.up`)](#mod): 1 symbols
 - [Color & Blending (`src/color.up`)](#color): 51 symbols
-- [Image Buffer (`src/image.up`)](#image): 46 symbols
+- [Image Buffer (`src/image.up`)](#image): 50 symbols
 - [Geometry, Warps, UV, Camera3D & Color Curves (`src/geometry.up`)](#geometry): 66 symbols
 - [2D Vector Canvas (`src/canvas.up`)](#canvas): 66 symbols
+- [Gradients & Mesh Gradients (`src/gradient.up`)](#gradient): 28 symbols
 - [Typography & Glyph Processing (`src/text.up`)](#text): 25 symbols
 - [Image Filters (`src/filter.up`)](#filter): 71 symbols
+- [Color Grading, Selective Color & Channel Operations (`src/color_adjust.up`)](#color-adjust): 33 symbols
+- [Color Indexing, Quantization & Dithering (`src/palette.up`)](#palette): 23 symbols
+- [Noise Filters, Film Grain & Procedural Noise (`src/noise.up`)](#noise): 23 symbols
+- [2D FFT Frequency Domain & Spatial Frequency Separation (`src/frequency.up`)](#frequency): 23 symbols
+- [Animation Timelines, Transitions, APNG & Adaptive GIF (`src/animation.up`)](#animation): 37 symbols
+- [Metrics, Statistics, Perceptual Hashing & Creative Utilities (`src/essentials.up`)](#essentials): 16 symbols
 - [Lazy Fused Pipelines (`src/pipeline.up`)](#pipeline): 51 symbols
 - [Parallel Engine & Asyncio Pipelines (`src/parallel.up`)](#parallel): 39 symbols
 - [Parallel Heavy Kernels (`src/parallel_kernels.up`)](#parallel-kernels): 23 symbols
 - [Parallel Batch Processor & FlowPool (`src/batch.up`)](#batch): 27 symbols
 - [Reactive Watch & Stream Filter Graphs (`src/reactive.up`)](#reactive): 64 symbols
+- [Pure-up Zlib/DEFLATE Engine (`src/zlib_fast.up`)](#zlib-fast): 9 symbols
 - [PNG Codec (`src/codec_png.up`)](#codec-png): 29 symbols
 - [BMP, PPM, PGM, TGA, QOI & SVG Codecs (`src/codec_formats.up`)](#codec-formats): 29 symbols
 - [JPEG Codec & EXIF (`src/codec_jpeg.up`)](#codec-jpeg): 22 symbols
 - [GIF89a & Animated ImageFrames Codec (`src/codec_gif.up`)](#codec-gif): 24 symbols
 - [WebP (VP8L) & Windows ICO Codecs (`src/codec_webp_ico.up`)](#codec-webp-ico): 19 symbols
 - [Unified Auto-Detecting Image I/O (`src/codec_io.up`)](#codec-io): 32 symbols
-- [zlib_fast (`src/zlib_fast.up`)](#zlib-fast): 9 symbols
 
 ## Module Entry
 
@@ -1009,6 +1016,74 @@ Worker kernel: L1-tiled LLVM auto-vectorized Rec. 709 grayscale over List<int> r
 - `end`: Exclusive pixel index.
 
 **Returns**: Number of pixels converted.
+
+### `lutSingleListStrip`
+
+```up
+func lutSingleListStrip(sp: Ptr, dp: Ptr, lutPtr: Ptr, start: int, end: int) -> int
+```
+
+Worker kernel: L1-tiled single-LUT RGB transform over List<int> raw pointers [start, end).
+
+**Parameters**
+
+- `sp`: Source List<int> raw pointer.
+- `dp`: Destination List<int> raw pointer.
+- `lutPtr`: 256 entry LUT pointer.
+- `start`: Inclusive pixel index.
+- `end`: Exclusive pixel index.
+
+**Returns**: Number of pixels processed.
+
+### `applySingleLutImage`
+
+```up
+func applySingleLutImage(img: Image, lut: List<int>) -> Image
+```
+
+Apply a single 256-entry RGB LUT across an Image with automatic multi-core L1-tiled dispatch.
+
+**Parameters**
+
+- `img`: Source RGBA8 Image.
+- `lut`: 256 entry byte lookup table.
+
+**Returns**: Transformed RGBA8 Image.
+
+### `hslToPackedRgb`
+
+```up
+func hslToPackedRgb(hDeg: float, s: float, l: float) -> int
+```
+
+Zero-allocation inline HSL helper converting (h in [0, 360), s in [0, 1], l in [0, 1]) to packed RGB24.
+
+**Parameters**
+
+- `hDeg`: Hue in degrees.
+- `s`: Saturation in [0, 1].
+- `l`: Lightness in [0, 1].
+
+**Returns**: Packed RGB24 integer (r | (g << 8) | (b << 16)).
+
+### `hslScaleListStrip`
+
+```up
+func hslScaleListStrip(sp: Ptr, dp: Ptr, hueDelta: float, satScale: float, start: int, end: int) -> int
+```
+
+Worker kernel: zero-allocation inline HSL saturation/hue strip over [start, end).
+
+**Parameters**
+
+- `sp`: Source List<int> raw pointer.
+- `dp`: Destination List<int> raw pointer.
+- `hueDelta`: Hue shift in degrees.
+- `satScale`: Saturation multiplier.
+- `start`: Inclusive pixel index.
+- `end`: Exclusive pixel index.
+
+**Returns**: Number of pixels processed.
 
 ### `compositeNormalScalarRange`
 
@@ -4232,6 +4307,546 @@ func main() {
 }
 ```
 
+## Gradients & Mesh Gradients
+
+Source: `src/gradient.up`
+
+Generate angled multi-stop linear, radial, and conic gradients, Catmull-Rom bicubic grid mesh gradients with optional control-node warping, and organic scattered RBF mesh gradients in linear light.
+
+### `GradientStop`
+
+```up
+class GradientStop
+```
+
+Single color stop along a normalized [0.0, 1.0] gradient ramp.
+
+**Fields**: `pos: float`, `color: Color`
+
+### `GradientStop.init`
+
+```up
+GradientStop.init(pos: float, color: Color)
+```
+
+Construct a GradientStop at normalized position pos in [0.0, 1.0].
+
+**Parameters**
+
+- `pos`: Normalized stop position clamped to [0.0, 1.0].
+- `color`: RGBA8 Color at this stop.
+
+### `gradientStop`
+
+```up
+func gradientStop(pos: float, color: Color) -> GradientStop
+```
+
+Construct a GradientStop at normalized position pos with color c.
+
+**Parameters**
+
+- `pos`: Normalized stop position in [0.0, 1.0].
+- `color`: Stop Color.
+
+**Returns**: GradientStop instance.
+
+```up
+import { gradientStop, rgb } from up.image
+func main() {
+    s = gradientStop(0.5, rgb(56, 189, 248))
+    print(s.pos, s.color.b)
+}
+```
+
+### `MeshPoint`
+
+```up
+class MeshPoint
+```
+
+Control point for organic scattered-point mesh gradients in normalized [0.0, 1.0] coordinates.
+
+**Fields**: `x: float`, `y: float`, `color: Color`, `radius: float`
+
+### `MeshPoint.init`
+
+```up
+MeshPoint.init(x: float, y: float, color: Color, radius: float = 0.45)
+```
+
+Create a scattered mesh control point at normalized coordinates (x, y) with influence radius.
+
+**Parameters**
+
+- `x`: Horizontal position in [0.0, 1.0].
+- `y`: Vertical position in [0.0, 1.0].
+- `color`: RGBA8 Color anchored at this control point.
+- `radius`: Influence radius controlling falloff softness (default 0.45).
+
+### `meshPoint`
+
+```up
+func meshPoint(x: float, y: float, color: Color, radius: float = 0.45) -> MeshPoint
+```
+
+Construct a MeshPoint for scattered organic mesh gradients.
+
+**Parameters**
+
+- `x`: Horizontal normalized coordinate in [0.0, 1.0].
+- `y`: Vertical normalized coordinate in [0.0, 1.0].
+- `color`: Control point Color.
+- `radius`: Influence falloff radius (default 0.45).
+
+**Returns**: MeshPoint instance.
+
+```up
+import { meshPoint, rgb } from up.image
+func main() {
+    pt = meshPoint(0.25, 0.75, rgb(244, 63, 94), 0.5)
+    print(pt.color.r)
+}
+```
+
+### `gradSrgbToLinTable`
+
+```up
+func gradSrgbToLinTable() -> List<float>
+```
+
+Precompute a 256 entry sRGB-to-linear lookup table for zero-pow linear-light gradient interpolation.
+
+**Returns**: 256 entry float list mapping [0..255] to linear [0.0..1.0].
+
+### `gradLinToSrgbTable`
+
+```up
+func gradLinToSrgbTable() -> List<int>
+```
+
+Precompute a 4096 entry linear-to-sRGB byte lookup table for fast encoding without per-pixel pow().
+
+**Returns**: 4096 entry int list mapping quantized linear [0..4095] to sRGB byte [0..255].
+
+### `buildGradientLut`
+
+```up
+func buildGradientLut(stops: List<GradientStop>, linearLight: bool = false) -> List<int>
+```
+
+Sort and bake multi-stop GradientStop entries into a 1024 entry packed RGBA32 lookup table.
+
+**Parameters**
+
+- `stops`: List of GradientStop entries.
+- `linearLight`: Interpolate RGB channels in linear light when true.
+
+**Returns**: 1024 entry packed RGBA32 color ramp list.
+
+### `linearGradStrip`
+
+```up
+func linearGradStrip(dp: Ptr, lutPtr: Ptr, w: int, h: int, dx: float, dy: float, baseT: float, y0: int, y1: int) -> int
+```
+
+Worker kernel: render angled multi-stop linear gradient rows [y0, y1) using a 1024 entry LUT.
+
+**Parameters**
+
+- `dp`: Destination List<int> raw pointer.
+- `lutPtr`: 1024 entry packed RGBA32 LUT pointer.
+- `w`: Image width.
+- `h`: Image height.
+- `dx`: Normalized direction X per pixel.
+- `dy`: Normalized direction Y per pixel.
+- `baseT`: Starting t value at (0, 0).
+- `y0`: Inclusive start row.
+- `y1`: Exclusive end row.
+
+**Returns**: Number of rows rendered.
+
+### `genLinearGradient`
+
+```up
+func genLinearGradient(w: int, h: int, angleDeg: float, stops: List<GradientStop>, linearLight: bool = true) -> Image
+```
+
+Generate a multi-stop linear gradient image at an arbitrary angle in degrees.
+
+**Parameters**
+
+- `w`: Output image width.
+- `h`: Output image height.
+- `angleDeg`: Gradient angle in degrees (0 = left-to-right, 90 = top-to-bottom).
+- `stops`: List of GradientStop control stops.
+- `linearLight`: Interpolate colors in linear light when true (default true).
+
+**Returns**: Generated RGBA8 gradient Image.
+
+```up
+import { genLinearGradient, gradientStop, rgb } from up.image
+func main() {
+    g = genLinearGradient(64, 32, 45.0, [gradientStop(0.0, rgb(15, 23, 42)), gradientStop(1.0, rgb(56, 189, 248))])
+    print(g.width, g.height)
+}
+```
+
+### `genRadialGradient`
+
+```up
+func genRadialGradient(w: int, h: int, cx: float, cy: float, radius: float, stops: List<GradientStop>, linearLight: bool = true) -> Image
+```
+
+Generate a multi-stop radial gradient image centered at (cx, cy) with radius r.
+
+**Parameters**
+
+- `w`: Output image width.
+- `h`: Output image height.
+- `cx`: Center X coordinate in pixels.
+- `cy`: Center Y coordinate in pixels.
+- `radius`: Outer radius in pixels.
+- `stops`: List of GradientStop control stops.
+- `linearLight`: Interpolate colors in linear light when true (default true).
+
+**Returns**: Generated RGBA8 radial gradient Image.
+
+```up
+import { genRadialGradient, gradientStop, rgb } from up.image
+func main() {
+    g = genRadialGradient(64, 64, 32.0, 32.0, 32.0, [gradientStop(0.0, rgb(255, 255, 255)), gradientStop(1.0, rgb(15, 23, 42))])
+    print(g.width, g.height)
+}
+```
+
+### `genConicGradient`
+
+```up
+func genConicGradient(w: int, h: int, cx: float, cy: float, startAngleDeg: float, stops: List<GradientStop>, linearLight: bool = false) -> Image
+```
+
+Generate a multi-stop angular (conic) gradient sweeping 360 degrees around (cx, cy).
+
+**Parameters**
+
+- `w`: Output image width.
+- `h`: Output image height.
+- `cx`: Center X coordinate in pixels.
+- `cy`: Center Y coordinate in pixels.
+- `startAngleDeg`: Starting angle offset in degrees.
+- `stops`: List of GradientStop control stops.
+- `linearLight`: Interpolate colors in linear light when true (default false).
+
+**Returns**: Generated RGBA8 conic gradient Image.
+
+```up
+import { genConicGradient, gradientStop, rgb } from up.image
+func main() {
+    g = genConicGradient(64, 64, 32.0, 32.0, 0.0, [gradientStop(0.0, rgb(255, 0, 0)), gradientStop(0.5, rgb(0, 255, 0)), gradientStop(1.0, rgb(255, 0, 0))])
+    print(g.width, g.height)
+}
+```
+
+### `meshCatmullRom`
+
+```up
+func meshCatmullRom(p0: float, p1: float, p2: float, p3: float, t: float) -> float
+```
+
+Evaluate Catmull-Rom cubic interpolation across 4 scalar samples at parameter t in [0.0, 1.0].
+
+**Parameters**
+
+- `p0`: Previous control sample.
+- `p1`: Left interval endpoint sample.
+- `p2`: Right interval endpoint sample.
+- `p3`: Next control sample.
+- `t`: Normalized interpolation parameter in [0.0, 1.0].
+
+**Returns**: Smoothly interpolated scalar value.
+
+### `meshGridStrip`
+
+```up
+func meshGridStrip(dp: Ptr, crPtr: Ptr, cgPtr: Ptr, cbPtr: Ptr, caPtr: Ptr, uxPtr: Ptr, vyPtr: Ptr, l2sPtr: Ptr, cols: int, rows: int, w: int, h: int, useLinear: int, hasWarp: int, y0: int, y1: int) -> int
+```
+
+Worker kernel: render bicubic Catmull-Rom mesh gradient rows [y0, y1) directly into packed RGBA32 memory.
+
+**Parameters**
+
+- `dp`: Destination List<int> raw pointer.
+- `crPtr`: Grid red channel float buffer pointer (cols * rows).
+- `cgPtr`: Grid green channel float buffer pointer (cols * rows).
+- `cbPtr`: Grid blue channel float buffer pointer (cols * rows).
+- `caPtr`: Grid alpha channel float buffer pointer (cols * rows).
+- `uxPtr`: Optional warped U-warp offset grid pointer (cols * rows).
+- `vyPtr`: Optional warped V-warp offset grid pointer (cols * rows).
+- `l2sPtr`: 4096 entry linear-to-sRGB lookup table pointer.
+- `cols`: Mesh grid columns (>= 2).
+- `rows`: Mesh grid rows (>= 2).
+- `w`: Output image width.
+- `h`: Output image height.
+- `useLinear`: 1 for linear-light encoding via l2sPtr, 0 for direct sRGB.
+- `hasWarp`: 1 when control points have non-uniform coordinate offsets.
+- `y0`: Inclusive start row.
+- `y1`: Exclusive end row.
+
+**Returns**: Number of rows rendered.
+
+### `MeshGradient`
+
+```up
+class MeshGradient
+```
+
+2D bicubic Catmull-Rom mesh gradient with configurable cols x rows control lattice and optional node warping.
+
+**Fields**: `cols: int`, `rows: int`, `du: List<float>`, `dv: List<float>`, `colors: List<Color>`, `warped: bool`
+
+### `MeshGradient.init`
+
+```up
+MeshGradient.init(cols: int, rows: int, colors: List<Color>)
+```
+
+Construct a MeshGradient with cols x rows control points and initial node colors.
+
+**Parameters**
+
+- `cols`: Number of grid columns (>= 2).
+- `rows`: Number of grid rows (>= 2).
+- `colors`: Flat row-major list of cols * rows Color nodes.
+
+### `MeshGradient.setNode`
+
+```up
+MeshGradient.setNode(col: int, row: int, u: float, v: float, c: Color) -> MeshGradient
+```
+
+Reposition and recolor a specific control node (col, row) in normalized [0.0, 1.0] UV coordinates.
+
+**Parameters**
+
+- `col`: Grid column index in [0, cols - 1].
+- `row`: Grid row index in [0, rows - 1].
+- `u`: Target normalized horizontal coordinate in [0.0, 1.0].
+- `v`: Target normalized vertical coordinate in [0.0, 1.0].
+- `c`: Node Color.
+
+**Returns**: This MeshGradient for chaining.
+
+### `MeshGradient.render`
+
+```up
+MeshGradient.render(w: int, h: int, linearLight: bool = true) -> Image
+```
+
+Rasterize this bicubic MeshGradient into an RGBA8 Image of size (w, h) using multi-core strips.
+
+**Parameters**
+
+- `w`: Output image width.
+- `h`: Output image height.
+- `linearLight`: Interpolate RGB in linear light to avoid muddy midtones (default true).
+
+**Returns**: Rendered RGBA8 mesh gradient Image.
+
+### `meshGradient`
+
+```up
+func meshGradient(cols: int, rows: int, colors: List<Color>) -> MeshGradient
+```
+
+Construct a uniform cols x rows bicubic MeshGradient from a row-major list of colors.
+
+**Parameters**
+
+- `cols`: Grid columns (>= 2).
+- `rows`: Grid rows (>= 2).
+- `colors`: Flat row-major list of cols * rows Color nodes.
+
+**Returns**: MeshGradient instance.
+
+```up
+import { meshGradient, rgb } from up.image
+func main() {
+    m = meshGradient(2, 2, [rgb(15, 23, 42), rgb(56, 189, 248), rgb(244, 63, 94), rgb(250, 204, 21)])
+    img = m.render(64, 64)
+    print(img.width, img.height)
+}
+```
+
+### `genMeshGradient`
+
+```up
+func genMeshGradient(w: int, h: int, cols: int, rows: int, colors: List<Color>, linearLight: bool = true) -> Image
+```
+
+Generate a smooth bicubic Catmull-Rom grid mesh gradient Image directly from a cols x rows color grid.
+
+**Parameters**
+
+- `w`: Output image width.
+- `h`: Output image height.
+- `cols`: Mesh columns (>= 2).
+- `rows`: Mesh rows (>= 2).
+- `colors`: Row-major list of cols * rows Colors.
+- `linearLight`: Interpolate RGB in linear light (default true).
+
+**Returns**: Rendered RGBA8 mesh gradient Image.
+
+```up
+import { genMeshGradient, rgb } from up.image
+func main() {
+    img = genMeshGradient(64, 48, 2, 2, [rgb(12, 18, 36), rgb(37, 99, 235), rgb(236, 72, 153), rgb(251, 191, 36)])
+    print(img.width, img.height)
+}
+```
+
+### `meshScatteredStrip`
+
+```up
+func meshScatteredStrip(dp: Ptr, pxPtr: Ptr, pyPtr: Ptr, invR2Ptr: Ptr, crPtr: Ptr, cgPtr: Ptr, cbPtr: Ptr, caPtr: Ptr, l2sPtr: Ptr, nPts: int, w: int, h: int, power: float, useLinear: int, y0: int, y1: int) -> int
+```
+
+Worker kernel: render scattered organic RBF/IDW mesh gradient rows [y0, y1).
+
+**Parameters**
+
+- `dp`: Destination List<int> raw pointer.
+- `pxPtr`: Control point X pointer (n floats).
+- `pyPtr`: Control point Y pointer (n floats).
+- `invR2Ptr`: Inverse squared radius pointer (n floats).
+- `crPtr`: Red channel float pointer (n floats).
+- `cgPtr`: Green channel float pointer (n floats).
+- `cbPtr`: Blue channel float pointer (n floats).
+- `caPtr`: Alpha channel float pointer (n floats).
+- `l2sPtr`: 4096 entry linear-to-sRGB lookup table pointer.
+- `nPts`: Number of scattered control points.
+- `w`: Output width.
+- `h`: Output height.
+- `power`: Inverse-distance falloff exponent.
+- `useLinear`: 1 for linear-light encoding, 0 for sRGB.
+- `y0`: Inclusive start row.
+- `y1`: Exclusive end row.
+
+**Returns**: Number of rows rendered.
+
+### `genScatteredMeshGradient`
+
+```up
+func genScatteredMeshGradient(w: int, h: int, points: List<MeshPoint>, power: float = 2.5, linearLight: bool = true) -> Image
+```
+
+Generate an organic free-form scattered-point mesh gradient using smooth inverse-distance RBF weights.
+
+**Parameters**
+
+- `w`: Output image width.
+- `h`: Output image height.
+- `points`: List of MeshPoint control anchors with (x, y, color, radius).
+- `power`: Falloff sharpness exponent (default 2.5; higher values localize color pools).
+- `linearLight`: Interpolate RGB in linear light (default true).
+
+**Returns**: Rendered RGBA8 scattered mesh gradient Image.
+
+```up
+import { genScatteredMeshGradient, meshPoint, rgb } from up.image
+func main() {
+    pts = [meshPoint(0.2, 0.2, rgb(56, 189, 248), 0.5), meshPoint(0.8, 0.3, rgb(168, 85, 247), 0.5), meshPoint(0.5, 0.85, rgb(244, 63, 94), 0.5)]
+    img = genScatteredMeshGradient(64, 48, pts)
+    print(img.width, img.height)
+}
+```
+
+### `Canvas.fillLinearGradientStops`
+
+```up
+func Canvas.fillLinearGradientStops(x: int, y: int, w: int, h: int, angleDeg: float, stops: List<GradientStop>, linearLight: bool = true) -> Canvas
+```
+
+Fill a rectangle on the Canvas with an angled multi-stop linear gradient.
+
+**Parameters**
+
+- `x`: Left rectangle offset.
+- `y`: Top rectangle offset.
+- `w`: Rectangle width.
+- `h`: Rectangle height.
+- `angleDeg`: Gradient angle in degrees.
+- `stops`: List of GradientStop entries.
+- `linearLight`: Interpolate RGB in linear light (default true).
+
+**Returns**: This Canvas for chaining.
+
+### `Canvas.fillRadialGradientStops`
+
+```up
+func Canvas.fillRadialGradientStops(cx: float, cy: float, radius: float, stops: List<GradientStop>, linearLight: bool = true) -> Canvas
+```
+
+Fill the Canvas with a multi-stop radial gradient centered at (cx, cy).
+
+**Parameters**
+
+- `cx`: Center X coordinate.
+- `cy`: Center Y coordinate.
+- `radius`: Outer gradient radius.
+- `stops`: List of GradientStop entries.
+- `linearLight`: Interpolate RGB in linear light (default true).
+
+**Returns**: This Canvas for chaining.
+
+### `Canvas.fillConicGradient`
+
+```up
+func Canvas.fillConicGradient(cx: float, cy: float, startAngleDeg: float, stops: List<GradientStop>) -> Canvas
+```
+
+Fill the Canvas with a multi-stop conic (angular) gradient around (cx, cy).
+
+**Parameters**
+
+- `cx`: Center X coordinate.
+- `cy`: Center Y coordinate.
+- `startAngleDeg`: Starting angle in degrees.
+- `stops`: List of GradientStop entries.
+
+**Returns**: This Canvas for chaining.
+
+### `Canvas.fillMeshGradient`
+
+```up
+func Canvas.fillMeshGradient(mesh: MeshGradient, linearLight: bool = true) -> Canvas
+```
+
+Render a bicubic MeshGradient onto the Canvas.
+
+**Parameters**
+
+- `mesh`: MeshGradient definition.
+- `linearLight`: Interpolate RGB in linear light (default true).
+
+**Returns**: This Canvas for chaining.
+
+### `Canvas.fillScatteredMeshGradient`
+
+```up
+func Canvas.fillScatteredMeshGradient(points: List<MeshPoint>, power: float = 2.5, linearLight: bool = true) -> Canvas
+```
+
+Render an organic scattered-point mesh gradient onto the Canvas.
+
+**Parameters**
+
+- `points`: List of MeshPoint anchors.
+- `power`: Falloff exponent (default 2.5).
+- `linearLight`: Interpolate RGB in linear light (default true).
+
+**Returns**: This Canvas for chaining.
+
 ## Typography & Glyph Processing
 
 Source: `src/text.up`
@@ -5989,6 +6604,2623 @@ Solarize this Image by inverting channel values at or above thresholdVal.
 - `thresholdVal`: Threshold byte (default 128).
 
 **Returns**: Solarized Image.
+
+## Color Grading, Selective Color & Channel Operations
+
+Source: `src/color_adjust.up`
+
+Adjust vibrance, temperature/tint, shadows/highlights, auto white balance, auto contrast/levels, duotone, gradient maps, split toning, 3D color LUTs, perceptual CIE Lab color replacement, selective color bands, channel mixer, channel swizzling, HSL/YCbCr plane split/merge, and chromatic aberration.
+
+### `ColorBand`
+
+```up
+enum ColorBand
+```
+
+Target color/tonal range band for Photoshop-style Selective Color adjustments.
+
+**Variants**: `Reds`, `Yellows`, `Greens`, `Cyans`, `Blues`, `Magentas`, `Whites`, `Neutrals`, `Blacks`
+
+### `lutRgbFastStrip`
+
+```up
+func lutRgbFastStrip(sp: Ptr, dp: Ptr, lrPtr: Ptr, lgPtr: Ptr, lbPtr: Ptr, start: int, end: int) -> int
+```
+
+Worker kernel: L1-tiled multi-core 256-entry RGB 1D LUT applier over pixel range [start, end).
+
+**Parameters**
+
+- `sp`: Source List<int> raw pointer.
+- `dp`: Destination List<int> raw pointer.
+- `lrPtr`: 256 entry red LUT pointer.
+- `lgPtr`: 256 entry green LUT pointer.
+- `lbPtr`: 256 entry blue LUT pointer.
+- `start`: Inclusive pixel index.
+- `end`: Exclusive pixel index.
+
+**Returns**: Number of pixels processed.
+
+### `applyRgbLutFast`
+
+```up
+func applyRgbLutFast(img: Image, lutR: List<int>, lutG: List<int>, lutB: List<int>) -> Image
+```
+
+Apply three 256-entry RGB 1D lookup tables using L1-tiled multi-core dispatch on large images.
+
+**Parameters**
+
+- `img`: Source RGBA8 Image.
+- `lutR`: 256 entry red channel LUT.
+- `lutG`: 256 entry green channel LUT.
+- `lutB`: 256 entry blue channel LUT.
+
+**Returns**: LUT-mapped RGBA8 Image.
+
+### `vibranceListStrip`
+
+```up
+func vibranceListStrip(sp: Ptr, dp: Ptr, amtFixed: int, start: int, end: int) -> int
+```
+
+Worker kernel: L1-tiled smart skin-protecting vibrance adjustment over [start, end).
+
+**Parameters**
+
+- `sp`: Source List<int> raw pointer.
+- `dp`: Destination List<int> raw pointer.
+- `amtFixed`: Fixed-point vibrance strength (amount * 256).
+- `start`: Inclusive pixel index.
+- `end`: Exclusive pixel index.
+
+**Returns**: Number of pixels processed.
+
+### `Image.adjustVibrance`
+
+```up
+func Image.adjustVibrance(amount: float = 0.35) -> Image
+```
+
+Adjust perceptual vibrance, boosting muted colors more strongly while protecting saturated and skin tones.
+
+**Parameters**
+
+- `amount`: Vibrance strength in [-1.0, 2.0] (0.0 leaves unchanged, > 0 boosts).
+
+**Returns**: Vibrance-adjusted RGBA8 Image.
+
+```up
+import { genPlasma } from up.image
+func main() {
+    v = genPlasma(32, 32, 3.0).adjustVibrance(0.5)
+    print(v.width, v.height)
+}
+```
+
+### `Image.adjustTemperatureTint`
+
+```up
+func Image.adjustTemperatureTint(temperature: float = 0.0, tint: float = 0.0) -> Image
+```
+
+Adjust color temperature (cool blue to warm amber) and green/magenta white-balance tint via fast RGB LUTs.
+
+**Parameters**
+
+- `temperature`: Warmth offset in [-1.0, 1.0] (positive = warmer, negative = cooler).
+- `tint`: Green/magenta shift in [-1.0, 1.0] (positive = magenta, negative = green).
+
+**Returns**: White-balance adjusted RGBA8 Image.
+
+```up
+import { imgNew, rgb } from up.image
+func main() {
+    warm = imgNew(16, 16, rgb(128, 128, 128)).adjustTemperatureTint(0.4, -0.1)
+    print(warm.getPixel(0, 0).r > warm.getPixel(0, 0).b)
+}
+```
+
+### `Image.adjustShadowsHighlights`
+
+```up
+func Image.adjustShadowsHighlights(shadows: float = 0.0, highlights: float = 0.0) -> Image
+```
+
+Independently recover dark shadows and tame bright highlights via a smooth luminance tone curve LUT.
+
+**Parameters**
+
+- `shadows`: Shadow lift/crush in [-1.0, 1.0] (positive brightens shadows).
+- `highlights`: Highlight boost/recovery in [-1.0, 1.0] (negative recovers clipped highlights).
+
+**Returns**: Tonally balanced RGBA8 Image.
+
+```up
+import { imgNew, rgb } from up.image
+func main() {
+    lifted = imgNew(16, 16, rgb(32, 32, 32)).adjustShadowsHighlights(0.6, -0.3)
+    print(lifted.getPixel(0, 0).r > 32)
+}
+```
+
+### `Image.autoWhiteBalance`
+
+```up
+func Image.autoWhiteBalance() -> Image
+```
+
+Automatically balance color cast using the Gray-World illuminant estimation algorithm.
+
+**Returns**: White-balanced RGBA8 Image.
+
+```up
+import { imgNew, rgb } from up.image
+func main() {
+    bal = imgNew(16, 16, rgb(180, 120, 90)).autoWhiteBalance()
+    print(abs(bal.getPixel(0, 0).r - bal.getPixel(0, 0).b) <= 4)
+}
+```
+
+### `Image.autoContrast`
+
+```up
+func Image.autoContrast(clipPercent: float = 0.01) -> Image
+```
+
+Stretch luminance contrast automatically by clipping the bottom and top clipPercent percentiles.
+
+**Parameters**
+
+- `clipPercent`: Fraction of extreme pixels to clip at each end in [0.0, 0.25] (default 0.01).
+
+**Returns**: Auto-contrasted RGBA8 Image.
+
+```up
+import { genPlasma } from up.image
+func main() {
+    ac = genPlasma(32, 32, 3.0).autoContrast(0.02)
+    print(ac.width, ac.height)
+}
+```
+
+### `Image.autoLevels`
+
+```up
+func Image.autoLevels(clipPercent: float = 0.01) -> Image
+```
+
+Independently stretch R, G, and B channel histograms by clipping clipPercent percentiles per channel.
+
+**Parameters**
+
+- `clipPercent`: Fraction of extreme pixels clipped at each channel end in [0.0, 0.25] (default 0.01).
+
+**Returns**: Auto-leveled RGBA8 Image.
+
+```up
+import { genPlasma } from up.image
+func main() {
+    al = genPlasma(32, 32, 3.0).autoLevels(0.01)
+    print(al.width, al.height)
+}
+```
+
+### `Image.duotone`
+
+```up
+func Image.duotone(shadowColor: Color, highlightColor: Color) -> Image
+```
+
+Map image luminance onto a 2-color duotone ramp from shadowColor to highlightColor via a 256 entry LUT.
+
+**Parameters**
+
+- `shadowColor`: Color assigned to dark luminance values.
+- `highlightColor`: Color assigned to bright luminance values.
+
+**Returns**: Duotone-graded RGBA8 Image.
+
+```up
+import { genPlasma, rgb } from up.image
+func main() {
+    duo = genPlasma(32, 32, 3.0).duotone(rgb(15, 23, 42), rgb(250, 204, 21))
+    print(duo.width, duo.height)
+}
+```
+
+### `Image.gradientMap`
+
+```up
+func Image.gradientMap(stops: List<GradientStop>, linearLight: bool = false) -> Image
+```
+
+Map image luminance through an arbitrary multi-stop GradientStop ramp (Photoshop Gradient Map).
+
+**Parameters**
+
+- `stops`: List of GradientStop color stops.
+- `linearLight`: Interpolate gradient stops in linear light (default false).
+
+**Returns**: Gradient-mapped RGBA8 Image.
+
+```up
+import { genPlasma, gradientStop, rgb } from up.image
+func main() {
+    gm = genPlasma(32, 32, 3.0).gradientMap([gradientStop(0.0, rgb(10, 10, 40)), gradientStop(0.5, rgb(220, 38, 127)), gradientStop(1.0, rgb(255, 240, 180))])
+    print(gm.width, gm.height)
+}
+```
+
+### `Image.splitTone`
+
+```up
+func Image.splitTone(shadowHue: float, shadowSat: float, highlightHue: float, highlightSat: float, balance: float = 0.0) -> Image
+```
+
+Apply cinematic split toning by tinting shadows and highlights with independent hues and saturations.
+
+**Parameters**
+
+- `shadowHue`: Hue in degrees [0, 360) for shadow tint.
+- `shadowSat`: Strength in [0.0, 1.0] for shadow tint.
+- `highlightHue`: Hue in degrees [0, 360) for highlight tint.
+- `highlightSat`: Strength in [0.0, 1.0] for highlight tint.
+- `balance`: Midpoint shift in [-1.0, 1.0] (default 0.0).
+
+**Returns**: Split-toned RGBA8 Image.
+
+```up
+import { genPlasma } from up.image
+func main() {
+    st = genPlasma(32, 32, 3.0).splitTone(215.0, 0.35, 38.0, 0.35, 0.0)
+    print(st.width, st.height)
+}
+```
+
+### `Image.tint`
+
+```up
+func Image.tint(color: Color, amount: float = 0.35) -> Image
+```
+
+Tint the image toward a target color by blend amount in [0.0, 1.0] via fast 1D channel LUTs.
+
+**Parameters**
+
+- `color`: Target tint Color.
+- `amount`: Tint blend factor in [0.0, 1.0] (default 0.35).
+
+**Returns**: Tinted RGBA8 Image.
+
+### `Image.colorize`
+
+```up
+func Image.colorize(hueDeg: float, saturation: float = 0.5) -> Image
+```
+
+Colorize the image by replacing its hue and saturation while preserving per-pixel luminance.
+
+**Parameters**
+
+- `hueDeg`: Target hue angle in degrees.
+- `saturation`: Target saturation in [0.0, 1.0] (default 0.5).
+
+**Returns**: Monochrome-hue colorized RGBA8 Image.
+
+### `Image.applyLut3d`
+
+```up
+func Image.applyLut3d(lut: List<float>, size: int) -> Image
+```
+
+Apply a 3D color lookup table (size x size x size x 3 floats in [0.0, 1.0], R-fastest order) with trilinear interpolation.
+
+**Parameters**
+
+- `lut`: Flat float list of length size * size * size * 3 in [0.0, 1.0].
+- `size`: Cube dimension per axis (>= 2, e.g. 17 or 33).
+
+**Returns**: Color-graded RGBA8 Image.
+
+```up
+import { imgNew, rgb } from up.image
+func main() {
+    lut = List<float>()
+    for b in range(2) { for g in range(2) { for r in range(2) { lut.push(float(r)); lut.push(float(g)); lut.push(float(b)) } } }
+    out = imgNew(4, 4, rgb(120, 80, 200)).applyLut3d(lut, 2)
+    print(out.getPixel(0, 0).r)
+}
+```
+
+### `Image.replaceColorLab`
+
+```up
+func Image.replaceColorLab(target: Color, replacement: Color, tolerance: float = 20.0, softness: float = 8.0, preserveLuminance: bool = true) -> Image
+```
+
+Replace a target color using perceptual CIE Lab Delta-E distance with smooth edge feathering.
+
+**Parameters**
+
+- `target`: Source Color to match perceptually.
+- `replacement`: Replacement Color.
+- `tolerance`: Delta-E radius for full replacement (default 20.0).
+- `softness`: Feather transition width beyond tolerance (default 8.0).
+- `preserveLuminance`: Preserve original pixel luminance shading when true (default true).
+
+**Returns**: Color-replaced RGBA8 Image.
+
+```up
+import { imgNew, rgb } from up.image
+func main() {
+    out = imgNew(8, 8, rgb(220, 40, 40)).replaceColorLab(rgb(220, 40, 40), rgb(40, 180, 220), 25.0, 8.0, false)
+    print(out.getPixel(0, 0).b > out.getPixel(0, 0).r)
+}
+```
+
+### `Image.selectiveColor`
+
+```up
+func Image.selectiveColor(band: int, cyan: float = 0.0, magenta: float = 0.0, yellow: float = 0.0, black: float = 0.0) -> Image
+```
+
+Adjust CMYK color balance selectively within a specific Photoshop ColorBand (Reds..Blacks).
+
+**Parameters**
+
+- `band`: ColorBand enum value targeting a hue or luminance zone.
+- `cyan`: Cyan shift in [-1.0, 1.0] (positive reduces Red).
+- `magenta`: Magenta shift in [-1.0, 1.0] (positive reduces Green).
+- `yellow`: Yellow shift in [-1.0, 1.0] (positive reduces Blue).
+- `black`: Black/density shift in [-1.0, 1.0] (positive darkens all RGB).
+
+**Returns**: Selectively color-graded RGBA8 Image.
+
+```up
+import { ColorBand, imgNew, rgb } from up.image
+func main() {
+    out = imgNew(8, 8, rgb(220, 40, 40)).selectiveColor(ColorBand.Reds, 0.0, 0.0, 0.5, 0.0)
+    print(out.getPixel(0, 0).b <= 40)
+}
+```
+
+### `Image.swapColors`
+
+```up
+func Image.swapColors(srcColors: List<Color>, dstColors: List<Color>, tolerance: float = 24.0) -> Image
+```
+
+Replace multiple source colors with corresponding destination colors in a single pass.
+
+**Parameters**
+
+- `srcColors`: List of target Colors to replace.
+- `dstColors`: Parallel list of replacement Colors.
+- `tolerance`: Euclidean RGB distance threshold (default 24.0).
+
+**Returns**: Palette-swapped RGBA8 Image.
+
+### `channelMixerStrip`
+
+```up
+func channelMixerStrip(sp: Ptr, dp: Ptr, rr: int, rg: int, rb: int, gr: int, gg: int, gb: int, br: int, bg: int, bb: int, mono: int, start: int, end: int) -> int
+```
+
+Worker kernel: L1-tiled fixed-point 3x3 channel mixer over pixel range [start, end).
+
+**Parameters**
+
+- `sp`: Source List<int> raw pointer.
+- `dp`: Destination List<int> raw pointer.
+- `rr`: Fixed-point R->R weight (scaled by 1024).
+- `rg`: Fixed-point G->R weight (scaled by 1024).
+- `rb`: Fixed-point B->R weight (scaled by 1024).
+- `gr`: Fixed-point R->G weight (scaled by 1024).
+- `gg`: Fixed-point G->G weight (scaled by 1024).
+- `gb`: Fixed-point B->G weight (scaled by 1024).
+- `br`: Fixed-point R->B weight (scaled by 1024).
+- `bg`: Fixed-point G->B weight (scaled by 1024).
+- `bb`: Fixed-point B->B weight (scaled by 1024).
+- `mono`: 1 for monochrome output using R weights, 0 for full RGB.
+- `start`: Inclusive pixel index.
+- `end`: Exclusive pixel index.
+
+**Returns**: Number of pixels mixed.
+
+### `Image.channelMixer`
+
+```up
+func Image.channelMixer(rWeights: List<float>, gWeights: List<float>, bWeights: List<float>, monochrome: bool = false) -> Image
+```
+
+Recombine RGB channels using a 3x3 Photoshop-style Channel Mixer with optional monochrome output.
+
+**Parameters**
+
+- `rWeights`: 3 element [r, g, b] weight list for output Red (or monochrome luma).
+- `gWeights`: 3 element [r, g, b] weight list for output Green.
+- `bWeights`: 3 element [r, g, b] weight list for output Blue.
+- `monochrome`: Output grayscale using rWeights when true (default false).
+
+**Returns**: Channel-mixed RGBA8 Image.
+
+```up
+import { imgNew, rgb } from up.image
+func main() {
+    m = imgNew(8, 8, rgb(100, 150, 200)).channelMixer([0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0])
+    print(m.getPixel(0, 0).r, m.getPixel(0, 0).b)
+}
+```
+
+### `Image.swapChannels`
+
+```up
+func Image.swapChannels(rSrc: int, gSrc: int, bSrc: int, aSrc: int = 3) -> Image
+```
+
+Fast zero-branch channel swizzle mapping each output channel from source channel indices (0=R, 1=G, 2=B, 3=A).
+
+**Parameters**
+
+- `rSrc`: Source channel index for output Red.
+- `gSrc`: Source channel index for output Green.
+- `bSrc`: Source channel index for output Blue.
+- `aSrc`: Source channel index for output Alpha (default 3).
+
+**Returns**: Swizzled RGBA8 Image.
+
+```up
+import { imgNew, rgba } from up.image
+func main() {
+    sw = imgNew(4, 4, rgba(10, 20, 30, 255)).swapChannels(2, 1, 0, 3)
+    print(sw.getPixel(0, 0).r, sw.getPixel(0, 0).b)
+}
+```
+
+### `Image.replaceChannel`
+
+```up
+func Image.replaceChannel(ch: int, channelImg: Image) -> Image
+```
+
+Replace a single channel (0=R, 1=G, 2=B, 3=A) with the red/luminance byte from channelImg.
+
+**Parameters**
+
+- `ch`: Target channel index in [0, 3].
+- `channelImg`: Source Image providing replacement byte values.
+
+**Returns**: Image with replaced channel.
+
+### `Image.adjustChannel`
+
+```up
+func Image.adjustChannel(ch: int, gain: float = 1.0, offset: int = 0) -> Image
+```
+
+Scale and bias a single RGBA channel (0=R, 1=G, 2=B, 3=A) using a precomputed 256 entry LUT.
+
+**Parameters**
+
+- `ch`: Channel index in [0, 3].
+- `gain`: Multiplicative gain (default 1.0).
+- `offset`: Additive offset in [-255, 255] (default 0).
+
+**Returns**: Channel-adjusted RGBA8 Image.
+
+### `Image.invertChannel`
+
+```up
+func Image.invertChannel(ch: int) -> Image
+```
+
+Invert a single RGBA channel (0=R, 1=G, 2=B, 3=A) via bitwise XOR while leaving other channels untouched.
+
+**Parameters**
+
+- `ch`: Channel index in [0, 3].
+
+**Returns**: Image with channel ch inverted.
+
+### `Image.extractLuminance`
+
+```up
+func Image.extractLuminance() -> Image
+```
+
+Extract the Rec. 709 luminance plane as an opaque grayscale Image.
+
+**Returns**: Opaque grayscale luminance Image.
+
+### `Image.extractAlpha`
+
+```up
+func Image.extractAlpha() -> Image
+```
+
+Extract the alpha channel as an opaque grayscale visualization Image.
+
+**Returns**: Opaque grayscale Image containing original alpha values.
+
+### `Image.removeAlpha`
+
+```up
+func Image.removeAlpha(bg: Color = Color(255, 255, 255, 255)) -> Image
+```
+
+Flatten transparency against a solid opaque background Color.
+
+**Parameters**
+
+- `bg`: Solid matte Color (default white).
+
+**Returns**: Fully opaque flattened RGBA8 Image.
+
+### `Image.splitHsl`
+
+```up
+func Image.splitHsl() -> List<Image>
+```
+
+Split this Image into 3 grayscale Images representing normalized Hue, Saturation, and Lightness planes.
+
+**Returns**: 3 element list [hImg, sImg, lImg].
+
+### `mergeHsl`
+
+```up
+func mergeHsl(hImg: Image, sImg: Image, lImg: Image) -> Image
+```
+
+Merge separate grayscale Hue, Saturation, and Lightness plane Images back into an RGBA8 Image.
+
+**Parameters**
+
+- `hImg`: Hue plane Image (red byte mapped to [0, 360) deg).
+- `sImg`: Saturation plane Image (red byte mapped to [0, 1]).
+- `lImg`: Lightness plane Image (red byte mapped to [0, 1]).
+
+**Returns**: Reconstructed RGBA8 Image.
+
+### `Image.splitYCbCr`
+
+```up
+func Image.splitYCbCr() -> List<Image>
+```
+
+Split this Image into 3 grayscale Images representing BT.601 Y, Cb, and Cr planes.
+
+**Returns**: 3 element list [yImg, cbImg, crImg].
+
+### `mergeYCbCr`
+
+```up
+func mergeYCbCr(yImg: Image, cbImg: Image, crImg: Image) -> Image
+```
+
+Merge separate grayscale Y, Cb, and Cr plane Images back into an RGBA8 Image.
+
+**Parameters**
+
+- `yImg`: Luminance Y plane Image.
+- `cbImg`: Blue-difference chroma Cb plane Image.
+- `crImg`: Red-difference chroma Cr plane Image.
+
+**Returns**: Reconstructed RGBA8 Image.
+
+### `Image.chromaticAberration`
+
+```up
+func Image.chromaticAberration(shiftR: int = 3, shiftB: int = -3) -> Image
+```
+
+Simulate optical lateral chromatic aberration by horizontally offsetting the Red and Blue channels.
+
+**Parameters**
+
+- `shiftR`: Horizontal pixel offset for the Red channel (default 3).
+- `shiftB`: Horizontal pixel offset for the Blue channel (default -3).
+
+**Returns**: Image with RGB channel fringing.
+
+## Color Indexing, Quantization & Dithering
+
+Source: `src/palette.up`
+
+Extract adaptive palettes with fast RGB555 histogram Median-Cut and K-Means dominant colors, quantize into palette-indexed IndexedImage buffers with Floyd-Steinberg, Atkinson, or Bayer 4x4/8x8 dithering, swap palettes, and encode lossless PLTE+tRNS indexed PNGs.
+
+### `DitherMode`
+
+```up
+enum DitherMode
+```
+
+Dithering algorithm selection for color quantization and bit-depth reduction.
+
+**Variants**: `None`, `FloydSteinberg`, `Atkinson`, `OrderedBayer4x4`, `OrderedBayer8x8`
+
+### `IndexedImage`
+
+```up
+class IndexedImage
+```
+
+Palette-indexed 8-bit image buffer storing a color palette (up to 256 entries) and per-pixel indices.
+
+**Fields**: `width: int`, `height: int`, `palette: List<Color>`, `indices: List<int>`
+
+### `IndexedImage.init`
+
+```up
+IndexedImage.init(width: int, height: int, palette: List<Color>, indices: List<int>)
+```
+
+Construct an IndexedImage from dimensions, color palette, and flat row-major palette indices.
+
+**Parameters**
+
+- `width`: Image width in pixels.
+- `height`: Image height in pixels.
+- `palette`: List of up to 256 palette Color entries.
+- `indices`: Row-major list of width * height palette indices.
+
+### `IndexedImage.paletteSize`
+
+```up
+IndexedImage.paletteSize() -> int
+```
+
+Return the number of entries in this indexed image's color palette.
+
+**Returns**: Palette entry count.
+
+### `IndexedImage.getIndex`
+
+```up
+IndexedImage.getIndex(x: int, y: int) -> int
+```
+
+Read the palette index at (x, y), returning 0 when out of bounds.
+
+**Parameters**
+
+- `x`: Horizontal pixel coordinate.
+- `y`: Vertical pixel coordinate.
+
+**Returns**: Palette index.
+
+### `IndexedImage.setIndex`
+
+```up
+IndexedImage.setIndex(x: int, y: int, idx: int) -> nil
+```
+
+Write a palette index at (x, y), clamping to valid palette bounds.
+
+**Parameters**
+
+- `x`: Horizontal pixel coordinate.
+- `y`: Vertical pixel coordinate.
+- `idx`: Palette index.
+
+### `IndexedImage.replaceColorIndex`
+
+```up
+IndexedImage.replaceColorIndex(idx: int, color: Color) -> IndexedImage
+```
+
+Return a copy of this IndexedImage with palette entry idx replaced by color.
+
+**Parameters**
+
+- `idx`: Palette entry index to replace.
+- `color`: Replacement Color.
+
+**Returns**: New IndexedImage with updated palette.
+
+### `IndexedImage.remapPalette`
+
+```up
+IndexedImage.remapPalette(newPalette: List<Color>) -> IndexedImage
+```
+
+Return a new IndexedImage with its palette replaced by newPalette (classic palette swap).
+
+**Parameters**
+
+- `newPalette`: Replacement Color palette list.
+
+**Returns**: Remapped IndexedImage sharing the same spatial indices.
+
+### `IndexedImage.toImage`
+
+```up
+IndexedImage.toImage() -> Image
+```
+
+Expand this palette-indexed image back into a full RGBA8 Image via a fast packed palette LUT.
+
+**Returns**: Expanded RGBA8 Image.
+
+### `IndexedImage.encodePngIndexed`
+
+```up
+IndexedImage.encodePngIndexed() -> Bytes
+```
+
+Encode this IndexedImage as an RFC 2083 Color Type 3 (PLTE + optional tRNS) indexed PNG.
+
+**Returns**: Lossless indexed PNG Bytes.
+
+### `nearestPaletteIndex`
+
+```up
+func nearestPaletteIndex(r: int, g: int, b: int, a: int, palR: List<int>, palG: List<int>, palB: List<int>, palA: List<int>) -> int
+```
+
+Find the nearest palette color index for an RGBA color using weighted perceptual squared distance.
+
+**Parameters**
+
+- `r`: Red channel in [0, 255].
+- `g`: Green channel in [0, 255].
+- `b`: Blue channel in [0, 255].
+- `a`: Alpha channel in [0, 255].
+- `palR`: Palette red list.
+- `palG`: Palette green list.
+- `palB`: Palette blue list.
+- `palA`: Palette alpha list.
+
+**Returns**: Nearest palette entry index.
+
+### `extractPalette`
+
+```up
+func extractPalette(img: Image, maxColors: int = 256) -> List<Color>
+```
+
+Extract an adaptive color palette of up to maxColors entries using fast RGB555 histogram Median-Cut.
+
+**Parameters**
+
+- `img`: Source RGBA8 Image.
+- `maxColors`: Maximum number of palette colors in [2, 256] (default 256).
+
+**Returns**: Adaptive List of Color entries sorted by descending population weight.
+
+```up
+import { extractPalette, genPlasma } from up.image
+func main() {
+    pal = extractPalette(genPlasma(64, 48, 3.0), 16)
+    print(len(pal) <= 16 && len(pal) >= 2)
+}
+```
+
+### `extractDominantColors`
+
+```up
+func extractDominantColors(img: Image, count: int = 5, maxIter: int = 8) -> List<Color>
+```
+
+Extract the top dominant colors of an image using Median-Cut initialization followed by K-Means refinement.
+
+**Parameters**
+
+- `img`: Source RGBA8 Image.
+- `count`: Number of dominant colors to extract (default 5).
+- `maxIter`: Number of K-Means refinement iterations (default 8).
+
+**Returns**: List of dominant Color centroids ordered by descending cluster population.
+
+```up
+import { extractDominantColors, genPlasma } from up.image
+func main() {
+    dom = extractDominantColors(genPlasma(64, 48, 3.0), 4)
+    print(len(dom))
+}
+```
+
+### `quantizeWithPalette`
+
+```up
+func quantizeWithPalette(img: Image, palette: List<Color>, dither: int = DitherMode.FloydSteinberg) -> IndexedImage
+```
+
+Quantize an Image to an explicit Color palette using the selected DitherMode and an RGB555 lookup cache.
+
+**Parameters**
+
+- `img`: Source RGBA8 Image.
+- `palette`: Target Color palette (1..256 entries).
+- `dither`: DitherMode enum value (default DitherMode.FloydSteinberg).
+
+**Returns**: Quantized IndexedImage.
+
+```up
+import { DitherMode, genPlasma, quantizeWithPalette, rgb } from up.image
+func main() {
+    pal = [rgb(15, 23, 42), rgb(56, 189, 248), rgb(244, 63, 94), rgb(250, 204, 21)]
+    q = quantizeWithPalette(genPlasma(32, 32, 3.0), pal, DitherMode.FloydSteinberg)
+    print(q.paletteSize(), q.width)
+}
+```
+
+### `quantizeToIndexed`
+
+```up
+func quantizeToIndexed(img: Image, maxColors: int = 256, dither: int = DitherMode.FloydSteinberg) -> IndexedImage
+```
+
+Quantize an Image to an adaptive Median-Cut palette of up to maxColors entries with optional dithering.
+
+**Parameters**
+
+- `img`: Source RGBA8 Image.
+- `maxColors`: Maximum palette colors in [2, 256] (default 256).
+- `dither`: DitherMode enum value (default DitherMode.FloydSteinberg).
+
+**Returns**: Quantized IndexedImage.
+
+```up
+import { DitherMode, genPlasma, quantizeToIndexed } from up.image
+func main() {
+    idx = quantizeToIndexed(genPlasma(32, 32, 3.0), 16, DitherMode.FloydSteinberg)
+    print(idx.paletteSize() <= 16)
+}
+```
+
+### `ditherOrdered`
+
+```up
+func ditherOrdered(img: Image, levels: int = 4, use8x8: bool = false) -> Image
+```
+
+Apply ordered Bayer matrix dithering (4x4 or 8x8) reducing each RGB channel to levels discrete steps.
+
+**Parameters**
+
+- `img`: Source RGBA8 Image.
+- `levels`: Quantization levels per channel (>= 2, default 4).
+- `use8x8`: Use 8x8 Bayer matrix when true, 4x4 when false (default false).
+
+**Returns**: Dithered RGBA8 Image.
+
+```up
+import { ditherOrdered, genPlasma } from up.image
+func main() {
+    d = ditherOrdered(genPlasma(32, 32, 3.0), 4, false)
+    print(d.width, d.height)
+}
+```
+
+### `ditherAtkinson`
+
+```up
+func ditherAtkinson(img: Image, levels: int = 2) -> Image
+```
+
+Apply classic Macintosh Atkinson error-diffusion dithering with levels discrete steps per channel.
+
+**Parameters**
+
+- `img`: Source RGBA8 Image.
+- `levels`: Quantization levels per channel (>= 2, default 2).
+
+**Returns**: Atkinson-dithered RGBA8 Image.
+
+```up
+import { ditherAtkinson, genPlasma } from up.image
+func main() {
+    d = ditherAtkinson(genPlasma(32, 32, 3.0), 2)
+    print(d.width, d.height)
+}
+```
+
+### `Image.toIndexed`
+
+```up
+func Image.toIndexed(maxColors: int = 256, dither: int = DitherMode.FloydSteinberg) -> IndexedImage
+```
+
+Fluent method: quantize this Image into a palette-indexed IndexedImage.
+
+**Parameters**
+
+- `maxColors`: Maximum palette colors in [2, 256] (default 256).
+- `dither`: DitherMode enum value (default DitherMode.FloydSteinberg).
+
+**Returns**: Quantized IndexedImage.
+
+### `Image.quantizePalette`
+
+```up
+func Image.quantizePalette(palette: List<Color>, dither: int = DitherMode.FloydSteinberg) -> Image
+```
+
+Fluent method: quantize this Image to an explicit palette and expand back to RGBA8.
+
+**Parameters**
+
+- `palette`: Target Color palette.
+- `dither`: DitherMode enum value (default DitherMode.FloydSteinberg).
+
+**Returns**: Palette-quantized RGBA8 Image.
+
+### `Image.extractPalette`
+
+```up
+func Image.extractPalette(maxColors: int = 16) -> List<Color>
+```
+
+Fluent method: extract an adaptive Median-Cut palette from this Image.
+
+**Parameters**
+
+- `maxColors`: Maximum palette colors (default 16).
+
+**Returns**: Adaptive Color palette list.
+
+### `Image.dominantColors`
+
+```up
+func Image.dominantColors(count: int = 5) -> List<Color>
+```
+
+Fluent method: extract the top dominant colors via Median-Cut + K-Means refinement.
+
+**Parameters**
+
+- `count`: Number of dominant colors (default 5).
+
+**Returns**: List of dominant Color centroids.
+
+### `Image.ditherOrdered`
+
+```up
+func Image.ditherOrdered(levels: int = 4, use8x8: bool = false) -> Image
+```
+
+Fluent method: apply ordered Bayer dithering (4x4 or 8x8) to this Image.
+
+**Parameters**
+
+- `levels`: Quantization levels per channel (default 4).
+- `use8x8`: Use 8x8 Bayer matrix when true (default false).
+
+**Returns**: Dithered RGBA8 Image.
+
+### `Image.ditherAtkinson`
+
+```up
+func Image.ditherAtkinson(levels: int = 2) -> Image
+```
+
+Fluent method: apply classic Macintosh Atkinson error-diffusion dithering to this Image.
+
+**Parameters**
+
+- `levels`: Quantization levels per channel (default 2).
+
+**Returns**: Dithered RGBA8 Image.
+
+## Noise Filters, Film Grain & Procedural Noise
+
+Source: `src/noise.up`
+
+Add Gaussian, uniform, salt-and-pepper, speckle, and midtone-weighted film grain noise, synthesize multi-octave Value, Perlin, Simplex, and Worley cellular noise textures, and denoise with a fast multi-core range-LUT edge-preserving filter.
+
+### `NoiseType`
+
+```up
+enum NoiseType
+```
+
+Additive noise distribution selector for Image.addNoise.
+
+**Variants**: `Gaussian`, `Uniform`, `SaltAndPepper`, `Speckle`
+
+### `noiseHashInt`
+
+```up
+func noiseHashInt(x: int) -> int
+```
+
+Fast deterministic integer hash mapping a 32 bit state to a pseudo-random integer in [0, 0x7FFFFFFF].
+
+**Parameters**
+
+- `x`: Seed or lattice index integer.
+
+**Returns**: Deterministic 31 bit positive pseudo-random hash.
+
+### `noiseHash2D`
+
+```up
+func noiseHash2D(ix: int, iy: int, seed: int) -> float
+```
+
+Deterministic 2D integer lattice hash returning a float in [0.0, 1.0).
+
+**Parameters**
+
+- `ix`: Lattice X coordinate.
+- `iy`: Lattice Y coordinate.
+- `seed`: Integer PRNG seed.
+
+**Returns**: Uniform pseudo-random float in [0.0, 1.0).
+
+### `noiseNormalSample`
+
+```up
+func noiseNormalSample(idx: int, seed: int) -> float
+```
+
+Compute an approximate standard normal N(0, 1) sample from 4 hashed uniforms (Central Limit Irwin-Hall, zero log/trig overhead).
+
+**Parameters**
+
+- `idx`: Pixel or channel index.
+- `seed`: Integer PRNG seed.
+
+**Returns**: Approximate unit-variance zero-mean Gaussian float sample.
+
+### `Image.addGaussianNoise`
+
+```up
+func Image.addGaussianNoise(sigma: float = 15.0, monochrome: bool = false, seed: int = 42) -> Image
+```
+
+Add zero-mean Gaussian noise with standard deviation sigma (in 0..255 units) to an Image.
+
+**Parameters**
+
+- `sigma`: Noise standard deviation in byte units (default 15.0).
+- `monochrome`: Apply identical luminance noise across RGB when true, per-channel chromatic noise when false.
+- `seed`: Deterministic PRNG seed (default 42).
+
+**Returns**: Noisy RGBA8 Image.
+
+```up
+import { imgNew, rgb } from up.image
+func main() {
+    n = imgNew(32, 32, rgb(128, 128, 128)).addGaussianNoise(18.0, false, 7)
+    print(n.width, n.height)
+}
+```
+
+### `Image.addUniformNoise`
+
+```up
+func Image.addUniformNoise(amount: float = 20.0, monochrome: bool = false, seed: int = 42) -> Image
+```
+
+Add symmetric uniform random noise in [-amount, +amount] to an Image.
+
+**Parameters**
+
+- `amount`: Maximum absolute channel offset in [0, 255] (default 20.0).
+- `monochrome`: Apply identical offset across RGB when true (default false).
+- `seed`: Deterministic PRNG seed (default 42).
+
+**Returns**: Uniform-noise RGBA8 Image.
+
+### `Image.addSaltAndPepperNoise`
+
+```up
+func Image.addSaltAndPepperNoise(density: float = 0.02, seed: int = 42) -> Image
+```
+
+Add impulse Salt-and-Pepper noise replacing a fraction density of pixels with pure black or white.
+
+**Parameters**
+
+- `density`: Fraction of affected pixels in [0.0, 1.0] (default 0.02).
+- `seed`: Deterministic PRNG seed (default 42).
+
+**Returns**: Impulse-noise RGBA8 Image.
+
+### `Image.addSpeckleNoise`
+
+```up
+func Image.addSpeckleNoise(variance: float = 0.15, seed: int = 42) -> Image
+```
+
+Add multiplicative Speckle noise (I' = I + I * n) commonly seen in radar, sonar, and low-light sensors.
+
+**Parameters**
+
+- `variance`: Multiplicative noise strength (default 0.15).
+- `seed`: Deterministic PRNG seed (default 42).
+
+**Returns**: Speckle-noise RGBA8 Image.
+
+### `Image.addNoise`
+
+```up
+func Image.addNoise(kind: int = NoiseType.Gaussian, amount: float = 15.0, monochrome: bool = false, seed: int = 42) -> Image
+```
+
+Dispatch helper applying any NoiseType distribution (Gaussian, Uniform, SaltAndPepper, Speckle).
+
+**Parameters**
+
+- `kind`: NoiseType enum value (default NoiseType.Gaussian).
+- `amount`: Noise intensity parameter (sigma for Gaussian, range for Uniform, density for SaltAndPepper, variance for Speckle).
+- `monochrome`: Apply monochrome luminance noise when applicable (default false).
+- `seed`: Deterministic PRNG seed (default 42).
+
+**Returns**: Noisy RGBA8 Image.
+
+### `filmGrainStrip`
+
+```up
+func filmGrainStrip(sp: Ptr, dp: Ptr, amp: float, mono: int, seed: int, start: int, end: int) -> int
+```
+
+Worker kernel: L1-tiled photographic film grain synthesis over pixel range [start, end).
+
+**Parameters**
+
+- `sp`: Source List<int> raw pointer.
+- `dp`: Destination List<int> raw pointer.
+- `amp`: Grain amplitude multiplier.
+- `mono`: 1 for monochrome silver-halide grain, 0 for chromatic grain.
+- `seed`: Deterministic PRNG seed.
+- `start`: Inclusive pixel index.
+- `end`: Exclusive pixel index.
+
+**Returns**: Number of pixels processed.
+
+### `Image.addFilmGrain`
+
+```up
+func Image.addFilmGrain(intensity: float = 0.25, monochrome: bool = true, seed: int = 42) -> Image
+```
+
+Simulate photographic film grain with realistic midtone bell-curve luminance response.
+
+**Parameters**
+
+- `intensity`: Grain intensity in [0.0, 1.0] (default 0.25).
+- `monochrome`: Silver-halide monochrome grain when true, color dye cloud grain when false (default true).
+- `seed`: Deterministic PRNG seed (default 42).
+
+**Returns**: Film-grain textured RGBA8 Image.
+
+```up
+import { genPlasma } from up.image
+func main() {
+    g = genPlasma(32, 32, 3.0).addFilmGrain(0.3, true, 11)
+    print(g.width, g.height)
+}
+```
+
+### `noiseFade`
+
+```up
+func noiseFade(t: float) -> float
+```
+
+Quintic smoothstep interpolation curve 6t^5 - 15t^4 + 10t^3 for C2-continuous Perlin/Value noise.
+
+**Parameters**
+
+- `t`: Fractional coordinate in [0.0, 1.0].
+
+**Returns**: Smoothed parameter in [0.0, 1.0].
+
+### `valueNoise2D`
+
+```up
+func valueNoise2D(x: float, y: float, seed: int) -> float
+```
+
+Evaluate a single octave of smooth 2D Value noise at continuous coordinates (x, y).
+
+**Parameters**
+
+- `x`: Continuous horizontal coordinate.
+- `y`: Continuous vertical coordinate.
+- `seed`: Integer lattice seed.
+
+**Returns**: Smooth noise value in [0.0, 1.0].
+
+### `perlinGrad2D`
+
+```up
+func perlinGrad2D(ix: int, iy: int, dx: float, dy: float, seed: int) -> float
+```
+
+Evaluate a 2D gradient dot product for Perlin noise at lattice corner (ix, iy) and offset (dx, dy).
+
+**Parameters**
+
+- `ix`: Lattice X coordinate.
+- `iy`: Lattice Y coordinate.
+- `dx`: Horizontal offset from corner.
+- `dy`: Vertical offset from corner.
+- `seed`: Integer lattice seed.
+
+**Returns**: Gradient dot product.
+
+### `perlinNoise2D`
+
+```up
+func perlinNoise2D(x: float, y: float, seed: int) -> float
+```
+
+Evaluate a single octave of 2D classic Gradient Perlin noise at continuous coordinates (x, y).
+
+**Parameters**
+
+- `x`: Continuous horizontal coordinate.
+- `y`: Continuous vertical coordinate.
+- `seed`: Integer lattice seed.
+
+**Returns**: Noise sample approximately in [-1.0, 1.0].
+
+### `simplexNoise2D`
+
+```up
+func simplexNoise2D(xin: float, yin: float, seed: int) -> float
+```
+
+Evaluate a single octave of 2D Simplex noise at continuous coordinates (x, y).
+
+**Parameters**
+
+- `xin`: Continuous horizontal coordinate.
+- `yin`: Continuous vertical coordinate.
+- `seed`: Integer lattice seed.
+
+**Returns**: Noise sample approximately in [-1.0, 1.0].
+
+### `genValueNoise`
+
+```up
+func genValueNoise(w: int, h: int, scale: float = 24.0, octaves: int = 4, persistence: float = 0.5, seed: int = 42) -> Image
+```
+
+Generate a procedural multi-octave fBm Value Noise grayscale texture Image.
+
+**Parameters**
+
+- `w`: Output image width.
+- `h`: Output image height.
+- `scale`: Base feature size in pixels (default 24.0).
+- `octaves`: Number of fractal octaves (default 4).
+- `persistence`: Amplitude decay factor per octave (default 0.5).
+- `seed`: Deterministic seed (default 42).
+
+**Returns**: Procedural Value Noise RGBA8 Image.
+
+### `perlinNoiseStrip`
+
+```up
+func perlinNoiseStrip(dp: Ptr, w: int, invS: float, oct: int, persistence: float, lacunarity: float, seed: int, y0: int, y1: int) -> int
+```
+
+Worker kernel: render multi-octave 2D Perlin fBm noise rows [y0, y1).
+
+**Parameters**
+
+- `dp`: Destination List<int> raw pointer.
+- `w`: Output image width.
+- `invS`: Inverse base scale (1 / scale).
+- `oct`: Number of octaves.
+- `persistence`: Octave amplitude decay.
+- `lacunarity`: Octave frequency multiplier.
+- `seed`: Deterministic seed.
+- `y0`: Inclusive start row.
+- `y1`: Exclusive end row.
+
+**Returns**: Number of rows rendered.
+
+### `genPerlinNoise`
+
+```up
+func genPerlinNoise(w: int, h: int, scale: float = 32.0, octaves: int = 4, persistence: float = 0.5, lacunarity: float = 2.0, seed: int = 42) -> Image
+```
+
+Generate a procedural multi-octave fBm 2D Gradient Perlin Noise texture Image.
+
+**Parameters**
+
+- `w`: Output image width.
+- `h`: Output image height.
+- `scale`: Base feature size in pixels (default 32.0).
+- `octaves`: Number of fractal octaves (default 4).
+- `persistence`: Amplitude decay per octave (default 0.5).
+- `lacunarity`: Frequency multiplier per octave (default 2.0).
+- `seed`: Deterministic seed (default 42).
+
+**Returns**: Procedural Perlin fBm RGBA8 Image.
+
+```up
+import { genPerlinNoise } from up.image
+func main() {
+    p = genPerlinNoise(64, 64, 16.0, 4)
+    print(p.width, p.height)
+}
+```
+
+### `genSimplexNoise`
+
+```up
+func genSimplexNoise(w: int, h: int, scale: float = 32.0, octaves: int = 4, persistence: float = 0.5, seed: int = 42) -> Image
+```
+
+Generate a procedural multi-octave fBm 2D Simplex Noise texture Image.
+
+**Parameters**
+
+- `w`: Output image width.
+- `h`: Output image height.
+- `scale`: Base feature size in pixels (default 32.0).
+- `octaves`: Number of fractal octaves (default 4).
+- `persistence`: Amplitude decay per octave (default 0.5).
+- `seed`: Deterministic seed (default 42).
+
+**Returns**: Procedural Simplex fBm RGBA8 Image.
+
+### `genWorleyNoise`
+
+```up
+func genWorleyNoise(w: int, h: int, cellSize: float = 24.0, seed: int = 42) -> Image
+```
+
+Generate a procedural 2D Worley (Cellular / Voronoi) distance-field noise texture Image.
+
+**Parameters**
+
+- `w`: Output image width.
+- `h`: Output image height.
+- `cellSize`: Average cellular grid cell size in pixels (default 24.0).
+- `seed`: Deterministic seed (default 42).
+
+**Returns**: Cellular Worley noise RGBA8 Image.
+
+### `denoiseFastStrip`
+
+```up
+func denoiseFastStrip(sp: Ptr, dp: Ptr, rLutPtr: Ptr, w: int, h: int, rad: int, y0: int, y1: int) -> int
+```
+
+Worker kernel: fast range-LUT edge-preserving bilateral denoise over rows [y0, y1).
+
+**Parameters**
+
+- `sp`: Source List<int> raw pointer.
+- `dp`: Destination List<int> raw pointer.
+- `rLutPtr`: 766 entry integer range weight LUT pointer.
+- `w`: Image width.
+- `h`: Image height.
+- `rad`: Kernel radius in pixels.
+- `y0`: Inclusive start row.
+- `y1`: Exclusive end row.
+
+**Returns**: Number of rows denoised.
+
+### `Image.denoiseFast`
+
+```up
+func Image.denoiseFast(strength: float = 24.0, radius: int = 2) -> Image
+```
+
+Fast integer range-LUT edge-preserving noise reduction filter with multi-core row strip dispatch.
+
+**Parameters**
+
+- `strength`: Edge-preservation range threshold (default 24.0; higher values smooth stronger noise).
+- `radius`: Neighborhood radius in pixels (default 2 => 5x5 window).
+
+**Returns**: Denoised RGBA8 Image with sharp edge preservation.
+
+```up
+import { imgNew, rgb } from up.image
+func main() {
+    noisy = imgNew(32, 32, rgb(128, 128, 128)).addGaussianNoise(20.0, false, 42)
+    clean = noisy.denoiseFast(35.0, 2)
+    print(clean.width, clean.height)
+}
+```
+
+## 2D FFT Frequency Domain & Spatial Frequency Separation
+
+Source: `src/frequency.up`
+
+Compute parallel 3-channel 2D Radix-2 FFT/IFFT spectra, render magnitude and phase maps, apply Gaussian/Butterworth low-pass, high-pass, band-pass, band-stop, conjugate notch, and 3-band frequency equalizer filters, and perform spatial frequency separation and clarity retouching.
+
+### `nextPow2`
+
+```up
+func nextPow2(n: int) -> int
+```
+
+Return the smallest power of two >= n (minimum 2).
+
+**Parameters**
+
+- `n`: Input positive dimension.
+
+**Returns**: Power-of-two integer >= max(2, n).
+
+### `fft1dList`
+
+```up
+func fft1dList(re: List<float>, im: List<float>, n: int, inverse: int) -> nil
+```
+
+In-place iterative Radix-2 Cooley-Tukey 1D FFT (or inverse FFT when inverse == 1) on local List<float> arrays of length n.
+
+**Parameters**
+
+- `re`: Real float list of length >= n.
+- `im`: Imaginary float list of length >= n.
+- `n`: Power-of-two transform length.
+- `inverse`: 0 for forward FFT, 1 for inverse FFT (normalized by 1/n).
+
+### `fft2dPlaneWorker`
+
+```up
+func fft2dPlaneWorker(rePtr: Ptr, imPtr: Ptr, fw: int, fh: int, inverse: int) -> int
+```
+
+Execute a separable 2D forward or inverse FFT in-place on a single channel (rePtr, imPtr) of size fw x fh.
+
+**Parameters**
+
+- `rePtr`: Channel real plane Ptr (fw * fh floats).
+- `imPtr`: Channel imaginary plane Ptr (fw * fh floats).
+- `fw`: Power-of-two width.
+- `fh`: Power-of-two height.
+- `inverse`: 0 for forward 2D FFT, 1 for inverse 2D FFT.
+
+**Returns**: Total elements transformed.
+
+### `FrequencySpectrum`
+
+```up
+class FrequencySpectrum
+```
+
+Complex 2D RGB frequency-domain spectrum produced by fft2d, supporting visualization and spectral filtering.
+
+**Fields**: `origW: int`, `origH: int`, `fftW: int`, `fftH: int`, `reR: List<float>`, `imR: List<float>`, `reG: List<float>`, `imG: List<float>`, `reB: List<float>`, `imB: List<float>`, `alpha: List<int>`
+
+### `FrequencySpectrum.init`
+
+```up
+FrequencySpectrum.init(origW: int, origH: int, fftW: int, fftH: int, reR: List<float>, imR: List<float>, reG: List<float>, imG: List<float>, reB: List<float>, imB: List<float>, alpha: List<int>)
+```
+
+Initialize a FrequencySpectrum container holding per-channel complex planes.
+
+**Parameters**
+
+- `origW`: Original image width.
+- `origH`: Original image height.
+- `fftW`: Padded power-of-two FFT width.
+- `fftH`: Padded power-of-two FFT height.
+- `reR`: Red channel real plane.
+- `imR`: Red channel imaginary plane.
+- `reG`: Green channel real plane.
+- `imG`: Green channel imaginary plane.
+- `reB`: Blue channel real plane.
+- `imB`: Blue channel imaginary plane.
+- `alpha`: Preserved original alpha byte array of length origW * origH.
+
+### `FrequencySpectrum.toImage`
+
+```up
+FrequencySpectrum.toImage() -> Image
+```
+
+Invert this 2D complex spectrum back into an RGBA8 spatial Image via parallel 3-channel IFFT.
+
+**Returns**: Reconstructed RGBA8 Image of original dimensions (origW x origH).
+
+### `FrequencySpectrum.magnitudeImage`
+
+```up
+FrequencySpectrum.magnitudeImage(logScale: bool = true) -> Image
+```
+
+Render a centered-DC frequency magnitude visualization Image (log-scaled by default).
+
+**Parameters**
+
+- `logScale`: Apply log(1 + mag) dynamic range compression when true (default true).
+
+**Returns**: Grayscale magnitude spectrum Image of size fftW x fftH.
+
+### `FrequencySpectrum.phaseImage`
+
+```up
+FrequencySpectrum.phaseImage() -> Image
+```
+
+Render a centered-DC frequency phase spectrum visualization Image mapped from [-pi, pi] to [0, 255].
+
+**Returns**: Grayscale phase spectrum Image of size fftW x fftH.
+
+### `fft2d`
+
+```up
+func fft2d(img: Image) -> FrequencySpectrum
+```
+
+Compute the forward 2D Radix-2 FFT of an Image across R, G, and B channels in parallel.
+
+**Parameters**
+
+- `img`: Source RGBA8 Image.
+
+**Returns**: Complex FrequencySpectrum with clamp-padded power-of-two dimensions.
+
+```up
+import { fft2d, genPlasma } from up.image
+func main() {
+    spec = fft2d(genPlasma(32, 32, 3.0))
+    print(spec.fftW, spec.fftH)
+}
+```
+
+### `ifft2d`
+
+```up
+func ifft2d(spec: FrequencySpectrum) -> Image
+```
+
+Reconstruct an RGBA8 spatial Image from a FrequencySpectrum using parallel 3-channel inverse 2D FFT.
+
+**Parameters**
+
+- `spec`: Complex FrequencySpectrum produced by fft2d.
+
+**Returns**: Reconstructed RGBA8 Image cropped back to original dimensions.
+
+```up
+import { fft2d, genPlasma, ifft2d } from up.image
+func main() {
+    rec = ifft2d(fft2d(genPlasma(32, 32, 3.0)))
+    print(rec.width, rec.height)
+}
+```
+
+### `applyFrequencyMask`
+
+```up
+func applyFrequencyMask(spec: FrequencySpectrum, gainFn: (float, float) -> float) -> nil
+```
+
+Multiply every frequency bin of spec in-place by a radial or 2D gain mask callback.
+
+**Parameters**
+
+- `spec`: FrequencySpectrum to modulate in-place.
+- `gainFn`: Callback receiving normalized signed frequencies (u, v) in [-0.5, 0.5] and returning real gain.
+
+### `Image.frequencyLowPass`
+
+```up
+func Image.frequencyLowPass(cutoff: float = 0.25, order: int = 2, gaussian: bool = true) -> Image
+```
+
+Apply a frequency-domain Low-Pass filter (Gaussian or Butterworth) to smooth high spatial frequencies.
+
+**Parameters**
+
+- `cutoff`: Normalized cutoff frequency in (0.0, 0.707] (default 0.25).
+- `order`: Butterworth filter order when gaussian is false (default 2).
+- `gaussian`: Use smooth Gaussian frequency rolloff when true, Butterworth when false (default true).
+
+**Returns**: Low-pass filtered RGBA8 Image.
+
+### `Image.frequencyHighPass`
+
+```up
+func Image.frequencyHighPass(cutoff: float = 0.12, order: int = 2, gaussian: bool = true) -> Image
+```
+
+Apply a frequency-domain High-Pass filter (Gaussian or Butterworth) emphasizing fine spatial detail.
+
+**Parameters**
+
+- `cutoff`: Normalized cutoff frequency in (0.0, 0.707] (default 0.12).
+- `order`: Butterworth filter order when gaussian is false (default 2).
+- `gaussian`: Use Gaussian high-pass transfer when true, Butterworth when false (default true).
+
+**Returns**: High-pass filtered RGBA8 Image.
+
+### `Image.frequencyBandPass`
+
+```up
+func Image.frequencyBandPass(lowCutoff: float = 0.06, highCutoff: float = 0.30) -> Image
+```
+
+Apply a smooth Gaussian Band-Pass frequency filter isolating spatial frequencies in [lowCutoff, highCutoff].
+
+**Parameters**
+
+- `lowCutoff`: Lower normalized cutoff frequency (default 0.06).
+- `highCutoff`: Upper normalized cutoff frequency (default 0.30).
+
+**Returns**: Band-pass filtered RGBA8 Image.
+
+### `Image.frequencyBandStop`
+
+```up
+func Image.frequencyBandStop(lowCutoff: float = 0.12, highCutoff: float = 0.28) -> Image
+```
+
+Apply a smooth Band-Stop (band-reject) frequency filter attenuating frequencies between lowCutoff and highCutoff.
+
+**Parameters**
+
+- `lowCutoff`: Lower normalized reject frequency (default 0.12).
+- `highCutoff`: Upper normalized reject frequency (default 0.28).
+
+**Returns**: Band-stop filtered RGBA8 Image.
+
+### `Image.frequencyNotch`
+
+```up
+func Image.frequencyNotch(uNorm: float, vNorm: float, radius: float = 0.05) -> Image
+```
+
+Apply a conjugate-symmetric Gaussian Notch filter at normalized frequency (+-uNorm, +-vNorm) to remove periodic moire or scanlines.
+
+**Parameters**
+
+- `uNorm`: Horizontal normalized frequency in [-0.5, 0.5].
+- `vNorm`: Vertical normalized frequency in [-0.5, 0.5].
+- `radius`: Notch Gaussian radius (default 0.05).
+
+**Returns**: De-patterned RGBA8 Image.
+
+### `Image.frequencyEqualize`
+
+```up
+func Image.frequencyEqualize(lowGain: float = 1.0, midGain: float = 1.0, highGain: float = 1.0) -> Image
+```
+
+Adjust low, mid, and high spatial frequency bands directly via a smooth 3-band 2D FFT frequency equalizer.
+
+**Parameters**
+
+- `lowGain`: Gain multiplier for low spatial frequencies (default 1.0).
+- `midGain`: Gain multiplier for mid spatial frequencies (default 1.0).
+- `highGain`: Gain multiplier for fine high spatial frequencies (default 1.0).
+
+**Returns**: Frequency-equalized RGBA8 Image.
+
+```up
+import { genPlasma } from up.image
+func main() {
+    eq = genPlasma(32, 32, 3.0).frequencyEqualize(1.0, 1.25, 1.5)
+    print(eq.width, eq.height)
+}
+```
+
+### `FrequencyLayers`
+
+```up
+class FrequencyLayers
+```
+
+Pair of spatial frequency layers produced by Image.frequencySeparate for retouching workflows.
+
+**Fields**: `lowFreq: Image`, `highFreq: Image`
+
+### `FrequencyLayers.init`
+
+```up
+FrequencyLayers.init(lowFreq: Image, highFreq: Image)
+```
+
+Construct a FrequencyLayers container with low-frequency color/tone and mid-gray high-frequency detail layers.
+
+**Parameters**
+
+- `lowFreq`: Gaussian-blurred low-frequency color/tone Image.
+- `highFreq`: Mid-gray centered (128 + (src - low)) high-frequency texture Image.
+
+### `Image.frequencySeparate`
+
+```up
+func Image.frequencySeparate(sigma: float = 3.0) -> FrequencyLayers
+```
+
+Decompose an Image into a low-frequency tone/color layer and a mid-gray high-frequency texture detail layer.
+
+**Parameters**
+
+- `sigma`: Gaussian separation radius (default 3.0).
+
+**Returns**: FrequencyLayers containing lowFreq and highFreq Images.
+
+```up
+import { genPlasma, recombineFrequencyLayers } from up.image
+func main() {
+    layers = genPlasma(32, 32, 3.0).frequencySeparate(2.5)
+    rec = recombineFrequencyLayers(layers.lowFreq, layers.highFreq, 1.2)
+    print(rec.width, rec.height)
+}
+```
+
+### `recombineFrequencyLayers`
+
+```up
+func recombineFrequencyLayers(lowFreq: Image, highFreq: Image, highGain: float = 1.0) -> Image
+```
+
+Recombine separated low-frequency and high-frequency layers with adjustable high-frequency detail gain.
+
+**Parameters**
+
+- `lowFreq`: Low-frequency color/tone Image.
+- `highFreq`: Mid-gray centered high-frequency texture Image.
+- `highGain`: Detail amplitude multiplier (1.0 reproduces original, > 1.0 sharpens, < 1.0 softens).
+
+**Returns**: Recombined RGBA8 Image.
+
+### `Image.highPassFilter`
+
+```up
+func Image.highPassFilter(sigma: float = 3.0) -> Image
+```
+
+Apply a classic mid-gray spatial High-Pass filter (128 + (src - gaussianBlur(sigma))).
+
+**Parameters**
+
+- `sigma`: Gaussian blur radius isolating high-frequency edges (default 3.0).
+
+**Returns**: Mid-gray centered High-Pass RGBA8 Image.
+
+### `Image.clarity`
+
+```up
+func Image.clarity(amount: float = 0.4, sigma: float = 6.0) -> Image
+```
+
+Enhance or soften mid-frequency local micro-contrast (Lightroom/Photoshop Clarity effect).
+
+**Parameters**
+
+- `amount`: Clarity strength in [-1.0, 2.0] (positive adds crispness, negative adds dreamy glow).
+- `sigma`: Local spatial frequency radius (default 6.0).
+
+**Returns**: Clarity-adjusted RGBA8 Image.
+
+## Animation Timelines, Transitions, APNG & Adaptive GIF
+
+Source: `src/animation.up`
+
+Build frame-accurate Animation timelines with 12 easing curves, 8 transitions, procedural frame rendering, reverse/ping-pong/sprite-sheet packing & slicing, adaptive-palette dithered GIF89a, and full 32-bit lossless RGBA APNG encoding and decoding.
+
+### `Easing`
+
+```up
+enum Easing
+```
+
+Timing curve selector for keyframe and transition interpolation.
+
+**Variants**: `Linear`, `EaseInQuad`, `EaseOutQuad`, `EaseInOutQuad`, `EaseInCubic`, `EaseOutCubic`, `EaseInOutCubic`, `EaseInSine`, `EaseOutSine`, `EaseInOutSine`, `SmoothStep`, `EaseOutBounce`
+
+### `TransitionKind`
+
+```up
+enum TransitionKind
+```
+
+Transition effect selector for Animation.addTransition.
+
+**Variants**: `Crossfade`, `SlideLeft`, `SlideRight`, `SlideUp`, `SlideDown`, `WipeRight`, `WipeDown`, `ZoomIn`
+
+### `evalEasing`
+
+```up
+func evalEasing(kind: int, t: float) -> float
+```
+
+Evaluate a normalized easing curve at t in [0.0, 1.0].
+
+**Parameters**
+
+- `kind`: Easing enum value.
+- `t`: Normalized progress in [0.0, 1.0].
+
+**Returns**: Eased progress value.
+
+```up
+import { Easing, evalEasing } from up.image
+func main() {
+    print(evalEasing(Easing.EaseInOutQuad, 0.5))
+}
+```
+
+### `lerpFloat`
+
+```up
+func lerpFloat(a: float, b: float, t: float) -> float
+```
+
+Linearly interpolate between scalar floats a and b at factor t.
+
+**Parameters**
+
+- `a`: Start value.
+- `b`: End value.
+- `t`: Interpolation factor.
+
+**Returns**: Interpolated float.
+
+### `lerpColor`
+
+```up
+func lerpColor(a: Color, b: Color, t: float) -> Color
+```
+
+Linearly interpolate between two RGBA8 Colors at factor t in [0.0, 1.0].
+
+**Parameters**
+
+- `a`: Start Color.
+- `b`: End Color.
+- `t`: Interpolation factor in [0.0, 1.0].
+
+**Returns**: Interpolated Color.
+
+### `AnimationFrame`
+
+```up
+class AnimationFrame
+```
+
+Single frame inside an Animation timeline with millisecond display duration.
+
+**Fields**: `image: Image`, `delayMs: int`
+
+### `AnimationFrame.init`
+
+```up
+AnimationFrame.init(image: Image, delayMs: int = 100)
+```
+
+Create an AnimationFrame pairing an RGBA8 Image with a millisecond duration.
+
+**Parameters**
+
+- `image`: Frame RGBA8 Image.
+- `delayMs`: Frame display duration in milliseconds (default 100 ms = 10 fps).
+
+### `Animation`
+
+```up
+class Animation
+```
+
+Full-featured animation timeline supporting transitions, easing, sprite sheets, lossless APNG, and adaptive GIF89a.
+
+**Fields**: `frames: List<AnimationFrame>`, `loopCount: int`
+
+### `Animation.init`
+
+```up
+Animation.init(frames: List<AnimationFrame>, loopCount: int = 0)
+```
+
+Construct an Animation timeline with optional initial frames and loop count (0 = infinite).
+
+**Parameters**
+
+- `frames`: Initial AnimationFrame list.
+- `loopCount`: Number of animation loops (0 = loop forever).
+
+### `Animation.addFrame`
+
+```up
+Animation.addFrame(img: Image, delayMs: int = 100) -> Animation
+```
+
+Append a frame with duration delayMs to the timeline and return this for chaining.
+
+**Parameters**
+
+- `img`: Frame RGBA8 Image.
+- `delayMs`: Display duration in milliseconds (default 100).
+
+**Returns**: This Animation for chaining.
+
+### `Animation.frameCount`
+
+```up
+Animation.frameCount() -> int
+```
+
+Return the number of frames in this Animation.
+
+**Returns**: Frame count.
+
+### `Animation.frameAt`
+
+```up
+Animation.frameAt(idx: int) -> Image
+```
+
+Return the RGBA8 Image at frame index idx.
+
+**Parameters**
+
+- `idx`: Zero-based frame index.
+
+**Returns**: Frame Image.
+
+### `Animation.totalDurationMs`
+
+```up
+Animation.totalDurationMs() -> int
+```
+
+Return the total playback duration of all frames in milliseconds.
+
+**Returns**: Total animation duration in ms.
+
+### `Animation.setFps`
+
+```up
+Animation.setFps(fps: float) -> Animation
+```
+
+Uniformly set every frame's delay to match the requested frames-per-second rate.
+
+**Parameters**
+
+- `fps`: Target framerate (> 0.0).
+
+**Returns**: This Animation for chaining.
+
+### `Animation.reverse`
+
+```up
+Animation.reverse() -> Animation
+```
+
+Return a new Animation with frame order reversed.
+
+**Returns**: Reversed Animation.
+
+### `Animation.pingPong`
+
+```up
+Animation.pingPong() -> Animation
+```
+
+Return a new seamless ping-pong (forward + reversed interior frames) Animation.
+
+**Returns**: Ping-pong looping Animation.
+
+### `Animation.resize`
+
+```up
+Animation.resize(w: int, h: int) -> Animation
+```
+
+Resize every frame in the Animation using high-speed bilinear resampling.
+
+**Parameters**
+
+- `w`: Target frame width.
+- `h`: Target frame height.
+
+**Returns**: Resized Animation.
+
+### `Animation.mapFrames`
+
+```up
+Animation.mapFrames(fn: (Image, int) -> Image) -> Animation
+```
+
+Transform every frame with a user callback receiving (frameImage, frameIndex).
+
+**Parameters**
+
+- `fn`: Transformation callback returning the processed Image for each frame.
+
+**Returns**: New Animation with transformed frames.
+
+### `Animation.addTransition`
+
+```up
+Animation.addTransition(fromImg: Image, toImg: Image, count: int, delayMs: int = 50, kind: int = TransitionKind.Crossfade, easing: int = Easing.EaseInOutQuad) -> Animation
+```
+
+Synthesize and append a smooth multi-frame transition between fromImg and toImg.
+
+**Parameters**
+
+- `fromImg`: Starting Image.
+- `toImg`: Ending Image (resized automatically if dimensions differ).
+- `count`: Number of transition frames (>= 2).
+- `delayMs`: Milliseconds per transition frame (default 50).
+- `kind`: TransitionKind enum value (default TransitionKind.Crossfade).
+- `easing`: Easing enum value (default Easing.EaseInOutQuad).
+
+**Returns**: This Animation for chaining.
+
+### `Animation.toSpriteSheet`
+
+```up
+Animation.toSpriteSheet(cols: int = 0, gap: int = 0, bg: Color = Color(0, 0, 0, 0)) -> Image
+```
+
+Pack all animation frames into a 2D grid sprite sheet Image.
+
+**Parameters**
+
+- `cols`: Columns per row (0 = single horizontal strip).
+- `gap`: Pixel spacing between cells (default 0).
+- `bg`: Background fill Color (default transparent black).
+
+**Returns**: Packed sprite sheet RGBA8 Image.
+
+### `Animation.toImageFrames`
+
+```up
+Animation.toImageFrames() -> ImageFrames
+```
+
+Convert this Animation into an ImageFrames container compatible with legacy GIF helpers.
+
+**Returns**: Equivalent ImageFrames container (delays rounded to centiseconds).
+
+### `Animation.encodeGif`
+
+```up
+Animation.encodeGif(dither: bool = true, adaptivePalette: bool = true) -> Bytes
+```
+
+Encode this Animation as a high-quality animated GIF89a with adaptive Median-Cut palette and optional dithering.
+
+**Parameters**
+
+- `dither`: Apply Floyd-Steinberg dithering when true (default true).
+- `adaptivePalette`: Extract an adaptive 255-color palette from the animation frames when true (default true).
+
+**Returns**: Encoded animated GIF89a Bytes.
+
+### `Animation.saveGif`
+
+```up
+Animation.saveGif(path: str, dither: bool = true, adaptivePalette: bool = true) -> int
+```
+
+Encode and save this Animation as an animated GIF89a file at path.
+
+**Parameters**
+
+- `path`: Destination .gif file path.
+- `dither`: Apply Floyd-Steinberg dithering (default true).
+- `adaptivePalette`: Use adaptive Median-Cut palette (default true).
+
+**Returns**: Number of bytes written.
+
+### `Animation.encodeApng`
+
+```up
+Animation.encodeApng() -> Bytes
+```
+
+Encode this Animation as a full 32-bit lossless RGBA APNG byte stream (acTL + fcTL + IDAT + fdAT).
+
+**Returns**: Lossless APNG Bytes.
+
+### `Animation.saveApng`
+
+```up
+Animation.saveApng(path: str) -> int
+```
+
+Encode and save this Animation as a lossless APNG file at path.
+
+**Parameters**
+
+- `path`: Destination .png / .apng file path.
+
+**Returns**: Number of bytes written.
+
+### `animation`
+
+```up
+func animation(loopCount: int = 0) -> Animation
+```
+
+Construct an empty Animation timeline with loopCount (0 = loop forever).
+
+**Parameters**
+
+- `loopCount`: Number of loops (default 0 = infinite).
+
+**Returns**: Empty Animation container.
+
+```up
+import { animation, imgNew, rgb } from up.image
+func main() {
+    a = animation(0).addFrame(imgNew(16, 16, rgb(255, 0, 0)), 80).addFrame(imgNew(16, 16, rgb(0, 128, 255)), 80)
+    print(a.frameCount(), a.totalDurationMs())
+}
+```
+
+### `renderAnimation`
+
+```up
+func renderAnimation(frameCount: int, fps: float, loopCount: int, renderFn: (int, float) -> Image) -> Animation
+```
+
+Generate an Animation procedurally by invoking renderFn(frameIndex, normalizedTime) for each frame.
+
+**Parameters**
+
+- `frameCount`: Number of frames to render (>= 1).
+- `fps`: Playback framerate in frames per second (default 24.0).
+- `loopCount`: Loop count (0 = infinite).
+- `renderFn`: Callback receiving (frameIdx, t in [0.0, 1.0]) and returning the rendered frame Image.
+
+**Returns**: Generated Animation.
+
+```up
+import { imgNew, renderAnimation, rgb } from up.image
+func main() {
+    anim = renderAnimation(4, 20.0, 0, (i: int, t: float) -> Image => imgNew(16, 16, rgb(int(t * 255.0), 40, 180)))
+    print(anim.frameCount())
+}
+```
+
+### `animationFromSpriteSheet`
+
+```up
+func animationFromSpriteSheet(sheet: Image, cols: int, rows: int, delayMs: int = 100, loopCount: int = 0) -> Animation
+```
+
+Slice a regular cols x rows sprite sheet Image into an Animation sequence.
+
+**Parameters**
+
+- `sheet`: Source sprite sheet Image.
+- `cols`: Number of frame columns (>= 1).
+- `rows`: Number of frame rows (>= 1).
+- `delayMs`: Frame duration in milliseconds (default 100).
+- `loopCount`: Loop count (default 0 = infinite).
+
+**Returns**: Sliced Animation containing cols * rows frames.
+
+### `ImageFrames.toAnimation`
+
+```up
+func ImageFrames.toAnimation() -> Animation
+```
+
+Convert an ImageFrames sequence into a full-featured Animation container.
+
+**Returns**: Equivalent Animation with millisecond delays.
+
+### `gifEncodeAdaptive`
+
+```up
+func gifEncodeAdaptive(anim: Animation, dither: bool = true) -> Bytes
+```
+
+Encode an Animation as an adaptive-palette GIF89a using Median-Cut quantization across frames and optional Floyd-Steinberg dithering.
+
+**Parameters**
+
+- `anim`: Source Animation with >= 1 frame.
+- `dither`: Apply Floyd-Steinberg dithering when true (default true).
+
+**Returns**: High-quality animated GIF89a Bytes.
+
+### `apngWriteU32`
+
+```up
+func apngWriteU32(p: Ptr, off: int, v: int) -> nil
+```
+
+Helper: write a big-endian 32 bit unsigned integer into Ptr at byte offset off.
+
+**Parameters**
+
+- `p`: Destination Ptr.
+- `off`: Byte offset.
+- `v`: 32 bit integer value.
+
+### `apngReadU32`
+
+```up
+func apngReadU32(p: Ptr, off: int) -> int
+```
+
+Helper: read a big-endian 32 bit unsigned integer from Ptr at byte offset off.
+
+**Parameters**
+
+- `p`: Source Ptr.
+- `off`: Byte offset.
+
+**Returns**: 32 bit integer value.
+
+### `apngEncode`
+
+```up
+func apngEncode(anim: Animation) -> Bytes
+```
+
+Encode an Animation into a standards-compliant lossless 32-bit RGBA APNG byte buffer (acTL, fcTL, IDAT, fdAT).
+
+**Parameters**
+
+- `anim`: Source Animation containing >= 1 frame.
+
+**Returns**: Lossless APNG Bytes.
+
+```up
+import { animation, apngDecode, apngEncode, imgNew, rgb } from up.image
+func main() {
+    a = animation(0).addFrame(imgNew(16, 16, rgb(255, 0, 0)), 60).addFrame(imgNew(16, 16, rgb(0, 255, 0)), 80)
+    raw = apngEncode(a)
+    dec = apngDecode(raw)
+    print(dec.frameCount(), dec.frames[1].delayMs)
+}
+```
+
+### `apngDecodeFrameRgba`
+
+```up
+func apngDecodeFrameRgba(zPtr: Ptr, zLen: int, fw: int, fh: int) -> Image
+```
+
+Helper: inflate and unfilter a single RGBA8 APNG frame buffer of size fw x fh.
+
+**Parameters**
+
+- `zPtr`: Compressed zlib payload Ptr.
+- `zLen`: Compressed zlib payload byte length.
+- `fw`: Frame width.
+- `fh`: Frame height.
+
+**Returns**: Decoded RGBA8 Image of size fw x fh.
+
+### `apngDecode`
+
+```up
+func apngDecode(data: Bytes) -> Animation
+```
+
+Decode an APNG (or single-frame RGBA PNG) byte buffer into an Animation timeline with exact delays and frames.
+
+**Parameters**
+
+- `data`: Raw APNG Bytes.
+
+**Returns**: Decoded Animation sequence.
+
+### `saveApng`
+
+```up
+func saveApng(path: str, anim: Animation) -> int
+```
+
+Encode and save an Animation as a lossless APNG file at path.
+
+**Parameters**
+
+- `path`: Destination APNG/PNG path.
+- `anim`: Source Animation.
+
+**Returns**: Number of bytes written.
+
+### `loadApng`
+
+```up
+func loadApng(path: str) -> Animation
+```
+
+Read and decode an APNG file from disk into an Animation container.
+
+**Parameters**
+
+- `path`: Source APNG/PNG file path.
+
+**Returns**: Decoded Animation sequence.
+
+## Metrics, Statistics, Perceptual Hashing & Creative Utilities
+
+Source: `src/essentials.up`
+
+Compute channel statistics and entropy, MSE/MAE/PSNR/SSIM/visual diff metrics, 64 bit dHash fingerprints, iterative flood fill, tiling, anti-aliased rounded corners, Gaussian drop shadows, rotated halftone screening, and tilt-shift depth of field.
+
+### `ImageStats`
+
+```up
+class ImageStats
+```
+
+Statistical summary of an Image's RGBA channel distributions, luminance bounds, and Shannon entropy.
+
+**Fields**: `meanR: float`, `meanG: float`, `meanB: float`, `meanA: float`, `stdR: float`, `stdG: float`, `stdB: float`, `stdA: float`, `minLuma: int`, `maxLuma: int`, `meanLuma: float`, `entropy: float`
+
+### `ImageStats.init`
+
+```up
+ImageStats.init(meanR: float, meanG: float, meanB: float, meanA: float, stdR: float, stdG: float, stdB: float, stdA: float, minLuma: int, maxLuma: int, meanLuma: float, entropy: float)
+```
+
+Initialize an ImageStats record.
+
+**Parameters**
+
+- `meanR`: Mean red value in [0, 255].
+- `meanG`: Mean green value in [0, 255].
+- `meanB`: Mean blue value in [0, 255].
+- `meanA`: Mean alpha value in [0, 255].
+- `stdR`: Standard deviation of red channel.
+- `stdG`: Standard deviation of green channel.
+- `stdB`: Standard deviation of blue channel.
+- `stdA`: Standard deviation of alpha channel.
+- `minLuma`: Minimum Rec. 709 luminance in [0, 255].
+- `maxLuma`: Maximum Rec. 709 luminance in [0, 255].
+- `meanLuma`: Mean Rec. 709 luminance in [0, 255].
+- `entropy`: Luminance Shannon entropy in bits [0.0, 8.0].
+
+### `Image.stats`
+
+```up
+func Image.stats() -> ImageStats
+```
+
+Compute per-channel means, standard deviations, luminance bounds, and Shannon entropy for this Image.
+
+**Returns**: ImageStats summary object.
+
+```up
+import { genPlasma } from up.image
+func main() {
+    st = genPlasma(32, 32, 3.0).stats()
+    print(st.entropy > 1.0, st.maxLuma >= st.minLuma)
+}
+```
+
+### `imageMse`
+
+```up
+func imageMse(a: Image, b: Image) -> float
+```
+
+Compute Mean Squared Error (MSE) across RGB channels between two identically sized Images.
+
+**Parameters**
+
+- `a`: First Image.
+- `b`: Second Image.
+
+**Returns**: Mean squared RGB channel error (0.0 for identical images).
+
+### `imageMae`
+
+```up
+func imageMae(a: Image, b: Image) -> float
+```
+
+Compute Mean Absolute Error (MAE) across RGB channels between two Images.
+
+**Parameters**
+
+- `a`: First Image.
+- `b`: Second Image.
+
+**Returns**: Mean absolute channel error in [0.0, 255.0].
+
+### `imagePsnr`
+
+```up
+func imagePsnr(a: Image, b: Image) -> float
+```
+
+Compute Peak Signal-to-Noise Ratio (PSNR) in decibels between two Images (returns 100.0 when identical).
+
+**Parameters**
+
+- `a`: Reference Image.
+- `b`: Comparison Image.
+
+**Returns**: PSNR in decibels (dB).
+
+```up
+import { genPlasma, imagePsnr } from up.image
+func main() {
+    img = genPlasma(32, 32, 3.0)
+    print(imagePsnr(img, img))
+}
+```
+
+### `imageSsim`
+
+```up
+func imageSsim(a: Image, b: Image) -> float
+```
+
+Compute Structural Similarity Index (SSIM) in [-1.0, 1.0] (1.0 = identical) over 8x8 luminance blocks.
+
+**Parameters**
+
+- `a`: Reference Image.
+- `b`: Comparison Image.
+
+**Returns**: Mean SSIM score in [-1.0, 1.0].
+
+```up
+import { genPlasma, imageSsim } from up.image
+func main() {
+    img = genPlasma(32, 32, 3.0)
+    print(imageSsim(img, img) > 0.999)
+}
+```
+
+### `imageDiff`
+
+```up
+func imageDiff(a: Image, b: Image, amplify: float = 4.0) -> Image
+```
+
+Generate a visual absolute-difference Image between a and b scaled by amplify for regression inspection.
+
+**Parameters**
+
+- `a`: First Image.
+- `b`: Second Image.
+- `amplify`: Difference amplification multiplier (default 4.0).
+
+**Returns**: Visual diff RGBA8 Image (black where pixels match identically).
+
+### `Image.perceptualHash`
+
+```up
+func Image.perceptualHash() -> int
+```
+
+Compute a 64 bit perceptual difference hash (dHash) robust to scaling and mild recompression.
+
+**Returns**: 64 bit integer fingerprint.
+
+```up
+import { genPlasma, hammingDistance64 } from up.image
+func main() {
+    a = genPlasma(64, 64, 3.0)
+    b = a.resizeBilinear(32, 32)
+    print(hammingDistance64(a.perceptualHash(), b.perceptualHash()) <= 8)
+}
+```
+
+### `hammingDistance64`
+
+```up
+func hammingDistance64(h1: int, h2: int) -> int
+```
+
+Compute the bitwise Hamming distance (number of differing bits in [0, 64]) between two 64 bit hashes.
+
+**Parameters**
+
+- `h1`: First 64 bit hash.
+- `h2`: Second 64 bit hash.
+
+**Returns**: Differing bit count in [0, 64].
+
+### `Image.floodFill`
+
+```up
+func Image.floodFill(sx: int, sy: int, fillColor: Color, tolerance: float = 12.0) -> Image
+```
+
+Iterative flood-fill (paint bucket) starting at seed pixel (sx, sy) replacing contiguous pixels within RGB tolerance.
+
+**Parameters**
+
+- `sx`: Seed X coordinate.
+- `sy`: Seed Y coordinate.
+- `fillColor`: Replacement Color.
+- `tolerance`: Maximum Euclidean RGB distance from seed color (default 12.0).
+
+**Returns**: Flood-filled RGBA8 Image.
+
+```up
+import { imgNew, rgb } from up.image
+func main() {
+    img = imgNew(16, 16, rgb(20, 20, 20))
+    filled = img.floodFill(4, 4, rgb(56, 189, 248), 10.0)
+    print(filled.getPixel(12, 12).b)
+}
+```
+
+### `Image.tile`
+
+```up
+func Image.tile(repeatX: int, repeatY: int) -> Image
+```
+
+Repeat this Image across a repeatX x repeatY tiled grid.
+
+**Parameters**
+
+- `repeatX`: Horizontal repetition count (>= 1).
+- `repeatY`: Vertical repetition count (>= 1).
+
+**Returns**: Tiled RGBA8 Image of size (width * repeatX) x (height * repeatY).
+
+### `Image.roundCorners`
+
+```up
+func Image.roundCorners(radius: float) -> Image
+```
+
+Clip the four corners of an Image with anti-aliased SDF rounded corners by modulating pixel alpha.
+
+**Parameters**
+
+- `radius`: Corner radius in pixels.
+
+**Returns**: Rounded-corner RGBA8 Image.
+
+### `Image.dropShadow`
+
+```up
+func Image.dropShadow(offsetX: int = 6, offsetY: int = 6, blurSigma: float = 6.0, shadowColor: Color = Color(0, 0, 0, 140)) -> Image
+```
+
+Render a soft Gaussian drop shadow beneath this Image, expanding canvas bounds automatically to avoid clipping.
+
+**Parameters**
+
+- `offsetX`: Horizontal shadow offset in pixels (default 6).
+- `offsetY`: Vertical shadow offset in pixels (default 6).
+- `blurSigma`: Gaussian shadow blur radius (default 6.0).
+- `shadowColor`: Shadow tint Color including desired shadow opacity (default rgba(0, 0, 0, 140)).
+
+**Returns**: Expanded RGBA8 Image containing soft shadow and original foreground composited on top.
+
+### `Image.halftone`
+
+```up
+func Image.halftone(dotSize: int = 6, angleDeg: float = 45.0) -> Image
+```
+
+Apply a classic monochrome rotated halftone dot screen effect.
+
+**Parameters**
+
+- `dotSize`: Screening cell pitch in pixels (default 6).
+- `angleDeg`: Screen grid rotation in degrees (default 45.0).
+
+**Returns**: Halftone-screened RGBA8 Image.
+
+### `Image.tiltShift`
+
+```up
+func Image.tiltShift(focusY: float = 0.5, focusHeight: float = 0.25, blurSigma: float = 5.0) -> Image
+```
+
+Apply a miniature depth-of-field tilt-shift effect keeping a horizontal focal band sharp while blurring above and below.
+
+**Parameters**
+
+- `focusY`: Normalized vertical focal plane center in [0.0, 1.0] (default 0.5).
+- `focusHeight`: Normalized sharp focal band height in [0.05, 0.9] (default 0.25).
+- `blurSigma`: Gaussian blur sigma outside the focal band (default 5.0).
+
+**Returns**: Tilt-shifted RGBA8 Image.
 
 ## Lazy Fused Pipelines
 
@@ -9123,6 +12355,159 @@ func main() {
 }
 ```
 
+## Pure-up Zlib/DEFLATE Engine
+
+Source: `src/zlib_fast.up`
+
+High-speed RFC 1950/1951 hash-chain LZ77 compressor, canonical 10-bit Huffman decompressor, Adler-32, and slicing-by-4 CRC-32 used by PNG, APNG, and indexed PNG codecs.
+
+### `fastAdler32Ptr`
+
+```up
+func fastAdler32Ptr(p: Ptr, off: int, n: int) -> int
+```
+
+Compute RFC 1950 Adler-32 checksum over n bytes starting at (p + off) using 8-byte unrolled loads.
+
+**Parameters**
+
+- `p`: Base raw pointer.
+- `off`: Byte offset from p.
+- `n`: Number of bytes to checksum.
+
+**Returns**: Unsigned 32-bit Adler-32 checksum.
+
+### `fastCrc32Ptr`
+
+```up
+func fastCrc32Ptr(p: Ptr, off: int, n: int) -> int
+```
+
+Compute IEEE 802.3 CRC-32 checksum over n bytes starting at (p + off) using a 4-table slicing-by-4 lookup.
+
+**Parameters**
+
+- `p`: Base raw pointer.
+- `off`: Byte offset from p.
+- `n`: Number of bytes to checksum.
+
+**Returns**: Unsigned 32-bit CRC-32 checksum.
+
+### `bitReverse`
+
+```up
+func bitReverse(code: int, nbits: int) -> int
+```
+
+Reverse the lowest nbits of an integer code for RFC 1951 LSB-first canonical Huffman bitstreams.
+
+**Parameters**
+
+- `code`: Canonical MSB-first Huffman code.
+- `nbits`: Bit width in [1, 15].
+
+**Returns**: Bit-reversed integer value.
+
+### `fastZlibStorePtr`
+
+```up
+func fastZlibStorePtr(srcPtr: Ptr, srcOff: int, srcLen: int, adler: int) -> Bytes
+```
+
+Encode an uncompressed RFC 1950 zlib stream using RFC 1951 Stored blocks (fallback for incompressible payloads).
+
+**Parameters**
+
+- `srcPtr`: Input byte pointer.
+- `srcOff`: Start offset in srcPtr.
+- `srcLen`: Input byte length.
+- `adler`: Precomputed Adler-32 checksum of the input bytes.
+
+**Returns**: Valid RFC 1950 zlib Bytes.
+
+### `fastZlibCompressPtr`
+
+```up
+func fastZlibCompressPtr(srcPtr: Ptr, srcOff: int, srcLen: int) -> Bytes
+```
+
+Compress n bytes at (srcPtr + srcOff) into an RFC 1950 zlib stream using hash-table LZ77 + Fixed Huffman DEFLATE.
+
+**Parameters**
+
+- `srcPtr`: Input byte pointer.
+- `srcOff`: Start offset in srcPtr.
+- `srcLen`: Input byte length.
+
+**Returns**: Valid RFC 1950 zlib Bytes.
+
+### `buildHuffmanTable`
+
+```up
+func buildHuffmanTable(lensPtr: Ptr, numSyms: int, fastTab: Ptr, meta: Ptr, syms: Ptr) -> int
+```
+
+Build a 10-bit primary canonical Huffman lookup table plus slow-path overflow metadata for code lengths 11..15. Table layout: fastTab[0..1023]: i32 entry = (sym << 4) | nbits (for 1..10 bits), or 0 for >10-bit slow path. meta[0..15]: blCount[len], meta[16..31]: firstCode[len], meta[32..47]: firstOffset[len] syms[0..numSyms-1]: symbols sorted by canonical code length.
+
+**Parameters**
+
+- `lensPtr`: Pointer to i32 code lengths array of length numSyms.
+- `numSyms`: Number of symbols in alphabet.
+- `fastTab`: Pointer to 1024 i32 primary lookup table (4096 bytes).
+- `meta`: Pointer to 48 i32 metadata entries (192 bytes).
+- `syms`: Pointer to numSyms i32 sorted symbol table.
+
+**Returns**: 1 on success, 0 on malformed Huffman code lengths.
+
+### `decodeHuffmanSlow`
+
+```up
+func decodeHuffmanSlow(bitBuf: int, meta: Ptr, syms: Ptr) -> int
+```
+
+Decode a single >10-bit canonical Huffman symbol (11..15 bits) from the bit buffer.
+
+**Parameters**
+
+- `bitBuf`: Non-negative 64-bit LSB-first bit buffer holding at least 15 valid bits.
+- `meta`: Pointer to 48 i32 Huffman metadata entries.
+- `syms`: Pointer to sorted symbol array.
+
+**Returns**: Packed (sym << 4) | nbits, or -1 if invalid.
+
+### `fastZlibDecompressInto`
+
+```up
+func fastZlibDecompressInto(srcPtr: Ptr, srcOff: int, srcLen: int, dstPtr: Ptr, dstCap: int) -> int
+```
+
+Decompress an RFC 1950 zlib stream from (srcPtr + srcOff, srcLen) directly into a pre-allocated output pointer. Supports Stored (BTYPE=0), Fixed Huffman (BTYPE=1), and Dynamic Huffman (BTYPE=2) DEFLATE blocks with Adler-32 check.
+
+**Parameters**
+
+- `srcPtr`: Input zlib stream pointer.
+- `srcOff`: Start offset in srcPtr.
+- `srcLen`: Input zlib stream byte length.
+- `dstPtr`: Pre-allocated output buffer pointer (must have at least dstCap + 16 bytes).
+- `dstCap`: Maximum expected decompressed byte count.
+
+**Returns**: Actual decompressed byte length, or -1 if stream needs fallback (e.g. preset dict or output > dstCap).
+
+### `fastZlibDecompressBytes`
+
+```up
+func fastZlibDecompressBytes(data: Bytes, outHint: int = 0) -> Bytes
+```
+
+Decompress an RFC 1950 zlib Bytes buffer using the fast pure-up inflate engine with automatic fallback.
+
+**Parameters**
+
+- `data`: Zlib-compressed Bytes.
+- `outHint`: Estimated decompressed byte count (0 to auto-estimate).
+
+**Returns**: Decompressed Bytes.
+
 ## PNG Codec
 
 Source: `src/codec_png.up`
@@ -11581,154 +14966,3 @@ func Image.toExifMetadata() -> ExifMetadata
 Export an ExifMetadata summary for this Image.
 
 **Returns**: ExifMetadata record containing current orientation and dimensions.
-
-## zlib_fast
-
-Source: `src/zlib_fast.up`
-
-### `fastAdler32Ptr`
-
-```up
-func fastAdler32Ptr(p: Ptr, off: int, n: int) -> int
-```
-
-Compute RFC 1950 Adler-32 checksum over n bytes starting at (p + off) using 8-byte unrolled loads.
-
-**Parameters**
-
-- `p`: Base raw pointer.
-- `off`: Byte offset from p.
-- `n`: Number of bytes to checksum.
-
-**Returns**: Unsigned 32-bit Adler-32 checksum.
-
-### `fastCrc32Ptr`
-
-```up
-func fastCrc32Ptr(p: Ptr, off: int, n: int) -> int
-```
-
-Compute IEEE 802.3 CRC-32 checksum over n bytes starting at (p + off) using a 4-table slicing-by-4 lookup.
-
-**Parameters**
-
-- `p`: Base raw pointer.
-- `off`: Byte offset from p.
-- `n`: Number of bytes to checksum.
-
-**Returns**: Unsigned 32-bit CRC-32 checksum.
-
-### `bitReverse`
-
-```up
-func bitReverse(code: int, nbits: int) -> int
-```
-
-Reverse the lowest nbits of an integer code for RFC 1951 LSB-first canonical Huffman bitstreams.
-
-**Parameters**
-
-- `code`: Canonical MSB-first Huffman code.
-- `nbits`: Bit width in [1, 15].
-
-**Returns**: Bit-reversed integer value.
-
-### `fastZlibStorePtr`
-
-```up
-func fastZlibStorePtr(srcPtr: Ptr, srcOff: int, srcLen: int, adler: int) -> Bytes
-```
-
-Encode an uncompressed RFC 1950 zlib stream using RFC 1951 Stored blocks (fallback for incompressible payloads).
-
-**Parameters**
-
-- `srcPtr`: Input byte pointer.
-- `srcOff`: Start offset in srcPtr.
-- `srcLen`: Input byte length.
-- `adler`: Precomputed Adler-32 checksum of the input bytes.
-
-**Returns**: Valid RFC 1950 zlib Bytes.
-
-### `fastZlibCompressPtr`
-
-```up
-func fastZlibCompressPtr(srcPtr: Ptr, srcOff: int, srcLen: int) -> Bytes
-```
-
-Compress n bytes at (srcPtr + srcOff) into an RFC 1950 zlib stream using hash-table LZ77 + Fixed Huffman DEFLATE.
-
-**Parameters**
-
-- `srcPtr`: Input byte pointer.
-- `srcOff`: Start offset in srcPtr.
-- `srcLen`: Input byte length.
-
-**Returns**: Valid RFC 1950 zlib Bytes.
-
-### `buildHuffmanTable`
-
-```up
-func buildHuffmanTable(lensPtr: Ptr, numSyms: int, fastTab: Ptr, meta: Ptr, syms: Ptr) -> int
-```
-
-Build a 10-bit primary canonical Huffman lookup table plus slow-path overflow metadata for code lengths 11..15. Table layout: fastTab[0..1023]: i32 entry = (sym << 4) | nbits (for 1..10 bits), or 0 for >10-bit slow path. meta[0..15]: blCount[len], meta[16..31]: firstCode[len], meta[32..47]: firstOffset[len] syms[0..numSyms-1]: symbols sorted by canonical code length.
-
-**Parameters**
-
-- `lensPtr`: Pointer to i32 code lengths array of length numSyms.
-- `numSyms`: Number of symbols in alphabet.
-- `fastTab`: Pointer to 1024 i32 primary lookup table (4096 bytes).
-- `meta`: Pointer to 48 i32 metadata entries (192 bytes).
-- `syms`: Pointer to numSyms i32 sorted symbol table.
-
-**Returns**: 1 on success, 0 on malformed Huffman code lengths.
-
-### `decodeHuffmanSlow`
-
-```up
-func decodeHuffmanSlow(bitBuf: int, meta: Ptr, syms: Ptr) -> int
-```
-
-Decode a single >10-bit canonical Huffman symbol (11..15 bits) from the bit buffer.
-
-**Parameters**
-
-- `bitBuf`: Non-negative 64-bit LSB-first bit buffer holding at least 15 valid bits.
-- `meta`: Pointer to 48 i32 Huffman metadata entries.
-- `syms`: Pointer to sorted symbol array.
-
-**Returns**: Packed (sym << 4) | nbits, or -1 if invalid.
-
-### `fastZlibDecompressInto`
-
-```up
-func fastZlibDecompressInto(srcPtr: Ptr, srcOff: int, srcLen: int, dstPtr: Ptr, dstCap: int) -> int
-```
-
-Decompress an RFC 1950 zlib stream from (srcPtr + srcOff, srcLen) directly into a pre-allocated output pointer. Supports Stored (BTYPE=0), Fixed Huffman (BTYPE=1), and Dynamic Huffman (BTYPE=2) DEFLATE blocks with Adler-32 check.
-
-**Parameters**
-
-- `srcPtr`: Input zlib stream pointer.
-- `srcOff`: Start offset in srcPtr.
-- `srcLen`: Input zlib stream byte length.
-- `dstPtr`: Pre-allocated output buffer pointer (must have at least dstCap + 16 bytes).
-- `dstCap`: Maximum expected decompressed byte count.
-
-**Returns**: Actual decompressed byte length, or -1 if stream needs fallback (e.g. preset dict or output > dstCap).
-
-### `fastZlibDecompressBytes`
-
-```up
-func fastZlibDecompressBytes(data: Bytes, outHint: int = 0) -> Bytes
-```
-
-Decompress an RFC 1950 zlib Bytes buffer using the fast pure-up inflate engine with automatic fallback.
-
-**Parameters**
-
-- `data`: Zlib-compressed Bytes.
-- `outHint`: Estimated decompressed byte count (0 to auto-estimate).
-
-**Returns**: Decompressed Bytes.

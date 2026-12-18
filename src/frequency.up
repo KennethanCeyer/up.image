@@ -1,0 +1,533 @@
+# up.image: 2D Radix-2 FFT/IFFT frequency-domain filtering, notch/bandpass/equalizer, and spatial frequency separation
+
+import c
+import math
+import clampByte, clamp01 from color
+import Image, imgFromData from image
+import gaussianBlur from filter
+
+## Return the smallest power of two >= n (minimum 2).
+## @param n Input positive dimension.
+## @return Power-of-two integer >= max(2, n).
+func nextPow2(n: int) -> int {
+    p = 2
+    while p < n { p = p << 1 }
+    return p
+}
+
+## In-place iterative Radix-2 Cooley-Tukey 1D FFT (or inverse FFT when inverse == 1) on local List<float> arrays of length n.
+## @param re Real float list of length >= n.
+## @param im Imaginary float list of length >= n.
+## @param n Power-of-two transform length.
+## @param inverse 0 for forward FFT, 1 for inverse FFT (normalized by 1/n).
+func fft1dList(re: List<float>, im: List<float>, n: int, inverse: int) -> nil {
+    # Bit-reversal permutation
+    j = 0
+    for i in range(1, n) {
+        bit = n >> 1
+        while (j & bit) != 0 {
+            j = j ^ bit
+            bit = bit >> 1
+        }
+        j = j ^ bit
+        if i < j {
+            tr = re[i]; re[i] = re[j]; re[j] = tr
+            ti = im[i]; im[i] = im[j]; im[j] = ti
+        }
+    }
+    # Iterative Cooley-Tukey butterfly stages directly over typed List<float>
+    sign = -1.0
+    if inverse == 1 { sign = 1.0 }
+    pi = 3.14159265358979323846
+    step = 2
+    while step <= n {
+        half = step >> 1
+        ang = sign * 2.0 * pi / float(step)
+        wStepRe = math.cos(ang)
+        wStepIm = math.sin(ang)
+        base = 0
+        while base < n {
+            wRe = 1.0
+            wIm = 0.0
+            for k in range(half) {
+                i0 = base + k
+                i1 = i0 + half
+                uRe = re[i0]; uIm = im[i0]
+                vRe = re[i1]; vIm = im[i1]
+                tRe = wRe * vRe - wIm * vIm
+                tIm = wRe * vIm + wIm * vRe
+                re[i0] = uRe + tRe
+                im[i0] = uIm + tIm
+                re[i1] = uRe - tRe
+                im[i1] = uIm - tIm
+                nwRe = wRe * wStepRe - wIm * wStepIm
+                wIm = wRe * wStepIm + wIm * wStepRe
+                wRe = nwRe
+            }
+            base += step
+        }
+        step = step << 1
+    }
+    if inverse == 1 {
+        invN = 1.0 / float(n)
+        for i in range(n) {
+            re[i] *= invN
+            im[i] *= invN
+        }
+    }
+}
+
+## Execute a separable 2D forward or inverse FFT in-place on a single channel (rePtr, imPtr) of size fw x fh.
+## @param rePtr Channel real plane Ptr (fw * fh floats).
+## @param imPtr Channel imaginary plane Ptr (fw * fh floats).
+## @param fw Power-of-two width.
+## @param fh Power-of-two height.
+## @param inverse 0 for forward 2D FFT, 1 for inverse 2D FFT.
+## @return Total elements transformed.
+func fft2dPlaneWorker(rePtr: Ptr, imPtr: Ptr, fw: int, fh: int, inverse: int) -> int {
+    # 1. Row-wise 1D FFT
+    rowRe = listFill(fw, 0.0)
+    rowIm = listFill(fw, 0.0)
+    rrp = c.listPtr(rowRe)
+    rip = c.listPtr(rowIm)
+    rowBytes = fw * 8
+    for y in range(fh) {
+        off = y * rowBytes
+        rrp.copyFrom(rePtr.offset(off), rowBytes)
+        rip.copyFrom(imPtr.offset(off), rowBytes)
+        fft1dList(rowRe, rowIm, fw, inverse)
+        rePtr.offset(off).copyFrom(rrp, rowBytes)
+        imPtr.offset(off).copyFrom(rip, rowBytes)
+    }
+    # 2. Column-wise 1D FFT
+    colRe = listFill(fh, 0.0)
+    colIm = listFill(fh, 0.0)
+    for x in range(fw) {
+        for y in range(fh) {
+            o = (y * fw + x) * 8
+            colRe[y] = rePtr.readF64(o)
+            colIm[y] = imPtr.readF64(o)
+        }
+        fft1dList(colRe, colIm, fh, inverse)
+        for y in range(fh) {
+            o = (y * fw + x) * 8
+            rePtr.writeF64(o, colRe[y])
+            imPtr.writeF64(o, colIm[y])
+        }
+    }
+    return fw * fh
+}
+
+## Complex 2D RGB frequency-domain spectrum produced by fft2d, supporting visualization and spectral filtering.
+class FrequencySpectrum {
+    origW: int
+    origH: int
+    fftW: int
+    fftH: int
+    reR: List<float>
+    imR: List<float>
+    reG: List<float>
+    imG: List<float>
+    reB: List<float>
+    imB: List<float>
+    alpha: List<int>
+
+    ## Initialize a FrequencySpectrum container holding per-channel complex planes.
+    ## @param origW Original image width.
+    ## @param origH Original image height.
+    ## @param fftW Padded power-of-two FFT width.
+    ## @param fftH Padded power-of-two FFT height.
+    ## @param reR Red channel real plane.
+    ## @param imR Red channel imaginary plane.
+    ## @param reG Green channel real plane.
+    ## @param imG Green channel imaginary plane.
+    ## @param reB Blue channel real plane.
+    ## @param imB Blue channel imaginary plane.
+    ## @param alpha Preserved original alpha byte array of length origW * origH.
+    func init(origW: int, origH: int, fftW: int, fftH: int, reR: List<float>, imR: List<float>, reG: List<float>, imG: List<float>, reB: List<float>, imB: List<float>, alpha: List<int>) {
+        this.origW = origW
+        this.origH = origH
+        this.fftW = fftW
+        this.fftH = fftH
+        this.reR = reR; this.imR = imR
+        this.reG = reG; this.imG = imG
+        this.reB = reB; this.imB = imB
+        this.alpha = alpha
+    }
+
+    ## Invert this 2D complex spectrum back into an RGBA8 spatial Image via parallel 3-channel IFFT.
+    ## @return Reconstructed RGBA8 Image of original dimensions (origW x origH).
+    func toImage() -> Image {
+        return ifft2d(this)
+    }
+
+    ## Render a centered-DC frequency magnitude visualization Image (log-scaled by default).
+    ## @param logScale Apply log(1 + mag) dynamic range compression when true (default true).
+    ## @return Grayscale magnitude spectrum Image of size fftW x fftH.
+    func magnitudeImage(logScale: bool = true) -> Image {
+        fw = this.fftW; fh = this.fftH
+        n = fw * fh
+        mags = listFill(n, 0.0)
+        maxM = 1e-9
+        halfW = fw >> 1
+        halfH = fh >> 1
+        for y in range(fh) {
+            sy = (y + halfH) & (fh - 1)
+            for x in range(fw) {
+                sx = (x + halfW) & (fw - 1)
+                idx = sy * fw + sx
+                mr = math.sqrt(this.reR[idx] * this.reR[idx] + this.imR[idx] * this.imR[idx])
+                mg = math.sqrt(this.reG[idx] * this.reG[idx] + this.imG[idx] * this.imG[idx])
+                mb = math.sqrt(this.reB[idx] * this.reB[idx] + this.imB[idx] * this.imB[idx])
+                m = 0.2126 * mr + 0.7152 * mg + 0.0722 * mb
+                if logScale { m = math.log(1.0 + m) }
+                mags[y * fw + x] = m
+                if m > maxM { maxM = m }
+            }
+        }
+        dst = listFill(n, 0)
+        invM = 255.0 / maxM
+        opaque = 255 << 24
+        for i in range(n) {
+            v = clampByte(int(round(mags[i] * invM)))
+            dst[i] = (v * 65793) | opaque
+        }
+        return imgFromData(fw, fh, dst)
+    }
+
+    ## Render a centered-DC frequency phase spectrum visualization Image mapped from [-pi, pi] to [0, 255].
+    ## @return Grayscale phase spectrum Image of size fftW x fftH.
+    func phaseImage() -> Image {
+        fw = this.fftW; fh = this.fftH
+        n = fw * fh
+        dst = listFill(n, 0)
+        halfW = fw >> 1
+        halfH = fh >> 1
+        pi = 3.14159265358979323846
+        invTwoPi = 1.0 / (2.0 * pi)
+        opaque = 255 << 24
+        for y in range(fh) {
+            sy = (y + halfH) & (fh - 1)
+            for x in range(fw) {
+                sx = (x + halfW) & (fw - 1)
+                idx = sy * fw + sx
+                re = 0.2126 * this.reR[idx] + 0.7152 * this.reG[idx] + 0.0722 * this.reB[idx]
+                im = 0.2126 * this.imR[idx] + 0.7152 * this.imG[idx] + 0.0722 * this.imB[idx]
+                ang = (math.atan2(im, re) + pi) * invTwoPi
+                v = clampByte(int(round(clamp01(ang) * 255.0)))
+                dst[y * fw + x] = (v * 65793) | opaque
+            }
+        }
+        return imgFromData(fw, fh, dst)
+    }
+}
+
+## Compute the forward 2D Radix-2 FFT of an Image across R, G, and B channels in parallel.
+## @param img Source RGBA8 Image.
+## @return Complex FrequencySpectrum with clamp-padded power-of-two dimensions.
+## @example import { fft2d, genPlasma } from up.image
+## @example func main() {
+## @example     spec = fft2d(genPlasma(32, 32, 3.0))
+## @example     print(spec.fftW, spec.fftH)
+## @example }
+func fft2d(img: Image) -> FrequencySpectrum {
+    ow = img.width; oh = img.height
+    fw = nextPow2(ow); fh = nextPow2(oh)
+    n = fw * fh
+    reR = listFill(n, 0.0); imR = listFill(n, 0.0)
+    reG = listFill(n, 0.0); imG = listFill(n, 0.0)
+    reB = listFill(n, 0.0); imB = listFill(n, 0.0)
+    src = img.data
+    alpha = listFill(ow * oh, 255)
+    for y in range(oh) {
+        row = y * ow
+        for x in range(ow) {
+            alpha[row + x] = (src[row + x] >> 24) & 255
+        }
+    }
+    # Clamp-pad into power-of-two plane to minimize boundary discontinuities
+    for y in range(fh) {
+        sy = min(y, oh - 1) * ow
+        dRow = y * fw
+        for x in range(fw) {
+            p = src[sy + min(x, ow - 1)]
+            reR[dRow + x] = float(p & 255)
+            reG[dRow + x] = float((p >> 8) & 255)
+            reB[dRow + x] = float((p >> 16) & 255)
+        }
+    }
+    if n >= 4096 {
+        fR = up fft2dPlaneWorker(c.listPtr(reR), c.listPtr(imR), fw, fh, 0)
+        fG = up fft2dPlaneWorker(c.listPtr(reG), c.listPtr(imG), fw, fh, 0)
+        _ = fft2dPlaneWorker(c.listPtr(reB), c.listPtr(imB), fw, fh, 0)
+        _ = (down fR) + (down fG)
+    } else {
+        _ = fft2dPlaneWorker(c.listPtr(reR), c.listPtr(imR), fw, fh, 0)
+        _ = fft2dPlaneWorker(c.listPtr(reG), c.listPtr(imG), fw, fh, 0)
+        _ = fft2dPlaneWorker(c.listPtr(reB), c.listPtr(imB), fw, fh, 0)
+    }
+    return FrequencySpectrum(ow, oh, fw, fh, reR, imR, reG, imG, reB, imB, alpha)
+}
+
+## Reconstruct an RGBA8 spatial Image from a FrequencySpectrum using parallel 3-channel inverse 2D FFT.
+## @param spec Complex FrequencySpectrum produced by fft2d.
+## @return Reconstructed RGBA8 Image cropped back to original dimensions.
+## @example import { fft2d, genPlasma, ifft2d } from up.image
+## @example func main() {
+## @example     rec = ifft2d(fft2d(genPlasma(32, 32, 3.0)))
+## @example     print(rec.width, rec.height)
+## @example }
+func ifft2d(spec: FrequencySpectrum) -> Image {
+    fw = spec.fftW; fh = spec.fftH
+    n = fw * fh
+    reR = listFill(n, 0.0); imR = listFill(n, 0.0)
+    reG = listFill(n, 0.0); imG = listFill(n, 0.0)
+    reB = listFill(n, 0.0); imB = listFill(n, 0.0)
+    bytes = n * 8
+    c.listPtr(reR).copyFrom(c.listPtr(spec.reR), bytes); c.listPtr(imR).copyFrom(c.listPtr(spec.imR), bytes)
+    c.listPtr(reG).copyFrom(c.listPtr(spec.reG), bytes); c.listPtr(imG).copyFrom(c.listPtr(spec.imG), bytes)
+    c.listPtr(reB).copyFrom(c.listPtr(spec.reB), bytes); c.listPtr(imB).copyFrom(c.listPtr(spec.imB), bytes)
+    if n >= 4096 {
+        fR = up fft2dPlaneWorker(c.listPtr(reR), c.listPtr(imR), fw, fh, 1)
+        fG = up fft2dPlaneWorker(c.listPtr(reG), c.listPtr(imG), fw, fh, 1)
+        _ = fft2dPlaneWorker(c.listPtr(reB), c.listPtr(imB), fw, fh, 1)
+        _ = (down fR) + (down fG)
+    } else {
+        _ = fft2dPlaneWorker(c.listPtr(reR), c.listPtr(imR), fw, fh, 1)
+        _ = fft2dPlaneWorker(c.listPtr(reG), c.listPtr(imG), fw, fh, 1)
+        _ = fft2dPlaneWorker(c.listPtr(reB), c.listPtr(imB), fw, fh, 1)
+    }
+    ow = spec.origW; oh = spec.origH
+    dst = listFill(ow * oh, 0)
+    al = spec.alpha
+    for y in range(oh) {
+        sRow = y * fw
+        dRow = y * ow
+        for x in range(ow) {
+            r = clampByte(int(round(reR[sRow + x])))
+            g = clampByte(int(round(reG[sRow + x])))
+            b = clampByte(int(round(reB[sRow + x])))
+            dst[dRow + x] = r | (g << 8) | (b << 16) | ((al[dRow + x] & 255) << 24)
+        }
+    }
+    return imgFromData(ow, oh, dst)
+}
+
+## Multiply every frequency bin of spec in-place by a radial or 2D gain mask callback.
+## @param spec FrequencySpectrum to modulate in-place.
+## @param gainFn Callback receiving normalized signed frequencies (u, v) in [-0.5, 0.5] and returning real gain.
+func applyFrequencyMask(spec: FrequencySpectrum, gainFn: (float, float) -> float) -> nil {
+    fw = spec.fftW; fh = spec.fftH
+    halfW = fw >> 1; halfH = fh >> 1
+    invW = 1.0 / float(fw); invH = 1.0 / float(fh)
+    for y in range(fh) {
+        fy = y
+        if fy >= halfH { fy -= fh }
+        v = float(fy) * invH
+        row = y * fw
+        for x in range(fw) {
+            fx = x
+            if fx >= halfW { fx -= fw }
+            u = float(fx) * invW
+            gain = gainFn(u, v)
+            idx = row + x
+            spec.reR[idx] *= gain; spec.imR[idx] *= gain
+            spec.reG[idx] *= gain; spec.imG[idx] *= gain
+            spec.reB[idx] *= gain; spec.imB[idx] *= gain
+        }
+    }
+}
+
+## Apply a frequency-domain Low-Pass filter (Gaussian or Butterworth) to smooth high spatial frequencies.
+## @param cutoff Normalized cutoff frequency in (0.0, 0.707] (default 0.25).
+## @param order Butterworth filter order when gaussian is false (default 2).
+## @param gaussian Use smooth Gaussian frequency rolloff when true, Butterworth when false (default true).
+## @return Low-pass filtered RGBA8 Image.
+func Image.frequencyLowPass(cutoff: float = 0.25, order: int = 2, gaussian: bool = true) -> Image {
+    spec = fft2d(this)
+    d0 = max(1e-4, cutoff)
+    d02 = 2.0 * d0 * d0
+    ord2 = float(max(1, order) * 2)
+    applyFrequencyMask(spec, (u: float, v: float) -> float => {
+        d2 = u * u + v * v
+        if gaussian {
+            return math.exp(-d2 / d02)
+        }
+        d = math.sqrt(d2)
+        return 1.0 / (1.0 + pow(d / d0, ord2))
+    })
+    return ifft2d(spec)
+}
+
+## Apply a frequency-domain High-Pass filter (Gaussian or Butterworth) emphasizing fine spatial detail.
+## @param cutoff Normalized cutoff frequency in (0.0, 0.707] (default 0.12).
+## @param order Butterworth filter order when gaussian is false (default 2).
+## @param gaussian Use Gaussian high-pass transfer when true, Butterworth when false (default true).
+## @return High-pass filtered RGBA8 Image.
+func Image.frequencyHighPass(cutoff: float = 0.12, order: int = 2, gaussian: bool = true) -> Image {
+    spec = fft2d(this)
+    d0 = max(1e-4, cutoff)
+    d02 = 2.0 * d0 * d0
+    ord2 = float(max(1, order) * 2)
+    applyFrequencyMask(spec, (u: float, v: float) -> float => {
+        d2 = u * u + v * v
+        if d2 < 1e-12 { return 0.0 }
+        if gaussian {
+            return 1.0 - math.exp(-d2 / d02)
+        }
+        d = math.sqrt(d2)
+        return 1.0 / (1.0 + pow(d0 / d, ord2))
+    })
+    return ifft2d(spec)
+}
+
+## Apply a smooth Gaussian Band-Pass frequency filter isolating spatial frequencies in [lowCutoff, highCutoff].
+## @param lowCutoff Lower normalized cutoff frequency (default 0.06).
+## @param highCutoff Upper normalized cutoff frequency (default 0.30).
+## @return Band-pass filtered RGBA8 Image.
+func Image.frequencyBandPass(lowCutoff: float = 0.06, highCutoff: float = 0.30) -> Image {
+    spec = fft2d(this)
+    lo = max(1e-4, min(lowCutoff, highCutoff))
+    hi = max(lo + 1e-4, max(lowCutoff, highCutoff))
+    lo2 = 2.0 * lo * lo; hi2 = 2.0 * hi * hi
+    applyFrequencyMask(spec, (u: float, v: float) -> float => {
+        d2 = u * u + v * v
+        return math.exp(-d2 / hi2) * (1.0 - math.exp(-d2 / lo2))
+    })
+    return ifft2d(spec)
+}
+
+## Apply a smooth Band-Stop (band-reject) frequency filter attenuating frequencies between lowCutoff and highCutoff.
+## @param lowCutoff Lower normalized reject frequency (default 0.12).
+## @param highCutoff Upper normalized reject frequency (default 0.28).
+## @return Band-stop filtered RGBA8 Image.
+func Image.frequencyBandStop(lowCutoff: float = 0.12, highCutoff: float = 0.28) -> Image {
+    spec = fft2d(this)
+    lo = max(1e-4, min(lowCutoff, highCutoff))
+    hi = max(lo + 1e-4, max(lowCutoff, highCutoff))
+    mid = 0.5 * (lo + hi)
+    bw = max(1e-3, hi - lo)
+    inv2bw2 = 1.0 / (2.0 * bw * bw)
+    applyFrequencyMask(spec, (u: float, v: float) -> float => {
+        d = math.sqrt(u * u + v * v)
+        diff = d - mid
+        return 1.0 - math.exp(-diff * diff * inv2bw2)
+    })
+    return ifft2d(spec)
+}
+
+## Apply a conjugate-symmetric Gaussian Notch filter at normalized frequency (+-uNorm, +-vNorm) to remove periodic moire or scanlines.
+## @param uNorm Horizontal normalized frequency in [-0.5, 0.5].
+## @param vNorm Vertical normalized frequency in [-0.5, 0.5].
+## @param radius Notch Gaussian radius (default 0.05).
+## @return De-patterned RGBA8 Image.
+func Image.frequencyNotch(uNorm: float, vNorm: float, radius: float = 0.05) -> Image {
+    spec = fft2d(this)
+    r2 = 2.0 * max(1e-4, radius) * max(1e-4, radius)
+    applyFrequencyMask(spec, (u: float, v: float) -> float => {
+        d1 = (u - uNorm) * (u - uNorm) + (v - vNorm) * (v - vNorm)
+        d2 = (u + uNorm) * (u + uNorm) + (v + vNorm) * (v + vNorm)
+        return (1.0 - math.exp(-d1 / r2)) * (1.0 - math.exp(-d2 / r2))
+    })
+    return ifft2d(spec)
+}
+
+## Adjust low, mid, and high spatial frequency bands directly via a smooth 3-band 2D FFT frequency equalizer.
+## @param lowGain Gain multiplier for low spatial frequencies (default 1.0).
+## @param midGain Gain multiplier for mid spatial frequencies (default 1.0).
+## @param highGain Gain multiplier for fine high spatial frequencies (default 1.0).
+## @return Frequency-equalized RGBA8 Image.
+## @example import { genPlasma } from up.image
+## @example func main() {
+## @example     eq = genPlasma(32, 32, 3.0).frequencyEqualize(1.0, 1.25, 1.5)
+## @example     print(eq.width, eq.height)
+## @example }
+func Image.frequencyEqualize(lowGain: float = 1.0, midGain: float = 1.0, highGain: float = 1.0) -> Image {
+    spec = fft2d(this)
+    applyFrequencyMask(spec, (u: float, v: float) -> float => {
+        d = math.sqrt(u * u + v * v)
+        if d < 1e-9 { return 1.0 }
+        wLow = math.exp(-(d * d) / (2.0 * 0.08 * 0.08))
+        wHigh = 1.0 - math.exp(-(d * d) / (2.0 * 0.24 * 0.24))
+        wMid = clamp01(1.0 - wLow - wHigh)
+        return wLow * lowGain + wMid * midGain + wHigh * highGain
+    })
+    return ifft2d(spec)
+}
+
+## Pair of spatial frequency layers produced by Image.frequencySeparate for retouching workflows.
+class FrequencyLayers {
+    lowFreq: Image
+    highFreq: Image
+
+    ## Construct a FrequencyLayers container with low-frequency color/tone and mid-gray high-frequency detail layers.
+    ## @param lowFreq Gaussian-blurred low-frequency color/tone Image.
+    ## @param highFreq Mid-gray centered (128 + (src - low)) high-frequency texture Image.
+    func init(lowFreq: Image, highFreq: Image) {
+        this.lowFreq = lowFreq
+        this.highFreq = highFreq
+    }
+}
+
+## Decompose an Image into a low-frequency tone/color layer and a mid-gray high-frequency texture detail layer.
+## @param sigma Gaussian separation radius (default 3.0).
+## @return FrequencyLayers containing lowFreq and highFreq Images.
+## @example import { genPlasma, recombineFrequencyLayers } from up.image
+## @example func main() {
+## @example     layers = genPlasma(32, 32, 3.0).frequencySeparate(2.5)
+## @example     rec = recombineFrequencyLayers(layers.lowFreq, layers.highFreq, 1.2)
+## @example     print(rec.width, rec.height)
+## @example }
+func Image.frequencySeparate(sigma: float = 3.0) -> FrequencyLayers {
+    low = gaussianBlur(this, max(0.5, sigma))
+    n = this.width * this.height
+    src = this.data
+    ld = low.data
+    hd = listFill(n, 0)
+    alphaMask = 255 << 24
+    for i in range(n) {
+        p = src[i]; lp = ld[i]
+        r = clampByte(128 + (p & 255) - (lp & 255))
+        g = clampByte(128 + ((p >> 8) & 255) - ((lp >> 8) & 255))
+        b = clampByte(128 + ((p >> 16) & 255) - ((lp >> 16) & 255))
+        hd[i] = r | (g << 8) | (b << 16) | (p & alphaMask)
+    }
+    return FrequencyLayers(low, imgFromData(this.width, this.height, hd))
+}
+
+## Recombine separated low-frequency and high-frequency layers with adjustable high-frequency detail gain.
+## @param lowFreq Low-frequency color/tone Image.
+## @param highFreq Mid-gray centered high-frequency texture Image.
+## @param highGain Detail amplitude multiplier (1.0 reproduces original, > 1.0 sharpens, < 1.0 softens).
+## @return Recombined RGBA8 Image.
+func recombineFrequencyLayers(lowFreq: Image, highFreq: Image, highGain: float = 1.0) -> Image {
+    w = lowFreq.width; h = lowFreq.height
+    n = w * h
+    ld = lowFreq.data; hd = highFreq.data
+    dst = listFill(n, 0)
+    alphaMask = 255 << 24
+    for i in range(n) {
+        lp = ld[i]; hp = hd[i]
+        r = clampByte(int(round(float(lp & 255) + float((hp & 255) - 128) * highGain)))
+        g = clampByte(int(round(float((lp >> 8) & 255) + float(((hp >> 8) & 255) - 128) * highGain)))
+        b = clampByte(int(round(float((lp >> 16) & 255) + float(((hp >> 16) & 255) - 128) * highGain)))
+        dst[i] = r | (g << 8) | (b << 16) | (lp & alphaMask)
+    }
+    return imgFromData(w, h, dst)
+}
+
+## Apply a classic mid-gray spatial High-Pass filter (128 + (src - gaussianBlur(sigma))).
+## @param sigma Gaussian blur radius isolating high-frequency edges (default 3.0).
+## @return Mid-gray centered High-Pass RGBA8 Image.
+func Image.highPassFilter(sigma: float = 3.0) -> Image {
+    return this.frequencySeparate(sigma).highFreq
+}
+
+## Enhance or soften mid-frequency local micro-contrast (Lightroom/Photoshop Clarity effect).
+## @param amount Clarity strength in [-1.0, 2.0] (positive adds crispness, negative adds dreamy glow).
+## @param sigma Local spatial frequency radius (default 6.0).
+## @return Clarity-adjusted RGBA8 Image.
+func Image.clarity(amount: float = 0.4, sigma: float = 6.0) -> Image {
+    layers = this.frequencySeparate(sigma)
+    return recombineFrequencyLayers(layers.lowFreq, layers.highFreq, 1.0 + clamp(amount, -1.0, 2.0))
+}

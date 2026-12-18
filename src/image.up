@@ -3,7 +3,7 @@
 import bytes
 import c
 import math
-import Color, BlendMode, rgba, fromHsl, clampByte, clamp01, blendPixel from color
+import Color, BlendMode, rgba, clampByte, clamp01, blendPixel from color
 
 ## Worker kernel: L1-tiled LLVM auto-vectorized Rec. 709 grayscale over List<int> raw pointers [start, end).
 ## @param sp Source List<int> raw pointer.
@@ -30,6 +30,167 @@ func grayscaleListStrip(sp: Ptr, dp: Ptr, start: int, end: int) -> int {
             p0 = tile[k]
             g0 = (55732 * (p0 & 255) + 187485 * ((p0 >> 8) & 255) + 18927 * ((p0 >> 16) & 255) + 131072) >> 18
             tile[k] = (g0 * 65793) | (p0 & alphaMask)
+        }
+        dp.offset(off).copyFrom(tp, bytes)
+        i += cnt
+    }
+    return rem
+}
+
+## Worker kernel: L1-tiled single-LUT RGB transform over List<int> raw pointers [start, end).
+## @param sp Source List<int> raw pointer.
+## @param dp Destination List<int> raw pointer.
+## @param lutPtr 256 entry LUT pointer.
+## @param start Inclusive pixel index.
+## @param end Exclusive pixel index.
+## @return Number of pixels processed.
+func lutSingleListStrip(sp: Ptr, dp: Ptr, lutPtr: Ptr, start: int, end: int) -> int {
+    rem = end - start
+    if rem <= 0 { return 0 }
+    lut = listFill(256, 0)
+    c.listPtr(lut).copyFrom(lutPtr, 2048)
+    tileN = 4096
+    if rem < tileN { tileN = rem }
+    tile = listFill(tileN, 0)
+    tp = c.listPtr(tile)
+    alphaMask = 255 << 24
+    i = start
+    while i < end {
+        cnt = end - i
+        if cnt > tileN { cnt = tileN }
+        bytes = cnt * 8
+        off = i * 8
+        tp.copyFrom(sp.offset(off), bytes)
+        for k in range(cnt) {
+            p = tile[k]
+            tile[k] = lut[p & 255] | (lut[(p >> 8) & 255] << 8) | (lut[(p >> 16) & 255] << 16) | (p & alphaMask)
+        }
+        dp.offset(off).copyFrom(tp, bytes)
+        i += cnt
+    }
+    return rem
+}
+
+## Apply a single 256-entry RGB LUT across an Image with automatic multi-core L1-tiled dispatch.
+## @param img Source RGBA8 Image.
+## @param lut 256 entry byte lookup table.
+## @return Transformed RGBA8 Image.
+func applySingleLutImage(img: Image, lut: List<int>) -> Image {
+    n = img.width * img.height
+    dst = listFill(n, 0)
+    if n >= 131072 {
+        sp = c.listPtr(img.data)
+        dp = c.listPtr(dst)
+        lp = c.listPtr(lut)
+        q1 = n / 4; q2 = n / 2; q3 = (n * 3) / 4
+        f0 = up lutSingleListStrip(sp, dp, lp, 0, q1)
+        f1 = up lutSingleListStrip(sp, dp, lp, q1, q2)
+        f2 = up lutSingleListStrip(sp, dp, lp, q2, q3)
+        _ = lutSingleListStrip(sp, dp, lp, q3, n)
+        _ = (down f0) + (down f1) + (down f2)
+        return imgFromData(img.width, img.height, dst)
+    }
+    src = img.data
+    alphaMask = 255 << 24
+    for i in range(n) {
+        p = src[i]
+        dst[i] = lut[p & 255] | (lut[(p >> 8) & 255] << 8) | (lut[(p >> 16) & 255] << 16) | (p & alphaMask)
+    }
+    return imgFromData(img.width, img.height, dst)
+}
+
+## Zero-allocation inline HSL helper converting (h in [0, 360), s in [0, 1], l in [0, 1]) to packed RGB24.
+## @param hDeg Hue in degrees.
+## @param s Saturation in [0, 1].
+## @param l Lightness in [0, 1].
+## @return Packed RGB24 integer (r | (g << 8) | (b << 16)).
+func hslToPackedRgb(hDeg: float, s: float, l: float) -> int {
+    if s <= 1e-6 {
+        v = clampByte(int(round(l * 255.0)))
+        return v * 65793
+    }
+    q = l + s - l * s
+    if l < 0.5 { q = l * (1.0 + s) }
+    p = 2.0 * l - q
+    h = hDeg - floor(hDeg / 360.0) * 360.0
+    hk = h / 360.0
+    tr = hk + 0.3333333333333333
+    if tr > 1.0 { tr -= 1.0 }
+    tg = hk
+    tb = hk - 0.3333333333333333
+    if tb < 0.0 { tb += 1.0 }
+
+    rr = p
+    if tr < 0.16666666666666666 { rr = p + (q - p) * 6.0 * tr }
+    else if tr < 0.5 { rr = q }
+    else if tr < 0.6666666666666666 { rr = p + (q - p) * (0.6666666666666666 - tr) * 6.0 }
+
+    gg = p
+    if tg < 0.16666666666666666 { gg = p + (q - p) * 6.0 * tg }
+    else if tg < 0.5 { gg = q }
+    else if tg < 0.6666666666666666 { gg = p + (q - p) * (0.6666666666666666 - tg) * 6.0 }
+
+    bb = p
+    if tb < 0.16666666666666666 { bb = p + (q - p) * 6.0 * tb }
+    else if tb < 0.5 { bb = q }
+    else if tb < 0.6666666666666666 { bb = p + (q - p) * (0.6666666666666666 - tb) * 6.0 }
+
+    return clampByte(int(round(rr * 255.0))) | (clampByte(int(round(gg * 255.0))) << 8) | (clampByte(int(round(bb * 255.0))) << 16)
+}
+
+## Worker kernel: zero-allocation inline HSL saturation/hue strip over [start, end).
+## @param sp Source List<int> raw pointer.
+## @param dp Destination List<int> raw pointer.
+## @param hueDelta Hue shift in degrees.
+## @param satScale Saturation multiplier.
+## @param start Inclusive pixel index.
+## @param end Exclusive pixel index.
+## @return Number of pixels processed.
+func hslScaleListStrip(sp: Ptr, dp: Ptr, hueDelta: float, satScale: float, start: int, end: int) -> int {
+    rem = end - start
+    if rem <= 0 { return 0 }
+    tileN = 4096
+    if rem < tileN { tileN = rem }
+    tile = listFill(tileN, 0)
+    tp = c.listPtr(tile)
+    alphaMask = 255 << 24
+    inv255 = 1.0 / 255.0
+    i = start
+    while i < end {
+        cnt = end - i
+        if cnt > tileN { cnt = tileN }
+        bytes = cnt * 8
+        off = i * 8
+        tp.copyFrom(sp.offset(off), bytes)
+        for k in range(cnt) {
+            p = tile[k]
+            r = float(p & 255) * inv255
+            g = float((p >> 8) & 255) * inv255
+            b = float((p >> 16) & 255) * inv255
+            mx = r
+            if g > mx { mx = g }
+            if b > mx { mx = b }
+            mn = r
+            if g < mn { mn = g }
+            if b < mn { mn = b }
+            l = (mx + mn) * 0.5
+            d = mx - mn
+            h = 0.0
+            s = 0.0
+            if d > 1e-6 {
+                if l > 0.5 { s = d / (2.0 - mx - mn) }
+                else { s = d / (mx + mn) }
+                if mx == r {
+                    h = (g - b) / d
+                    if g < b { h += 6.0 }
+                } else if mx == g {
+                    h = (b - r) / d + 2.0
+                } else {
+                    h = (r - g) / d + 4.0
+                }
+                h *= 60.0
+            }
+            tile[k] = hslToPackedRgb(h + hueDelta, clamp01(s * satScale), l) | (p & alphaMask)
         }
         dp.offset(off).copyFrom(tp, bytes)
         i += cnt
@@ -898,14 +1059,7 @@ class Image {
     func adjustBrightness(delta: int) -> Image {
         lut = listFill(256, 0)
         for i in range(256) { lut[i] = clampByte(i + delta) }
-        n = this.width * this.height
-        src = this.data
-        dst = listFill(n, 0)
-        for i in range(n) {
-            p = src[i]
-            dst[i] = lut[p & 255] | (lut[(p >> 8) & 255] << 8) | (lut[(p >> 16) & 255] << 16) | (p & (255 << 24))
-        }
-        return imgFromData(this.width, this.height, dst)
+        return applySingleLutImage(this, lut)
     }
 
     ## Scale RGB contrast around midpoint 128 by a multiplicative factor using a 256 entry LUT.
@@ -914,14 +1068,7 @@ class Image {
     func adjustContrast(factor: float) -> Image {
         lut = listFill(256, 0)
         for i in range(256) { lut[i] = clampByte(int(round((float(i) - 128.0) * factor + 128.0))) }
-        n = this.width * this.height
-        src = this.data
-        dst = listFill(n, 0)
-        for i in range(n) {
-            p = src[i]
-            dst[i] = lut[p & 255] | (lut[(p >> 8) & 255] << 8) | (lut[(p >> 16) & 255] << 16) | (p & (255 << 24))
-        }
-        return imgFromData(this.width, this.height, dst)
+        return applySingleLutImage(this, lut)
     }
 
     ## Apply gamma correction using a precomputed 256 entry lookup table.
@@ -933,14 +1080,7 @@ class Image {
         for i in range(256) {
             lut[i] = clampByte(int(round(pow(float(i) / 255.0, invG) * 255.0)))
         }
-        n = this.width * this.height
-        src = this.data
-        dst = listFill(n, 0)
-        for i in range(n) {
-            p = src[i]
-            dst[i] = lut[p & 255] | (lut[(p >> 8) & 255] << 8) | (lut[(p >> 16) & 255] << 16) | (p & (255 << 24))
-        }
-        return imgFromData(this.width, this.height, dst)
+        return applySingleLutImage(this, lut)
     }
 
     ## Scale HSL color saturation across all pixels while preserving hue, lightness, and alpha.
@@ -955,14 +1095,18 @@ class Image {
     func adjustSaturation(factor: float) -> Image {
         f = max(0.0, factor)
         n = this.width * this.height
-        src = this.data
         dst = listFill(n, 0)
-        for i in range(n) {
-            p = src[i]
-            c = Color(p & 255, (p >> 8) & 255, (p >> 16) & 255, (p >> 24) & 255)
-            hsl = c.toHsl()
-            nc = fromHsl(hsl[0], clamp01(hsl[1] * f), hsl[2], c.a)
-            dst[i] = (nc.r & 255) | ((nc.g & 255) << 8) | ((nc.b & 255) << 16) | ((nc.a & 255) << 24)
+        sp = c.listPtr(this.data)
+        dp = c.listPtr(dst)
+        if n >= 131072 {
+            q1 = n / 4; q2 = n / 2; q3 = (n * 3) / 4
+            f0 = up hslScaleListStrip(sp, dp, 0.0, f, 0, q1)
+            f1 = up hslScaleListStrip(sp, dp, 0.0, f, q1, q2)
+            f2 = up hslScaleListStrip(sp, dp, 0.0, f, q2, q3)
+            _ = hslScaleListStrip(sp, dp, 0.0, f, q3, n)
+            _ = (down f0) + (down f1) + (down f2)
+        } else {
+            _ = hslScaleListStrip(sp, dp, 0.0, f, 0, n)
         }
         return imgFromData(this.width, this.height, dst)
     }
@@ -978,14 +1122,18 @@ class Image {
     ## @example }
     func hueShift(degrees: float) -> Image {
         n = this.width * this.height
-        src = this.data
         dst = listFill(n, 0)
-        for i in range(n) {
-            p = src[i]
-            c = Color(p & 255, (p >> 8) & 255, (p >> 16) & 255, (p >> 24) & 255)
-            hsl = c.toHsl()
-            nc = fromHsl(hsl[0] + degrees, hsl[1], hsl[2], c.a)
-            dst[i] = (nc.r & 255) | ((nc.g & 255) << 8) | ((nc.b & 255) << 16) | ((nc.a & 255) << 24)
+        sp = c.listPtr(this.data)
+        dp = c.listPtr(dst)
+        if n >= 131072 {
+            q1 = n / 4; q2 = n / 2; q3 = (n * 3) / 4
+            f0 = up hslScaleListStrip(sp, dp, degrees, 1.0, 0, q1)
+            f1 = up hslScaleListStrip(sp, dp, degrees, 1.0, q1, q2)
+            f2 = up hslScaleListStrip(sp, dp, degrees, 1.0, q2, q3)
+            _ = hslScaleListStrip(sp, dp, degrees, 1.0, q3, n)
+            _ = (down f0) + (down f1) + (down f2)
+        } else {
+            _ = hslScaleListStrip(sp, dp, degrees, 1.0, 0, n)
         }
         return imgFromData(this.width, this.height, dst)
     }
