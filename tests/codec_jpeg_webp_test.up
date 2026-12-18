@@ -2,6 +2,8 @@
 
 import bytes
 import file
+import os
+import path
 import {
     Animation, AnimationFrame, ImageFormat, JpegSubsampling, bmpDecode,
     bmpEncode, decodeImage, detectImageFormat, genPlasma, gifDecode,
@@ -163,7 +165,7 @@ test "WebP VP8L, Extended VP8X + ALPH + ICC/EXIF/XMP, and Animated WebP (ANIM/AN
     assertEq(first.data[0], f0.data[0])
 
     # Disk roundtrip for animated WebP
-    tmpW = "/tmp/upimg_anim_test.webp"
+    tmpW = path.join(file.tempDir(), "upimg_anim_test_" + str(os.pid()) + ".webp")
     assert(saveWebpAnimated(tmpW, anim) > 100)
     loadedAnim = loadWebpAnimated(tmpW)
     assertEq(len(loadedAnim.frames), 3)

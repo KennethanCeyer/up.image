@@ -2,6 +2,8 @@
 
 import bytes
 import file
+import os
+import path
 import {
     DitherMode, ImageFormat, PngFilter, TiffCompression, decodeImage,
     detectImageFormat, formatName, genPlasma, img16New,
@@ -105,7 +107,7 @@ test "PNG 16-bit RGBA16 and Gray16 lossless bit-exact roundtrip and disk I/O" {
     for i in range(70) { assertEq(decG16.data[i], g16.data[i]) }
 
     # Disk roundtrip
-    tmpPath = "/tmp/upimg_test_16bit.png"
+    tmpPath = path.join(file.tempDir(), "upimg_test_16bit_" + str(os.pid()) + ".png")
     nWritten = savePng16(tmpPath, im16)
     assert(nWritten > 50)
     loaded = loadPng16(tmpPath)
@@ -159,8 +161,8 @@ test "TIFF 6.0 LE/BE Uncompressed, Deflate, PackBits (8-bit and 16-bit) bit-exac
     for i in range(63) { assertEq(dG16.data[i], g16.data[i]) }
 
     # Disk saveTiff / loadTiff / saveTiff16 / loadTiff16
-    p8 = "/tmp/upimg_test8.tiff"
-    p16 = "/tmp/upimg_test16.tiff"
+    p8 = path.join(file.tempDir(), "upimg_test8_" + str(os.pid()) + ".tiff")
+    p16 = path.join(file.tempDir(), "upimg_test16_" + str(os.pid()) + ".tiff")
     assert(saveTiff(p8, src, TiffCompression.PackBits) > 64)
     assertEq(loadTiff(p8).data[0], src.data[0])
     assert(saveTiff16(p16, im16, TiffCompression.Deflate) > 64)
