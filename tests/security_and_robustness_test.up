@@ -1,0 +1,325 @@
+import bytes
+import {
+    BlendMode, Canvas, Color, FitMode, PngScanlineEncoder, ResampleFilter,
+    apngDecode, bilateralFilter, blendPixel, bmpDecode, cannyEdges,
+    decodeImage, gaussianBlur, gifDecode, gifDecodeAnimated, icoDecode,
+    icoDecodeAll, imgNew, jpegDecode, medianBlur, pgmDecode, pngDecode,
+    pngEncode, ppmDecode, qoiDecode, qoiEncode, rgb, rgba, sobelEdges,
+    tgaDecode, tgaEncode, webpDecode
+} from mod
+
+## Build a synthetic minimal PNG header with custom width, height, bitDepth, colorType, and optional IEND.
+## @param w IHDR width.
+## @param h IHDR height.
+## @param includeIdat Whether to append a minimal empty/corrupt IDAT chunk.
+## @return Synthesized PNG Bytes for negative codec testing.
+func makeSyntheticPng(w: int, h: int, includeIdat: bool) -> Bytes {
+    sz = includeIdat ? 45 : 33
+    b = bytes.alloc(sz)
+    _ = b.set(0, 137); _ = b.set(1, 80); _ = b.set(2, 78); _ = b.set(3, 71)
+    _ = b.set(4, 13); _ = b.set(5, 10); _ = b.set(6, 26); _ = b.set(7, 10)
+    # IHDR chunk length = 13
+    _ = b.writeU32Be(8, 13)
+    _ = b.writeU32Be(12, 0x49484452)
+    _ = b.writeU32Be(16, w)
+    _ = b.writeU32Be(20, h)
+    _ = b.set(24, 8) # bitDepth
+    _ = b.set(25, 6) # RGBA
+    if includeIdat {
+        _ = b.writeU32Be(33, 0)
+        _ = b.writeU32Be(37, 0x49444154)
+    }
+    return b
+}
+
+## Build a synthetic BMP header with custom width, height, bpp, and pixel data offset.
+## @param w Width field.
+## @param h Height field (uint32 LE).
+## @param bpp Bits per pixel.
+## @param pixOff Pixel array offset.
+## @return 54-byte BMP header Bytes.
+func makeSyntheticBmp(w: int, h: int, bpp: int, pixOff: int) -> Bytes {
+    b = bytes.alloc(54)
+    _ = b.set(0, 66); _ = b.set(1, 77)
+    _ = b.writeU32Le(10, pixOff)
+    _ = b.writeU32Le(14, 40)
+    _ = b.writeU32Le(18, w)
+    _ = b.writeU32Le(22, h)
+    _ = b.writeU16Le(26, 1)
+    _ = b.writeU16Le(28, bpp)
+    return b
+}
+
+## Build a synthetic QOI header with custom dimensions and channel count.
+## @param w Width field.
+## @param h Height field.
+## @param channels Channel count byte.
+## @return 22-byte QOI Bytes.
+func makeSyntheticQoi(w: int, h: int, channels: int) -> Bytes {
+    b = bytes.alloc(22)
+    _ = b.set(0, 113); _ = b.set(1, 111); _ = b.set(2, 105); _ = b.set(3, 102)
+    _ = b.writeU32Be(4, w)
+    _ = b.writeU32Be(8, h)
+    _ = b.set(12, channels)
+    _ = b.set(13, 0)
+    _ = b.set(21, 1)
+    return b
+}
+
+## Build a synthetic TGA header with custom dimensions and bpp.
+## @param w Width field (uint16 LE).
+## @param h Height field (uint16 LE).
+## @param bpp Bits per pixel.
+## @return 18-byte TGA header Bytes.
+func makeSyntheticTga(w: int, h: int, bpp: int) -> Bytes {
+    b = bytes.alloc(18)
+    _ = b.set(2, 2)
+    _ = b.writeU16Le(12, w)
+    _ = b.writeU16Le(14, h)
+    _ = b.set(16, bpp)
+    _ = b.set(17, 40)
+    return b
+}
+
+## Build a synthetic JPEG byte buffer with an SOF0 marker declaring custom dimensions.
+## @param w Width field (uint16 BE).
+## @param h Height field (uint16 BE).
+## @return Minimal JPEG header Bytes.
+func makeSyntheticJpeg(w: int, h: int) -> Bytes {
+    b = bytes.alloc(24)
+    _ = b.set(0, 0xFF); _ = b.set(1, 0xD8)
+    # SOF0 marker (FF C0), length 17 (11 + 6 for 3 components, or 11 for 1 component)
+    _ = b.set(2, 0xFF); _ = b.set(3, 0xC0)
+    _ = b.set(4, 0); _ = b.set(5, 11)
+    _ = b.set(6, 8)
+    _ = b.set(7, (h >> 8) & 255); _ = b.set(8, h & 255)
+    _ = b.set(9, (w >> 8) & 255); _ = b.set(10, w & 255)
+    _ = b.set(11, 1) # 1 component
+    _ = b.set(12, 1); _ = b.set(13, 0x11); _ = b.set(14, 0)
+    # SOS marker (FF DA), length 8
+    _ = b.set(15, 0xFF); _ = b.set(16, 0xDA)
+    _ = b.set(17, 0); _ = b.set(18, 8)
+    _ = b.set(19, 1); _ = b.set(20, 1); _ = b.set(21, 0)
+    return b
+}
+
+## Build a synthetic GIF header declaring custom logical screen dimensions.
+## @param w Screen width (uint16 LE).
+## @param h Screen height (uint16 LE).
+## @return 14-byte GIF header Bytes.
+func makeSyntheticGif(w: int, h: int) -> Bytes {
+    b = bytes.alloc(14)
+    _ = b.set(0, 0x47); _ = b.set(1, 0x49); _ = b.set(2, 0x46)
+    _ = b.set(3, 0x38); _ = b.set(4, 0x39); _ = b.set(5, 0x61)
+    _ = b.writeU16Le(6, w)
+    _ = b.writeU16Le(8, h)
+    _ = b.set(13, 0x3B)
+    return b
+}
+
+## Build a synthetic WebP VP8L header declaring custom 14-bit dimensions (w-1, h-1).
+## @param w Width in [1, 16384].
+## @param h Height in [1, 16384].
+## @return 26-byte WebP Bytes.
+func makeSyntheticWebp(w: int, h: int) -> Bytes {
+    b = bytes.alloc(26)
+    _ = b.set(0, 0x52); _ = b.set(1, 0x49); _ = b.set(2, 0x46); _ = b.set(3, 0x46)
+    _ = b.writeU32Le(4, 18)
+    _ = b.set(8, 0x57); _ = b.set(9, 0x45); _ = b.set(10, 0x42); _ = b.set(11, 0x50)
+    _ = b.set(12, 0x56); _ = b.set(13, 0x50); _ = b.set(14, 0x38); _ = b.set(15, 0x4C)
+    _ = b.writeU32Le(16, 6)
+    _ = b.set(20, 0x2F)
+    bits = ((w - 1) & 16383) | (((h - 1) & 16383) << 14)
+    _ = b.writeU32Le(21, bits)
+    return b
+}
+
+test "truncated codec headers and payloads throw safely with 0 leaks" {
+    # Truncated PNG (signature only, truncated IHDR, missing IDAT, truncated real PNG)
+    caught = 0
+    try { _ = pngDecode(bytes.alloc(8)) } catch e { caught += 1 }
+    try { _ = pngDecode(makeSyntheticPng(16, 16, false)) } catch e { caught += 1 }
+    validPng = pngEncode(imgNew(8, 8, rgb(120, 80, 200)))
+    truncPng = validPng.slice(0, validPng.len() / 2)
+    try { _ = pngDecode(truncPng) } catch e { caught += 1 }
+    # PNG with truncated IHDR chunk (clen = 5)
+    badIhdr = bytes.alloc(36)
+    _ = badIhdr.set(0, 137); _ = badIhdr.set(1, 80); _ = badIhdr.set(2, 78); _ = badIhdr.set(3, 71)
+    _ = badIhdr.writeU32Be(8, 5); _ = badIhdr.writeU32Be(12, 0x49484452)
+    try { _ = pngDecode(badIhdr) } catch e { caught += 1 }
+    assertEq(caught, 4)
+
+    # Truncated JPEG (too short, truncated segment, invalid sampling factor 0, truncated DQT/DHT)
+    jCaught = 0
+    try { _ = jpegDecode(bytes.alloc(2)) } catch e { jCaught += 1 }
+    truncJpg = bytes.alloc(8)
+    _ = truncJpg.set(0, 0xFF); _ = truncJpg.set(1, 0xD8)
+    _ = truncJpg.set(2, 0xFF); _ = truncJpg.set(3, 0xC0)
+    _ = truncJpg.set(4, 0); _ = truncJpg.set(5, 200) # segment extends past EOF
+    try { _ = jpegDecode(truncJpg) } catch e { jCaught += 1 }
+    badSampling = makeSyntheticJpeg(16, 16)
+    _ = badSampling.set(13, 0x00) # H=0, V=0 would divide by zero without guard
+    try { _ = jpegDecode(badSampling) } catch e { jCaught += 1 }
+    try { _ = jpegDecode(makeSyntheticJpeg(16, 16)) } catch e { jCaught += 1 }
+    assertEq(jCaught, 4)
+
+    # Truncated BMP, TGA, QOI, PPM, PGM
+    fCaught = 0
+    try { _ = bmpDecode(bytes.alloc(16)) } catch e { fCaught += 1 }
+    try { _ = bmpDecode(makeSyntheticBmp(16, 16, 32, 54)) } catch e { fCaught += 1 }
+    try { _ = tgaDecode(bytes.alloc(10)) } catch e { fCaught += 1 }
+    try { _ = tgaDecode(makeSyntheticTga(16, 16, 32)) } catch e { fCaught += 1 }
+    try { _ = tgaDecode(makeSyntheticTga(4, 4, 8)) } catch e { fCaught += 1 }
+    try { _ = qoiDecode(bytes.alloc(12)) } catch e { fCaught += 1 }
+    validQoi = qoiEncode(imgNew(16, 16, rgb(30, 60, 90)))
+    try { _ = qoiDecode(validQoi.slice(0, 22)) } catch e { fCaught += 1 }
+    try { _ = qoiDecode(makeSyntheticQoi(8, 8, 9)) } catch e { fCaught += 1 }
+    try { _ = ppmDecode(bytes.fromStr("P6\n16 16\n255\nabc")) } catch e { fCaught += 1 }
+    try { _ = ppmDecode(bytes.fromStr("P6\nABC 16\n255\n0000")) } catch e { fCaught += 1 }
+    try { _ = pgmDecode(bytes.fromStr("P5\n16 16\n255\nab")) } catch e { fCaught += 1 }
+    try { _ = pgmDecode(bytes.fromStr("P5\nXYZ 4\n255\n0000")) } catch e { fCaught += 1 }
+    assertEq(fCaught, 12)
+
+    # Truncated GIF, WebP, ICO, APNG, and unrecognized decodeImage
+    mCaught = 0
+    try { _ = gifDecode(makeSyntheticGif(8, 8)) } catch e { mCaught += 1 }
+    try { _ = gifDecodeAnimated(makeSyntheticGif(8, 8)) } catch e { mCaught += 1 }
+    try { _ = webpDecode(bytes.alloc(16)) } catch e { mCaught += 1 }
+    try { _ = icoDecode(bytes.alloc(10)) } catch e { mCaught += 1 }
+    try { _ = icoDecodeAll(bytes.alloc(10)) } catch e { mCaught += 1 }
+    try { _ = apngDecode(makeSyntheticPng(8, 8, false)) } catch e { mCaught += 1 }
+    try { _ = decodeImage(bytes.fromStr("NOT_AN_IMAGE")) } catch e { mCaught += 1 }
+    assertEq(mCaught, 7)
+
+    # Sanity: valid TGA round-trip still works cleanly
+    okTga = tgaDecode(tgaEncode(imgNew(4, 4, rgba(12, 34, 56, 200))))
+    assertEq(okTga.width, 4)
+    assertEq(okTga.getPixel(0, 0).a, 200)
+}
+
+test "image bomb OOM protection rejects huge dimensions across all codecs" {
+    bombs = 0
+    # PNG 100000x100000 (40 GB raw) & 30000x30000 (3.6 GB raw)
+    try { _ = pngDecode(makeSyntheticPng(100000, 100000, true)) } catch e { bombs += 1 }
+    try { _ = pngDecode(makeSyntheticPng(30000, 30000, true)) } catch e { bombs += 1 }
+    # APNG 100000x100000
+    try { _ = apngDecode(makeSyntheticPng(100000, 100000, true)) } catch e { bombs += 1 }
+    # JPEG 65535x65535
+    try { _ = jpegDecode(makeSyntheticJpeg(65535, 65535)) } catch e { bombs += 1 }
+    # BMP 100000x100000, 0x10, and negative width
+    try { _ = bmpDecode(makeSyntheticBmp(100000, 100000, 32, 54)) } catch e { bombs += 1 }
+    try { _ = bmpDecode(makeSyntheticBmp(0, 10, 32, 54)) } catch e { bombs += 1 }
+    try { _ = bmpDecode(makeSyntheticBmp(4294967290, 10, 32, 54)) } catch e { bombs += 1 }
+    # TGA 65535x65535 & 0x8
+    try { _ = tgaDecode(makeSyntheticTga(65535, 65535, 32)) } catch e { bombs += 1 }
+    try { _ = tgaDecode(makeSyntheticTga(0, 8, 32)) } catch e { bombs += 1 }
+    # QOI 100000x100000 & 0x0
+    try { _ = qoiDecode(makeSyntheticQoi(100000, 100000, 4)) } catch e { bombs += 1 }
+    try { _ = qoiDecode(makeSyntheticQoi(0, 0, 4)) } catch e { bombs += 1 }
+    # PPM / PGM 100000x100000
+    try { _ = ppmDecode(bytes.fromStr("P6\n100000 100000\n255\n000")) } catch e { bombs += 1 }
+    try { _ = pgmDecode(bytes.fromStr("P5\n100000 100000\n255\n0")) } catch e { bombs += 1 }
+    # GIF 65535x65535 & 0x10
+    try { _ = gifDecodeAnimated(makeSyntheticGif(65535, 65535)) } catch e { bombs += 1 }
+    try { _ = gifDecodeAnimated(makeSyntheticGif(0, 10)) } catch e { bombs += 1 }
+    # WebP 16384x16384 (268M pixels > 64M cap)
+    try { _ = webpDecode(makeSyntheticWebp(16384, 16384)) } catch e { bombs += 1 }
+    assertEq(bombs, 16)
+}
+
+test "negative and zero dimensions rejected in imgNew, crop, resize, fit, Canvas, and encoders" {
+    base = imgNew(16, 16, rgb(40, 80, 120))
+    caught = 0
+    try { _ = imgNew(0, 10, rgb(0, 0, 0)) } catch e { caught += 1 }
+    try { _ = imgNew(-4, 10, rgb(0, 0, 0)) } catch e { caught += 1 }
+    try { _ = imgNew(50000, 50000, rgb(0, 0, 0)) } catch e { caught += 1 }
+    try { _ = Canvas(0, 8, rgb(0, 0, 0)) } catch e { caught += 1 }
+    try { _ = Canvas(-8, -8, rgb(0, 0, 0)) } catch e { caught += 1 }
+    try { _ = PngScanlineEncoder(0, 4) } catch e { caught += 1 }
+    try { _ = base.crop(0, 0, 0, 8) } catch e { caught += 1 }
+    try { _ = base.crop(0, 0, -2, 8) } catch e { caught += 1 }
+    try { _ = base.resizeNearest(0, 8) } catch e { caught += 1 }
+    try { _ = base.resizeNearest(-4, 8) } catch e { caught += 1 }
+    try { _ = base.resizeBilinear(8, 0) } catch e { caught += 1 }
+    try { _ = base.resizeBilinear(8, -4) } catch e { caught += 1 }
+    try { _ = base.resizeBicubic(0, 0) } catch e { caught += 1 }
+    try { _ = base.resizeLanczos(-1, 4) } catch e { caught += 1 }
+    try { _ = base.resizeLinear(0, 4) } catch e { caught += 1 }
+    try { _ = base.resize(0, 8, filter = ResampleFilter.Bilinear) } catch e { caught += 1 }
+    try { _ = base.fit(-10, 10, mode = FitMode.Cover) } catch e { caught += 1 }
+    assertEq(caught, 17)
+
+    # Out-of-bounds positive crop returns valid zero-padded canvas without crash
+    oob = base.crop(-4, -4, 24, 24)
+    assertEq(oob.width, 24)
+    assertEq(oob.height, 24)
+    assertEq(oob.getPixel(0, 0).a, 0)
+    assertEq(oob.getPixel(4, 4).r, 40)
+
+    # 1x1 tiny image survives core spatial filters & canvas out-of-bounds drawing safely
+    tiny = imgNew(1, 1, rgb(90, 110, 130))
+    assertEq(gaussianBlur(tiny, 1.5).width, 1)
+    assertEq(sobelEdges(tiny).width, 1)
+    assertEq(cannyEdges(tiny, 20.0, 60.0).width, 1)
+    assertEq(medianBlur(tiny, 1).width, 1)
+    assertEq(bilateralFilter(tiny, 1, 2.0, 20.0).width, 1)
+    cv = Canvas(4, 4, rgb(0, 0, 0))
+    cv.fillRect(-100, -100, 10, 10, rgb(255, 255, 255))
+    cv.fillCircle(500.0, 500.0, 12.0, rgb(255, 0, 0))
+    assertEq(cv.img.getPixel(0, 0).r, 0)
+}
+
+test "alpha premultiply and unpremultiply boundary clamping and round-trips" {
+    # a = 0 always zeros RGB cleanly in both premultiply and unpremultiply
+    zPre = rgba(255, 128, 64, 0).premultiply()
+    assertEq(zPre.r, 0); assertEq(zPre.g, 0); assertEq(zPre.b, 0); assertEq(zPre.a, 0)
+    zUnp = rgba(255, 128, 64, 0).unpremultiply()
+    assertEq(zUnp.r, 0); assertEq(zUnp.g, 0); assertEq(zUnp.b, 0); assertEq(zUnp.a, 0)
+
+    # a = 255 preserves exact RGB
+    fullPre = rgba(200, 100, 50, 255).premultiply()
+    assertEq(fullPre.r, 200); assertEq(fullPre.g, 100); assertEq(fullPre.b, 50); assertEq(fullPre.a, 255)
+    fullUnp = fullPre.unpremultiply()
+    assertEq(fullUnp.r, 200); assertEq(fullUnp.g, 100); assertEq(fullUnp.b, 50); assertEq(fullUnp.a, 255)
+
+    # a = 1 extreme low alpha + superluminous premultiplied RGB (r > a) must clamp to [0, 255]
+    superLum = rgba(200, 100, 50, 1).unpremultiply()
+    assertEq(superLum.r, 255)
+    assertEq(superLum.g, 255)
+    assertEq(superLum.b, 255)
+    assertEq(superLum.a, 1)
+
+    lowPre = rgba(255, 128, 0, 1).premultiply()
+    assertEq(lowPre.r, 1); assertEq(lowPre.g, 1); assertEq(lowPre.b, 0); assertEq(lowPre.a, 1)
+
+    # Out-of-range raw Color fields clamp cleanly
+    oobColor = Color(500, -10, 128, 128).premultiply()
+    assertTrue(oobColor.r >= 0 && oobColor.r <= 128)
+    assertEq(oobColor.g, 0)
+
+    # Image-level premultiplyAlpha / unpremultiplyAlpha boundary cases
+    im = imgNew(4, 1, rgba(0, 0, 0, 0))
+    im.setPixel(0, 0, rgba(200, 100, 50, 0))
+    im.setPixel(1, 0, rgba(200, 100, 50, 1))
+    im.setPixel(2, 0, rgba(200, 100, 50, 128))
+    im.setPixel(3, 0, rgba(200, 100, 50, 255))
+    pm = im.premultiplyAlpha()
+    assertEq(pm.getPixel(0, 0).r, 0)
+    assertEq(pm.getPixel(3, 0).r, 200)
+    st = pm.unpremultiplyAlpha()
+    assertEq(st.getPixel(0, 0).r, 0)
+    assertEq(st.getPixel(0, 0).a, 0)
+    assertTrue(st.getPixel(2, 0).r >= 198 && st.getPixel(2, 0).r <= 202)
+    assertEq(st.getPixel(3, 0).r, 200)
+
+    # Superluminous image unpremultiply clamps to 255 without byte wraparound
+    badPm = imgNew(1, 1, rgba(200, 150, 100, 10)).unpremultiplyAlpha()
+    assertEq(badPm.getPixel(0, 0).r, 255)
+    assertEq(badPm.getPixel(0, 0).g, 255)
+    assertEq(badPm.getPixel(0, 0).b, 255)
+    assertEq(badPm.getPixel(0, 0).a, 10)
+
+    # Transparent-on-transparent Porter-Duff blend produces clean 0 alpha
+    tr = blendPixel(rgba(0, 0, 0, 0), rgba(100, 150, 200, 0), BlendMode.Normal)
+    assertEq(tr.a, 0)
+}

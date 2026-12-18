@@ -5,6 +5,25 @@ import c
 import math
 import Color, BlendMode, rgba, clampByte, clamp01, blendPixel from color
 
+## Maximum permitted single-axis image dimension for allocation and codec decoding (prevents image bombs).
+const MAX_IMAGE_DIM = 32768
+
+## Maximum permitted total pixel count (64 megapixels = 256 MB RGBA8) for allocation and codec decoding.
+const MAX_IMAGE_PIXELS = 67108864
+
+## Validate image dimensions against non-positive values and decompression/allocation bombs.
+## @param w Requested width in pixels.
+## @param h Requested height in pixels.
+## @param ctx Caller context label included in thrown Error messages.
+func validateImageDimensions(w: int, h: int, ctx: str) {
+    if w <= 0 || h <= 0 {
+        throw Error(ctx + ": dimensions must be positive")
+    }
+    if w > MAX_IMAGE_DIM || h > MAX_IMAGE_DIM || w > MAX_IMAGE_PIXELS / h {
+        throw Error(ctx + ": dimensions exceed safe limit")
+    }
+}
+
 ## Worker kernel: L1-tiled LLVM auto-vectorized Rec. 709 grayscale over List<int> raw pointers [start, end).
 ## @param sp Source List<int> raw pointer.
 ## @param dp Destination List<int> raw pointer.
@@ -525,6 +544,7 @@ class Image {
     ## @param h Crop height in pixels.
     ## @return Cropped Image of size w x h.
     func crop(x: int, y: int, w: int, h: int) -> Image {
+        validateImageDimensions(w, h, "crop")
         dst = listFill(w * h, 0)
         src = this.data
         sw = this.width
@@ -657,6 +677,7 @@ class Image {
     ## @param nh Target height in pixels.
     ## @return Resampled Image of size nw x nh.
     func resizeNearest(nw: int, nh: int) -> Image {
+        validateImageDimensions(nw, nh, "resizeNearest")
         sw = this.width; sh = this.height
         src = this.data
         dst = listFill(nw * nh, 0)
@@ -708,6 +729,7 @@ class Image {
     ## @param nh Target height in pixels.
     ## @return Smoothly resampled Image of size nw x nh.
     func resizeBilinear(nw: int, nh: int) -> Image {
+        validateImageDimensions(nw, nh, "resizeBilinear")
         sw = this.width; sh = this.height
         dst = listFill(nw * nh, 0)
         scaleX = float(sw) / float(nw)
@@ -793,6 +815,7 @@ class Image {
     ## @example     print(sharp.width, sharp.height)
     ## @example }
     func resizeBicubic(nw: int, nh: int) -> Image {
+        validateImageDimensions(nw, nh, "resizeBicubic")
         sw = this.width; sh = this.height
         src = this.data
         # Horizontal pass: sw x sh -> nw x sh
@@ -876,6 +899,7 @@ class Image {
     ## @example     print(thumb.width, thumb.height)
     ## @example }
     func resizeLanczos(nw: int, nh: int) -> Image {
+        validateImageDimensions(nw, nh, "resizeLanczos")
         a = 3.0
         sw = this.width; sh = this.height
         src = this.data
@@ -1444,6 +1468,7 @@ func imgFromData(w: int, h: int, buf: List<int>) -> Image {
 ## @example     print(img.width, img.height)
 ## @example }
 func imgNew(w: int, h: int, bg: Color) -> Image {
+    validateImageDimensions(w, h, "imgNew")
     packed = (bg.r & 255) | ((bg.g & 255) << 8) | ((bg.b & 255) << 16) | ((bg.a & 255) << 24)
     return imgFromData(w, h, listFill(w * h, packed))
 }

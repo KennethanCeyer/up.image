@@ -31,29 +31,29 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout up.image
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: pkg
 
       - name: Checkout up leak-check harness & musl builder (Linux only)
         if: matrix.coverage_gate
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: KennethanCeyer/up
           ref: main
           path: up
 
-      - name: Install standalone up v0.4.1 toolchain (Unix)
+      - name: Install standalone up v0.4.2 toolchain (Unix)
         if: runner.os != 'Windows'
         shell: bash
         run: |
           set -euo pipefail
-          curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/v0.4.1/install.sh | UP_VERSION=v0.4.1 sh
+          curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/v0.4.2/install.sh | UP_VERSION=v0.4.2 sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.local/bin:$PATH"
           VER_OUT="$(up version --verbose)"
           echo "$VER_OUT"
-          echo "$VER_OUT" | grep -q "up 0.4.1"
+          echo "$VER_OUT" | grep -q "up 0.4.2"
           if [ "${{ runner.os }}" = "Linux" ]; then
             echo "$VER_OUT" | grep -q "libLLVM 18 in-process"
           elif echo "$VER_OUT" | grep -q "driver (zig cc)"; then
@@ -65,23 +65,23 @@ jobs:
             "$HOME/.local/bin/zig" version
           fi
 
-      - name: Install standalone up v0.4.1 toolchain (Windows, zero Zig required)
+      - name: Install standalone up v0.4.2 toolchain (Windows, zero Zig required)
         if: runner.os == 'Windows'
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          UP_VERSION: v0.4.1
+          UP_VERSION: v0.4.2
         run: |
           $ErrorActionPreference = "Stop"
           $Script = Join-Path $env:RUNNER_TEMP "install-up.ps1"
-          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/KennethanCeyer/up/v0.4.1/install.ps1" -OutFile $Script -UseBasicParsing
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/KennethanCeyer/up/v0.4.2/install.ps1" -OutFile $Script -UseBasicParsing
           pwsh -NoProfile -File $Script
           $UpBinDir = Join-Path $env:LOCALAPPDATA "up\bin"
           Add-Content -Path $env:GITHUB_PATH -Value $UpBinDir
           $ver = & (Join-Path $UpBinDir "up.exe") version --verbose
           Write-Host ($ver -join "`n")
-          if (($ver -join "`n") -notmatch "up 0\.4\.1") {
-            throw "Expected up 0.4.1 on Windows"
+          if (($ver -join "`n") -notmatch "up 0\.4\.2") {
+            throw "Expected up 0.4.2 on Windows"
           }
           if (($ver -join "`n") -notmatch "libLLVM 18 in-process") {
             throw "Expected embedded libLLVM 18 backend on Windows"
@@ -93,6 +93,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          up doc --check --min-coverage 95
           node scripts/gen-docs.mjs --check
 
       - name: Run up lint gate (0 issues)
@@ -151,6 +152,7 @@ jobs:
           OPT=0 UP_BIN="$HOME/.local/bin/up" UP_RUNTIME_DIR="$HOME/.local/share/up/runtime" UP_LEAK_STRICT=1 bash ../up/tests/check_leaks.sh tests/overhaul_test.up
           OPT=0 UP_BIN="$HOME/.local/bin/up" UP_RUNTIME_DIR="$HOME/.local/share/up/runtime" UP_LEAK_STRICT=1 bash ../up/tests/check_leaks.sh tests/zlib_and_streaming_test.up
           OPT=0 UP_BIN="$HOME/.local/bin/up" UP_RUNTIME_DIR="$HOME/.local/share/up/runtime" UP_LEAK_STRICT=1 bash ../up/tests/check_leaks.sh tests/advanced_features_test.up
+          OPT=0 UP_BIN="$HOME/.local/bin/up" UP_RUNTIME_DIR="$HOME/.local/share/up/runtime" UP_LEAK_STRICT=1 bash ../up/tests/check_leaks.sh tests/security_and_robustness_test.up
 
       - name: Run full test suite with coverage gate (>= 95%) (macOS)
         if: runner.os == 'macOS'
@@ -189,7 +191,7 @@ jobs:
 
       - name: Upload musl up artifact
         if: matrix.coverage_gate
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: up-musl-x86_64
           path: ${{ runner.temp }}/up-musl-art/up-musl
@@ -248,13 +250,13 @@ jobs:
           esac
 
       - name: Checkout up.image
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: pkg
 
       - name: Checkout up runtime (Alpine musl only)
         if: matrix.musl
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: KennethanCeyer/up
           ref: main
@@ -262,7 +264,7 @@ jobs:
 
       - name: Download musl up compiler (Alpine)
         if: matrix.musl
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: up-musl-x86_64
           path: /tmp/up-musl-boot
@@ -288,10 +290,10 @@ jobs:
             chmod +x /tmp/up-musl-boot/up-musl
             cp -f /tmp/up-musl-boot/up-musl "$HOME/.local/bin/up"
           else
-            curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/v0.4.1/install.sh | UP_VERSION=v0.4.1 sh
+            curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/v0.4.2/install.sh | UP_VERSION=v0.4.2 sh
             VER_OUT="$(up version --verbose)"
             echo "$VER_OUT"
-            echo "$VER_OUT" | grep -q "up 0.4.1"
+            echo "$VER_OUT" | grep -q "up 0.4.2"
             if echo "$VER_OUT" | grep -q "libLLVM 18 in-process"; then
               export UP_BACKEND=embedded
             elif echo "$VER_OUT" | grep -q "driver (zig cc)"; then
@@ -315,11 +317,11 @@ jobs:
     name: Website SSR Build & Docstring Gate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "24"
 
       - name: Verify 100% docstring coverage and API reference sync
         run: node scripts/gen-docs.mjs --check
@@ -331,7 +333,7 @@ jobs:
       - name: Install uptrans compiler
         run: |
           mkdir -p "$HOME/.local/bin"
-          curl -fsSL "https://github.com/KennethanCeyer/uptrans/releases/download/v0.2.0/uptrans-linux-x86_64" \
+          curl -fsSL "https://github.com/KennethanCeyer/uptrans/releases/download/v0.2.2/uptrans-linux-x86_64" \
             -o "$HOME/.local/bin/uptrans"
           chmod +x "$HOME/.local/bin/uptrans"
           echo "UPTRANS_BIN=$HOME/.local/bin/uptrans" >> "$GITHUB_ENV"
@@ -353,4 +355,5 @@ jobs:
           test -f dist/examples/pixelate-motion-and-parallel/index.html
           test -f dist/playground/index.html
           test -f dist/reference/index.html
+          test -f dist/reference-data/image.json
           test -f dist/benchmarks/index.html

@@ -3,7 +3,7 @@
 import bytes
 import file
 import Color from color
-import Image, imgFromData from image
+import Image, imgFromData, validateImageDimensions from image
 import createFilmstrip from codec_formats
 
 ## Single frame inside an animated GIF sequence with display delay in centiseconds (1/100 s).
@@ -404,6 +404,7 @@ func gifDecodeAnimated(data: Bytes) -> ImageFrames {
     }
     sw = data.get(6) | (data.get(7) << 8)
     sh = data.get(8) | (data.get(9) << 8)
+    validateImageDimensions(sw, sh, "gifDecodeAnimated")
     packed = data.get(10)
     pos = 13
     gct = listFill(768, 0)
@@ -470,6 +471,9 @@ func gifDecodeAnimated(data: Bytes) -> ImageFrames {
             }
             if pos >= n { break }
             minCodeSize = data.get(pos); pos += 1
+            if minCodeSize < 2 || minCodeSize > 11 { throw Error("gifDecodeAnimated: invalid LZW minimum code size") }
+            if lw <= 0 || lh <= 0 { throw Error("gifDecodeAnimated: invalid frame dimensions") }
+            validateImageDimensions(lw, lh, "gifDecodeAnimated")
             lzwBytes = List<int>()
             while pos < n {
                 sz = data.get(pos); pos += 1
@@ -506,6 +510,7 @@ func gifDecodeAnimated(data: Bytes) -> ImageFrames {
             transIdx = -1
         }
     }
+    if len(frames) == 0 { throw Error("gifDecodeAnimated: no frames found in GIF stream") }
     return ImageFrames(frames, loopCnt)
 }
 

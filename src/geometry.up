@@ -4,7 +4,7 @@
 
 import math
 import Color, ColorSpace, BlendMode, clamp01, clampByte, fmodPos, fromHsl, fromLinearRgb, linearToSrgb, srgbToLinear from color
-import Image, imgFromData, imgNew, packRgba from image
+import Image, imgFromData, imgNew, packRgba, validateImageDimensions from image
 
 ## Aspect-ratio sizing modes modeled after Sharp's resize fit semantics.
 enum FitMode {
@@ -152,7 +152,7 @@ func borderCoord(i: int, limit: int, border: int) -> int {
 ## @example     print(img.width, img.height)
 ## @example }
 func Image.resize(w: int, h: int, filter: int = ResampleFilter.Lanczos, linear: bool = false) -> Image {
-    if w <= 0 || h <= 0 { throw Error("resize dimensions must be positive") }
+    validateImageDimensions(w, h, "resize")
     if linear { return this.resizeLinear(w, h) }
     if filter == ResampleFilter.Nearest { return this.resizeNearest(w, h) }
     if filter == ResampleFilter.Bilinear { return this.resizeBilinear(w, h) }
@@ -170,6 +170,7 @@ func Image.resize(w: int, h: int, filter: int = ResampleFilter.Lanczos, linear: 
 ## @example     print(img.width, img.height)
 ## @example }
 func Image.resizeLinear(nw: int, nh: int) -> Image {
+    validateImageDimensions(nw, nh, "resizeLinear")
     sw = this.width
     sh = this.height
     src = this.data
@@ -234,7 +235,7 @@ func Image.resizeLinear(nw: int, nh: int) -> Image {
 ## @example     print(img.width, img.height)
 ## @example }
 func Image.fit(w: int, h: int, mode: int = FitMode.Cover, bg: Color = Color(0, 0, 0, 0), filter: int = ResampleFilter.Lanczos) -> Image {
-    if w <= 0 || h <= 0 { throw Error("fit dimensions must be positive") }
+    validateImageDimensions(w, h, "fit")
     if mode == FitMode.Fill {
         return this.resize(w, h, filter = filter)
     }
@@ -569,7 +570,9 @@ func Image.unpremultiplyAlpha() -> Image {
     for i in range(n) {
         p = src[i]
         a = (p >> 24) & 255
-        if a >= 255 || a <= 0 {
+        if a <= 0 {
+            dst[i] = 0
+        } else if a >= 255 {
             dst[i] = p
         } else {
             r = clampByte(((p & 255) * 255 + a / 2) / a)

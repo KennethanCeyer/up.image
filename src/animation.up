@@ -5,7 +5,7 @@ import c
 import file
 import math
 import Color, BlendMode, clampByte, clamp01 from color
-import Image, imgFromData, packRgba from image
+import Image, imgFromData, packRgba, validateImageDimensions from image
 import fastZlibCompressPtr, fastZlibDecompressInto from zlib_fast
 import PngFilter, pngWriteChunkPtr, pngFilterScanlinesPtr, pngUnfilterRgbaRowPtr from codec_png
 import GifFrame, ImageFrames, gifLzwCompress from codec_gif
@@ -647,6 +647,7 @@ func apngEncode(anim: Animation) -> Bytes {
 ## @param fh Frame height.
 ## @return Decoded RGBA8 Image of size fw x fh.
 func apngDecodeFrameRgba(zPtr: Ptr, zLen: int, fw: int, fh: int) -> Image {
+    validateImageDimensions(fw, fh, "apngDecode")
     stride = fw * 4
     expected = fh * (stride + 1)
     rawMem = c.alloc(expected + 16)
@@ -689,17 +690,20 @@ func apngDecode(data: Bytes) -> Animation {
     pos = 8
     while pos + 12 <= n {
         clen = apngReadU32(dp, pos)
-        if pos + 12 + clen > n { throw Error("apngDecode: truncated chunk") }
+        if clen < 0 || clen > n - pos - 12 { throw Error("apngDecode: truncated chunk") }
         tag = apngReadU32(dp, pos + 4)
         pStart = pos + 8
 
         if tag == 0x49484452 {
+            if clen < 13 { throw Error("apngDecode: truncated IHDR chunk") }
             canvasW = apngReadU32(dp, pStart)
             canvasH = apngReadU32(dp, pStart + 4)
+            validateImageDimensions(canvasW, canvasH, "apngDecode")
             canvas = listFill(canvasW * canvasH, 0)
             prevCanvas = listFill(canvasW * canvasH, 0)
             fw = canvasW; fh = canvasH
         } else if tag == 0x6163544C {
+            if clen < 8 { throw Error("apngDecode: truncated acTL chunk") }
             loopCnt = apngReadU32(dp, pStart + 4)
         } else if tag == 0x6663544C || tag == 0x49454E44 {
             # Flush previous accumulated frame data if any
@@ -753,11 +757,16 @@ func apngDecode(data: Bytes) -> Animation {
                 curChunks = List<int>()
             }
             if tag == 0x49454E44 { break }
+            if clen < 26 { throw Error("apngDecode: truncated fcTL chunk") }
             hasFctl = true
             fw = apngReadU32(dp, pStart + 4)
             fh = apngReadU32(dp, pStart + 8)
             fx = apngReadU32(dp, pStart + 12)
             fy = apngReadU32(dp, pStart + 16)
+            validateImageDimensions(fw, fh, "apngDecode")
+            if fx < 0 || fy < 0 || fw > canvasW || fh > canvasH || fx + fw > canvasW || fy + fh > canvasH {
+                throw Error("apngDecode: frame bounds exceed canvas")
+            }
             dNum = (dp.readU8(pStart + 20) << 8) | dp.readU8(pStart + 21)
             dDen = (dp.readU8(pStart + 22) << 8) | dp.readU8(pStart + 23)
             if dDen == 0 { dDen = 100 }
@@ -775,6 +784,9 @@ func apngDecode(data: Bytes) -> Animation {
             }
         }
         pos += 12 + clen
+    }
+    if canvasW <= 0 || canvasH <= 0 || len(frames) == 0 {
+        throw Error("apngDecode: missing IHDR or image frames")
     }
     return Animation(frames, loopCnt)
 }

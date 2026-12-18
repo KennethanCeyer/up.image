@@ -1152,7 +1152,7 @@ class Canvas {
 ## @param img Backing Image to draw onto.
 ## @return Canvas operating directly on img.
 func canvasFromImage(img: Image) -> Canvas {
-    cv = Canvas(0, 0, Color(0, 0, 0, 0))
+    cv = Canvas(1, 1, Color(0, 0, 0, 0))
     cv.img = img
     cv.clipX = 0
     cv.clipY = 0

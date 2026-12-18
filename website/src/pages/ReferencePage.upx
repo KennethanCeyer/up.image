@@ -1,46 +1,307 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CodeBlock, HeadingAnchor, Tabs, highlightCode, scrollToCurrentHash } from 'wrapup'
-import { API_MODULES, API_STATS } from '../data/reference.upx'
+import { API_MODULE_INDEX, API_STATS, API_SYMBOLS } from '../data/reference.upx'
+
+const PAGE_STEP = 36
+const KIND_FILTERS = [
+    { id: "all", label: "All kinds" },
+    { id: "func", label: "func" },
+    { id: "method", label: "method" },
+    { id: "class", label: "class" },
+    { id: "enum", label: "enum" },
+    { id: "const", label: "const" }
+]
+
+func extractParamsAndReturn(sig, detail) {
+    const openIdx = sig.indexOf("(")
+    const closeIdx = sig.lastIndexOf(")")
+    let header = sig
+    if openIdx >= 0 && closeIdx > openIdx {
+        header = sig.slice(openIdx)
+    } else if detail && detail.members && detail.members.length > 0 {
+        header = detail.members.join(", ")
+    }
+    const lines = [header]
+    if detail && detail.params && detail.params.length > 0 {
+        for (let i = 0; i < detail.params.length; i = i + 1) {
+            const p = detail.params[i]
+            lines.push("@param " + p.name + (p.desc ? (" - " + p.desc) : ""))
+        }
+    }
+    if detail && detail.returns {
+        lines.push("@return " + detail.returns)
+    }
+    return lines.join("\n")
+}
+
+func copyToClipboard(text) {
+    if typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText {
+        return navigator.clipboard.writeText(text).then(() => true).catch(() => false)
+    }
+    if typeof document !== "undefined" {
+        try {
+            const ta = document.createElement("textarea")
+            ta.value = text
+            ta.setAttribute("readonly", "")
+            ta.style.position = "fixed"
+            ta.style.opacity = "0"
+            document.body.appendChild(ta)
+            ta.select()
+            const ok = document.execCommand("copy")
+            document.body.removeChild(ta)
+            return Promise.resolve(ok)
+        } catch (e) {}
+    }
+    return Promise.resolve(false)
+}
 
 export func ReferencePage() {
     const [activeMod, setActiveMod] = useState("all")
+    const [activeKind, setActiveKind] = useState("all")
     const [query, setQuery] = useState("")
+    const [visibleLimit, setVisibleLimit] = useState(PAGE_STEP)
+    const [moduleCache, setModuleCache] = useState({})
+    const [expandedIds, setExpandedIds] = useState({})
+    const [copiedKey, setCopiedKey] = useState("")
+    const [liveAnnouncement, setLiveAnnouncement] = useState("")
 
-    useEffect(() => {
-        setTimeout(() => { scrollToCurrentHash(88) }, 40)
+    const searchInputRef = useRef(null)
+    const sentinelRef = useRef(null)
+    const inflightRef = useRef({})
+    const copyTimerRef = useRef(null)
+
+    const modMap = useMemo(() => {
+        const m = {}
+        for (let i = 0; i < API_MODULE_INDEX.length; i = i + 1) {
+            m[API_MODULE_INDEX[i].id] = API_MODULE_INDEX[i]
+        }
+        return m
     }, [])
 
-    const q = query.trim().toLowerCase()
-    const modTabs = [{ id: "all", label: "All (" + API_STATS.total + ")" }]
-    for (let i = 0; i < API_MODULES.length; i = i + 1) {
-        modTabs.push({
-            id: API_MODULES[i].id,
-            label: API_MODULES[i].id + " (" + API_MODULES[i].symbols.length + ")"
+    const ensureModuleLoaded = useCallback((modId) => {
+        if typeof window === "undefined" || !modId || modId === "all" { return }
+        if inflightRef.current[modId] { return }
+        const meta = modMap[modId]
+        if !meta { return }
+        inflightRef.current[modId] = true
+        fetch(meta.chunkUrl)
+            .then((resp) => {
+                if !resp.ok { throw new Error("HTTP " + resp.status) }
+                return resp.json()
+            })
+            .then((data) => {
+                const byId = {}
+                const syms = data && data.symbols ? data.symbols : []
+                for (let i = 0; i < syms.length; i = i + 1) {
+                    byId[syms[i].id] = syms[i]
+                }
+                setModuleCache((prev) => {
+                    const next = Object.assign({}, prev)
+                    next[modId] = byId
+                    return next
+                })
+            })
+            .catch(() => {
+                inflightRef.current[modId] = false
+            })
+    }, [modMap])
+
+    // Keyboard shortcut: "/" focuses quick symbol filter, "Escape" clears or blurs
+    useEffect(() => {
+        if typeof window === "undefined" { return }
+        const onKeyDown = (e) => {
+            if e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey {
+                const tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : ""
+                const isEditing = tag === "input" || tag === "textarea" || tag === "select" || (document.activeElement && document.activeElement.isContentEditable)
+                if !isEditing && searchInputRef.current {
+                    e.preventDefault()
+                    searchInputRef.current.focus()
+                    searchInputRef.current.select()
+                }
+            }
+        }
+        window.addEventListener("keydown", onKeyDown)
+        return () => {
+            window.removeEventListener("keydown", onKeyDown)
+            if copyTimerRef.current { clearTimeout(copyTimerRef.current) }
+        }
+    }, [])
+
+    // Deep-link hash hydration: jump straight to the referenced module/symbol on mount and hashchange
+    useEffect(() => {
+        if typeof window === "undefined" { return }
+        const applyHash = () => {
+            const hash = window.location.hash ? window.location.hash.slice(1) : ""
+            if hash !== "" {
+                if hash.startsWith("mod-") {
+                    const modId = hash.slice(4)
+                    if modMap[modId] {
+                        setActiveMod(modId)
+                        setActiveKind("all")
+                        setQuery("")
+                        setVisibleLimit(200)
+                        ensureModuleLoaded(modId)
+                    }
+                } else {
+                    const dotIdx = hash.indexOf(".")
+                    if dotIdx > 0 {
+                        const modId = hash.slice(0, dotIdx)
+                        if modMap[modId] {
+                            setActiveMod(modId)
+                            setActiveKind("all")
+                            setQuery("")
+                            setVisibleLimit(200)
+                            ensureModuleLoaded(modId)
+                            setExpandedIds((prev) => {
+                                const next = Object.assign({}, prev)
+                                next[hash] = true
+                                return next
+                            })
+                        }
+                    }
+                }
+            }
+            setTimeout(() => { scrollToCurrentHash(88) }, 80)
+        }
+        applyHash()
+        window.addEventListener("hashchange", applyHash)
+        return () => { window.removeEventListener("hashchange", applyHash) }
+    }, [modMap, ensureModuleLoaded])
+
+    // Filter lightweight index synchronously (0ms across all 884+ symbols)
+    const filteredSymbols = useMemo(() => {
+        const q = query.trim().toLowerCase()
+        const out = []
+        for (let i = 0; i < API_SYMBOLS.length; i = i + 1) {
+            const s = API_SYMBOLS[i]
+            if activeMod !== "all" && s.module !== activeMod { continue }
+            if activeKind !== "all" && s.kind !== activeKind { continue }
+            if q !== "" {
+                const hitName = s.name.toLowerCase().indexOf(q) >= 0
+                const hitSig = !hitName && s.signature.toLowerCase().indexOf(q) >= 0
+                const hitSum = !hitName && !hitSig && s.summary.toLowerCase().indexOf(q) >= 0
+                const hitMod = !hitName && !hitSig && !hitSum && s.module.toLowerCase().indexOf(q) >= 0
+                if !hitName && !hitSig && !hitSum && !hitMod { continue }
+            }
+            out.push(s)
+        }
+        return out
+    }, [activeMod, activeKind, query])
+
+    const visibleSymbols = useMemo(() => {
+        if filteredSymbols.length <= visibleLimit { return filteredSymbols }
+        return filteredSymbols.slice(0, visibleLimit)
+    }, [filteredSymbols, visibleLimit])
+
+    // Group visible slice by module while preserving canonical module order
+    const visibleGroups = useMemo(() => {
+        const groups = []
+        const byMod = {}
+        for (let i = 0; i < visibleSymbols.length; i = i + 1) {
+            const s = visibleSymbols[i]
+            if !byMod[s.module] {
+                const meta = modMap[s.module] || { id: s.module, file: s.file, title: s.module, description: "", count: 0 }
+                byMod[s.module] = {
+                    id: meta.id,
+                    file: meta.file,
+                    title: meta.title,
+                    description: meta.description,
+                    totalInModule: meta.count,
+                    symbols: []
+                }
+                groups.push(byMod[s.module])
+            }
+            byMod[s.module].symbols.push(s)
+        }
+        return groups
+    }, [visibleSymbols, modMap])
+
+    // Lazily fetch JSON chunks only for currently visible modules (typically 1-3 tiny files)
+    useEffect(() => {
+        if activeMod !== "all" {
+            ensureModuleLoaded(activeMod)
+        }
+        for (let i = 0; i < visibleGroups.length; i = i + 1) {
+            ensureModuleLoaded(visibleGroups[i].id)
+        }
+    }, [activeMod, visibleGroups, ensureModuleLoaded])
+
+    // Infinite progressive reveal via IntersectionObserver so scrolling loads the next batch smoothly
+    useEffect(() => {
+        if typeof window === "undefined" || typeof IntersectionObserver === "undefined" { return }
+        const el = sentinelRef.current
+        if !el || visibleSymbols.length >= filteredSymbols.length { return }
+        const io = new IntersectionObserver((entries) => {
+            for (let i = 0; i < entries.length; i = i + 1) {
+                if entries[i].isIntersecting {
+                    setVisibleLimit((prev) => prev + PAGE_STEP)
+                    break
+                }
+            }
+        }, { rootMargin: "320px 0px" })
+        io.observe(el)
+        return () => { io.disconnect() }
+    }, [visibleSymbols.length, filteredSymbols.length])
+
+    const handleSelectMod = (modId) => {
+        setActiveMod(modId)
+        setVisibleLimit(PAGE_STEP)
+        if modId !== "all" { ensureModuleLoaded(modId) }
+        const label = modId === "all" ? "all modules" : ("module " + modId)
+        setLiveAnnouncement("Filtered API reference to " + label)
+    }
+
+    const handleSelectKind = (kindId) => {
+        setActiveKind(kindId)
+        setVisibleLimit(PAGE_STEP)
+    }
+
+    const handleQueryChange = (val) => {
+        setQuery(val)
+        setVisibleLimit(PAGE_STEP)
+    }
+
+    const handleCopy = (key, text, label) => {
+        copyToClipboard(text).then((ok) => {
+            if ok {
+                setCopiedKey(key)
+                setLiveAnnouncement("Copied " + label + " to clipboard")
+                if copyTimerRef.current { clearTimeout(copyTimerRef.current) }
+                copyTimerRef.current = setTimeout(() => { setCopiedKey("") }, 1800)
+            }
         })
     }
 
-    const visibleModules = API_MODULES.filter((m) => activeMod === "all" || m.id === activeMod).map((m) => {
-        const syms = m.symbols.filter((s) => {
-            if q === "" { return true }
-            if s.name.toLowerCase().indexOf(q) >= 0 { return true }
-            if s.signature.toLowerCase().indexOf(q) >= 0 { return true }
-            if s.summary.toLowerCase().indexOf(q) >= 0 { return true }
-            return false
+    const toggleExpand = (sym) => {
+        ensureModuleLoaded(sym.module)
+        setExpandedIds((prev) => {
+            const next = Object.assign({}, prev)
+            next[sym.id] = !prev[sym.id]
+            return next
         })
-        return { id: m.id, file: m.file, title: m.title, description: m.description, symbols: syms }
-    }).filter((m) => m.symbols.length > 0)
-
-    let matchCount = 0
-    for (let i = 0; i < visibleModules.length; i = i + 1) {
-        matchCount += visibleModules[i].symbols.length
     }
+
+    const modTabs = useMemo(() => {
+        const tabs = [{ id: "all", label: "All (" + API_STATS.total + ")" }]
+        for (let i = 0; i < API_MODULE_INDEX.length; i = i + 1) {
+            tabs.push({
+                id: API_MODULE_INDEX[i].id,
+                label: API_MODULE_INDEX[i].id + " (" + API_MODULE_INDEX[i].count + ")"
+            })
+        }
+        return tabs
+    }, [])
+
+    const matchCount = filteredSymbols.length
+    const shownCount = visibleSymbols.length
+    const remaining = matchCount - shownCount
 
     return <div className="page-shell">
         <header className="page-header">
-            <p className="eyebrow">{API_STATS.moduleCount} Modules</p>
+            <p className="eyebrow">{API_STATS.moduleCount} Modules · Chunked Lazy Reference</p>
             <h1 className="page-title">API Reference</h1>
             <p className="page-lead">
-                Module-grouped reference covering all {API_STATS.total} public symbols across {API_STATS.moduleCount} modules in up.image.
+                Instant indexed reference covering all {API_STATS.total} public symbols across {API_STATS.moduleCount} modules in up.image. Press / to filter, select a module tab to load full examples on demand, or copy any signature or parameter list in one click.
             </p>
         </header>
 
@@ -49,78 +310,195 @@ export func ReferencePage() {
                 <div className="ref-search-wrap">
                     <i className="ri-search-line" aria-hidden="true" />
                     <input
+                        ref={searchInputRef}
                         type="search"
                         className="ref-search-input"
-                        placeholder="Filter symbols by name, signature, or description..."
+                        placeholder="Filter symbols by name, signature, module, or description..."
                         value={query}
-                        onChange={(e) => setQuery(e.target.value)}
+                        onChange={(e) => handleQueryChange(e.target.value)}
+                        onKeyDown={(e) => {
+                            if e.key === "Escape" {
+                                if query !== "" {
+                                    handleQueryChange("")
+                                } else if searchInputRef.current {
+                                    searchInputRef.current.blur()
+                                }
+                            }
+                        }}
                         aria-label="Filter API symbols"
                     />
-                    <span className="ref-count tnum">{matchCount} shown</span>
+                    {query !== "" && <button
+                        type="button"
+                        className="ref-clear-btn"
+                        onClick={() => {
+                            handleQueryChange("")
+                            if searchInputRef.current { searchInputRef.current.focus() }
+                        }}
+                        aria-label="Clear symbol filter"
+                    >
+                        <i className="ri-close-line" aria-hidden="true" />
+                    </button>}
+                    <kbd className="ref-kbd" aria-hidden="true">/</kbd>
+                    <span className="ref-count tnum" aria-live="polite" aria-atomic="true">
+                        {shownCount === matchCount ? (matchCount + " shown") : (shownCount + " / " + matchCount)}
+                    </span>
+                </div>
+
+                <div className="ref-kind-strip" role="group" aria-label="Filter by symbol kind">
+                    {KIND_FILTERS.map((kf) => <button
+                        key={kf.id}
+                        type="button"
+                        className={activeKind === kf.id ? "ref-kind-btn is-active" : "ref-kind-btn"}
+                        aria-pressed={activeKind === kf.id}
+                        onClick={() => handleSelectKind(kf.id)}
+                    >
+                        {kf.label}
+                    </button>)}
                 </div>
 
                 <div className="ref-tabs-scroll">
                     <Tabs
                         tabs={modTabs}
                         activeId={activeMod}
-                        onChange={setActiveMod}
+                        onChange={handleSelectMod}
                         ariaLabel="Filter by source module"
                     />
                 </div>
             </div>
 
-            {visibleModules.length === 0 && <div className="empty-panel">
+            <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+                {liveAnnouncement}
+            </div>
+
+            {visibleGroups.length === 0 && <div className="empty-panel">
                 <i className="ri-file-search-line" aria-hidden="true" />
                 <p>No API symbols match "{query}".</p>
+                <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => {
+                        setActiveMod("all")
+                        setActiveKind("all")
+                        handleQueryChange("")
+                    }}
+                >
+                    Reset filters
+                </button>
             </div>}
 
-            {visibleModules.map((mod) => <div key={mod.id} className="ref-module-block">
-                <div className="ref-module-head">
-                    <div>
-                        <HeadingAnchor id={"mod-" + mod.id} as="h2" title={mod.title} className="ref-module-title">{mod.title}</HeadingAnchor>
-                        <p className="ref-module-desc">{mod.description}</p>
-                    </div>
-                    <code className="mono-badge">{mod.file}</code>
-                </div>
-
-                <div className="ref-symbol-list">
-                    {mod.symbols.map((sym) => <article key={sym.id} className="ref-symbol-card">
-                        <div className="ref-symbol-top">
-                            <span className="ref-kind-tag">{sym.kind}</span>
-                            <HeadingAnchor id={sym.id} as="h3" title={sym.name} className="ref-symbol-name">{sym.name}</HeadingAnchor>
-                            <span className="ref-line-num tnum">{sym.file}:{sym.line}</span>
+            {visibleGroups.map((mod) => {
+                const modDetails = moduleCache[mod.id] || null
+                return <div key={mod.id} className="ref-module-block">
+                    <div className="ref-module-head">
+                        <div>
+                            <HeadingAnchor id={"mod-" + mod.id} as="h2" title={mod.title} className="ref-module-title">{mod.title}</HeadingAnchor>
+                            <p className="ref-module-desc">{mod.description}</p>
                         </div>
-                        <pre className="ref-sig"><code>{highlightCode(sym.signature, "up")}</code></pre>
-                        <p className="ref-summary">{sym.summary}</p>
+                        <div className="ref-module-meta">
+                            <code className="mono-badge">{mod.file}</code>
+                            <span className="ref-module-count tnum">{mod.symbols.length} / {mod.totalInModule}</span>
+                        </div>
+                    </div>
 
-                        {sym.members && sym.members.length > 0 && <div className="ref-meta-block">
-                            <span className="ref-meta-label">{sym.kind === "enum" ? "Variants" : "Fields"}</span>
-                            <div className="ref-chip-row">
-                                {sym.members.map((mem) => <code key={mem} className="ref-chip">{mem}</code>)}
-                            </div>
-                        </div>}
+                    <div className="ref-symbol-list">
+                        {mod.symbols.map((sym) => {
+                            const detail = modDetails ? modDetails[sym.id] : null
+                            const sigKey = "sig:" + sym.id
+                            const paramKey = "prm:" + sym.id
+                            const hasParamsOrRet = sym.paramCount > 0 || (sym.returns && sym.returns !== "") || (detail && detail.members && detail.members.length > 0)
+                            const isExpanded = !!expandedIds[sym.id]
 
-                        {sym.params && sym.params.length > 0 && <div className="ref-meta-block">
-                            <span className="ref-meta-label">Parameters</span>
-                            <ul className="ref-param-list">
-                                {sym.params.map((p) => <li key={p.name}>
-                                    <code>{p.name}</code>
-                                    <span>{p.desc}</span>
-                                </li>)}
-                            </ul>
-                        </div>}
+                            return <article key={sym.id} className="ref-symbol-card">
+                                <div className="ref-symbol-top">
+                                    <span className="ref-kind-tag">{sym.kind}</span>
+                                    <HeadingAnchor id={sym.id} as="h3" title={sym.name} className="ref-symbol-name">{sym.name}</HeadingAnchor>
+                                    <div className="ref-copy-actions">
+                                        <button
+                                            type="button"
+                                            className={copiedKey === sigKey ? "ref-copy-btn is-copied" : "ref-copy-btn"}
+                                            onClick={() => handleCopy(sigKey, sym.signature, sym.name + " signature")}
+                                            title="Copy full signature"
+                                            aria-label={"Copy signature for " + sym.name}
+                                        >
+                                            <i className={copiedKey === sigKey ? "ri-check-line" : "ri-file-copy-line"} aria-hidden="true" />
+                                            <span>{copiedKey === sigKey ? "Copied" : "Sig"}</span>
+                                        </button>
+                                        {hasParamsOrRet && <button
+                                            type="button"
+                                            className={copiedKey === paramKey ? "ref-copy-btn is-copied" : "ref-copy-btn"}
+                                            onClick={() => handleCopy(paramKey, extractParamsAndReturn(sym.signature, detail), sym.name + " parameters and return type")}
+                                            title="Copy parameters and return type"
+                                            aria-label={"Copy parameters and return type for " + sym.name}
+                                        >
+                                            <i className={copiedKey === paramKey ? "ri-check-line" : "ri-braces-line"} aria-hidden="true" />
+                                            <span>{copiedKey === paramKey ? "Copied" : "Params"}</span>
+                                        </button>}
+                                    </div>
+                                    <span className="ref-line-num tnum">{sym.file}:{sym.line}</span>
+                                </div>
 
-                        {sym.returns && <div className="ref-meta-block">
-                            <span className="ref-meta-label">Returns</span>
-                            <span className="ref-return-text">{sym.returns}</span>
-                        </div>}
+                                <pre className="ref-sig"><code>{highlightCode(sym.signature, "up")}</code></pre>
+                                <p className="ref-summary">{sym.summary}</p>
 
-                        {sym.examples && sym.examples.length > 0 && <div className="ref-example-wrap">
-                            <CodeBlock lang="up" code={sym.examples.join("\n")} />
-                        </div>}
-                    </article>)}
+                                {detail && detail.members && detail.members.length > 0 && <div className="ref-meta-block">
+                                    <span className="ref-meta-label">{sym.kind === "enum" ? "Variants" : "Fields"}</span>
+                                    <div className="ref-chip-row">
+                                        {detail.members.map((mem) => <code key={mem} className="ref-chip">{mem}</code>)}
+                                    </div>
+                                </div>}
+
+                                {detail && detail.params && detail.params.length > 0 && <div className="ref-meta-block">
+                                    <span className="ref-meta-label">Parameters</span>
+                                    <ul className="ref-param-list">
+                                        {detail.params.map((p) => <li key={p.name}>
+                                            <code>{p.name}</code>
+                                            <span>{p.desc}</span>
+                                        </li>)}
+                                    </ul>
+                                </div>}
+
+                                {sym.returns && <div className="ref-meta-block">
+                                    <span className="ref-meta-label">Returns</span>
+                                    <span className="ref-return-text">{sym.returns}</span>
+                                </div>}
+
+                                {sym.hasExample && <div className="ref-example-toggle-row">
+                                    <button
+                                        type="button"
+                                        className="ref-example-toggle"
+                                        aria-expanded={isExpanded}
+                                        onClick={() => toggleExpand(sym)}
+                                    >
+                                        <i className={isExpanded ? "ri-arrow-up-s-line" : "ri-code-s-slash-line"} aria-hidden="true" />
+                                        <span>{isExpanded ? "Hide example" : "Show runnable example"}</span>
+                                    </button>
+                                </div>}
+
+                                {isExpanded && detail && detail.examples && detail.examples.length > 0 && <div className="ref-example-wrap">
+                                    <CodeBlock lang="up" code={detail.examples.join("\n")} />
+                                </div>}
+                            </article>
+                        })}
+                    </div>
                 </div>
-            </div>)}
+            })}
+
+            {remaining > 0 && <div ref={sentinelRef} className="ref-load-more-wrap">
+                <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => setVisibleLimit((prev) => prev + PAGE_STEP)}
+                >
+                    Load more symbols ({remaining} remaining)
+                </button>
+                <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={() => setVisibleLimit(matchCount)}
+                >
+                    Show all {matchCount}
+                </button>
+            </div>}
         </section>
     </div>
 }

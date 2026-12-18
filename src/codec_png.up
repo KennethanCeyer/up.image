@@ -5,7 +5,7 @@ import c
 import compress
 import file
 import Color from color
-import Image, imgNew, imgFromData from image
+import Image, imgNew, imgFromData, validateImageDimensions from image
 import fastCrc32Ptr, fastZlibCompressPtr, fastZlibDecompressInto, fastZlibDecompressBytes from zlib_fast
 
 ## RFC 2083 PNG scanline filter type identifiers.
@@ -490,10 +490,11 @@ func pngDecode(data: Bytes) -> Image {
     pos = 8
     while pos + 12 <= n {
         clen = (dp.readU8(pos) << 24) | (dp.readU8(pos + 1) << 16) | (dp.readU8(pos + 2) << 8) | dp.readU8(pos + 3)
-        if pos + 12 + clen > n { throw Error("pngDecode: truncated chunk") }
+        if clen < 0 || clen > n - pos - 12 { throw Error("pngDecode: truncated chunk") }
         tag = (dp.readU8(pos + 4) << 24) | (dp.readU8(pos + 5) << 16) | (dp.readU8(pos + 6) << 8) | dp.readU8(pos + 7)
         pStart = pos + 8
         if tag == 0x49484452 {
+            if clen < 13 { throw Error("pngDecode: truncated IHDR chunk") }
             w = (dp.readU8(pStart) << 24) | (dp.readU8(pStart + 1) << 16) | (dp.readU8(pStart + 2) << 8) | dp.readU8(pStart + 3)
             h = (dp.readU8(pStart + 4) << 24) | (dp.readU8(pStart + 5) << 16) | (dp.readU8(pStart + 6) << 8) | dp.readU8(pStart + 7)
             bitDepth = dp.readU8(pStart + 8)
@@ -514,11 +515,16 @@ func pngDecode(data: Bytes) -> Image {
         pos += 12 + clen
     }
     if w <= 0 || h <= 0 { throw Error("pngDecode: missing IHDR") }
+    validateImageDimensions(w, h, "pngDecode")
+    if len(idatStarts) == 0 { throw Error("pngDecode: missing IDAT chunk") }
 
     bpp = 4
     if colorType == 0 { bpp = 1 }
     else if colorType == 2 { bpp = 3 }
-    else if colorType == 3 { bpp = 1 }
+    else if colorType == 3 {
+        bpp = 1
+        if plteStart < 0 || plteLen < 3 { throw Error("pngDecode: missing PLTE chunk for indexed PNG") }
+    }
     else if colorType == 4 { bpp = 2 }
     else if colorType == 6 { bpp = 4 }
     else { throw Error("pngDecode: unsupported color type") }
@@ -875,7 +881,7 @@ class PngScanlineEncoder {
     ## @param height Target image height in pixels.
     ## @param filterMode PngFilter scanline mode (default PngFilter.Sub).
     func init(width: int, height: int, filterMode: int = PngFilter.Sub) {
-        if width <= 0 || height <= 0 { throw Error("PngScanlineEncoder: invalid dimensions") }
+        validateImageDimensions(width, height, "PngScanlineEncoder")
         this.width = width
         this.height = height
         this.filterMode = filterMode

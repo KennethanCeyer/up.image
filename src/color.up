@@ -707,9 +707,10 @@ func Color.toCmyk() -> List<float> {
 ## @example     print(pm.r)
 ## @example }
 func Color.premultiply() -> Color {
-    if this.a >= 255 { return this }
+    if this.a >= 255 { return Color(clampByte(this.r), clampByte(this.g), clampByte(this.b), 255) }
     if this.a <= 0 { return Color(0, 0, 0, 0) }
-    return Color((this.r * this.a + 127) / 255, (this.g * this.a + 127) / 255, (this.b * this.a + 127) / 255, this.a)
+    a = this.a
+    return Color((clampByte(this.r) * a + 127) / 255, (clampByte(this.g) * a + 127) / 255, (clampByte(this.b) * a + 127) / 255, a)
 }
 
 ## Recover straight (unpremultiplied) RGB channels from a premultiplied RGBA8 Color.
@@ -720,8 +721,13 @@ func Color.premultiply() -> Color {
 ## @example     print(st.r)
 ## @example }
 func Color.unpremultiply() -> Color {
-    if this.a >= 255 || this.a <= 0 { return this }
-    return Color((this.r * 255 + this.a / 2) / this.a, (this.g * 255 + this.a / 2) / this.a, (this.b * 255 + this.a / 2) / this.a, this.a)
+    if this.a <= 0 { return Color(0, 0, 0, 0) }
+    if this.a >= 255 { return Color(clampByte(this.r), clampByte(this.g), clampByte(this.b), 255) }
+    a = this.a
+    r = clampByte((clampByte(this.r) * 255 + a / 2) / a)
+    g = clampByte((clampByte(this.g) * 255 + a / 2) / a)
+    b = clampByte((clampByte(this.b) * 255 + a / 2) / a)
+    return Color(r, g, b, a)
 }
 
 ## Increase HSL lightness by amount (clamped to [0.0, 1.0]).

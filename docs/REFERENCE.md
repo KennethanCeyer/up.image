@@ -1,12 +1,12 @@
 # up.image API Reference
 
-Complete API reference for `up.image` across 26 modules (881 public symbols).
+Complete API reference for `up.image` across 26 modules (884 public symbols).
 
 ## Modules
 
 - [Module Entry (`src/mod.up`)](#mod): 1 symbols
 - [Color & Blending (`src/color.up`)](#color): 51 symbols
-- [Image Buffer (`src/image.up`)](#image): 50 symbols
+- [Image Buffer (`src/image.up`)](#image): 53 symbols
 - [Geometry, Warps, UV, Camera3D & Color Curves (`src/geometry.up`)](#geometry): 66 symbols
 - [2D Vector Canvas (`src/canvas.up`)](#canvas): 66 symbols
 - [Gradients & Mesh Gradients (`src/gradient.up`)](#gradient): 28 symbols
@@ -999,6 +999,36 @@ func main() {
 Source: `src/image.up`
 
 Create, crop, pad, rotate, resize (Nearest, Bilinear, Bicubic, Lanczos3), inspect histograms, and composite RGBA images backed by contiguous packed pixel buffers.
+
+### `MAX_IMAGE_DIM`
+
+```up
+const MAX_IMAGE_DIM = 32768
+```
+
+Maximum permitted single-axis image dimension for allocation and codec decoding (prevents image bombs).
+
+### `MAX_IMAGE_PIXELS`
+
+```up
+const MAX_IMAGE_PIXELS = 67108864
+```
+
+Maximum permitted total pixel count (64 megapixels = 256 MB RGBA8) for allocation and codec decoding.
+
+### `validateImageDimensions`
+
+```up
+func validateImageDimensions(w: int, h: int, ctx: str)
+```
+
+Validate image dimensions against non-positive values and decompression/allocation bombs.
+
+**Parameters**
+
+- `w`: Requested width in pixels.
+- `h`: Requested height in pixels.
+- `ctx`: Caller context label included in thrown Error messages.
 
 ### `grayscaleListStrip`
 

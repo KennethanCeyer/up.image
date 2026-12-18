@@ -123,6 +123,23 @@ function extractLiveFilterCanvasBlocks() {
 }
 
 function extractReferenceExamples() {
+  const chunksDir = path.join(repoRoot, "website", "public", "reference-data");
+  const blocks = [];
+  if (fs.existsSync(chunksDir)) {
+    const files = fs.readdirSync(chunksDir).filter((f) => f.endsWith(".json")).sort();
+    for (const file of files) {
+      const mod = JSON.parse(fs.readFileSync(path.join(chunksDir, file), "utf8"));
+      for (const sym of mod.symbols || []) {
+        if (!sym.examples || sym.examples.length === 0) continue;
+        blocks.push({
+          id: `reference:${sym.id}`,
+          source: sym.file,
+          code: sym.examples.join("\n").trim(),
+        });
+      }
+    }
+    return blocks;
+  }
   const refPath = path.join(repoRoot, "website", "src", "data", "reference.upx");
   const content = fs.readFileSync(refPath, "utf8");
   const marker = "export const API_SYMBOLS = ";
@@ -130,7 +147,6 @@ function extractReferenceExamples() {
   if (start === -1) return [];
   const jsonStr = content.slice(start + marker.length).trim().replace(/;\s*$/, "");
   const symbols = JSON.parse(jsonStr);
-  const blocks = [];
   for (const sym of symbols) {
     if (!sym.examples || sym.examples.length === 0) continue;
     blocks.push({

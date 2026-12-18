@@ -3,7 +3,7 @@
 import bytes
 import file
 import Color from color
-import Image, imgFromData from image
+import Image, imgFromData, validateImageDimensions from image
 import pngEncode, pngDecode from codec_png
 
 ## Reverse the lowest nbits of an integer for VP8L canonical LSB-first Huffman codes.
@@ -364,6 +364,7 @@ func webpDecode(data: Bytes) -> Image {
     while pos + 8 <= n {
         c0 = data.get(pos); c1 = data.get(pos + 1); c2 = data.get(pos + 2); c3 = data.get(pos + 3)
         chunkSz = data.get(pos + 4) | (data.get(pos + 5) << 8) | (data.get(pos + 6) << 16) | (data.get(pos + 7) << 24)
+        if chunkSz < 0 || chunkSz > n - pos - 8 { throw Error("webpDecode: truncated RIFF chunk") }
         if c0 == 0x56 && c1 == 0x50 && c2 == 0x38 && c3 == 0x4C {
             vp8lPos = pos + 8
             break
@@ -376,6 +377,7 @@ func webpDecode(data: Bytes) -> Image {
     rState = [vp8lPos + 1, 0, 0]
     w = webpReadBits(data, rState, 14) + 1
     h = webpReadBits(data, rState, 14) + 1
+    validateImageDimensions(w, h, "webpDecode")
     _ = webpReadBits(data, rState, 1) # alpha flag
     _ = webpReadBits(data, rState, 3) # version
 
@@ -391,6 +393,7 @@ func webpDecode(data: Bytes) -> Image {
     cacheBits = 0
     if webpReadBits(data, rState, 1) == 1 {
         cacheBits = webpReadBits(data, rState, 4)
+        if cacheBits > 11 { throw Error("webpDecode: invalid VP8L color cache bits") }
     }
     if webpReadBits(data, rState, 1) == 1 {
         throw Error("webpDecode: meta-Huffman streams are not supported")
@@ -517,13 +520,14 @@ func icoDecodeAll(data: Bytes) -> List<Image> {
         throw Error("icoDecodeAll: invalid ICO header")
     }
     cnt = data.get(4) | (data.get(5) << 8)
+    if cnt <= 0 || cnt > 256 { throw Error("icoDecodeAll: invalid icon directory count") }
     out = List<Image>()
     for i in range(cnt) {
         ent = 6 + i * 16
         if ent + 16 > n { break }
         sz = data.get(ent + 8) | (data.get(ent + 9) << 8) | (data.get(ent + 10) << 16) | (data.get(ent + 11) << 24)
         off = data.get(ent + 12) | (data.get(ent + 13) << 8) | (data.get(ent + 14) << 16) | (data.get(ent + 15) << 24)
-        if off + sz > n || sz < 8 { continue }
+        if off < 6 || sz < 8 || off > n || sz > n - off { continue }
         # Check PNG magic signature (89 50 4E 47)
         if data.get(off) == 0x89 && data.get(off + 1) == 0x50 && data.get(off + 2) == 0x4E && data.get(off + 3) == 0x47 {
             sub = bytes.alloc(sz)

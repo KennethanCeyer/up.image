@@ -8,6 +8,7 @@ const repoRoot = path.resolve(__dirname, "..");
 const srcDir = path.join(repoRoot, "src");
 const refMdPath = path.join(repoRoot, "docs", "REFERENCE.md");
 const refUpxPath = path.join(repoRoot, "website", "src", "data", "reference.upx");
+const refChunksDir = path.join(repoRoot, "website", "public", "reference-data");
 
 const MODULE_ORDER = [
   "mod.up",
@@ -480,17 +481,52 @@ function generateMarkdown(modules, stats) {
 }
 
 function generateUpx(modules, stats) {
-  const flatSymbols = modules.flatMap((m) => m.symbols);
+  const moduleIndex = modules.map((m) => ({
+    id: m.id,
+    file: m.file,
+    title: m.title,
+    description: m.description,
+    count: m.symbols.length,
+    chunkUrl: `/reference-data/${m.id}.json`,
+  }));
+  const compactSymbols = modules.flatMap((m) =>
+    m.symbols.map((s) => ({
+      id: s.id,
+      module: s.module,
+      name: s.name,
+      kind: s.kind,
+      signature: s.signature,
+      summary: s.summary,
+      file: s.file,
+      line: s.line,
+      paramCount: s.params.length,
+      returns: s.returns,
+      hasExample: s.examples.length > 0,
+    }))
+  );
   return [
-    "// Auto-generated from src/**/*.up docstrings by scripts/gen-docs.mjs. Do not edit by hand.",
+    "// Auto-generated compact API index from src/**/*.up docstrings by scripts/gen-docs.mjs. Do not edit by hand.",
+    "// Full per-module symbol details (params, members, runnable examples) are lazily loaded from /reference-data/<module>.json.",
     "",
-    `export const API_STATS = ${JSON.stringify(stats, null, 2)};`,
+    `export const API_STATS = ${JSON.stringify(stats)};`,
     "",
-    `export const API_MODULES = ${JSON.stringify(modules, null, 2)};`,
+    "export const API_MODULE_INDEX = [",
+    ...moduleIndex.map((m, idx) => `  ${JSON.stringify(m)}${idx + 1 < moduleIndex.length ? "," : ""}`),
+    "];",
     "",
-    `export const API_SYMBOLS = ${JSON.stringify(flatSymbols, null, 2)};`,
+    "export const API_SYMBOLS = [",
+    ...compactSymbols.map((s, idx) => `  ${JSON.stringify(s)}${idx + 1 < compactSymbols.length ? "," : ""}`),
+    "];",
     "",
   ].join("\n");
+}
+
+function generateModuleChunks(modules) {
+  const map = new Map();
+  for (const mod of modules) {
+    map.set(`${mod.id}.json`, `${JSON.stringify(mod)}\n`);
+  }
+  return map;
 }
 
 function main() {
@@ -516,6 +552,7 @@ function main() {
 
   const mdContent = generateMarkdown(modules, stats);
   const upxContent = generateUpx(modules, stats);
+  const chunkFiles = generateModuleChunks(modules);
 
   if (checkMode) {
     const errors = [];
@@ -525,21 +562,45 @@ function main() {
     if (!fs.existsSync(refUpxPath) || fs.readFileSync(refUpxPath, "utf8") !== upxContent) {
       errors.push("website/src/data/reference.upx is out of sync with src/**/*.up");
     }
+    if (!fs.existsSync(refChunksDir)) {
+      errors.push("website/public/reference-data/ directory is missing");
+    } else {
+      for (const [name, expected] of chunkFiles.entries()) {
+        const p = path.join(refChunksDir, name);
+        if (!fs.existsSync(p) || fs.readFileSync(p, "utf8") !== expected) {
+          errors.push(`website/public/reference-data/${name} is out of sync with src/**/*.up`);
+        }
+      }
+      for (const ent of fs.readdirSync(refChunksDir)) {
+        if (ent.endsWith(".json") && !chunkFiles.has(ent)) {
+          errors.push(`stale chunk file website/public/reference-data/${ent}`);
+        }
+      }
+    }
     if (errors.length > 0) {
       console.error("[gen-docs] FAIL:");
       for (const e of errors) console.error("  - " + e);
       console.error("Run `node scripts/gen-docs.mjs` to regenerate.");
       process.exit(1);
     }
-    console.log(`[gen-docs] PASS: ${stats.documented}/${stats.total} symbols documented (${stats.coveragePct}%), reference files in sync.`);
+    console.log(`[gen-docs] PASS: ${stats.documented}/${stats.total} symbols documented (${stats.coveragePct}%), reference index & ${chunkFiles.size} chunks in sync.`);
     return;
   }
 
   fs.mkdirSync(path.dirname(refMdPath), { recursive: true });
   fs.mkdirSync(path.dirname(refUpxPath), { recursive: true });
+  fs.mkdirSync(refChunksDir, { recursive: true });
   fs.writeFileSync(refMdPath, mdContent, "utf8");
   fs.writeFileSync(refUpxPath, upxContent, "utf8");
-  console.log(`[gen-docs] Generated docs/REFERENCE.md and website/src/data/reference.upx (${stats.documented}/${stats.total} symbols, ${stats.coveragePct}% coverage).`);
+  for (const ent of fs.readdirSync(refChunksDir)) {
+    if (ent.endsWith(".json") && !chunkFiles.has(ent)) {
+      fs.unlinkSync(path.join(refChunksDir, ent));
+    }
+  }
+  for (const [name, content] of chunkFiles.entries()) {
+    fs.writeFileSync(path.join(refChunksDir, name), content, "utf8");
+  }
+  console.log(`[gen-docs] Generated docs/REFERENCE.md, compact website/src/data/reference.upx, and ${chunkFiles.size} module JSON chunks (${stats.documented}/${stats.total} symbols, ${stats.coveragePct}% coverage).`);
 }
 
 main();

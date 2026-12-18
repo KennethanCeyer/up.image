@@ -4,7 +4,7 @@ import bytes
 import file
 import math
 import clampByte from color
-import Image, imgFromData from image
+import Image, imgFromData, validateImageDimensions from image
 
 ## Standard ITU-T T.81 Annex K luminance quantization matrix (quality = 50 base).
 ## @return 64 entry luminance quantization table in natural row-major order.
@@ -633,10 +633,10 @@ func jpegDecode(data: Bytes) -> Image {
         mk = data.get(i); i += 1
         if mk == 0xD9 { break }
         if mk == 0xD8 || (mk >= 0xD0 && mk <= 0xD7) { continue }
-        if i + 2 > n { break }
+        if i + 2 > n { throw Error("jpegDecode: truncated segment length") }
         segLen = (data.get(i) << 8) | data.get(i + 1)
+        if segLen < 2 || i + segLen > n { throw Error("jpegDecode: truncated JPEG segment") }
         segEnd = i + segLen
-        if segEnd > n { segEnd = n }
 
         if mk == 0xDB {
             p = i + 2
@@ -644,6 +644,8 @@ func jpegDecode(data: Bytes) -> Image {
                 pq = data.get(p); p += 1
                 prec = (pq >> 4) & 15
                 tid = pq & 15
+                need = prec == 0 ? 64 : 128
+                if p + need > segEnd { throw Error("jpegDecode: truncated DQT table") }
                 for k in range(64) {
                     val = 1
                     if prec == 0 {
@@ -655,23 +657,33 @@ func jpegDecode(data: Bytes) -> Image {
                 }
             }
         } else if mk == 0xC0 || mk == 0xC1 {
+            if i + 8 > segEnd { throw Error("jpegDecode: truncated SOF0 header") }
             h = (data.get(i + 3) << 8) | data.get(i + 4)
             w = (data.get(i + 5) << 8) | data.get(i + 6)
             nComp = data.get(i + 7)
+            if nComp < 1 || nComp > 4 { throw Error("jpegDecode: unsupported component count") }
+            if i + 8 + nComp * 3 > segEnd { throw Error("jpegDecode: truncated SOF0 components") }
+            validateImageDimensions(w, h, "jpegDecode")
             p = i + 8
             for c in range(nComp) {
                 if c < 3 {
                     compId[c] = data.get(p)
                     hv = data.get(p + 1)
-                    compH[c] = (hv >> 4) & 15
-                    compV[c] = hv & 15
-                    compQ[c] = data.get(p + 2)
+                    chv = (hv >> 4) & 15
+                    cvv = hv & 15
+                    if chv < 1 || chv > 4 || cvv < 1 || cvv > 4 { throw Error("jpegDecode: invalid sampling factor") }
+                    compH[c] = chv
+                    compV[c] = cvv
+                    cq = data.get(p + 2)
+                    if cq >= 4 { throw Error("jpegDecode: invalid quantization table index") }
+                    compQ[c] = cq
                 }
                 p += 3
             }
         } else if mk == 0xC4 {
             p = i + 2
             while p < segEnd {
+                if p + 17 > segEnd { throw Error("jpegDecode: truncated DHT header") }
                 tcTh = data.get(p); p += 1
                 tc = (tcTh >> 4) & 15
                 th = tcTh & 15
@@ -691,6 +703,7 @@ func jpegDecode(data: Bytes) -> Image {
                         else { acCounts[th][b] = c }
                     }
                 }
+                if p + total > segEnd { throw Error("jpegDecode: truncated DHT symbols") }
                 for _ in range(total) {
                     sv = data.get(p); p += 1
                     if th >= 0 && th < 2 {
@@ -700,15 +713,20 @@ func jpegDecode(data: Bytes) -> Image {
                 }
             }
         } else if mk == 0xDA {
+            if i + 3 > segEnd { throw Error("jpegDecode: truncated SOS header") }
             ns = data.get(i + 2)
+            if i + 3 + ns * 2 > segEnd { throw Error("jpegDecode: truncated SOS components") }
             p = i + 3
             for _ in range(ns) {
                 cs = data.get(p)
                 tdTa = data.get(p + 1)
                 for c in range(nComp) {
                     if c < 3 && compId[c] == cs {
-                        compDc[c] = (tdTa >> 4) & 15
-                        compAc[c] = tdTa & 15
+                        td = (tdTa >> 4) & 15
+                        ta = tdTa & 15
+                        if td >= 2 || ta >= 2 { throw Error("jpegDecode: invalid Huffman table selector") }
+                        compDc[c] = td
+                        compAc[c] = ta
                     }
                 }
                 p += 2
@@ -719,9 +737,10 @@ func jpegDecode(data: Bytes) -> Image {
         i = segEnd
     }
 
-    if w <= 0 || h <= 0 || scanPos <= 0 {
+    if w <= 0 || h <= 0 || scanPos <= 0 || scanPos >= n {
         throw Error("jpegDecode: missing SOF0 or SOS marker")
     }
+    validateImageDimensions(w, h, "jpegDecode")
     maxH = 1; maxV = 1
     for c in range(nComp) {
         if c < 3 && compH[c] > maxH { maxH = compH[c] }

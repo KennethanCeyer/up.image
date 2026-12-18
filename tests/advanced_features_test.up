@@ -14,7 +14,7 @@ import {
     genLinearGradient, genMeshGradient, genPerlinNoise, genPlasma, genRadialGradient,
     genScatteredMeshGradient, genSimplexNoise, genValueNoise, genWorleyNoise,
     gifDecodeAnimated, gifEncodeAdaptive, gradientStop, hammingDistance64, ifft2d,
-    imageDiff, imageFrames, imageMae, imageMse, imagePsnr, imageSsim, imgNew,
+    imageDiff, imageFrames, imageMae, imageMse, imagePsnr, imageSsim, imgFromData, imgNew,
     lerpColor, lerpFloat, loadApng, mergeHsl, mergeYCbCr, meshGradient, meshPoint,
     pngDecode, quantizeToIndexed, quantizeWithPalette, recombineFrequencyLayers,
     renderAnimation, rgb, rgba, saveApng
@@ -494,7 +494,7 @@ test "essentials: stats, MSE/MAE/PSNR/SSIM/diff, dHash, floodFill, tile, roundCo
     assertTrue(st.maxLuma > st.minLuma)
     assertTrue(st.entropy > 2.0)
     assertTrue(st.stdR > 1.0)
-    emptySt = imgNew(0, 0, rgb(0, 0, 0)).stats()
+    emptySt = imgFromData(0, 0, List<int>()).stats()
     assertEq(emptySt.minLuma, 0)
 
     assertEq(imageMse(pl, pl), 0.0)

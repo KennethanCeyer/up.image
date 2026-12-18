@@ -114,6 +114,7 @@ export func LiveFilterCanvas({ compact }) {
     const [threshVal, setThreshVal] = useState(118)
     const [blendMode, setBlendMode] = useState("Overlay")
     const [loaded, setLoaded] = useState(false)
+    const [isDragging, setIsDragging] = useState(false)
 
     const canvasRef = useRef(null)
     const imgDataRef = useRef(null)
@@ -218,9 +219,34 @@ export func LiveFilterCanvas({ compact }) {
         setSplitPct(pct)
     }
 
+    const handleStageKeyDown = (e) => {
+        const step = e.shiftKey ? 10 : 2
+        if e.key === "ArrowLeft" {
+            e.preventDefault()
+            setSplitPct((prev) => Math.max(5, prev - step))
+        } else if e.key === "ArrowRight" {
+            e.preventDefault()
+            setSplitPct((prev) => Math.min(95, prev + step))
+        } else if e.key === "Home" {
+            e.preventDefault()
+            setSplitPct(5)
+        } else if e.key === "End" {
+            e.preventDefault()
+            setSplitPct(95)
+        }
+    }
+
     let sourceFile = "mandelbrot.png"
+    let sourceLabel = "Fractal"
     for (let i = 0; i < SOURCES.length; i = i + 1) {
-        if SOURCES[i].value === source { sourceFile = SOURCES[i].file }
+        if SOURCES[i].value === source {
+            sourceFile = SOURCES[i].file
+            sourceLabel = SOURCES[i].label
+        }
+    }
+    let modeLabel = mode
+    for (let i = 0; i < MODES.length; i = i + 1) {
+        if MODES[i].value === mode { modeLabel = MODES[i].label }
     }
 
     let generatedCode = "import { BlendMode, Canvas, gaussianBlur, loadPng, rgb, rgba, savePng, sobelEdges } from up.image\n\nfunc main() {\n    img = loadPng(\"" + sourceFile + "\")\n"
@@ -267,16 +293,41 @@ export func LiveFilterCanvas({ compact }) {
             <div className="canvas-stage-card">
                 <div
                     ref={stageRef}
-                    className="split-stage"
+                    className={isDragging ? "split-stage is-dragging" : "split-stage"}
+                    tabIndex={0}
+                    role="slider"
+                    aria-label="Before and after filter comparison divider. Use Left and Right arrow keys or drag to adjust."
+                    aria-valuemin={5}
+                    aria-valuemax={95}
+                    aria-valuenow={splitPct}
+                    aria-valuetext={splitPct + "% before, " + (100 - splitPct) + "% after"}
+                    onKeyDown={handleStageKeyDown}
                     onPointerDown={(e) => {
                         draggingRef.current = true
+                        setIsDragging(true)
+                        if e.currentTarget && e.currentTarget.setPointerCapture {
+                            try { e.currentTarget.setPointerCapture(e.pointerId) } catch (err) {}
+                        }
                         updateSplitFromClientX(e.clientX)
                     }}
                     onPointerMove={(e) => {
                         if draggingRef.current { updateSplitFromClientX(e.clientX) }
                     }}
-                    onPointerUp={() => { draggingRef.current = false }}
-                    onPointerLeave={() => { draggingRef.current = false }}
+                    onPointerUp={(e) => {
+                        draggingRef.current = false
+                        setIsDragging(false)
+                        if e.currentTarget && e.currentTarget.releasePointerCapture {
+                            try { e.currentTarget.releasePointerCapture(e.pointerId) } catch (err) {}
+                        }
+                    }}
+                    onPointerCancel={() => {
+                        draggingRef.current = false
+                        setIsDragging(false)
+                    }}
+                    onLostPointerCapture={() => {
+                        draggingRef.current = false
+                        setIsDragging(false)
+                    }}
                 >
                     <img src={source} alt="Before preview fallback" className="split-fallback-img" />
                     <canvas ref={canvasRef} className="split-canvas" aria-label="Interactive before and after filter preview" />
@@ -287,6 +338,10 @@ export func LiveFilterCanvas({ compact }) {
                     </div>
                     <span className="split-badge split-badge-left">Before</span>
                     <span className="split-badge split-badge-right">After</span>
+                </div>
+
+                <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+                    {sourceLabel} preview with {modeLabel} filter at {splitPct}% split
                 </div>
 
                 <div className="stage-slider-row">

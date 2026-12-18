@@ -229,6 +229,7 @@ export func App({ initialPath }) {
     }
 
     return <div className="app-root">
+        <a href="#main-content" className="skip-link">Skip to content</a>
         <Header
             route={route}
             navigate={navigate}
@@ -236,7 +237,10 @@ export func App({ initialPath }) {
             toggleTheme={toggleTheme}
             onOpenSearch={() => setSearchOpen(true)}
         />
-        <main className="app-main">{page}</main>
+        <main id="main-content" className="app-main" tabIndex={-1}>{page}</main>
+        <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+            {getRouteMeta(route).title}
+        </div>
         <Footer navigate={navigate} />
         <SearchModal
             open={searchOpen}

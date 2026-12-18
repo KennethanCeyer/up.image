@@ -4,7 +4,7 @@ import bytes
 import file
 import math
 import Color, clampByte from color
-import Image, imgNew, imgFromData from image
+import Image, imgNew, imgFromData, validateImageDimensions from image
 
 # ==================== BMP (32 bit BGRA) ====================
 
@@ -45,19 +45,31 @@ func bmpEncode(img: Image) -> Bytes {
 ## @param data Raw BMP file bytes.
 ## @return Decoded RGBA8 Image. Throws Error on invalid header or unsupported bit depth.
 func bmpDecode(data: Bytes) -> Image {
-    if data.len() < 54 || data.get(0) != 66 || data.get(1) != 77 {
+    dlen = data.len()
+    if dlen < 54 || data.get(0) != 66 || data.get(1) != 77 {
         throw Error("bmpDecode: invalid BMP header")
     }
     pixOff = data.readU32Le(10)
     w = data.readU32Le(18)
-    h = data.readU32Le(22)
+    rawH = data.readU32Le(22)
+    topDown = false
+    h = rawH
+    if rawH > 2147483647 {
+        topDown = true
+        h = 4294967296 - rawH
+    }
+    if w > 2147483647 { throw Error("bmpDecode: invalid negative width") }
+    validateImageDimensions(w, h, "bmpDecode")
     bpp = data.readU16Le(28)
     if bpp != 24 && bpp != 32 { throw Error("bmpDecode: only 24/32-bit BMP supported") }
-    dst = listFill(w * h, 0)
     stride = ((w * (bpp / 8) + 3) / 4) * 4
+    if pixOff < 54 || pixOff > dlen || h * stride > dlen - pixOff {
+        throw Error("bmpDecode: truncated BMP pixel data")
+    }
+    dst = listFill(w * h, 0)
     if bpp == 32 {
         for y in range(h) {
-            srcY = h - 1 - y
+            srcY = topDown ? y : (h - 1 - y)
             rowOff = pixOff + srcY * stride
             dRow = y * w
             for x in range(w) {
@@ -67,7 +79,7 @@ func bmpDecode(data: Bytes) -> Image {
         }
     } else {
         for y in range(h) {
-            srcY = h - 1 - y
+            srcY = topDown ? y : (h - 1 - y)
             rowOff = pixOff + srcY * stride
             dRow = y * w
             for x in range(w) {
@@ -107,20 +119,23 @@ func ppmEncode(img: Image) -> Bytes {
 ## @param data Raw PPM file bytes.
 ## @return Decoded RGBA8 Image. Throws Error on invalid or incomplete header.
 func ppmDecode(data: Bytes) -> Image {
-    if data.len() < 11 || data.get(0) != 80 || data.get(1) != 54 {
+    dlen = data.len()
+    if dlen < 11 || data.get(0) != 80 || data.get(1) != 54 {
         throw Error("ppmDecode: invalid P6 PPM header")
     }
     pos = 2
     tokens = List<int>()
-    while pos < data.len() && len(tokens) < 3 {
+    while pos < dlen && len(tokens) < 3 {
         b = data.get(pos)
         if b == 32 || b == 10 || b == 13 || b == 9 { pos += 1; continue }
         if b == 35 {
-            while pos < data.len() && data.get(pos) != 10 { pos += 1 }
+            while pos < dlen && data.get(pos) != 10 { pos += 1 }
             continue
         }
+        if b < 48 || b > 57 { throw Error("ppmDecode: invalid token in header") }
         v = 0
-        while pos < data.len() && data.get(pos) >= 48 && data.get(pos) <= 57 {
+        while pos < dlen && data.get(pos) >= 48 && data.get(pos) <= 57 {
+            if v > 100000000 { throw Error("ppmDecode: header value overflow") }
             v = v * 10 + (data.get(pos) - 48)
             pos += 1
         }
@@ -128,14 +143,14 @@ func ppmDecode(data: Bytes) -> Image {
     }
     if len(tokens) < 3 { throw Error("ppmDecode: incomplete header") }
     pos += 1
-    w = tokens[0]; h = tokens[1]
+    w = tokens[0]; h = tokens[1]; maxVal = tokens[2]
+    if maxVal <= 0 || maxVal > 255 { throw Error("ppmDecode: unsupported maxval") }
+    validateImageDimensions(w, h, "ppmDecode")
     n = w * h
+    if pos > dlen || n * 3 > dlen - pos { throw Error("ppmDecode: truncated pixel payload") }
     dst = listFill(n, 255 << 24)
-    dlen = data.len()
     for i in range(n) {
-        if pos + 2 < dlen {
-            dst[i] = data.get(pos) | (data.get(pos + 1) << 8) | (data.get(pos + 2) << 16) | (255 << 24)
-        }
+        dst[i] = data.get(pos) | (data.get(pos + 1) << 8) | (data.get(pos + 2) << 16) | (255 << 24)
         pos += 3
     }
     return imgFromData(w, h, dst)
@@ -170,14 +185,18 @@ func tgaEncode(img: Image) -> Bytes {
 ## @param data Raw TGA file bytes.
 ## @return Decoded RGBA8 Image. Throws Error on unsupported TGA type.
 func tgaDecode(data: Bytes) -> Image {
-    if data.len() < 18 || data.get(2) != 2 { throw Error("tgaDecode: unsupported TGA") }
+    dlen = data.len()
+    if dlen < 18 || data.get(2) != 2 { throw Error("tgaDecode: unsupported TGA") }
     w = data.readU16Le(12)
     h = data.readU16Le(14)
+    validateImageDimensions(w, h, "tgaDecode")
     bpp = data.get(16)
+    if bpp != 24 && bpp != 32 { throw Error("tgaDecode: only 24/32-bit TGA supported") }
     topOrigin = (data.get(17) & 32) != 0
     step = bpp / 8
-    dst = listFill(w * h, 0)
     pos = 18 + data.get(0)
+    if pos > dlen || w * h * step > dlen - pos { throw Error("tgaDecode: truncated pixel payload") }
+    dst = listFill(w * h, 0)
     if step == 4 {
         for y in range(h) {
             dy = y
@@ -330,6 +349,9 @@ func qoiDecode(data: Bytes) -> Image {
     }
     w = data.readU32Be(4)
     h = data.readU32Be(8)
+    validateImageDimensions(w, h, "qoiDecode")
+    ch = data.get(12)
+    if ch != 3 && ch != 4 { throw Error("qoiDecode: invalid channel count") }
     n = w * h
     dst = listFill(n, 0)
     idx = listFill(64, 0)
@@ -346,42 +368,45 @@ func qoiDecode(data: Bytes) -> Image {
         if run > 0 {
             run -= 1
         } else {
-            if ibits < 40 && pos + 4 <= dlen {
+            if ibits < 40 && pos + 4 <= endPos {
                 ibuf = ibuf | ((data.readU32Le(pos) & mask32) << ibits)
                 pos += 4
                 ibits += 32
             }
-            if ibits < 8 && pos < dlen {
+            if ibits < 8 && pos < endPos {
                 ibuf = ibuf | (data.get(pos) << ibits)
                 pos += 1
                 ibits += 8
             }
+            if ibits < 8 { throw Error("qoiDecode: truncated QOI bitstream") }
             b1 = ibuf & 255
             ibuf = (ibuf >> 8) & 72057594037927935
             ibits -= 8
             if b1 == 254 {
-                if ibits < 24 && pos + 4 <= dlen {
+                if ibits < 24 && pos + 4 <= endPos {
                     ibuf = ibuf | ((data.readU32Le(pos) & mask32) << ibits)
                     pos += 4; ibits += 32
                 }
-                while ibits < 24 && pos < dlen {
+                while ibits < 24 && pos < endPos {
                     ibuf = ibuf | (data.get(pos) << ibits)
                     pos += 1; ibits += 8
                 }
+                if ibits < 24 { throw Error("qoiDecode: truncated QOI RGB op") }
                 r = ibuf & 255; g = (ibuf >> 8) & 255; b = (ibuf >> 16) & 255
                 ibuf = (ibuf >> 24) & 1099511627775
                 ibits -= 24
                 px = r | (g << 8) | (b << 16) | (a << 24)
                 idx[(r * 3 + g * 5 + b * 7 + a * 11) & 63] = px
             } else if b1 == 255 {
-                if ibits < 32 && pos + 4 <= dlen {
+                if ibits < 32 && pos + 4 <= endPos {
                     ibuf = ibuf | ((data.readU32Le(pos) & mask32) << ibits)
                     pos += 4; ibits += 32
                 }
-                while ibits < 32 && pos < dlen {
+                while ibits < 32 && pos < endPos {
                     ibuf = ibuf | (data.get(pos) << ibits)
                     pos += 1; ibits += 8
                 }
+                if ibits < 32 { throw Error("qoiDecode: truncated QOI RGBA op") }
                 px = ibuf & mask32
                 ibuf = (ibuf >> 32) & mask32
                 ibits -= 32
@@ -397,10 +422,11 @@ func qoiDecode(data: Bytes) -> Image {
                 px = r | (g << 8) | (b << 16) | (a << 24)
                 idx[(r * 3 + g * 5 + b * 7 + a * 11) & 63] = px
             } else if (b1 & 192) == 128 {
-                if ibits < 8 && pos < dlen {
+                if ibits < 8 && pos < endPos {
                     ibuf = ibuf | (data.get(pos) << ibits)
                     pos += 1; ibits += 8
                 }
+                if ibits < 8 { throw Error("qoiDecode: truncated QOI LUMA op") }
                 b2 = ibuf & 255
                 ibuf = (ibuf >> 8) & 72057594037927935
                 ibits -= 8
@@ -556,20 +582,23 @@ func pgmEncode(img: Image) -> Bytes {
 ## @param data Raw PGM file bytes.
 ## @return Decoded grayscale RGBA8 Image. Throws Error on invalid or incomplete header.
 func pgmDecode(data: Bytes) -> Image {
-    if data.len() < 11 || data.get(0) != 80 || data.get(1) != 53 {
+    dlen = data.len()
+    if dlen < 11 || data.get(0) != 80 || data.get(1) != 53 {
         throw Error("pgmDecode: invalid P5 PGM header")
     }
     pos = 2
     tokens = List<int>()
-    while pos < data.len() && len(tokens) < 3 {
+    while pos < dlen && len(tokens) < 3 {
         b = data.get(pos)
         if b == 32 || b == 10 || b == 13 || b == 9 { pos += 1; continue }
         if b == 35 {
-            while pos < data.len() && data.get(pos) != 10 { pos += 1 }
+            while pos < dlen && data.get(pos) != 10 { pos += 1 }
             continue
         }
+        if b < 48 || b > 57 { throw Error("pgmDecode: invalid token in header") }
         v = 0
-        while pos < data.len() && data.get(pos) >= 48 && data.get(pos) <= 57 {
+        while pos < dlen && data.get(pos) >= 48 && data.get(pos) <= 57 {
+            if v > 100000000 { throw Error("pgmDecode: header value overflow") }
             v = v * 10 + (data.get(pos) - 48)
             pos += 1
         }
@@ -577,15 +606,15 @@ func pgmDecode(data: Bytes) -> Image {
     }
     if len(tokens) < 3 { throw Error("pgmDecode: incomplete header") }
     pos += 1
-    w = tokens[0]; h = tokens[1]
+    w = tokens[0]; h = tokens[1]; maxVal = tokens[2]
+    if maxVal <= 0 || maxVal > 255 { throw Error("pgmDecode: unsupported maxval") }
+    validateImageDimensions(w, h, "pgmDecode")
     n = w * h
+    if pos > dlen || n > dlen - pos { throw Error("pgmDecode: truncated pixel payload") }
     dst = listFill(n, 255 << 24)
-    dlen = data.len()
     for i in range(n) {
-        if pos < dlen {
-            g = data.get(pos)
-            dst[i] = g | (g << 8) | (g << 16) | (255 << 24)
-        }
+        g = data.get(pos)
+        dst[i] = g | (g << 8) | (g << 16) | (255 << 24)
         pos += 1
     }
     return imgFromData(w, h, dst)
