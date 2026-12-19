@@ -150,669 +150,669 @@ text { font-family: Roboto Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, 
 @keyframes k72 { 0%, 78.037% { opacity: 0; } 78.038%, 100% { opacity: 1; } }
 #f72 { animation: k72 8.196s linear infinite; }
 </style>
-<rect x="0.5" y="0.5" width="734" height="446" rx="10" fill="#000000" stroke="#262626" stroke-width="1"/>
-<path d="M 1 10.5 Q 1 1 10.5 1 L 724 1 Q 734 1 734 10.5 L 734 38 L 1 38 Z" fill="#111111"/>
-<line x1="1" y1="38" x2="734" y2="38" stroke="#262626" stroke-width="1"/>
-<circle cx="20" cy="19" r="4.5" fill="#ffffff" opacity="0.22"/>
-<circle cx="35" cy="19" r="4.5" fill="#ffffff" opacity="0.22"/>
-<circle cx="50" cy="19" r="4.5" fill="#ffffff" opacity="0.22"/>
-<text x="367" y="23" text-anchor="middle" fill="#ffffff" opacity="0.62" font-size="12">up.image quickstart</text>
+<rect x="0.5" y="0.5" width="734" height="446" rx="10" fill="#0A0C10" stroke="#1C2028" stroke-width="1"/>
+<path d="M 1 10.5 Q 1 1 10.5 1 L 724 1 Q 734 1 734 10.5 L 734 38 L 1 38 Z" fill="#101217"/>
+<line x1="1" y1="38" x2="734" y2="38" stroke="#1C2028" stroke-width="1"/>
+<circle cx="20" cy="19" r="4.5" fill="#F2F5FA" opacity="0.22"/>
+<circle cx="35" cy="19" r="4.5" fill="#F2F5FA" opacity="0.22"/>
+<circle cx="50" cy="19" r="4.5" fill="#F2F5FA" opacity="0.22"/>
+<text x="367" y="23" text-anchor="middle" fill="#F2F5FA" opacity="0.62" font-size="12">up.image quickstart</text>
 <g id="f0" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text>
-<rect x="38.9" y="58.0" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text>
+<rect x="38.9" y="58.0" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f1" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up</text>
-<rect x="55.7" y="58.0" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up</text>
+<rect x="55.7" y="58.0" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f2" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up p</text>
-<rect x="72.6" y="58.0" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up p</text>
+<rect x="72.6" y="58.0" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f3" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg</text>
-<rect x="89.4" y="58.0" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg</text>
+<rect x="89.4" y="58.0" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f4" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg a</text>
-<rect x="106.3" y="58.0" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg a</text>
+<rect x="106.3" y="58.0" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f5" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add</text>
-<rect x="123.1" y="58.0" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add</text>
+<rect x="123.1" y="58.0" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f6" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add u</text>
-<rect x="140.0" y="58.0" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add u</text>
+<rect x="140.0" y="58.0" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f7" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.</text>
-<rect x="156.8" y="58.0" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.</text>
+<rect x="156.8" y="58.0" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f8" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.im</text>
-<rect x="173.7" y="58.0" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.im</text>
+<rect x="173.7" y="58.0" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f9" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.imag</text>
-<rect x="190.6" y="58.0" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.imag</text>
+<rect x="190.6" y="58.0" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f10" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<rect x="22.0" y="78.7" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<rect x="22.0" y="78.7" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f11" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<rect x="22.0" y="99.4" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<rect x="22.0" y="99.4" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f12" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<rect x="22.0" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<rect x="22.0" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f13" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text>
-<rect x="38.9" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text>
+<rect x="38.9" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f14" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up</text>
-<rect x="55.7" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up</text>
+<rect x="55.7" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f15" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up r</text>
-<rect x="72.6" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up r</text>
+<rect x="72.6" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f16" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run</text>
-<rect x="89.4" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run</text>
+<rect x="89.4" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f17" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -</text>
-<rect x="106.3" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -</text>
+<rect x="106.3" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f18" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3</text>
-<rect x="123.1" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3</text>
+<rect x="123.1" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f19" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 e</text>
-<rect x="140.0" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 e</text>
+<rect x="140.0" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f20" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 exa</text>
-<rect x="156.8" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 exa</text>
+<rect x="156.8" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f21" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examp</text>
-<rect x="173.7" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examp</text>
+<rect x="173.7" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f22" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 example</text>
-<rect x="190.6" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 example</text>
+<rect x="190.6" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f23" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/</text>
-<rect x="207.4" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/</text>
+<rect x="207.4" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f24" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/qu</text>
-<rect x="224.3" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/qu</text>
+<rect x="224.3" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f25" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quic</text>
-<rect x="241.1" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quic</text>
+<rect x="241.1" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f26" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quicks</text>
-<rect x="258.0" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quicks</text>
+<rect x="258.0" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f27" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quicksta</text>
-<rect x="274.8" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quicksta</text>
+<rect x="274.8" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f28" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart</text>
-<rect x="291.7" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart</text>
+<rect x="291.7" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f29" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.u</text>
-<rect x="308.6" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.u</text>
+<rect x="308.6" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f30" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<rect x="22.0" y="161.6" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<rect x="22.0" y="161.6" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f31" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<rect x="22.0" y="182.3" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<rect x="22.0" y="182.3" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f32" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<rect x="22.0" y="223.8" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<rect x="22.0" y="223.8" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f33" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text>
-<rect x="38.9" y="223.8" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text>
+<rect x="38.9" y="223.8" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f34" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls</text>
-<rect x="55.7" y="223.8" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls</text>
+<rect x="55.7" y="223.8" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f35" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -</text>
-<rect x="72.6" y="223.8" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -</text>
+<rect x="72.6" y="223.8" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f36" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh</text>
-<rect x="89.4" y="223.8" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh</text>
+<rect x="89.4" y="223.8" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f37" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh p</text>
-<rect x="106.3" y="223.8" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh p</text>
+<rect x="106.3" y="223.8" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f38" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh pos</text>
-<rect x="123.1" y="223.8" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh pos</text>
+<rect x="123.1" y="223.8" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f39" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poste</text>
-<rect x="140.0" y="223.8" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poste</text>
+<rect x="140.0" y="223.8" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f40" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.</text>
-<rect x="156.8" y="223.8" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.</text>
+<rect x="156.8" y="223.8" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f41" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.pn</text>
-<rect x="173.7" y="223.8" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.pn</text>
+<rect x="173.7" y="223.8" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f42" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<rect x="22.0" y="244.5" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<rect x="22.0" y="244.5" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f43" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<rect x="22.0" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<rect x="22.0" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f44" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text>
-<rect x="38.9" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text>
+<rect x="38.9" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f45" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up</text>
-<rect x="55.7" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up</text>
+<rect x="55.7" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f46" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up r</text>
-<rect x="72.6" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up r</text>
+<rect x="72.6" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f47" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run</text>
-<rect x="89.4" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run</text>
+<rect x="89.4" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f48" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -</text>
-<rect x="106.3" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -</text>
+<rect x="106.3" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f49" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -O3</text>
-<rect x="123.1" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -O3</text>
+<rect x="123.1" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f50" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -O3 e</text>
-<rect x="140.0" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -O3 e</text>
+<rect x="140.0" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f51" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -O3 exa</text>
-<rect x="156.8" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -O3 exa</text>
+<rect x="156.8" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f52" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -O3 examp</text>
-<rect x="173.7" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -O3 examp</text>
+<rect x="173.7" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f53" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -O3 example</text>
-<rect x="190.6" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -O3 example</text>
+<rect x="190.6" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f54" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -O3 examples/</text>
-<rect x="207.4" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -O3 examples/</text>
+<rect x="207.4" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f55" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -O3 examples/05</text>
-<rect x="224.3" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -O3 examples/05</text>
+<rect x="224.3" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f56" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -O3 examples/05_c</text>
-<rect x="241.1" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -O3 examples/05_c</text>
+<rect x="241.1" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f57" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -O3 examples/05_com</text>
-<rect x="258.0" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -O3 examples/05_com</text>
+<rect x="258.0" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f58" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -O3 examples/05_compo</text>
-<rect x="274.8" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -O3 examples/05_compo</text>
+<rect x="274.8" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f59" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -O3 examples/05_composi</text>
-<rect x="291.7" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -O3 examples/05_composi</text>
+<rect x="291.7" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f60" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -O3 examples/05_compositi</text>
-<rect x="308.6" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -O3 examples/05_compositi</text>
+<rect x="308.6" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f61" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -O3 examples/05_compositing</text>
-<rect x="325.4" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -O3 examples/05_compositing</text>
+<rect x="325.4" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f62" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -O3 examples/05_compositing_a</text>
-<rect x="342.3" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -O3 examples/05_compositing_a</text>
+<rect x="342.3" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f63" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -O3 examples/05_compositing_and</text>
-<rect x="359.1" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -O3 examples/05_compositing_and</text>
+<rect x="359.1" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f64" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -O3 examples/05_compositing_and_r</text>
-<rect x="376.0" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -O3 examples/05_compositing_and_r</text>
+<rect x="376.0" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f65" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -O3 examples/05_compositing_and_res</text>
-<rect x="392.8" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -O3 examples/05_compositing_and_res</text>
+<rect x="392.8" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f66" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -O3 examples/05_compositing_and_resiz</text>
-<rect x="409.7" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -O3 examples/05_compositing_and_resiz</text>
+<rect x="409.7" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f67" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -O3 examples/05_compositing_and_resize/</text>
-<rect x="426.5" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -O3 examples/05_compositing_and_resize/</text>
+<rect x="426.5" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f68" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -O3 examples/05_compositing_and_resize/ma</text>
-<rect x="443.4" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -O3 examples/05_compositing_and_resize/ma</text>
+<rect x="443.4" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f69" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -O3 examples/05_compositing_and_resize/main</text>
-<rect x="460.3" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -O3 examples/05_compositing_and_resize/main</text>
+<rect x="460.3" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f70" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -O3 examples/05_compositing_and_resize/main.u</text>
-<rect x="477.1" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -O3 examples/05_compositing_and_resize/main.u</text>
+<rect x="477.1" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f71" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -O3 examples/05_compositing_and_resize/main.up</text>
-<rect x="22.0" y="306.6" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -O3 examples/05_compositing_and_resize/main.up</text>
+<rect x="22.0" y="306.6" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f72" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.image</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff">   resolved </text><text x="140.0" y="90.7" fill="#ffffff" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#ffffff"> (7 modules, zero C deps)</text>
-<text x="22.0" y="111.4" fill="#6b7280">     updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#22c55e">ok</text><text x="38.9" y="173.6" fill="#ffffff">   rendered </text><text x="140.0" y="173.6" fill="#ffffff" class="b">poster.png</text><text x="224.3" y="173.6" fill="#ffffff">  </text><text x="241.1" y="173.6" fill="#6b7280">(640x360 RGBA8, Sub filter + zlib)</text>
-<text x="22.0" y="194.3" fill="#6b7280">     gradient + circle + polygon + cubic bezier + bitmap text</text>
-<text x="22.0" y="235.8" fill="#22d3ee">$</text><text x="30.4" y="235.8" fill="#ffffff"> ls -lh poster.png</text>
-<text x="22.0" y="256.5" fill="#ffffff">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#22d3ee">18K</text><text x="224.3" y="256.5" fill="#ffffff"> poster.png</text>
-<text x="22.0" y="297.9" fill="#22d3ee">$</text><text x="30.4" y="297.9" fill="#ffffff"> up run -O3 examples/05_compositing_and_resize/main.up</text>
-<text x="22.0" y="318.6" fill="#ffffff" class="b">strip</text><text x="64.1" y="318.6" fill="#ffffff">  976x240  </text><text x="156.8" y="318.6" fill="#22d3ee">74.2 KB</text><text x="215.8" y="318.6" fill="#ffffff"> PNG   </text><text x="274.8" y="318.6" fill="#ffffff" class="b">thumb</text><text x="317.0" y="318.6" fill="#ffffff">  168x128  </text><text x="409.7" y="318.6" fill="#22d3ee">16.8 KB</text><text x="468.7" y="318.6" fill="#ffffff"> QOI</text>
-<rect x="22.0" y="327.4" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.image</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA">   resolved </text><text x="140.0" y="90.7" fill="#F2F5FA" class="b">up.image@0.1.0</text><text x="258.0" y="90.7" fill="#F2F5FA"> (7 modules, zero C deps)</text>
+<text x="22.0" y="111.4" fill="#768092">     updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#A6E89F">ok</text><text x="38.9" y="173.6" fill="#F2F5FA">   rendered </text><text x="140.0" y="173.6" fill="#F2F5FA" class="b">poster.png</text><text x="224.3" y="173.6" fill="#F2F5FA">  </text><text x="241.1" y="173.6" fill="#768092">(640x360 RGBA8, Sub filter + zlib)</text>
+<text x="22.0" y="194.3" fill="#768092">     gradient + circle + polygon + cubic bezier + bitmap text</text>
+<text x="22.0" y="235.8" fill="#7FE5F2">$</text><text x="30.4" y="235.8" fill="#F2F5FA"> ls -lh poster.png</text>
+<text x="22.0" y="256.5" fill="#F2F5FA">-rw-r--r-- 1 dev dev </text><text x="199.0" y="256.5" fill="#7FE5F2">18K</text><text x="224.3" y="256.5" fill="#F2F5FA"> poster.png</text>
+<text x="22.0" y="297.9" fill="#7FE5F2">$</text><text x="30.4" y="297.9" fill="#F2F5FA"> up run -O3 examples/05_compositing_and_resize/main.up</text>
+<text x="22.0" y="318.6" fill="#F2F5FA" class="b">strip</text><text x="64.1" y="318.6" fill="#F2F5FA">  976x240  </text><text x="156.8" y="318.6" fill="#7FE5F2">74.2 KB</text><text x="215.8" y="318.6" fill="#F2F5FA"> PNG   </text><text x="274.8" y="318.6" fill="#F2F5FA" class="b">thumb</text><text x="317.0" y="318.6" fill="#F2F5FA">  168x128  </text><text x="409.7" y="318.6" fill="#7FE5F2">16.8 KB</text><text x="468.7" y="318.6" fill="#F2F5FA"> QOI</text>
+<rect x="22.0" y="327.4" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 </svg>
