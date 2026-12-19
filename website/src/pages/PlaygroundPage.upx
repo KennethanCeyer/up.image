@@ -6,6 +6,7 @@ import { CodecSizeChart } from '../components/BenchmarkChart.upx'
 import { CodeBlock } from '../components/CodeBlock.upx'
 import { LiveFilterCanvas } from '../components/LiveFilterCanvas.upx'
 import { runUpImageSnippet } from '../lib/upImageRunner.upx'
+import { trackCodeRun } from '../lib/analytics.upx'
 
 const CODEC_SCENES = {
     mandelbrot: {
@@ -237,9 +238,34 @@ export func PlaygroundPage({ theme, initialCode }) {
     const executeRunner = async () => {
         if runnerRunning { return }
         setRunnerRunning(true)
-        const res = await runUpImageSnippet(runnerCode, "")
-        setRunnerResult(res)
+        let res = null
+        try {
+            res = await runUpImageSnippet(runnerCode, "")
+            setRunnerResult(res)
+        } catch (err) {
+            res = {
+                ok: false,
+                output: "",
+                error: String(err && err.message ? err.message : err),
+                engine: "upx browser VM",
+                elapsedMs: 0
+            }
+            setRunnerResult(res)
+        }
         setRunnerRunning(false)
+        if res != null {
+            trackCodeRun({
+                site: "up.image",
+                surface: "playground",
+                preset: stepId || "runner",
+                modified: runnerCode !== PIPELINE_STEPS[3].code,
+                code: runnerCode,
+                ok: res.ok,
+                engine: res.engine,
+                elapsedMs: res.elapsedMs,
+                error: res.error
+            })
+        }
     }
 
     const [rVal, setRVal] = useState(212)
@@ -465,6 +491,9 @@ export func PlaygroundPage({ theme, initialCode }) {
                                     onClick={executeRunner}
                                     disabled={runnerRunning}
                                     aria-label="Run up.image snippet"
+                                    data-ga-event="code_run"
+                                    data-ga-site="up.image"
+                                    data-ga-surface="playground"
                                 >
                                     <i className={runnerRunning ? "ri-loader-4-line wu-spin" : (runnerResult != null ? "ri-refresh-line" : "ri-play-fill")} aria-hidden="true" />
                                     <span>{runnerRunning ? "Running..." : (runnerResult != null ? "Re-run" : "Run")}</span>

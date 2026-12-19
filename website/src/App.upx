@@ -11,6 +11,7 @@ import { BenchmarksPage } from './pages/BenchmarksPage.upx'
 import { DOC_CHAPTERS } from './data/docs.upx'
 import { SHOWCASE_EXAMPLES } from './data/examples.upx'
 import { API_STATS, API_SYMBOLS } from './data/reference.upx'
+import { trackPageView } from './lib/analytics.upx'
 
 func normalizePath(p) {
     if !p || p === "" { return "/" }
@@ -175,6 +176,7 @@ export func App({ initialPath }) {
         if typeof document === "undefined" { return }
         const meta = getRouteMeta(route)
         document.title = meta.title
+        trackPageView(route, meta)
     }, [route])
 
     const toggleTheme = () => {

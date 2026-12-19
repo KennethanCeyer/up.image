@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { highlightCode, highlightLine } from 'wrapup'
 import { lookupVerifiedOutput, runUpImageSnippet } from '../lib/upImageRunner.upx'
+import { trackCodeRun } from '../lib/analytics.upx'
 
 export { highlightLine, highlightCode }
 
@@ -39,23 +40,39 @@ export func CodeBlock({ code, title, lang, runnable, output, onRun, onExecute, a
         const seq = runSeqRef.current + 1
         runSeqRef.current = seq
         setRunning(true)
+        let finalRes = null
         try {
             const res = onExecute
                 ? await onExecute(source)
                 : await runUpImageSnippet(source, verifiedOutput)
             if runSeqRef.current !== seq { return }
+            finalRes = res
             setRunResult(res)
         } catch (err) {
             if runSeqRef.current !== seq { return }
-            setRunResult({
+            finalRes = {
                 ok: false,
                 output: "",
                 error: String(err && err.message ? err.message : err),
                 engine: "upx browser VM",
                 elapsedMs: 0
-            })
+            }
+            setRunResult(finalRes)
         }
         setRunning(false)
+        if finalRes != null {
+            trackCodeRun({
+                site: "up.image",
+                surface: "code_block",
+                preset: title || resolvedLang || "snippet",
+                modified: false,
+                code: source,
+                ok: finalRes.ok,
+                engine: finalRes.engine,
+                elapsedMs: finalRes.elapsedMs,
+                error: finalRes.error
+            })
+        }
     }
 
     const hasVerifiedOutput = typeof verifiedOutput === "string" && verifiedOutput.length > 0
@@ -75,6 +92,9 @@ export func CodeBlock({ code, title, lang, runnable, output, onRun, onExecute, a
                     disabled={running}
                     aria-busy={running}
                     aria-label={running ? "Running code snippet" : (runResult != null ? "Re-run code snippet" : "Run code snippet")}
+                    data-ga-event="code_run"
+                    data-ga-site="up.image"
+                    data-ga-surface="code_block"
                 >
                     <i className={running ? "ri-loader-4-line wu-spin" : (runResult != null ? "ri-refresh-line" : "ri-play-fill")} aria-hidden="true" />
                     <span>{running ? "Running..." : (runResult != null ? "Re-run" : "Run")}</span>
