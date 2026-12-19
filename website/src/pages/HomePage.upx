@@ -40,7 +40,7 @@ const CAPABILITIES = [
     }
 ]
 
-export func HomePage({ navigate, theme }) {
+export func HomePage({ navigate, theme, onRunSnippet }) {
     const featured = SHOWCASE_EXAMPLES.filter((ex) => FEATURED_IDS.indexOf(ex.id) >= 0)
 
     const go = (path) => (e) => {
@@ -146,7 +146,7 @@ export func HomePage({ navigate, theme }) {
                         <i className="ri-arrow-right-line" aria-hidden="true" />
                     </a>
                 </div>
-                <LiveFilterCanvas />
+                <LiveFilterCanvas onRunSnippet={onRunSnippet} />
             </div>
         </section>
 

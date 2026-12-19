@@ -1,4 +1,4 @@
-import { CodeBlock } from 'wrapup'
+import { CodeBlock } from '../components/CodeBlock.upx'
 import { BenchmarkChart } from '../components/BenchmarkChart.upx'
 import { BENCH_ENV, BENCH_META, BENCH_SUITES } from '../data/benchmarks.upx'
 
@@ -113,6 +113,7 @@ export func BenchmarksPage() {
             <CodeBlock
                 title="reproduce.sh"
                 lang="bash"
+                runnable={false}
                 code={`# Run locally against installed Pillow, ImageMagick, Rust image, and Go imaging
 node benchmarks/libraries/run_library_benchmarks.mjs
 

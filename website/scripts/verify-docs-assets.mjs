@@ -129,6 +129,47 @@ if (!fs.existsSync(docsModPath)) {
   }
 }
 
+// Verify canonical CodeBlock & unified monochrome BenchmarkChart compliance across website/src/
+const srcFiles = walk(path.join(webDir, "src"), (n) => n.endsWith(".upx") || n.endsWith(".css"));
+for (const sf of srcFiles) {
+  const rel = path.relative(webDir, sf);
+  const text = fs.readFileSync(sf, "utf8");
+  if (sf.endsWith(".upx") && /import\s*\{[^}]*\bCodeBlock\b[^}]*\}\s*from\s*['"]wrapup['"]/.test(text)) {
+    errors.push(`[ui-codeblock] ${rel}: imports CodeBlock from 'wrapup' instead of canonical local CodeBlock.upx`);
+  }
+  if (/\bBenchBarChart\b/.test(text) || /\.bench-row\b|\.bench-fill-|\.eco-chart-/.test(text)) {
+    errors.push(`[ui-chart] ${rel}: contains legacy divergent chart component or class`);
+  }
+}
+
+// Verify prerendered pages with .up snippets contain Run buttons and verified execution output panes
+for (const routeRel of [
+  "index.html",
+  "docs/getting-started/index.html",
+  "docs/install/index.html",
+  "docs/color-spaces/index.html",
+  "examples/vector-canvas/index.html",
+  "playground/index.html",
+]) {
+  const full = path.join(distDir, routeRel);
+  if (!fs.existsSync(full)) {
+    errors.push(`[ui-ssr] missing prerendered route ${routeRel}`);
+    continue;
+  }
+  const html = fs.readFileSync(full, "utf8");
+  if (!html.includes("code-run-btn")) {
+    errors.push(`[ui-run-btn] ${routeRel}: missing .code-run-btn on runnable .up snippets`);
+  }
+  if (!html.includes("code-output")) {
+    errors.push(`[ui-output] ${routeRel}: missing .code-output verified execution output pane`);
+  }
+}
+
+const refOutputsDist = path.join(distDir, "reference-outputs.json");
+if (!fs.existsSync(refOutputsDist) || fs.statSync(refOutputsDist).size === 0) {
+  errors.push("[ui-ref-outputs] missing or empty dist/reference-outputs.json");
+}
+
 if (errors.length > 0) {
   console.error(`[verify-docs-assets] FAILED with ${errors.length} error(s):`);
   for (const e of errors) console.error("  - " + e);

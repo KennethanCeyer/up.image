@@ -1,9 +1,11 @@
-import { useState } from 'react'
-import { CodeBlock, ImageLightbox, SegmentedControl, StepSlider, Tabs } from 'wrapup'
+import { useEffect, useState } from 'react'
+import { ImageLightbox, SegmentedControl, StepSlider, Tabs } from 'wrapup'
 import { BENCHMARK_DATA } from '../data/benchmarks.upx'
 import { SHOWCASE_EXAMPLES } from '../data/examples.upx'
-import { BenchBarChart } from '../components/BenchBarChart.upx'
+import { CodecSizeChart } from '../components/BenchmarkChart.upx'
+import { CodeBlock } from '../components/CodeBlock.upx'
 import { LiveFilterCanvas } from '../components/LiveFilterCanvas.upx'
+import { runUpImageSnippet } from '../lib/upImageRunner.upx'
 
 const CODEC_SCENES = {
     mandelbrot: {
@@ -206,11 +208,39 @@ func blendCh(d, s, mode) {
     return s
 }
 
-export func PlaygroundPage({ theme }) {
-    const [activeTab, setActiveTab] = useState("studio")
+export func PlaygroundPage({ theme, initialCode }) {
+    const [activeTab, setActiveTab] = useState(initialCode && initialCode.trim() !== "" ? "runner" : "studio")
     const [stepId, setStepId] = useState("canny")
     const [codecScene, setCodecScene] = useState("mandelbrot")
     const [zoomItem, setZoomItem] = useState(null)
+
+    const [runnerCode, setRunnerCode] = useState(
+        initialCode && initialCode.trim() !== "" ? initialCode : PIPELINE_STEPS[3].code
+    )
+    const [runnerRunning, setRunnerRunning] = useState(false)
+    const [runnerResult, setRunnerResult] = useState(null)
+
+    useEffect(() => {
+        if initialCode && initialCode.trim() !== "" {
+            setRunnerCode(initialCode)
+            setRunnerResult(null)
+            setActiveTab("runner")
+        }
+    }, [initialCode])
+
+    const openRunnerWith = (code) => {
+        setRunnerCode(code)
+        setRunnerResult(null)
+        setActiveTab("runner")
+    }
+
+    const executeRunner = async () => {
+        if runnerRunning { return }
+        setRunnerRunning(true)
+        const res = await runUpImageSnippet(runnerCode, "")
+        setRunnerResult(res)
+        setRunnerRunning(false)
+    }
 
     const [rVal, setRVal] = useState(212)
     const [gVal, setGVal] = useState(212)
@@ -247,21 +277,17 @@ export func PlaygroundPage({ theme }) {
 
     const sceneInfo = CODEC_SCENES[codecScene] || CODEC_SCENES.mandelbrot
     const codecRows = BENCHMARK_DATA.codecs.map((c) => {
-        const bytes = sceneInfo.sizes[c.id]
+        const cid = c.id || c.format.toLowerCase()
+        const bytes = sceneInfo.sizes[cid]
         const kb = Number((bytes / 1024).toFixed(1))
         const ratio = Number((sceneInfo.rawBytes / bytes).toFixed(2))
         return {
-            id: c.id,
+            id: cid,
             label: c.format,
-            tag: ratio + "x ratio, " + c.encodeMpPerSec.toFixed(2) + " MP/s enc",
-            bars: [
-                {
-                    label: c.format,
-                    value: kb,
-                    tone: c.id === "png" ? "primary" : (c.id === "qoi" ? "secondary" : "muted"),
-                    display: kb.toFixed(1) + " KB"
-                }
-            ]
+            value: kb,
+            highlight: cid === "png" || cid === "qoi",
+            display: kb.toFixed(1) + " KB",
+            meta: ratio + "x ratio, " + c.encodeMpPerSec.toFixed(1) + " MP/s"
         }
     })
 
@@ -277,6 +303,7 @@ export func PlaygroundPage({ theme }) {
                     { id: "pipeline", label: "Pipeline" },
                     { id: "codecs", label: "Codecs" },
                     { id: "color", label: "Color" },
+                    { id: "runner", label: "Code Runner" },
                     { id: "gallery", label: "Gallery" }
                 ]}
                 activeId={activeTab}
@@ -285,7 +312,7 @@ export func PlaygroundPage({ theme }) {
             />
 
             {activeTab === "studio" && <div className="studio-panel">
-                <LiveFilterCanvas compact={false} />
+                <LiveFilterCanvas compact={false} onRunSnippet={openRunnerWith} />
             </div>}
 
             {activeTab === "pipeline" && <div className="studio-panel">
@@ -317,7 +344,9 @@ export func PlaygroundPage({ theme }) {
                         <CodeBlock
                             title={"up.image " + activeStep.label + " recipe"}
                             lang="up"
+                            runnable={true}
                             code={activeStep.code}
+                            onRun={openRunnerWith}
                         />
                     </div>
                 </div>
@@ -339,16 +368,12 @@ export func PlaygroundPage({ theme }) {
                     />
                 </div>
 
-                <BenchBarChart
-                    title={"Encoded File Size (KB, lower is smaller)"}
+                <CodecSizeChart
+                    title="Encoded File Size (KB, lower is smaller)"
                     subtitle={sceneInfo.title + " compared against uncompressed RGBA8"}
                     unit="KB"
                     rows={codecRows}
-                    legend={[
-                        { label: "PNG (zlib 6)", tone: "primary" },
-                        { label: "QOI (hash+RLE)", tone: "secondary" },
-                        { label: "BMP / TGA (raw)", tone: "muted" }
-                    ]}
+                    note="Highlighted bars indicate compressed lossless codecs (PNG zlib-6 and QOI hash+RLE) vs raw uncompressed BMP/TGA frames."
                 />
             </div>}
 
@@ -415,7 +440,73 @@ export func PlaygroundPage({ theme }) {
                 </div>
 
                 <div className="studio-code-wrap">
-                    <CodeBlock title="Color conversion and Porter-Duff blend" lang="up" code={colorCode} />
+                    <CodeBlock
+                        title="Color conversion and Porter-Duff blend"
+                        lang="up"
+                        runnable={true}
+                        code={colorCode}
+                        onRun={openRunnerWith}
+                    />
+                </div>
+            </div>}
+
+            {activeTab === "runner" && <div className="studio-panel">
+                <div className="pg-runner-shell">
+                    <div className="pg-runner-pane">
+                        <div className="pg-runner-bar">
+                            <span className="code-title">
+                                <i className="ri-file-code-line" aria-hidden="true" />
+                                <span>main.up</span>
+                            </span>
+                            <div className="code-actions">
+                                <button
+                                    type="button"
+                                    className="code-action-btn code-run-btn"
+                                    onClick={executeRunner}
+                                    disabled={runnerRunning}
+                                    aria-label="Run up.image snippet"
+                                >
+                                    <i className={runnerRunning ? "ri-loader-4-line wu-spin" : (runnerResult != null ? "ri-refresh-line" : "ri-play-fill")} aria-hidden="true" />
+                                    <span>{runnerRunning ? "Running..." : (runnerResult != null ? "Re-run" : "Run")}</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    className="code-action-btn"
+                                    onClick={() => {
+                                        setRunnerCode(PIPELINE_STEPS[3].code)
+                                        setRunnerResult(null)
+                                    }}
+                                    aria-label="Reset editor to default snippet"
+                                >
+                                    <i className="ri-restart-line" aria-hidden="true" />
+                                    <span>Reset</span>
+                                </button>
+                            </div>
+                        </div>
+                        <textarea
+                            className="pg-runner-textarea"
+                            value={runnerCode}
+                            onChange={(e) => setRunnerCode(e.target.value)}
+                            spellCheck={false}
+                            aria-label="up.image snippet editor"
+                        />
+                    </div>
+                    <div className="pg-runner-pane">
+                        <div className="pg-runner-bar">
+                            <span className="code-title">
+                                <i className="ri-terminal-line" aria-hidden="true" />
+                                <span>Execution Output</span>
+                            </span>
+                            {runnerResult != null && <span className="code-output-time tnum">
+                                {(runnerResult.engine || "up 0.4.2 (-O3)") + " | " + String(runnerResult.elapsedMs || 0) + " ms"}
+                            </span>}
+                        </div>
+                        <pre className="pg-runner-out" role="region" aria-label="Playground execution output" aria-live="polite">
+                            {runnerResult != null
+                                ? (runnerResult.ok ? runnerResult.output : ("Error: " + runnerResult.error))
+                                : "Click Run to execute this up.image snippet and view verified output."}
+                        </pre>
+                    </div>
                 </div>
             </div>}
 

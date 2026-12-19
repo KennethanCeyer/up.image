@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { CodeBlock, SegmentedControl } from 'wrapup'
+import { SegmentedControl } from 'wrapup'
+import { CodeBlock } from './CodeBlock.upx'
 import { LiveFilterCanvas } from './LiveFilterCanvas.upx'
 
 func clampByte(v) {
@@ -188,7 +189,7 @@ func OutputCard({ widget }) {
     </div>
 }
 
-func LiveColorLab() {
+func LiveColorLab({ onRunSnippet }) {
     const [r, setR] = useState(56)
     const [g, setG] = useState(189)
     const [b, setB] = useState(248)
@@ -264,7 +265,7 @@ func LiveColorLab() {
                 </div>
             </div>
         </div>
-        <CodeBlock title="Matching up.image color conversion" lang="up" code={code} />
+        <CodeBlock title="Matching up.image color conversion" lang="up" runnable={true} code={code} onRun={onRunSnippet} />
     </div>
 }
 
@@ -276,7 +277,7 @@ const KERNEL_PRESETS = {
     identity: { label: "Identity", k: [0, 0, 0, 0, 1, 0, 0, 0, 0], div: 1, bias: 0 }
 }
 
-func LiveKernelLab() {
+func LiveKernelLab({ onRunSnippet }) {
     const [preset, setPreset] = useState("sharpen")
     const [loaded, setLoaded] = useState(false)
     const canvasRef = useRef(null)
@@ -382,7 +383,7 @@ func LiveKernelLab() {
                 </p>
             </div>
         </div>
-        <CodeBlock title={"convolve2d (" + cur.label + ")"} lang="up" code={code} />
+        <CodeBlock title={"convolve2d (" + cur.label + ")"} lang="up" runnable={true} code={code} onRun={onRunSnippet} />
     </div>
 }
 
@@ -422,7 +423,7 @@ func RelatedDocsGrid({ slugs, chapters, navigate }) {
     </div>
 }
 
-export func DocsWidgetRenderer({ widget, navigate, chapters }) {
+export func DocsWidgetRenderer({ widget, navigate, chapters, onRunSnippet }) {
     if !widget { return null }
     if widget.type === "before-after" {
         return <BeforeAfterFigure widget={widget} />
@@ -446,14 +447,15 @@ export func DocsWidgetRenderer({ widget, navigate, chapters }) {
                 compact={true}
                 initialMode={widget.mode || "blur"}
                 initialSource={widget.source || "/gallery/mandelbrot.png"}
+                onRunSnippet={onRunSnippet}
             />
         </div>
     }
     if widget.type === "live-color" {
-        return <LiveColorLab />
+        return <LiveColorLab onRunSnippet={onRunSnippet} />
     }
     if widget.type === "live-kernel" {
-        return <LiveKernelLab />
+        return <LiveKernelLab onRunSnippet={onRunSnippet} />
     }
     if widget.type === "related" {
         return <RelatedDocsGrid slugs={widget.slugs} chapters={chapters} navigate={navigate} />

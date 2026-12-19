@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CodeBlock, HeadingAnchor, Tabs, highlightCode, scrollToCurrentHash } from 'wrapup'
+import { HeadingAnchor, Tabs, highlightCode, scrollToCurrentHash } from 'wrapup'
+import { CodeBlock } from '../components/CodeBlock.upx'
 import { API_MODULE_INDEX, API_STATS, API_SYMBOLS } from '../data/reference.upx'
 
 const PAGE_STEP = 36
@@ -55,12 +56,13 @@ func copyToClipboard(text) {
     return Promise.resolve(false)
 }
 
-export func ReferencePage() {
+export func ReferencePage({ onRunSnippet }) {
     const [activeMod, setActiveMod] = useState("all")
     const [activeKind, setActiveKind] = useState("all")
     const [query, setQuery] = useState("")
     const [visibleLimit, setVisibleLimit] = useState(PAGE_STEP)
     const [moduleCache, setModuleCache] = useState({})
+    const [refOutputs, setRefOutputs] = useState({})
     const [expandedIds, setExpandedIds] = useState({})
     const [copiedKey, setCopiedKey] = useState("")
     const [liveAnnouncement, setLiveAnnouncement] = useState("")
@@ -68,7 +70,26 @@ export func ReferencePage() {
     const searchInputRef = useRef(null)
     const sentinelRef = useRef(null)
     const inflightRef = useRef({})
+    const outputsLoadedRef = useRef(false)
     const copyTimerRef = useRef(null)
+
+    useEffect(() => {
+        if typeof window === "undefined" || outputsLoadedRef.current { return }
+        outputsLoadedRef.current = true
+        fetch("/reference-outputs.json")
+            .then((resp) => {
+                if !resp.ok { throw new Error("HTTP " + resp.status) }
+                return resp.json()
+            })
+            .then((data) => {
+                if data && typeof data === "object" {
+                    setRefOutputs(data)
+                }
+            })
+            .catch(() => {
+                outputsLoadedRef.current = false
+            })
+    }, [])
 
     const modMap = useMemo(() => {
         const m = {}
@@ -475,7 +496,14 @@ export func ReferencePage() {
                                 </div>}
 
                                 {isExpanded && detail && detail.examples && detail.examples.length > 0 && <div className="ref-example-wrap">
-                                    <CodeBlock lang="up" code={detail.examples.join("\n")} />
+                                    <CodeBlock
+                                        title={sym.name + " example"}
+                                        lang="up"
+                                        runnable={true}
+                                        code={detail.examples.join("\n")}
+                                        output={refOutputs[sym.id] || ""}
+                                        onRun={onRunSnippet}
+                                    />
                                 </div>}
                             </article>
                         })}

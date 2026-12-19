@@ -303,10 +303,10 @@ export const BENCH_META = {
 
 export const BENCHMARK_DATA = {
     codecs: [
-        { format: "PNG", type: "Lossless (RFC 2083)", vectorBytes: 105575, plasmaBytes: 56674, encodeMpPerSec: 187.2, decodeMpPerSec: 187.2 },
-        { format: "QOI", type: "Lossless (O(1) hash)", vectorBytes: 145498, plasmaBytes: 45127, encodeMpPerSec: 59.48, decodeMpPerSec: 26.4 },
-        { format: "BMP", type: "Uncompressed 32 bit", vectorBytes: 921654, plasmaBytes: 921654, encodeMpPerSec: 38.06, decodeMpPerSec: 42.36 },
-        { format: "TGA", type: "Uncompressed 32 bit", vectorBytes: 921618, plasmaBytes: 921618, encodeMpPerSec: 37.53, decodeMpPerSec: 45.1 }
+        { id: "png", format: "PNG", type: "Lossless (RFC 2083)", vectorBytes: 105575, plasmaBytes: 56674, encodeMpPerSec: 187.2, decodeMpPerSec: 187.2 },
+        { id: "qoi", format: "QOI", type: "Lossless (O(1) hash)", vectorBytes: 145498, plasmaBytes: 45127, encodeMpPerSec: 59.48, decodeMpPerSec: 26.4 },
+        { id: "bmp", format: "BMP", type: "Uncompressed 32 bit", vectorBytes: 921654, plasmaBytes: 921654, encodeMpPerSec: 38.06, decodeMpPerSec: 42.36 },
+        { id: "tga", format: "TGA", type: "Uncompressed 32 bit", vectorBytes: 921618, plasmaBytes: 921618, encodeMpPerSec: 37.53, decodeMpPerSec: 45.1 }
     ],
     crossLanguage: [
         { id: "gaussian_blur_1080p", upMpPerSec: 76.8 },

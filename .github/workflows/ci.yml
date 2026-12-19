@@ -104,14 +104,6 @@ jobs:
           set -euo pipefail
           up lint src/ tests/ examples/ benchmarks/ scripts/
 
-      - name: Execute all documentation, website, and API reference .up snippets
-        if: matrix.coverage_gate
-        working-directory: pkg
-        shell: bash
-        run: |
-          set -euo pipefail
-          node scripts/check-snippets.mjs
-
       - name: Run full test suite with coverage gate (>= 95%) (Linux standalone)
         if: matrix.coverage_gate
         working-directory: pkg
@@ -195,6 +187,33 @@ jobs:
           name: up-musl-x86_64
           path: ${{ runner.temp }}/up-musl-art/up-musl
           retention-days: 1
+
+  snippet-tests:
+    name: 100% Per-Snippet Execution & Output Verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout up.image
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Install standalone up v0.4.2 toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/v0.4.2/install.sh | UP_VERSION=v0.4.2 sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          up version --verbose
+
+      - name: Execute & output-verify 100% of all .up snippets individually
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/check-snippets.mjs
 
   linux-distros:
     name: Linux Distro (${{ matrix.label }})
@@ -373,4 +392,5 @@ jobs:
           test -f dist/playground/index.html
           test -f dist/reference/index.html
           test -f dist/reference-data/image.json
+          test -f dist/reference-outputs.json
           test -f dist/benchmarks/index.html

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { CodeBlock, SegmentedControl } from 'wrapup'
+import { SegmentedControl } from 'wrapup'
+import { CodeBlock } from './CodeBlock.upx'
 
 const SOURCES = [
     { value: "/gallery/mandelbrot.png", label: "Fractal", file: "docs/assets/mandelbrot.png" },
@@ -104,7 +105,7 @@ func applySobel(src, w, h) {
     return out
 }
 
-export func LiveFilterCanvas({ compact, initialMode, initialSource }) {
+export func LiveFilterCanvas({ compact, initialMode, initialSource, onRunSnippet }) {
     const [source, setSource] = useState(initialSource || "/gallery/mandelbrot.png")
     const [mode, setMode] = useState(initialMode || "sobel")
     const [splitPct, setSplitPct] = useState(50)
@@ -399,7 +400,9 @@ export func LiveFilterCanvas({ compact, initialMode, initialSource }) {
                 <CodeBlock
                     title={"Matching up.image pipeline (" + sourceFile + ")"}
                     lang="up"
+                    runnable={true}
                     code={generatedCode}
+                    onRun={onRunSnippet}
                 />
             </div>
         </div>

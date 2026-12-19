@@ -7,6 +7,44 @@ func fmtMetric(val) {
     return val.toFixed(1)
 }
 
+export func CodecSizeChart({ title, subtitle, unit, rows, note }) {
+    let maxVal = 0.001
+    for (let i = 0; i < rows.length; i = i + 1) {
+        if rows[i].value > maxVal {
+            maxVal = rows[i].value
+        }
+    }
+
+    return <div className="chart-panel">
+        <div className="chart-meta">
+            <div>
+                <h3 className="chart-heading">{title}</h3>
+                {subtitle && <span className="chart-unit tnum">{subtitle}</span>}
+            </div>
+        </div>
+
+        <div className="chart-rows">
+            {rows.map((row) => {
+                const pct = Math.max(2, Math.round((row.value / maxVal) * 1000) / 10)
+                return <div key={row.id || row.label} className={row.highlight ? "chart-row is-highlight" : "chart-row"}>
+                    <span className="chart-lang">{row.label}</span>
+                    <div className="chart-track" aria-hidden="true">
+                        <div className="chart-fill" style={{ width: pct + "%" }} />
+                    </div>
+                    <span className="chart-val tnum">
+                        {row.display || (fmtMetric(row.value) + " " + unit)}
+                        {row.meta && <span className="chart-ratio">{" (" + row.meta + ")"}</span>}
+                    </span>
+                </div>
+            })}
+        </div>
+
+        {note && <div className="chart-note">
+            <span>{note}</span>
+        </div>}
+    </div>
+}
+
 export func BenchmarkChart({ compact }) {
     const [activeId, setActiveId] = useState(BENCH_SUITES[0].id)
     const [scope, setScope] = useState("all")
@@ -63,37 +101,37 @@ export func BenchmarkChart({ compact }) {
     const suitesList = compact ? BENCH_SUITES.slice(0, 4) : BENCH_SUITES
 
     return <div>
-        <div className="eco-chart-toolbar">
-            <div className="eco-tab-strip" role="tablist" aria-label="Benchmark workloads">
+        <div className="chart-toolbar">
+            <div className="tab-strip" role="tablist" aria-label="Benchmark workloads">
                 {suitesList.map((s) => <button
                     key={s.id}
                     type="button"
                     role="tab"
                     aria-selected={s.id === suite.id}
-                    className={s.id === suite.id ? "eco-tab-btn is-active" : "eco-tab-btn"}
+                    className={s.id === suite.id ? "tab-btn is-active" : "tab-btn"}
                     onClick={() => setActiveId(s.id)}
                 >
                     {s.label}
                 </button>)}
             </div>
-            <div className="eco-tab-strip" role="group" aria-label="Comparison scope">
+            <div className="tab-strip" role="group" aria-label="Comparison scope">
                 <button
                     type="button"
-                    className={scope === "all" ? "eco-tab-btn is-active" : "eco-tab-btn"}
+                    className={scope === "all" ? "tab-btn is-active" : "tab-btn"}
                     onClick={() => setScope("all")}
                 >
                     All Libraries
                 </button>
                 <button
                     type="button"
-                    className={scope === "c_py" ? "eco-tab-btn is-active" : "eco-tab-btn"}
+                    className={scope === "c_py" ? "tab-btn is-active" : "tab-btn"}
                     onClick={() => setScope("c_py")}
                 >
                     Pillow & ImageMagick
                 </button>
                 <button
                     type="button"
-                    className={scope === "rust_go" ? "eco-tab-btn is-active" : "eco-tab-btn"}
+                    className={scope === "rust_go" ? "tab-btn is-active" : "tab-btn"}
                     onClick={() => setScope("rust_go")}
                 >
                     Rust & Go
@@ -101,64 +139,64 @@ export func BenchmarkChart({ compact }) {
             </div>
         </div>
 
-        <div className="eco-chart-panel">
-            <div className="eco-chart-meta">
+        <div className="chart-panel">
+            <div className="chart-meta">
                 <div>
-                    <h3 className="eco-chart-heading">{suite.title}</h3>
-                    <span className="eco-chart-unit">
+                    <h3 className="chart-heading">{suite.title}</h3>
+                    <span className="chart-unit tnum">
                         {(suite.lowerIsBetter ? "Lower is better" : "Higher is better") + " (" + suite.unit + ") on " + BENCH_ENV.machineType}
                     </span>
                 </div>
-                <div className="eco-chart-actions">
-                    <button
-                        type="button"
-                        className="eco-chart-link"
-                        onClick={() => setShowEnv((v) => !v)}
-                    >
-                        <i className="ri-cpu-line" aria-hidden="true" />
-                        <span>{showEnv ? "Hide Hardware" : BENCH_ENV.machineType}</span>
-                    </button>
+                <div className="chart-source-actions">
                     <a
                         href={BENCH_META.sourceUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="eco-chart-link"
+                        className="code-action-btn chart-src-btn"
                     >
                         <i className="ri-code-s-slash-line" aria-hidden="true" />
-                        <span>Source</span>
+                        <span>View Source</span>
+                        <i className="ri-arrow-right-up-line" aria-hidden="true" />
                     </a>
                 </div>
             </div>
 
-            <div className="eco-chart-rows">
+            <div className="chart-rows">
                 {sorted.map((row) => {
-                    const pct = Math.max(4, Math.round((row.value / maxVal) * 100))
-                    let ratioText = ""
+                    const pct = Math.max(2, Math.round((row.value / maxVal) * 1000) / 10)
+                    let ratio = ""
                     if !row.highlight && upVal > 0 {
                         const rel = suite.lowerIsBetter ? (row.value / upVal) : (upVal / row.value)
-                        ratioText = rel.toFixed(2) + "x"
+                        ratio = rel.toFixed(1) + "x"
                     }
-                    return <div key={row.lang} className={row.highlight ? "eco-chart-row is-highlight" : "eco-chart-row"}>
-                        <span className="eco-chart-lang">{row.lang}</span>
-                        <div className="eco-chart-track">
-                            <div className="eco-chart-fill" style={{ width: pct + "%" }} />
+                    return <div key={row.lang} className={row.highlight ? "chart-row is-highlight" : "chart-row"}>
+                        <span className="chart-lang">{row.lang}</span>
+                        <div className="chart-track" aria-hidden="true">
+                            <div className="chart-fill" style={{ width: pct + "%" }} />
                         </div>
-                        <span className="eco-chart-val">
+                        <span className="chart-val tnum">
                             {fmtMetric(row.value) + " " + suite.unit}
-                            {ratioText !== "" && <span className="eco-chart-ratio">{ratioText}</span>}
+                            {ratio !== "" && !compact ? (" (" + ratio + ")") : ""}
                         </span>
                     </div>
                 })}
             </div>
 
-            {suite.note && <p className="eco-chart-note">{suite.note}</p>}
-
-            {showEnv && <div className="eco-env-box">
-                <div>Machine: {BENCH_ENV.machineType}, {BENCH_ENV.memoryGb} GB RAM ({BENCH_ENV.zone || "us-central1-a"})</div>
-                <div>CPU: {BENCH_ENV.cpu} | OS: {BENCH_ENV.os}</div>
-                <div>Protocol: {String(BENCH_ENV.warmupRuns || 2)} warmup + median of {String(BENCH_ENV.measuredRuns || 7)} runs | Checksums: {BENCH_ENV.checksumsVerified ? "verified across all libraries" : "recorded"}</div>
-                <div>Method: {BENCH_ENV.methodology}</div>
-            </div>}
+            <div className="chart-note">
+                {suite.note && <span>{suite.note}</span>}
+                <div>
+                    <button type="button" className="code-action-btn" onClick={() => setShowEnv((v) => !v)}>
+                        <i className={showEnv ? "ri-arrow-up-s-line" : "ri-arrow-down-s-line"} aria-hidden="true" />
+                        <span>{showEnv ? "Hide test environment & caveats" : "Test environment & fairness caveats"}</span>
+                    </button>
+                </div>
+                {showEnv && <div className="chart-env-detail">
+                    <div className="tnum">Machine: {BENCH_ENV.machineType}, {BENCH_ENV.memoryGb} GB RAM ({BENCH_ENV.zone || "us-central1-a"})</div>
+                    <div>CPU: {BENCH_ENV.cpu} | OS: {BENCH_ENV.os}</div>
+                    <div>Protocol: {String(BENCH_ENV.warmupRuns || 2)} warmup + median of {String(BENCH_ENV.measuredRuns || 7)} runs | Checksums: {BENCH_ENV.checksumsVerified ? "verified across all libraries" : "recorded"}</div>
+                    <div>Method: {BENCH_ENV.methodology}</div>
+                </div>}
+            </div>
         </div>
     </div>
 }
