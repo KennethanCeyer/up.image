@@ -1,0 +1,462 @@
+import { useEffect, useRef, useState } from 'react'
+import { CodeBlock, SegmentedControl } from 'wrapup'
+import { LiveFilterCanvas } from './LiveFilterCanvas.upx'
+
+func clampByte(v) {
+    const n = Number(v)
+    if Number.isNaN(n) || n < 0 { return 0 }
+    if n > 255 { return 255 }
+    return Math.round(n)
+}
+
+func hexByte(v) {
+    const s = clampByte(v).toString(16)
+    return s.length === 1 ? ("0" + s) : s
+}
+
+func srgbToLinear(c) {
+    const v = c / 255
+    return v <= 0.04045 ? (v / 12.92) : Math.pow((v + 0.055) / 1.055, 2.4)
+}
+
+func linearToSrgb(u) {
+    const c = Math.max(0, Math.min(1, u))
+    const s = c <= 0.0031308 ? (12.92 * c) : (1.055 * Math.pow(c, 1 / 2.4) - 0.055)
+    return clampByte(s * 255)
+}
+
+func rgbToOklab(r, g, b) {
+    const lr = srgbToLinear(r)
+    const lg = srgbToLinear(g)
+    const lb = srgbToLinear(b)
+    const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb)
+    const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb)
+    const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb)
+    return [
+        0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+        1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+        0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+    ]
+}
+
+func oklabToRgb(L, a, b) {
+    const l_ = L + 0.3963377774 * a + 0.2158037573 * b
+    const m_ = L - 0.1055613458 * a - 0.0638541728 * b
+    const s_ = L - 0.0894841775 * a - 1.2914855480 * b
+    const l = l_ * l_ * l_
+    const m = m_ * m_ * m_
+    const s = s_ * s_ * s_
+    const r = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s
+    const g = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s
+    const bl = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+    return [linearToSrgb(r), linearToSrgb(g), linearToSrgb(bl)]
+}
+
+func BeforeAfterFigure({ widget }) {
+    const [viewMode, setViewMode] = useState("side")
+    const [splitPct, setSplitPct] = useState(50)
+    const stageRef = useRef(null)
+    const dragRef = useRef(false)
+
+    const updateSplit = (clientX) => {
+        const el = stageRef.current
+        if !el { return }
+        const rect = el.getBoundingClientRect()
+        if rect.width <= 0 { return }
+        const pct = Math.max(5, Math.min(95, Math.round(((clientX - rect.left) / rect.width) * 100)))
+        setSplitPct(pct)
+    }
+
+    const onKeyDown = (e) => {
+        const step = e.shiftKey ? 10 : 3
+        if e.key === "ArrowLeft" {
+            e.preventDefault()
+            setSplitPct((p) => Math.max(5, p - step))
+        } else if e.key === "ArrowRight" {
+            e.preventDefault()
+            setSplitPct((p) => Math.min(95, p + step))
+        } else if e.key === "Home" {
+            e.preventDefault()
+            setSplitPct(5)
+        } else if e.key === "End" {
+            e.preventDefault()
+            setSplitPct(95)
+        }
+    }
+
+    const beforeLabel = widget.beforeLabel || "Before"
+    const afterLabel = widget.afterLabel || "After"
+
+    return <figure className="doc-visual-card">
+        <div className="doc-visual-head">
+            <span className="doc-visual-badge">
+                <i className="ri-contrast-2-line" aria-hidden="true" />
+                <span>{widget.badge || "Rendered by up.image"}</span>
+            </span>
+            <SegmentedControl
+                options={[
+                    { value: "side", label: "Side by Side" },
+                    { value: "split", label: "Split Slider" }
+                ]}
+                value={viewMode}
+                onChange={setViewMode}
+                ariaLabel="Choose before and after layout"
+            />
+        </div>
+
+        {viewMode === "side" ? <div className="doc-ba-grid">
+            <div className="doc-ba-pane">
+                <span className="doc-ba-tag">{beforeLabel}</span>
+                <img src={widget.before} alt={widget.beforeAlt || beforeLabel} loading="lazy" decoding="async" />
+            </div>
+            <div className="doc-ba-pane">
+                <span className="doc-ba-tag doc-ba-tag-after">{afterLabel}</span>
+                <img src={widget.after} alt={widget.afterAlt || afterLabel} loading="lazy" decoding="async" />
+            </div>
+        </div> : <div className="doc-ba-split-wrap">
+            <div
+                ref={stageRef}
+                className="doc-ba-split-stage"
+                tabIndex={0}
+                role="slider"
+                aria-label="Before and after split comparison. Use Left or Right arrow keys or drag."
+                aria-valuemin={5}
+                aria-valuemax={95}
+                aria-valuenow={splitPct}
+                onKeyDown={onKeyDown}
+                onPointerDown={(e) => {
+                    dragRef.current = true
+                    if e.currentTarget && e.currentTarget.setPointerCapture {
+                        try { e.currentTarget.setPointerCapture(e.pointerId) } catch (err) {}
+                    }
+                    updateSplit(e.clientX)
+                }}
+                onPointerMove={(e) => { if dragRef.current { updateSplit(e.clientX) } }}
+                onPointerUp={(e) => {
+                    dragRef.current = false
+                    if e.currentTarget && e.currentTarget.releasePointerCapture {
+                        try { e.currentTarget.releasePointerCapture(e.pointerId) } catch (err) {}
+                    }
+                }}
+                onPointerCancel={() => { dragRef.current = false }}
+            >
+                <img src={widget.after} alt={widget.afterAlt || afterLabel} className="doc-ba-split-img" />
+                <div className="doc-ba-split-before" style={{ clipPath: "inset(0 " + (100 - splitPct) + "% 0 0)" }}>
+                    <img src={widget.before} alt={widget.beforeAlt || beforeLabel} className="doc-ba-split-img" />
+                </div>
+                <div className="split-divider" style={{ left: splitPct + "%" }}>
+                    <span className="split-handle" aria-hidden="true">
+                        <i className="ri-arrow-left-right-line" />
+                    </span>
+                </div>
+                <span className="split-badge split-badge-left">{beforeLabel}</span>
+                <span className="split-badge split-badge-right">{afterLabel}</span>
+            </div>
+        </div>}
+
+        {widget.caption && <figcaption className="doc-visual-caption">{widget.caption}</figcaption>}
+    </figure>
+}
+
+func SingleFigure({ widget }) {
+    return <figure className="doc-visual-card">
+        <div className="doc-visual-head">
+            <span className="doc-visual-badge">
+                <i className="ri-image-2-line" aria-hidden="true" />
+                <span>{widget.badge || "Rendered by up.image"}</span>
+            </span>
+            {widget.meta && <span className="doc-visual-meta tnum">{widget.meta}</span>}
+        </div>
+        <div className="doc-figure-stage">
+            <img src={widget.src} alt={widget.alt || "Rendered up.image output"} loading="lazy" decoding="async" />
+        </div>
+        {widget.caption && <figcaption className="doc-visual-caption">{widget.caption}</figcaption>}
+    </figure>
+}
+
+func OutputCard({ widget }) {
+    const lines = widget.lines || []
+    return <div className="doc-output-card" role="region" aria-label={widget.title || "Program output"}>
+        <div className="doc-output-head">
+            <span className="doc-output-title">
+                <i className="ri-terminal-box-line" aria-hidden="true" />
+                <span>{widget.title || "Verified Output (up run -O3)"}</span>
+            </span>
+            {widget.command && <code className="doc-output-cmd">{widget.command}</code>}
+        </div>
+        <pre className="doc-output-pre"><code>{lines.join("\n")}</code></pre>
+    </div>
+}
+
+func LiveColorLab() {
+    const [r, setR] = useState(56)
+    const [g, setG] = useState(189)
+    const [b, setB] = useState(248)
+
+    const hex = "#" + hexByte(r) + hexByte(g) + hexByte(b)
+    const linR = srgbToLinear(r)
+    const linG = srgbToLinear(g)
+    const linB = srgbToLinear(b)
+    const ok = rgbToOklab(r, g, b)
+    const okC = Math.sqrt(ok[1] * ok[1] + ok[2] * ok[2])
+    let okH = Math.atan2(ok[2], ok[1]) * 180 / Math.PI
+    if okH < 0 { okH = okH + 360 }
+
+    // Compare midpoint between selected color and warm amber (245, 158, 11)
+    const tR = 245; const tG = 158; const tB = 11
+    const midSrgb = "#" + hexByte((r + tR) / 2) + hexByte((g + tG) / 2) + hexByte((b + tB) / 2)
+    const midLin = "#" + hexByte(linearToSrgb((linR + srgbToLinear(tR)) / 2)) + hexByte(linearToSrgb((linG + srgbToLinear(tG)) / 2)) + hexByte(linearToSrgb((linB + srgbToLinear(tB)) / 2))
+    const okT = rgbToOklab(tR, tG, tB)
+    const midOkRgb = oklabToRgb((ok[0] + okT[0]) / 2, (ok[1] + okT[1]) / 2, (ok[2] + okT[2]) / 2)
+    const midOk = "#" + hexByte(midOkRgb[0]) + hexByte(midOkRgb[1]) + hexByte(midOkRgb[2])
+
+    const code = "import { rgb } from up.image\n\nfunc main() {\n    c = rgb(" + r + ", " + g + ", " + b + ")\n    lin = c.toLinearRgb()\n    ok = c.toOklab()\n    mid = c.mixOklab(rgb(245, 158, 11), 0.5)\n    print(c.toHex(), ok[0], mid.toHex()) # " + hex + " -> " + midOk + "\n}"
+
+    return <div className="doc-live-lab">
+        <div className="doc-visual-head">
+            <span className="doc-visual-badge">
+                <i className="ri-palette-line" aria-hidden="true" />
+                <span>Interactive Color Space Lab</span>
+            </span>
+            <span className="doc-visual-meta tnum">{hex}</span>
+        </div>
+        <div className="doc-lab-grid">
+            <div className="doc-lab-col">
+                <label className="channel-row">
+                    <span>R</span>
+                    <input type="range" min="0" max="255" value={r} onChange={(e) => setR(clampByte(e.target.value))} />
+                    <span className="tnum channel-val">{r}</span>
+                </label>
+                <label className="channel-row">
+                    <span>G</span>
+                    <input type="range" min="0" max="255" value={g} onChange={(e) => setG(clampByte(e.target.value))} />
+                    <span className="tnum channel-val">{g}</span>
+                </label>
+                <label className="channel-row">
+                    <span>B</span>
+                    <input type="range" min="0" max="255" value={b} onChange={(e) => setB(clampByte(e.target.value))} />
+                    <span className="tnum channel-val">{b}</span>
+                </label>
+                <dl className="metric-kv tnum">
+                    <div><dt>Linear RGB</dt><dd>{linR.toFixed(3)}, {linG.toFixed(3)}, {linB.toFixed(3)}</dd></div>
+                    <div><dt>OKLab</dt><dd>L={ok[0].toFixed(3)} a={ok[1].toFixed(3)} b={ok[2].toFixed(3)}</dd></div>
+                    <div><dt>OKLCH</dt><dd>L={ok[0].toFixed(3)} C={okC.toFixed(3)} H={okH.toFixed(1)} deg</dd></div>
+                </dl>
+            </div>
+            <div className="doc-lab-col">
+                <div className="doc-color-swatches">
+                    <div className="doc-swatch-chip">
+                        <span className="doc-swatch-dot" style={{ backgroundColor: hex }} />
+                        <span>Selected {hex}</span>
+                    </div>
+                    <div className="doc-swatch-chip">
+                        <span className="doc-swatch-dot" style={{ backgroundColor: midSrgb }} />
+                        <span>50% sRGB Midpoint {midSrgb}</span>
+                    </div>
+                    <div className="doc-swatch-chip">
+                        <span className="doc-swatch-dot" style={{ backgroundColor: midLin }} />
+                        <span>50% Linear Midpoint {midLin}</span>
+                    </div>
+                    <div className="doc-swatch-chip">
+                        <span className="doc-swatch-dot" style={{ backgroundColor: midOk }} />
+                        <span>50% OKLab Midpoint {midOk}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <CodeBlock title="Matching up.image color conversion" lang="up" code={code} />
+    </div>
+}
+
+const KERNEL_PRESETS = {
+    sharpen: { label: "Sharpen", k: [0, -1, 0, -1, 5, -1, 0, -1, 0], div: 1, bias: 0 },
+    edge: { label: "Laplacian", k: [0, -1, 0, -1, 4, -1, 0, -1, 0], div: 1, bias: 0 },
+    emboss: { label: "Emboss", k: [-2, -1, 0, -1, 1, 1, 0, 1, 2], div: 1, bias: 128 },
+    box: { label: "Box Blur", k: [1, 1, 1, 1, 1, 1, 1, 1, 1], div: 9, bias: 0 },
+    identity: { label: "Identity", k: [0, 0, 0, 0, 1, 0, 0, 0, 0], div: 1, bias: 0 }
+}
+
+func LiveKernelLab() {
+    const [preset, setPreset] = useState("sharpen")
+    const [loaded, setLoaded] = useState(false)
+    const canvasRef = useRef(null)
+    const baseRef = useRef(null)
+
+    useEffect(() => {
+        if typeof window === "undefined" { return }
+        let cancelled = false
+        const img = new Image()
+        img.crossOrigin = "anonymous"
+        img.onload = () => {
+            if cancelled { return }
+            const w = 320
+            const h = 180
+            const off = document.createElement("canvas")
+            off.width = w
+            off.height = h
+            const octx = off.getContext("2d")
+            if !octx { return }
+            octx.drawImage(img, 0, 0, w, h)
+            baseRef.current = octx.getImageData(0, 0, w, h)
+            setLoaded((v) => !v)
+        }
+        img.src = "/gallery/mandelbrot.png"
+        return () => { cancelled = true }
+    }, [])
+
+    const cur = KERNEL_PRESETS[preset] || KERNEL_PRESETS.sharpen
+
+    useEffect(() => {
+        const cv = canvasRef.current
+        const base = baseRef.current
+        if !cv || !base { return }
+        const w = base.width
+        const h = base.height
+        cv.width = w
+        cv.height = h
+        const ctx = cv.getContext("2d")
+        if !ctx { return }
+        const src = base.data
+        const out = new Uint8ClampedArray(src.length)
+        const k = cur.k
+        const div = cur.div
+        const bias = cur.bias
+        for (let y = 0; y < h; y = y + 1) {
+            for (let x = 0; x < w; x = x + 1) {
+                let sr = 0; let sg = 0; let sb = 0
+                for (let ky = -1; ky <= 1; ky = ky + 1) {
+                    const sy = Math.max(0, Math.min(h - 1, y + ky))
+                    for (let kx = -1; kx <= 1; kx = kx + 1) {
+                        const sx = Math.max(0, Math.min(w - 1, x + kx))
+                        const wt = k[(ky + 1) * 3 + (kx + 1)]
+                        const o = (sy * w + sx) * 4
+                        sr = sr + src[o] * wt
+                        sg = sg + src[o + 1] * wt
+                        sb = sb + src[o + 2] * wt
+                    }
+                }
+                const dst = (y * w + x) * 4
+                out[dst] = clampByte(sr / div + bias)
+                out[dst + 1] = clampByte(sg / div + bias)
+                out[dst + 2] = clampByte(sb / div + bias)
+                out[dst + 3] = 255
+            }
+        }
+        ctx.putImageData(new ImageData(out, w, h), 0, 0)
+    }, [preset, loaded])
+
+    const kStr = cur.k.map((v) => v.toFixed(1)).join(", ")
+    const code = "import { BorderMode, convolve2d, genMandelbrot } from up.image\n\nfunc main() {\n    src = genMandelbrot(320, 180, 64)\n    kernel = [" + kStr + "]\n    out = convolve2d(src, kernel, 3, 3, " + cur.div.toFixed(1) + ", " + cur.bias.toFixed(1) + ", BorderMode.Clamp)\n    print(\"convolved:\", out.width, \"x\", out.height)\n}"
+
+    return <div className="doc-live-lab">
+        <div className="doc-visual-head">
+            <span className="doc-visual-badge">
+                <i className="ri-grid-line" aria-hidden="true" />
+                <span>Interactive 3x3 Convolution Kernel Lab</span>
+            </span>
+            <SegmentedControl
+                options={[
+                    { value: "sharpen", label: "Sharpen" },
+                    { value: "edge", label: "Laplacian" },
+                    { value: "emboss", label: "Emboss" },
+                    { value: "box", label: "Box Blur" },
+                    { value: "identity", label: "Identity" }
+                ]}
+                value={preset}
+                onChange={setPreset}
+                ariaLabel="Select 3x3 convolution preset"
+            />
+        </div>
+        <div className="doc-lab-grid">
+            <div className="doc-lab-col">
+                <div className="doc-figure-stage">
+                    <canvas ref={canvasRef} className="doc-live-canvas" aria-label="Live 3x3 convolution preview" />
+                </div>
+            </div>
+            <div className="doc-lab-col">
+                <div className="kernel-grid kernel-3">
+                    {cur.k.map((v, idx) => <div key={idx} className="kernel-cell tnum">{v > 0 ? ("+" + v) : String(v)}</div>)}
+                </div>
+                <p className="doc-visual-caption">
+                    {"Divisor: " + cur.div + " | Bias: " + cur.bias + " | Border: BorderMode.Clamp"}
+                </p>
+            </div>
+        </div>
+        <CodeBlock title={"convolve2d (" + cur.label + ")"} lang="up" code={code} />
+    </div>
+}
+
+func RelatedDocsGrid({ slugs, chapters, navigate }) {
+    const items = []
+    const list = slugs || []
+    const all = chapters || []
+    for (let i = 0; i < list.length; i = i + 1) {
+        for (let j = 0; j < all.length; j = j + 1) {
+            if all[j].slug === list[i] {
+                items.push(all[j])
+                break
+            }
+        }
+    }
+    if items.length === 0 { return null }
+
+    return <div className="doc-related-grid">
+        {items.map((ch) => <a
+            key={ch.slug}
+            href={"/docs/" + ch.slug}
+            className="doc-related-card"
+            onClick={(e) => {
+                if navigate {
+                    e.preventDefault()
+                    navigate("/docs/" + ch.slug)
+                }
+            }}
+        >
+            <span className="doc-related-group">{ch.group}</span>
+            <strong className="doc-related-title">
+                <span>{ch.title}</span>
+                <i className="ri-arrow-right-line" aria-hidden="true" />
+            </strong>
+            <span className="doc-related-sub">{ch.subtitle}</span>
+        </a>)}
+    </div>
+}
+
+export func DocsWidgetRenderer({ widget, navigate, chapters }) {
+    if !widget { return null }
+    if widget.type === "before-after" {
+        return <BeforeAfterFigure widget={widget} />
+    }
+    if widget.type === "figure" {
+        return <SingleFigure widget={widget} />
+    }
+    if widget.type === "output" {
+        return <OutputCard widget={widget} />
+    }
+    if widget.type === "live-filter" {
+        return <div className="doc-live-lab">
+            <div className="doc-visual-head">
+                <span className="doc-visual-badge">
+                    <i className="ri-sliders-line" aria-hidden="true" />
+                    <span>{widget.title || "Live Filter Studio"}</span>
+                </span>
+                <span className="doc-visual-meta">Interactive Canvas Preview</span>
+            </div>
+            <LiveFilterCanvas
+                compact={true}
+                initialMode={widget.mode || "blur"}
+                initialSource={widget.source || "/gallery/mandelbrot.png"}
+            />
+        </div>
+    }
+    if widget.type === "live-color" {
+        return <LiveColorLab />
+    }
+    if widget.type === "live-kernel" {
+        return <LiveKernelLab />
+    }
+    if widget.type === "related" {
+        return <RelatedDocsGrid slugs={widget.slugs} chapters={chapters} navigate={navigate} />
+    }
+    return null
+}

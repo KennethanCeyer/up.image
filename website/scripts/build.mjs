@@ -143,6 +143,11 @@ async function main() {
     cwd: rootDir,
     stdio: "inherit",
   });
+
+  execFileSync(process.execPath, [path.join(rootDir, "scripts", "verify-docs-assets.mjs")], {
+    cwd: rootDir,
+    stdio: "inherit",
+  });
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

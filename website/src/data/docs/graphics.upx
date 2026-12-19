@@ -1,0 +1,246 @@
+// Group 2: 2D Canvas, Text & Procedural (4 single-concept chapters)
+
+export const DOCS_GRAPHICS = [
+    {
+        slug: "vector-canvas",
+        group: "2D Canvas, Text & Procedural",
+        title: "2D Vector Canvas & Paths",
+        subtitle: "Anti-aliased SDF primitives, Path2D curves, transform stacks, clipping, and Catmull-Rom / RBF mesh gradients.",
+        description: "Draw sub-pixel anti-aliased vector shapes, Path2D cubic Beziers, stars, polygons, multi-stop gradients, and Apple/Figma-style organic mesh gradients in pure up.",
+        sections: [
+            {
+                id: "sdf-rasterization",
+                heading: "How Signed-Distance-Field (SDF) Anti-Aliasing Works",
+                body: "Unlike aliased integer Bresenham algorithms that produce jagged staircase edges, Canvas evaluates the exact mathematical signed distance from each pixel center to circles, rounded rectangles, capsules, and line segments. Pixels within +/- 0.5 px of the boundary smoothly ramp alpha coverage from 1.0 to 0.0, yielding crisp sub-pixel edges without needing 8x MSAA buffers.",
+                widget: {
+                    type: "figure",
+                    badge: "2D Vector Canvas — Rendered by up.image",
+                    meta: "SDF Circles + Star + Cubic Bezier + Path2D",
+                    src: "/docs/docs_canvas_vectors.png",
+                    alt: "Anti-aliased vector canvas displaying circles, 5-point star, cubic Bezier curve, and Path2D rounded rectangle",
+                    caption: "All primitives rendered directly in pure up using Canvas SDF coverage and 2x2 supersampled Path2D fills."
+                },
+                codeTitle: "SDF primitives, Beziers, and Path2D",
+                codeLang: "up",
+                runnable: true,
+                code: "import { Canvas, rgb, rgba, savePng } from up.image\n\nfunc main() {\n    cv = Canvas(480, 220, rgb(14, 16, 22))\n    cv.fillCircle(90.0, 110.0, 56.0, rgba(56, 189, 248, 220))\n    cv.strokeCircle(90.0, 110.0, 64.0, rgb(228, 228, 231), 2.0)\n    cv.fillStar(235.0, 110.0, 56.0, 24.0, 5, -1.5708, rgba(250, 204, 21, 230))\n    cv.drawCubicBezier(300.0, 180.0, 330.0, 20.0, 420.0, 200.0, 456.0, 40.0, rgb(244, 114, 182), 3.5)\n    cv.fillPath(rgba(52, 211, 153, 180)) {\n        it.roundedRect(310.0, 128.0, 136.0, 64.0, 12.0)\n    }\n    written = savePng(\"vectors.png\", cv.img)\n    print(\"vectors bytes=\", written)\n}",
+                expectedOutput: "vectors bytes= 14859"
+            },
+            {
+                id: "mesh-gradients",
+                heading: "Multi-Stop & Organic Mesh Gradients",
+                body: "Generate smooth multi-stop linear, radial, and conic gradients, or build fluid wallpapers and hero cards with Catmull-Rom bicubic grids (genMeshGradient / MeshGradient.setNode) and free-form scattered radial basis function meshes (genScatteredMeshGradient). Precomputed sRGB-to-Linear LUTs eliminate per-pixel pow() calls while keeping multi-core strip rendering fast.",
+                widget: {
+                    type: "figure",
+                    badge: "Mesh Gradients — Rendered by up.image",
+                    meta: "Catmull-Rom 3x3 Grid | Scattered RBF Mesh",
+                    src: "/docs/docs_mesh_gradient.png",
+                    alt: "Side-by-side comparison of Catmull-Rom 3x3 mesh gradient and scattered RBF organic mesh gradient",
+                    caption: "Left: bicubic 3x3 grid MeshGradient in linear light. Right: 4-point scattered RBF mesh gradient."
+                },
+                codeTitle: "Catmull-Rom grid and scattered RBF mesh gradients",
+                codeLang: "up",
+                runnable: true,
+                code: "import { genMeshGradient, genScatteredMeshGradient, meshPoint, rgb } from up.image\n\nfunc main() {\n    grid = genMeshGradient(240, 150, 2, 2, [rgb(15, 23, 42), rgb(56, 189, 248), rgb(244, 114, 182), rgb(250, 204, 21)], true)\n    organic = genScatteredMeshGradient(240, 150, [\n        meshPoint(0.25, 0.30, rgb(56, 189, 248), 0.55),\n        meshPoint(0.75, 0.70, rgb(244, 114, 182), 0.55)\n    ], 2.5, true)\n    print(\"grid:\", grid.width, \"x\", grid.height, \"organic:\", organic.width, \"x\", organic.height)\n}",
+                expectedOutput: "grid: 240 x 150 organic: 240 x 150"
+            },
+            {
+                id: "clip-transform-stack",
+                heading: "Transform Stack & Clipping Pitfalls",
+                body: "Canvas maintains save()/restore() stacks for 2D affine transforms (translate, rotate, scale) and arbitrary clipPath() masks so nested components stay isolated.",
+                callout: {
+                    tone: "warning",
+                    title: "Pitfall: Forgetting restore() or resetClip()",
+                    body: "Every `cv.setClip(...)` or `cv.translate(...)` persists for subsequent draw calls until you call `cv.resetClip()` or pair transformations with `cv.save()` / `cv.restore()`."
+                }
+            },
+            {
+                id: "related-guides",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    slugs: ["typography", "svg-rasterization", "alpha-blending", "animation-sprites"]
+                }
+            }
+        ]
+    },
+    {
+        slug: "typography",
+        group: "2D Canvas, Text & Procedural",
+        title: "Typography & Text Rendering",
+        subtitle: "Zero-dependency bitmap & styled typography: gradients, strokes, drop shadows, word wrap, and anti-aliased watermarks.",
+        description: "Measure, wrap, style, and mask text with TextStyle, drawStyledText, gradient fills, outlines, drop shadows, and anti-aliased watermarks in pure up.",
+        sections: [
+            {
+                id: "styled-text",
+                heading: "Rich Styled Text Without System Font Dependencies",
+                body: "Serverless Linux containers and minimal Alpine musl images often ship with zero system fonts installed. up.image embeds a deterministic glyph engine with kerning metrics, word wrapping (layoutTextLines), bounding-box measurement (measureStyledText), and fluent TextStyle decorators: gradient fills, outlines (withStroke), drop shadows (withShadow), underlines, and strikethroughs.",
+                widget: {
+                    type: "figure",
+                    badge: "Styled Typography — Rendered by up.image",
+                    meta: "Gradient + Shadow + Stroke + Underline",
+                    src: "/docs/docs_typography_showcase.png",
+                    alt: "Styled gradient title with drop shadow above an outlined and underlined subtitle rendered by up.image",
+                    caption: "Deterministic rendering across Linux, macOS, and Windows with identical pixel checksums."
+                },
+                codeTitle: "Styled gradient headline and outlined subtitle",
+                codeLang: "up",
+                runnable: true,
+                code: "import { Canvas, measureStyledText, rgb, rgba, savePng, textStyle } from up.image\n\nfunc main() {\n    cv = Canvas(480, 160, rgb(14, 16, 22))\n    title = textStyle(4, rgb(255, 255, 255)).withGradient(rgb(56, 189, 248), rgb(244, 114, 182), true).withShadow(3, 3, rgba(0, 0, 0, 200))\n    dims = measureStyledText(\"UP.IMAGE\", title)\n    cv.drawStyledText(\"UP.IMAGE\", (480 - dims[0]) / 2, 40, title)\n    sub = textStyle(2, rgb(228, 228, 231)).withUnderline(true, 2, 4)\n    cv.drawStyledText(\"PURE UP TYPOGRAPHY\", 100, 108, sub)\n    written = savePng(\"type.png\", cv.img)\n    print(\"title_box:\", dims[0], \"x\", dims[1], \"bytes=\", written)\n}",
+                expectedOutput: "title_box: 196 x 28 bytes= 4778"
+            },
+            {
+                id: "watermarks",
+                heading: "Anti-Aliased Text & Logo Watermarks",
+                body: "Protect photo galleries and media uploads with img.watermarkText() and img.watermarkImage(). Text watermarks render at 2x supersampling before rotating by angleDeg, keeping diagonal tiled watermarks crisp instead of jagged.",
+                widget: {
+                    type: "before-after",
+                    badge: "Supersampled Diagonal Watermark — Rendered by up.image",
+                    before: "/docs/docs_watermark_before.png",
+                    after: "/docs/docs_watermark_after.png",
+                    beforeLabel: "Before (Clean Asset)",
+                    afterLabel: "After (Tiled -24 deg Watermark)",
+                    caption: "watermarkText(..., opacity=0.34, tile=true, angleDeg=-24.0) produces smooth anti-aliased diagonal overlays."
+                },
+                table: {
+                    headers: ["Parameter", "Type", "Effect"],
+                    rows: [
+                        ["opacity", "float (0.0..1.0)", "Controls watermark alpha visibility over the underlying image"],
+                        ["position", "WatermarkPos", "Anchor corner or center (TopLeft, Center, BottomRight, etc.)"],
+                        ["tile", "bool", "Repeats watermark across the full frame for proof sheets"],
+                        ["angleDeg", "float", "Rotates supersampled watermark text smoothly (e.g., -24.0 deg)"]
+                    ]
+                },
+                callout: {
+                    tone: "warning",
+                    title: "Pitfall: Hardcoding text coordinates without measuring first",
+                    body: "Always call `measureStyledText(label, style)` or `cv.measureTextWidth(label, scale)` before centering or right-aligning dynamic labels so long strings never clip at the canvas border."
+                }
+            },
+            {
+                id: "related-guides",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    slugs: ["vector-canvas", "svg-rasterization", "alpha-blending", "getting-started"]
+                }
+            }
+        ]
+    },
+    {
+        slug: "svg-rasterization",
+        group: "2D Canvas, Text & Procedural",
+        title: "SVG Rasterization",
+        subtitle: "Export resolution-independent SVG documents with SvgDoc and rasterize viewBox SVG XML into RGBA8 images.",
+        description: "Generate SVG markup with SvgDoc and rasterize SVG paths, rects, circles, polygons, lines, and viewBox transforms into crisp RGBA8 buffers via rasterizeSvg.",
+        sections: [
+            {
+                id: "rasterize-viewbox",
+                heading: "How viewBox SVG Rasterization Works",
+                body: "rasterizeSvg(xml) parses root width, height, and optional viewBox=\"minX minY vbW vbH\" attributes to compute exact uniform scaling factors (sx = width / vbW, sy = height / vbH). Every shape (<rect>, <circle>, <ellipse>, <line>, <polygon>, <polyline>, <path d=\"...\">, <text>) is then mapped into Canvas coordinates and rasterized with anti-aliased SDF coverage.",
+                widget: {
+                    type: "figure",
+                    badge: "SVG -> RGBA8 Rasterization — Rendered by up.image",
+                    meta: "viewBox 0 0 240 100 -> 480x200 (2x DPI)",
+                    src: "/docs/docs_svg_raster.png",
+                    alt: "Crisp 480x200 RGBA8 image rasterized from a 240x100 viewBox SVG containing a circle, rounded rect, triangle, and line",
+                    caption: "A 240x100 viewBox SVG scaled cleanly to 480x200 at 2x Retina DPI via rasterizeSvg()."
+                },
+                codeTitle: "Rasterize viewBox SVG to PNG and build SvgDoc",
+                codeLang: "up",
+                runnable: true,
+                code: "import { SvgDoc, rasterizeSvg, savePng } from up.image\n\nfunc main() {\n    xml = \"<svg width=\\\"240\\\" height=\\\"100\\\" viewBox=\\\"0 0 120 50\\\"><rect x=\\\"0\\\" y=\\\"0\\\" width=\\\"120\\\" height=\\\"50\\\" rx=\\\"6\\\" fill=\\\"#0f172a\\\"/><circle cx=\\\"32\\\" cy=\\\"25\\\" r=\\\"14\\\" fill=\\\"#38bdf8\\\"/><polygon points=\\\"92,10 106,40 78,40\\\" fill=\\\"#facc15\\\"/></svg>\"\n    img = rasterizeSvg(xml)\n    pngBytes = savePng(\"icon_2x.png\", img)\n\n    doc = SvgDoc(240, 100)\n    doc.addRect(0.0, 0.0, 240.0, 100.0, 8.0, \"#0f172a\")\n    doc.addCircle(64.0, 50.0, 28.0, \"#38bdf8\", \"#e2e8f0\", 1.5)\n    doc.addText(\"UP.IMAGE\", 112.0, 56.0, 16, \"#ffffff\")\n    print(\"raster:\", img.width, \"x\", img.height, \"png=\", pngBytes, \"svg_chars=\", len(doc.toSvg()))\n}",
+                expectedOutput: "raster: 240 x 100 png= 2813 svg_chars= 370"
+            },
+            {
+                id: "svg-supported-subset",
+                heading: "Supported SVG Elements & Best Practices",
+                table: {
+                    headers: ["Feature", "Support", "Notes"],
+                    rows: [
+                        ["viewBox scaling", "Supported", "Maps logical coordinates cleanly to arbitrary target width/height"],
+                        ["Shapes", "<rect>, <circle>, <ellipse>, <line>, <polygon>, <polyline>", "Supports fill, stroke, stroke-width, rx, opacity, and hex/rgb colors"],
+                        ["Paths", "<path d=\"...\">", "M/m, L/l, H/h, V/v, Q/q, C/c, Z/z commands via Path2D"],
+                        ["Export", "SvgDoc", "Emit clean minimal SVG XML directly to string or disk via doc.save(path)"]
+                    ]
+                },
+                callout: {
+                    tone: "warning",
+                    title: "Pitfall: Missing width/height on root <svg>",
+                    body: "Always specify explicit numeric `width` and `height` attributes alongside `viewBox` when rasterizing icons at 2x or 3x DPI so the output pixel buffer dimensions are deterministic."
+                }
+            },
+            {
+                id: "related-guides",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    slugs: ["vector-canvas", "typography", "codecs", "geometric-transforms"]
+                }
+            }
+        ]
+    },
+    {
+        slug: "procedural-noise",
+        group: "2D Canvas, Text & Procedural",
+        title: "Procedural Noise & Textures",
+        subtitle: "Value, Perlin fBM, Simplex, and Worley cellular textures plus realistic film grain and impulse noise.",
+        description: "Synthesize multi-octave procedural noise textures (Value, Perlin, Simplex, Worley) and apply photographic film grain, Gaussian/Salt-and-Pepper noise, and fast edge-preserving denoising.",
+        sections: [
+            {
+                id: "noise-generators",
+                heading: "Value, Perlin, Simplex & Worley Noise Explained",
+                body: "Procedural textures power clouds, terrain heightmaps, marble, water caustics, and organic shaders without storing large bitmap textures. Multi-octave fractal Brownian motion (fBM) sums several frequencies together: scale controls the base feature size, octaves adds finer high-frequency layers, and persistence controls how quickly each octave's amplitude decays.",
+                widget: {
+                    type: "figure",
+                    badge: "Procedural Noise Family — Rendered by up.image",
+                    meta: "Value | Perlin fBM | Simplex | Worley Cellular",
+                    src: "/docs/docs_noise_textures.png",
+                    alt: "Four procedural noise textures side by side: Value fBM, Perlin fBM, Simplex, and Worley cellular noise",
+                    caption: "Four distinct deterministic generators seeded with seed=42."
+                },
+                table: {
+                    headers: ["Generator", "Visual Structure", "Best Use Case"],
+                    rows: [
+                        ["genValueNoise(w, h, scale, octaves)", "Soft blocky lattice interpolation", "Fast stylized clouds and low-frequency displacement maps"],
+                        ["genPerlinNoise(w, h, scale, octaves)", "Smooth gradient-based organic waves", "Terrain heightmaps, fog, wood grain, natural masks"],
+                        ["genSimplexNoise(w, h, scale, octaves)", "Isotropic triangular lattice (less axis bias)", "Organic textures without horizontal/vertical grid artifacts"],
+                        ["genWorleyNoise(w, h, cellSize, seed)", "Voronoi nearest-feature-point cells", "Water caustics, stone cracks, biological cell membranes"]
+                    ]
+                }
+            },
+            {
+                id: "film-grain-noise",
+                heading: "Photographic Film Grain & Synthetic Noise Injection",
+                body: "Real photographic silver-halide grain peaks in the midtones and fades in pure shadows and blown highlights. Image.addFilmGrain() applies a luminance-weighted normal distribution so textures look cinematic rather than digitally noisy. For testing denoisers, inject exact Gaussian, Uniform, Salt-and-Pepper, or Speckle noise with deterministic seeds.",
+                widget: {
+                    type: "before-after",
+                    badge: "Midtone-Weighted Film Grain — Rendered by up.image",
+                    before: "/docs/docs_grain_before.png",
+                    after: "/docs/docs_grain_after.png",
+                    beforeLabel: "Before (Clean Render)",
+                    afterLabel: "After (addFilmGrain 0.32)",
+                    caption: "Monochrome film grain adds tactile micro-texture while preserving deep black shadows."
+                },
+                codeTitle: "Generate Perlin fBM and add deterministic film grain",
+                codeLang: "up",
+                runnable: true,
+                code: "import { genPerlinNoise, genWorleyNoise } from up.image\n\nfunc main() {\n    clouds = genPerlinNoise(128, 96, 28.0, 4, 0.5, 2.0, 42)\n    cells = genWorleyNoise(128, 96, 24.0, 42)\n    grained = clouds.addFilmGrain(0.25, true, 42)\n    denoised = grained.denoiseFast(24.0, 2)\n    print(\"clouds:\", clouds.width, \"cells:\", cells.width, \"denoised:\", denoised.width)\n}",
+                expectedOutput: "clouds: 128 cells: 128 denoised: 128",
+                callout: {
+                    tone: "warning",
+                    title: "Pitfall: Forgetting to fix the random seed in visual tests",
+                    body: "Every noise and grain function accepts an explicit integer `seed` (default `42`). Pass a fixed seed whenever generating golden test fixtures or deterministic procedural assets."
+                }
+            },
+            {
+                id: "related-guides",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    slugs: ["blur-sharpen", "vector-canvas", "tone-color-grading", "palette-dithering"]
+                }
+            }
+        ]
+    }
+];

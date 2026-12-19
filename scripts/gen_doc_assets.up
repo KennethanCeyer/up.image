@@ -1,0 +1,436 @@
+# Generate real up.image-rendered documentation assets under website/public/docs/
+# Run from repo root: UP_PATH="$PWD/src" up run -O3 scripts/gen_doc_assets.up
+
+import {
+    BlendMode, BorderMode, Canvas, DitherMode, Image, Path2D,
+    StructElem, WatermarkPos,
+    bilateralFilter, cannyEdges, clahe, convolve2d, createFilmstrip,
+    distanceTransformImage, ditherAtkinson, ditherOrdered, emboss, fft2d,
+    gaussianBlur, genCheckerboard, genLinearGradient, genMandelbrot,
+    genMeshGradient, genPerlinNoise, genPlasma, genScatteredMeshGradient,
+    genSimplexNoise, genValueNoise, genWorleyNoise, gradientStop, imageDiff,
+    img32fNew, imgNew, jpegDecode, jpegEncode, laplacianEdges, medianBlur,
+    meshPoint, morphDilate, morphErode, morphGradient, motionBlur, otsuBinarize,
+    pngEncode, quantizeToIndexed, radialBlur, rasterizeSvg, renderAnimation,
+    rgb, rgba, savePng, saveWebp, scharrEdges, sobelEdges, textStyle,
+    unsharpMask
+} from mod
+
+## Overlay a monochrome top-left caption badge onto an image panel.
+func labelCard(img: Image, title: str) -> Image {
+    cv = Canvas(img.width, img.height, rgb(14, 16, 20))
+    cv.img.composite(img, 0, 0, BlendMode.Normal)
+    cv.fillRoundedRect(6.0, 6.0, float(cv.measureTextWidth(title, 1) + 14), 18.0, 4.0, rgba(10, 12, 16, 210))
+    cv.drawText(title, 13, 11, 1, rgb(244, 244, 246))
+    return cv.img
+}
+
+## Synthesize a colorful multi-shape reference card for geometry and codec comparisons.
+func makeSceneCard(w: int, h: int) -> Image {
+    cv = Canvas(w, h, rgb(16, 18, 24))
+    cv.fillLinearGradient(0, 0, w, h, rgb(18, 24, 42), rgb(38, 20, 46), false)
+    cv.fillCircle(float(w) * 0.30, float(h) * 0.48, float(h) * 0.28, rgba(56, 189, 248, 235))
+    cv.fillCircle(float(w) * 0.62, float(h) * 0.42, float(h) * 0.24, rgba(244, 114, 182, 220))
+    cv.fillRoundedRect(float(w) * 0.42, float(h) * 0.56, float(w) * 0.42, float(h) * 0.26, 10.0, rgba(250, 204, 21, 230))
+    cv.strokeRoundedRect(float(w) * 0.42, float(h) * 0.56, float(w) * 0.42, float(h) * 0.26, 10.0, rgb(255, 255, 255), 2.0)
+    cv.drawText("UP.IMAGE", int(float(w) * 0.48), int(float(h) * 0.66), 2, rgb(18, 20, 26))
+    return cv.img
+}
+
+## Render Quick Start before/after and comparison filmstrip assets.
+func genQuickStartAssets(outDir: str) -> nil {
+    orig = genMandelbrot(320, 200, 64)
+    eq = orig.equalizeHistogram()
+    edges = cannyEdges(orig, 30.0, 90.0)
+    badge = Canvas(118, 28, rgba(0, 0, 0, 0))
+    badge.fillRoundedRect(0.0, 0.0, 118.0, 28.0, 6.0, rgba(14, 16, 22, 225))
+    badge.strokeRoundedRect(0.0, 0.0, 118.0, 28.0, 6.0, rgb(228, 228, 231), 1.5)
+    badge.drawText("UP.IMAGE", 14, 8, 2, rgb(255, 255, 255))
+    after = eq.adjustSaturation(1.25).clone()
+    after.compositeWithOpacity(badge.img, 190, 160, BlendMode.Normal, 0.92)
+    strip = createFilmstrip([
+        labelCard(orig.resizeBilinear(220, 140), "ORIGINAL"),
+        labelCard(eq.resizeBilinear(220, 140), "EQUALIZED"),
+        labelCard(edges.resizeBilinear(220, 140), "CANNY EDGES")
+    ], 6, rgb(12, 14, 18))
+    savePng(outDir + "/docs_quickstart_before.png", orig)
+    savePng(outDir + "/docs_quickstart_after.png", after)
+    savePng(outDir + "/docs_quickstart_strip.png", strip)
+}
+
+## Render RGB channel split and HDR Image32F exposure sweep assets.
+func genBufferAndHdrAssets(outDir: str) -> nil {
+    scene = makeSceneCard(180, 120)
+    chs = scene.splitChannels()
+    chStrip = createFilmstrip([
+        labelCard(scene, "RGBA8"),
+        labelCard(chs[0], "RED"),
+        labelCard(chs[1], "GREEN"),
+        labelCard(chs[2], "BLUE")
+    ], 6, rgb(12, 14, 18))
+    savePng(outDir + "/docs_channels_rgb.png", chStrip)
+
+    hdr = img32fNew(200, 120, 0.02, 0.03, 0.05, 1.0)
+    y = 0
+    while y < 120 {
+        x = 0
+        while x < 200 {
+            dx = (float(x) - 100.0) / 55.0
+            dy = (float(y) - 60.0) / 40.0
+            d2 = dx * dx + dy * dy
+            sun = 4.5 / (1.0 + d2 * 3.8)
+            sky = 0.22 * (1.0 - float(y) / 120.0)
+            hdr.setPixelF(x, y, sun * 1.15 + sky * 0.4, sun * 0.85 + sky * 0.7, sun * 0.45 + sky * 1.3, 1.0)
+            x = x + 1
+        }
+        y = y + 1
+    }
+    evLow = hdr.adjustExposure(-1.5).toneMapAcesFilmic().toImage8()
+    evMid = hdr.toneMapAcesFilmic().toImage8()
+    evHigh = hdr.adjustExposure(1.5).toneMapAcesFilmic().toImage8()
+    hdrStrip = createFilmstrip([
+        labelCard(evLow, "-1.5 EV ACES"),
+        labelCard(evMid, "0.0 EV ACES"),
+        labelCard(evHigh, "+1.5 EV ACES")
+    ], 6, rgb(12, 14, 18))
+    savePng(outDir + "/docs_hdr_exposure.png", hdrStrip)
+}
+
+## Render resampling comparison, homography warp, and smartCrop assets.
+func genGeometryAssets(outDir: str) -> nil {
+    hi = Canvas(256, 256, rgb(16, 18, 24))
+    r = 16
+    while r <= 120 {
+        hi.strokeCircle(128.0, 128.0, float(r), rgb(240, 244, 248), 1.6)
+        r = r + 10
+    }
+    hi.drawLine(12.0, 12.0, 244.0, 244.0, rgb(56, 189, 248), 2.0)
+    hi.drawLine(244.0, 12.0, 12.0, 244.0, rgb(244, 114, 182), 2.0)
+    smallN = hi.img.resizeNearest(80, 80).resizeNearest(160, 160)
+    smallB = hi.img.resizeBilinear(80, 80).resizeNearest(160, 160)
+    smallM = hi.img.resizeMitchell(80, 80, true).resizeNearest(160, 160)
+    smallL = hi.img.resizeLanczosLinear(80, 80).resizeNearest(160, 160)
+    resStrip = createFilmstrip([
+        labelCard(smallN, "NEAREST"),
+        labelCard(smallB, "BILINEAR"),
+        labelCard(smallM, "MITCHELL LIN"),
+        labelCard(smallL, "LANCZOS3 LIN")
+    ], 6, rgb(12, 14, 18))
+    savePng(outDir + "/docs_resize_compare.png", resStrip)
+
+    card = makeSceneCard(300, 200)
+    warped = card.freeTransform([28.0, 18.0, 276.0, 42.0, 292.0, 178.0, 12.0, 192.0], 300, 200, rgb(12, 14, 18))
+    savePng(outDir + "/docs_transform_before.png", card)
+    savePng(outDir + "/docs_transform_after.png", warped)
+
+    wide = Canvas(360, 160, rgb(20, 22, 28))
+    wide.fillLinearGradient(0, 0, 360, 160, rgb(22, 24, 30), rgb(30, 34, 42), true)
+    focal = genMandelbrot(120, 120, 48)
+    wide.img.composite(focal, 210, 20, BlendMode.Normal)
+    sc = wide.img.smartCrop(160, 160)
+    scStrip = createFilmstrip([
+        labelCard(wide.img, "WIDE SOURCE 360X160"),
+        labelCard(sc, "SMARTCROP 160X160")
+    ], 8, rgb(12, 14, 18))
+    savePng(outDir + "/docs_smartcrop.png", scStrip)
+}
+
+## Render color space gradient, Lab color replacement, blend grid, and alpha mask assets.
+func genColorAndBlendAssets(outDir: str) -> nil {
+    w = 480
+    barH = 52
+    cA = rgb(29, 78, 216)
+    cB = rgb(245, 158, 11)
+    srgbBar = genLinearGradient(w, barH, 0.0, [gradientStop(0.0, cA), gradientStop(1.0, cB)], false)
+    linBar = genLinearGradient(w, barH, 0.0, [gradientStop(0.0, cA), gradientStop(1.0, cB)], true)
+    okBar = imgNew(w, barH, rgb(0, 0, 0))
+    x = 0
+    while x < w {
+        t = float(x) / float(w - 1)
+        mc = cA.mixOklab(cB, t)
+        y = 0
+        while y < barH {
+            okBar.setPixel(x, y, mc)
+            y = y + 1
+        }
+        x = x + 1
+    }
+    gradStack = Canvas(w, barH * 3 + 12, rgb(14, 16, 20))
+    gradStack.img.composite(labelCard(srgbBar, "SRGB LERP (DARK MIDPOINT)"), 0, 0, BlendMode.Normal)
+    gradStack.img.composite(labelCard(linBar, "LINEAR RGB (PHYSICAL)"), 0, barH + 6, BlendMode.Normal)
+    gradStack.img.composite(labelCard(okBar, "OKLAB (PERCEPTUALLY UNIFORM)"), 0, (barH + 6) * 2, BlendMode.Normal)
+    savePng(outDir + "/docs_colorspace_grad.png", gradStack.img)
+
+    srcCol = makeSceneCard(240, 150)
+    repCol = srcCol.replaceColorLab(rgb(56, 189, 248), rgb(52, 211, 153), 38.0, 12.0, true)
+    labStrip = createFilmstrip([
+        labelCard(srcCol, "ORIGINAL"),
+        labelCard(repCol, "LAB REPLACE CYAN->EMERALD")
+    ], 6, rgb(12, 14, 18))
+    savePng(outDir + "/docs_lab_replace.png", labStrip)
+
+    base = genPlasma(150, 105, 3.0)
+    over = Canvas(150, 105, rgba(0, 0, 0, 0))
+    over.fillLinearGradient(0, 0, 150, 105, rgba(250, 204, 21, 220), rgba(56, 189, 248, 220), true)
+    b1 = base.clone(); b1.compositeWithOpacity(over.img, 0, 0, BlendMode.Normal, 0.72)
+    b2 = base.clone(); b2.compositeWithOpacity(over.img, 0, 0, BlendMode.Multiply, 0.90)
+    b3 = base.clone(); b3.compositeWithOpacity(over.img, 0, 0, BlendMode.Screen, 0.90)
+    b4 = base.clone(); b4.compositeWithOpacity(over.img, 0, 0, BlendMode.Overlay, 0.90)
+    b5 = base.clone(); b5.compositeWithOpacity(over.img, 0, 0, BlendMode.Difference, 0.90)
+    b6 = base.clone(); b6.compositeWithOpacity(over.img, 0, 0, BlendMode.Add, 0.75)
+    row1 = createFilmstrip([labelCard(b1, "NORMAL"), labelCard(b2, "MULTIPLY"), labelCard(b3, "SCREEN")], 6, rgb(12, 14, 18))
+    row2 = createFilmstrip([labelCard(b4, "OVERLAY"), labelCard(b5, "DIFFERENCE"), labelCard(b6, "ADD")], 6, rgb(12, 14, 18))
+    blendGrid = Canvas(row1.width, row1.height * 2 + 6, rgb(12, 14, 18))
+    blendGrid.img.composite(row1, 0, 0, BlendMode.Normal)
+    blendGrid.img.composite(row2, 0, row1.height + 6, BlendMode.Normal)
+    savePng(outDir + "/docs_blend_grid.png", blendGrid.img)
+
+    checker = genCheckerboard(240, 160, 16, rgb(34, 38, 46), rgb(22, 24, 30))
+    fg = genPlasma(240, 160, 4.0)
+    maskCv = Canvas(240, 160, rgb(0, 0, 0))
+    maskCv.fillRadialGradient(120.0, 80.0, 74.0, rgb(255, 255, 255), rgb(0, 0, 0))
+    masked = fg.applyMask(maskCv.img)
+    comp = checker.clone()
+    comp.composite(masked, 0, 0, BlendMode.Normal)
+    savePng(outDir + "/docs_alpha_before.png", fg)
+    savePng(outDir + "/docs_alpha_after.png", comp)
+}
+
+## Render 2D vector canvas, mesh gradient, typography, watermark, SVG, and noise assets.
+func genVectorTypeSvgNoiseAssets(outDir: str) -> nil {
+    cv = Canvas(480, 220, rgb(14, 16, 22))
+    cv.fillLinearGradient(0, 0, 480, 220, rgb(14, 16, 22), rgb(26, 30, 40), false)
+    cv.fillCircle(90.0, 110.0, 56.0, rgba(56, 189, 248, 220))
+    cv.strokeCircle(90.0, 110.0, 64.0, rgb(228, 228, 231), 2.0)
+    cv.fillStar(235.0, 110.0, 56.0, 24.0, 5, -1.5708, rgba(250, 204, 21, 230))
+    cv.drawCubicBezier(300.0, 180.0, 330.0, 20.0, 420.0, 200.0, 456.0, 40.0, rgb(244, 114, 182), 3.5)
+    cv.fillPath(rgba(52, 211, 153, 180)) {
+        it.roundedRect(310.0, 128.0, 136.0, 64.0, 12.0)
+    }
+    cv.strokePath(rgb(244, 244, 246), 2.0) {
+        it.roundedRect(310.0, 128.0, 136.0, 64.0, 12.0)
+    }
+    savePng(outDir + "/docs_canvas_vectors.png", cv.img)
+
+    mg = genMeshGradient(240, 150, 3, 3, [
+        rgb(15, 23, 42), rgb(56, 189, 248), rgb(168, 85, 247),
+        rgb(30, 58, 138), rgb(244, 114, 182), rgb(251, 146, 60),
+        rgb(17, 24, 39), rgb(16, 185, 129), rgb(250, 204, 21)
+    ], true)
+    scMesh = genScatteredMeshGradient(240, 150, [
+        meshPoint(0.2, 0.25, rgb(56, 189, 248), 0.55),
+        meshPoint(0.78, 0.22, rgb(244, 114, 182), 0.50),
+        meshPoint(0.50, 0.78, rgb(250, 204, 21), 0.55),
+        meshPoint(0.12, 0.85, rgb(30, 41, 59), 0.50)
+    ], 2.5, true)
+    meshStrip = createFilmstrip([
+        labelCard(mg, "CATMULL-ROM 3X3 MESH"),
+        labelCard(scMesh, "SCATTERED RBF MESH")
+    ], 6, rgb(12, 14, 18))
+    savePng(outDir + "/docs_mesh_gradient.png", meshStrip)
+
+    tcv = Canvas(480, 180, rgb(14, 16, 22))
+    tcv.fillLinearGradient(0, 0, 480, 180, rgb(14, 16, 22), rgb(28, 32, 44), false)
+    stTitle = textStyle(4, rgb(255, 255, 255)).withGradient(rgb(56, 189, 248), rgb(244, 114, 182), true).withShadow(3, 3, rgba(0, 0, 0, 200))
+    tcv.drawStyledText("UP.IMAGE TYPE", 48, 36, stTitle)
+    stSub = textStyle(2, rgb(228, 228, 231)).withStroke(1.0, rgb(14, 16, 22)).withUnderline(true, 2, 4)
+    tcv.drawStyledText("OUTLINED + UNDERLINED + SHADOW", 48, 108, stSub)
+    savePng(outDir + "/docs_typography_showcase.png", tcv.img)
+
+    wmBase = genPlasma(300, 180, 3.5)
+    wmOut = wmBase.watermarkText("UP.IMAGE DOCS", 0.34, WatermarkPos.BottomRight, 2, rgb(255, 255, 255), true, -24.0, 14)
+    savePng(outDir + "/docs_watermark_before.png", wmBase)
+    savePng(outDir + "/docs_watermark_after.png", wmOut)
+
+    svgXml = "<svg width=\"480\" height=\"200\" viewBox=\"0 0 240 100\">" +
+        "<rect x=\"0\" y=\"0\" width=\"240\" height=\"100\" rx=\"8\" fill=\"#0f172a\" />" +
+        "<circle cx=\"54\" cy=\"50\" r=\"30\" fill=\"#38bdf8\" />" +
+        "<rect x=\"102\" y=\"20\" width=\"58\" height=\"60\" rx=\"10\" fill=\"#f472b6\" />" +
+        "<polygon points=\"204,18 228,82 180,82\" fill=\"#facc15\" />" +
+        "<line x1=\"18\" y1=\"88\" x2=\"222\" y2=\"88\" stroke=\"#e2e8f0\" stroke-width=\"2\" />" +
+        "</svg>"
+    svgImg = rasterizeSvg(svgXml)
+    savePng(outDir + "/docs_svg_raster.png", svgImg)
+
+    nVal = genValueNoise(140, 110, 20.0, 4, 0.5, 42)
+    nPer = genPerlinNoise(140, 110, 26.0, 4, 0.5, 2.0, 42)
+    nSim = genSimplexNoise(140, 110, 26.0, 4, 0.5, 42)
+    nWor = genWorleyNoise(140, 110, 24.0, 42)
+    noiseStrip = createFilmstrip([
+        labelCard(nVal, "VALUE FBM"),
+        labelCard(nPer, "PERLIN FBM"),
+        labelCard(nSim, "SIMPLEX"),
+        labelCard(nWor, "WORLEY CELL")
+    ], 6, rgb(12, 14, 18))
+    savePng(outDir + "/docs_noise_textures.png", noiseStrip)
+
+    gBase = genMandelbrot(280, 180, 48)
+    gAfter = gBase.addFilmGrain(0.32, true, 42)
+    savePng(outDir + "/docs_grain_before.png", gBase)
+    savePng(outDir + "/docs_grain_after.png", gAfter)
+}
+
+## Render blur, edge detection, convolution, 2D FFT, morphology, EDT, and color grading assets.
+func genFilterVisionGradingAssets(outDir: str) -> nil {
+    mBase = genMandelbrot(280, 180, 56)
+    mBlur = gaussianBlur(mBase, 2.5)
+    savePng(outDir + "/docs_blur_before.png", mBase)
+    savePng(outDir + "/docs_blur_after.png", mBlur)
+
+    sub = genMandelbrot(150, 115, 48)
+    noisy = sub.addSaltAndPepperNoise(0.05, 7)
+    bGauss = gaussianBlur(sub, 2.0)
+    bMed = medianBlur(noisy, 1)
+    bBilat = bilateralFilter(sub, 2, 2.5, 32.0)
+    bSharp = unsharpMask(sub, 1.5, 1.4)
+    blurStrip = createFilmstrip([
+        labelCard(bGauss, "GAUSSIAN"),
+        labelCard(bMed, "MEDIAN DENOISE"),
+        labelCard(bBilat, "BILATERAL"),
+        labelCard(bSharp, "UNSHARP MASK")
+    ], 6, rgb(12, 14, 18))
+    savePng(outDir + "/docs_blur_compare.png", blurStrip)
+
+    mMot = motionBlur(sub.resizeBilinear(200, 130), 11, 15.0)
+    mRad = radialBlur(sub.resizeBilinear(200, 130), 100.0, 65.0, 0.14, 12)
+    mrStrip = createFilmstrip([
+        labelCard(mMot, "MOTION BLUR"),
+        labelCard(mRad, "RADIAL BLUR")
+    ], 6, rgb(12, 14, 18))
+    savePng(outDir + "/docs_motion_radial.png", mrStrip)
+
+    eSrc = makeSceneCard(280, 180)
+    eCan = cannyEdges(eSrc, 30.0, 90.0)
+    savePng(outDir + "/docs_edges_before.png", eSrc)
+    savePng(outDir + "/docs_edges_after.png", eCan)
+
+    eSub = makeSceneCard(150, 115)
+    eStrip = createFilmstrip([
+        labelCard(sobelEdges(eSub), "SOBEL"),
+        labelCard(scharrEdges(eSub), "SCHARR"),
+        labelCard(laplacianEdges(eSub), "LAPLACIAN"),
+        labelCard(cannyEdges(eSub, 30.0, 90.0), "CANNY")
+    ], 6, rgb(12, 14, 18))
+    savePng(outDir + "/docs_edges_compare.png", eStrip)
+
+    kSub = genMandelbrot(150, 115, 48)
+    kEmb = emboss(kSub)
+    kRidge = convolve2d(kSub, [-1.0, -1.0, -1.0, -1.0, 9.0, -1.0, -1.0, -1.0, -1.0], 3, 3, 1.0, 0.0, BorderMode.Clamp)
+    kSpec = fft2d(kSub.resizeBilinear(128, 128)).magnitudeImage(true).resizeBilinear(150, 115)
+    kStrip = createFilmstrip([
+        labelCard(kSub, "ORIGINAL"),
+        labelCard(kEmb, "EMBOSS"),
+        labelCard(kRidge, "SHARPEN 3X3"),
+        labelCard(kSpec, "2D FFT MAG")
+    ], 6, rgb(12, 14, 18))
+    savePng(outDir + "/docs_kernel_compare.png", kStrip)
+
+    fSrc = genMandelbrot(256, 160, 48)
+    fLow = fSrc.frequencyLowPass(0.18, 2, true)
+    savePng(outDir + "/docs_fft_before.png", fSrc)
+    savePng(outDir + "/docs_fft_after.png", fLow)
+
+    mCv = Canvas(160, 120, rgb(12, 12, 14))
+    mCv.fillCircle(52.0, 60.0, 30.0, rgb(245, 245, 245))
+    mCv.fillRoundedRect(88.0, 30.0, 52.0, 60.0, 8.0, rgb(245, 245, 245))
+    mBin = otsuBinarize(mCv.img)
+    mEro = morphErode(mBin, 3, StructElem.Ellipse)
+    mDil = morphDilate(mBin, 3, StructElem.Ellipse)
+    mGrd = morphGradient(mBin, 2, StructElem.Ellipse)
+    morphStrip = createFilmstrip([
+        labelCard(mBin, "OTSU BINARY"),
+        labelCard(mEro, "ERODE R=3"),
+        labelCard(mDil, "DILATE R=3"),
+        labelCard(mGrd, "MORPH GRADIENT")
+    ], 6, rgb(12, 14, 18))
+    savePng(outDir + "/docs_morph_compare.png", morphStrip)
+
+    edtSrc = mCv.img.resizeBilinear(260, 170)
+    edtBin = otsuBinarize(edtSrc)
+    edtOut = distanceTransformImage(edtBin, 128)
+    savePng(outDir + "/docs_cv_edt_before.png", edtBin)
+    savePng(outDir + "/docs_cv_edt_after.png", edtOut)
+
+    tLow = genMandelbrot(280, 180, 48).adjustContrast(0.55).adjustBrightness(-18)
+    tGraded = clahe(tLow, 4, 2.6).adjustVibrance(0.45).splitTone(215.0, 0.22, 38.0, 0.24, 0.0)
+    savePng(outDir + "/docs_grading_before.png", tLow)
+    savePng(outDir + "/docs_grading_after.png", tGraded)
+
+    tSub = tLow.resizeBilinear(150, 115)
+    tStrip = createFilmstrip([
+        labelCard(tSub, "LOW CONTRAST"),
+        labelCard(clahe(tSub, 4, 2.8), "CLAHE"),
+        labelCard(tSub.duotone(rgb(18, 24, 58), rgb(250, 204, 21)), "DUOTONE"),
+        labelCard(tSub.toneMapAces(0.9), "ACES FILMIC")
+    ], 6, rgb(12, 14, 18))
+    savePng(outDir + "/docs_grading_styles.png", tStrip)
+}
+
+## Render a single animated orb frame for the GIF89a and sprite sheet documentation demo.
+func renderOrbFrame(idx: int, t: float) -> Image {
+    cv = Canvas(160, 100, rgb(14, 16, 22))
+    cv.fillLinearGradient(0, 0, 160, 100, rgb(14, 18, 30), rgb(26, 20, 38), false)
+    phase = t < 0.5 ? t * 2.0 : (1.0 - t) * 2.0
+    ex = 28.0 + 104.0 * (phase * phase * (3.0 - 2.0 * phase))
+    cv.fillCircle(ex, 50.0, 20.0, rgba(56, 189, 248, 240))
+    cv.strokeCircle(ex, 50.0, 25.0, rgba(244, 114, 182, 200), 2.0)
+    cv.drawText("F" + str(idx), 10, 10, 1, rgb(228, 228, 231))
+    return cv.img
+}
+
+## Render WebP/JPEG codec comparison, animated GIF, sprite sheet, dithering, and lazy pipeline assets.
+func genCodecAnimPaletteLazyAssets(outDir: str) -> nil {
+    cSrc = makeSceneCard(180, 120)
+    saveWebp(outDir + "/docs_codec_sample.webp", cSrc)
+    j85 = jpegDecode(jpegEncode(cSrc, 85))
+    j30 = jpegDecode(jpegEncode(cSrc, 30))
+    diffImg = imageDiff(cSrc, j30, 5.0)
+    cStrip = createFilmstrip([
+        labelCard(cSrc, "PNG LOSSLESS"),
+        labelCard(j85, "JPEG Q85"),
+        labelCard(j30, "JPEG Q30"),
+        labelCard(diffImg, "5X DIFF Q30")
+    ], 6, rgb(12, 14, 18))
+    savePng(outDir + "/docs_codec_compare.png", cStrip)
+
+    anim = renderAnimation(12, 12.0, 0, (idx: int, t: float) -> Image => renderOrbFrame(idx, t))
+    anim.saveGif(outDir + "/docs_anim_orb.gif", true, true)
+    sheet = anim.toSpriteSheet(4, 4, rgb(10, 12, 16))
+    savePng(outDir + "/docs_anim_spritesheet.png", sheet)
+
+    dBase = genPlasma(280, 180, 3.0)
+    dFs = quantizeToIndexed(dBase, 16, DitherMode.FloydSteinberg).toImage()
+    savePng(outDir + "/docs_dither_before.png", dBase)
+    savePng(outDir + "/docs_dither_after.png", dFs)
+
+    dSub = genPlasma(150, 115, 3.0)
+    dNone = quantizeToIndexed(dSub, 8, DitherMode.None).toImage()
+    dFl = quantizeToIndexed(dSub, 8, DitherMode.FloydSteinberg).toImage()
+    dAtk = ditherAtkinson(dSub, 3)
+    dBay = ditherOrdered(dSub, 4, true)
+    dStrip = createFilmstrip([
+        labelCard(dNone, "8-COL NO DITHER"),
+        labelCard(dFl, "FLOYD-STEINBERG"),
+        labelCard(dAtk, "ATKINSON"),
+        labelCard(dBay, "BAYER 8X8")
+    ], 6, rgb(12, 14, 18))
+    savePng(outDir + "/docs_dither_compare.png", dStrip)
+
+    lSrc = genPlasma(280, 180, 3.5)
+    lOut = lSrc.lazy().toLinearRgb().adjustExposure(0.35).adjustContrast(1.22).adjustGamma(1.08).toSrgb().parallel(4).eval()
+    savePng(outDir + "/docs_lazy_before.png", lSrc)
+    savePng(outDir + "/docs_lazy_after.png", lOut)
+    _ = pngEncode(lOut)
+}
+
+func main() {
+    outDir = "website/public/docs"
+    genQuickStartAssets(outDir)
+    genBufferAndHdrAssets(outDir)
+    genGeometryAssets(outDir)
+    genColorAndBlendAssets(outDir)
+    genVectorTypeSvgNoiseAssets(outDir)
+    genFilterVisionGradingAssets(outDir)
+    genCodecAnimPaletteLazyAssets(outDir)
+    print("Generated all documentation visual assets into", outDir)
+}

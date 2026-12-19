@@ -1,0 +1,467 @@
+// Group 1: Start & Foundations (6 single-concept chapters)
+
+export const DOCS_FOUNDATIONS = [
+    {
+        slug: "install",
+        group: "Start & Foundations",
+        title: "Installation & Setup",
+        subtitle: "Install up.image via upkg, configure upkg.toml, and build with native LLVM -O3 speed.",
+        description: "Install up.image using up pkg add up.image or upkg.toml, verify your toolchain on Linux, macOS, and Windows, and avoid common build pitfalls.",
+        sections: [
+            {
+                id: "add-package",
+                heading: "Install via upkg",
+                body: "With the up v0.4.2+ toolchain installed from uplang.dev, add up.image to any workspace in a single command. up.image ships as pure up source compiled directly to native machine code via embedded libLLVM 18 — zero libpng, libjpeg, libwebp, or ImageMagick C dependencies are needed on Linux, macOS, or Windows.",
+                codeTitle: "Add up.image to your workspace",
+                codeLang: "bash",
+                code: "up pkg add up.image",
+                callout: {
+                    tone: "info",
+                    title: "Zero external C dependencies",
+                    body: "PNG, APNG, JPEG, WebP, TIFF, GIF89a, ICO, QOI, BMP, TGA, PPM, PGM, and SVG codecs are implemented in pure up with deterministic 0-byte leak guarantees."
+                }
+            },
+            {
+                id: "manifest-config",
+                heading: "Declare in upkg.toml",
+                body: "Pin both up.image and your target up compiler version in upkg.toml so CI runners and local workstations produce identical binaries.",
+                codeTitle: "upkg.toml",
+                codeLang: "toml",
+                code: "[package]\nname = \"my-graphics-app\"\nversion = \"0.1.0\"\n\n[dependencies]\n\"up.image\" = \"0.1.0\"\n\n[toolchain]\nup = \"0.4.2\""
+            },
+            {
+                id: "verify-install",
+                heading: "Verify Your Toolchain",
+                body: "Create a 6-line check program to confirm imports, image synthesis, and native PNG encoding work end to end. Always use -O3 for production throughput — debug -O0 builds skip SIMD auto-vectorization and SWAR inlining.",
+                codeTitle: "verify_install.up",
+                codeLang: "up",
+                runnable: true,
+                code: "import { genMandelbrot, savePng, upImageVersion } from up.image\n\nfunc main() {\n    img = genMandelbrot(320, 200, 64)\n    written = savePng(\"check.png\", img)\n    print(\"up.image\", upImageVersion(), \"->\", img.width, \"x\", img.height, \"png_bytes=\", written)\n}",
+                expectedOutput: "up.image 0.1.0 -> 320 x 200 png_bytes= 21874",
+                widget: {
+                    type: "output",
+                    title: "Verified Output",
+                    command: "up run -O3 verify_install.up",
+                    lines: [
+                        "up.image 0.1.0 -> 320 x 200 png_bytes= 21874"
+                    ]
+                }
+            },
+            {
+                id: "build-modes-troubleshooting",
+                heading: "Build Flags & Common Pitfalls",
+                body: "Choosing the right compiler flag matters enormously for pixel loops: -O0 compiles in milliseconds for rapid iteration, whereas -O3 activates LLVM 18 loop vectorization and 64-bit SWAR fast paths for 10x–30x higher megapixel throughput.",
+                callout: {
+                    tone: "warning",
+                    title: "Pitfall: Benchmarking or deploying with -O0",
+                    body: "Running `up run main.up` defaults to unoptimized compilation for fast startup. Always pass `-O3` (`up build -O3` or `up run -O3`) for production servers, batch jobs, and benchmarks."
+                },
+                table: {
+                    headers: ["Symptom", "Root Cause", "Fix"],
+                    rows: [
+                        ["Slow filter/resize throughput", "Compiled without -O3 optimization", "Build with `up build -O3 -o app main.up`"],
+                        ["Blank output when drawing on Canvas", "Active clip rectangle excludes draw coordinates", "Call `cv.resetClip()` or widen `cv.setClip(x, y, w, h)`"],
+                        ["Phone JPEG appears sideways", "Camera stored rotation in EXIF Orientation tag 3/6/8", "Call `img.autoOrient()` or `jpegDecodeAutoOrient(bytes)`"],
+                        ["Dark seams after resizing high-contrast art", "Resampling directly in gamma-encoded sRGB", "Use `img.resizeLinear(w, h, ResampleFilter.Lanczos)`"]
+                    ]
+                }
+            },
+            {
+                id: "related-guides",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    slugs: ["getting-started", "pixel-buffers", "lazy-pipelines", "migration-guide"]
+                }
+            }
+        ]
+    },
+    {
+        slug: "getting-started",
+        group: "Start & Foundations",
+        title: "Quick Start",
+        subtitle: "Render, enhance, composite, and inspect your first native up.image pipeline in two minutes.",
+        description: "Hands-on Quick Start for up.image with rendered Before/After visuals, an interactive filter preview, and a production thumbnail-and-badge pipeline.",
+        sections: [
+            {
+                id: "mental-model",
+                heading: "How up.image Works",
+                body: "Every workflow follows three immutable-friendly stages: (1) load or synthesize a contiguous pixel buffer (Image, Image16, or Image32F), (2) transform it using geometry, color, filter, or vector Canvas operations (or chain them in a single-pass .lazy() pipeline), and (3) encode to any of 13 native formats with zero C dependencies.",
+                widget: {
+                    type: "before-after",
+                    badge: "Quick Start Pipeline — Rendered by up.image",
+                    before: "/docs/docs_quickstart_before.png",
+                    after: "/docs/docs_quickstart_after.png",
+                    beforeLabel: "Before (Mandelbrot)",
+                    afterLabel: "After (Equalized + Badge)",
+                    caption: "Left: 320x200 raw Mandelbrot fractal. Right: histogram equalization, 1.25x saturation boost, and an anti-aliased SDF rounded badge composited at 92% opacity."
+                }
+            },
+            {
+                id: "first-program",
+                heading: "Your First Visual Pipeline",
+                body: "This self-contained program generates a Mandelbrot fractal, stretches its luminance contrast with equalizeHistogram(), extracts 1-pixel edges with cannyEdges(30.0, 90.0), and stitches all three stages into a single filmstrip PNG.",
+                codeTitle: "hello_image.up",
+                codeLang: "up",
+                runnable: true,
+                code: "import { cannyEdges, createFilmstrip, genMandelbrot, rgb, savePng } from up.image\n\nfunc main() {\n    orig = genMandelbrot(320, 200, 64)\n    eq = orig.equalizeHistogram()\n    edges = cannyEdges(orig, 30.0, 90.0)\n    strip = createFilmstrip([orig, eq, edges], 8, rgb(14, 16, 20))\n    written = savePng(\"preview.png\", strip)\n    print(\"Saved preview.png:\", strip.width, \"x\", strip.height, \"bytes=\", written)\n}",
+                expectedOutput: "Saved preview.png: 976 x 200 bytes= 53355",
+                widget: {
+                    type: "figure",
+                    badge: "Filmstrip Output — PNG",
+                    meta: "672 x 140 RGBA8",
+                    src: "/docs/docs_quickstart_strip.png",
+                    alt: "Filmstrip showing Original, Equalized, and Canny Edges outputs generated by up.image",
+                    caption: "Actual output of createFilmstrip([orig, eq, edges], 6, rgb(12, 14, 18)) rendered natively by up.image."
+                }
+            },
+            {
+                id: "thumbnail-badge",
+                heading: "Production Thumbnail & Vector Badge",
+                body: "Real image servers combine linear-light Lanczos3 downscaling, subtle saturation lift, framing, and alpha-composited branding. Notice how resizeLanczosLinear avoids gamma darkening on crisp details while saveWebp and savePng share the exact same Image buffer.",
+                codeTitle: "thumbnail_badge.up",
+                codeLang: "up",
+                runnable: true,
+                code: "import { BlendMode, Canvas, genMandelbrot, rgb, rgba, savePng, saveWebp } from up.image\n\nfunc main() {\n    src = genMandelbrot(320, 200, 64)\n    thumb = src.resizeLanczosLinear(240, 150).adjustSaturation(1.15).pad(10, 10, 10, 10, rgb(14, 16, 20))\n\n    badge = Canvas(118, 28, rgba(0, 0, 0, 0))\n    badge.fillRoundedRect(0.0, 0.0, 118.0, 28.0, 6.0, rgba(14, 16, 22, 225))\n    badge.strokeRoundedRect(0.0, 0.0, 118.0, 28.0, 6.0, rgb(228, 228, 231), 1.5)\n    badge.drawText(\"UP.IMAGE\", 14, 8, 2, rgb(255, 255, 255))\n\n    thumb.compositeWithOpacity(badge.img, 128, 128, BlendMode.Normal, 0.90)\n    pngBytes = savePng(\"thumb.png\", thumb)\n    webpBytes = saveWebp(\"thumb.webp\", thumb)\n    print(\"thumb:\", thumb.width, \"x\", thumb.height, \"png=\", pngBytes, \"webp=\", webpBytes)\n}",
+                expectedOutput: "thumb: 260 x 170 png= 37138 webp= 176920"
+            },
+            {
+                id: "live-preview",
+                heading: "Try It Live",
+                body: "Drag the split handle (or focus the stage and press Left/Right arrow keys) to compare live filter kernels and copy the matching up.image pipeline.",
+                widget: {
+                    type: "live-filter",
+                    title: "Inline Live Filter Studio",
+                    mode: "sobel",
+                    source: "/gallery/mandelbrot.png"
+                }
+            },
+            {
+                id: "related-guides",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    slugs: ["install", "pixel-buffers", "geometric-transforms", "blur-sharpen"]
+                }
+            }
+        ]
+    },
+    {
+        slug: "pixel-buffers",
+        group: "Start & Foundations",
+        title: "Pixel Buffers & Formats",
+        subtitle: "Contiguous RGBA8, 16-bit RGBA16/Gray16, and unbounded HDR RGBA32F linear buffers.",
+        description: "Understand memory layout, bounds safety, channel splitting, 16-bit precision pipelines, and 32-bit floating-point HDR images in up.image.",
+        sections: [
+            {
+                id: "rgba8-layout",
+                heading: "Contiguous RGBA8 Memory Layout",
+                body: "An Image stores pixels in a single contiguous row-major Bytes buffer of size width * height * 4. Pixel (x, y) lives at byte offset (y * width + x) * 4 with channels [R, G, B, A] in 0..255. Packing every pixel into a contiguous flat buffer keeps L1/L2 cache lines hot during horizontal scans and enables 64-bit SWAR operations.",
+                bullets: [
+                    "Bounds-safe by default: getPixel(x, y) outside [0, width) x [0, height) returns rgba(0, 0, 0, 0) instead of crashing.",
+                    "Image bomb protection: validateImageDimensions enforces MAX_IMAGE_DIM = 32,768 and MAX_IMAGE_PIXELS = 67,108,864 (64 MP) to prevent OOM attacks.",
+                    "splitChannels() / mergeChannels() decompose RGBA8 into grayscale channel planes for independent channel math."
+                ],
+                codeTitle: "Inspect pixels and split channels",
+                codeLang: "up",
+                runnable: true,
+                code: "import { imgNew, mergeChannels, rgb } from up.image\n\nfunc main() {\n    img = imgNew(128, 96, rgb(56, 189, 248))\n    img.setPixel(10, 10, rgb(244, 114, 182))\n    chs = img.splitChannels()\n    rebuilt = mergeChannels(chs[0], chs[1], chs[2], chs[3])\n    c = rebuilt.getPixel(10, 10)\n    print(\"pixel:\", c.toHex(), \"bytes:\", len(rebuilt.data), \"planes:\", len(chs))\n}",
+                expectedOutput: "pixel: #f472b6 bytes: 12288 planes: 4",
+                widget: {
+                    type: "figure",
+                    badge: "Channel Decomposition — Rendered by up.image",
+                    meta: "RGBA8 -> R | G | B Planes",
+                    src: "/docs/docs_channels_rgb.png",
+                    alt: "Original RGBA8 image alongside extracted Red, Green, and Blue grayscale channel planes",
+                    caption: "Each splitChannels() plane visualizes one 8-bit channel as grayscale luminance."
+                }
+            },
+            {
+                id: "precision-16-32f",
+                heading: "16-Bit (RGBA16) & 32-Bit HDR (RGBA32F)",
+                body: "Standard 8-bit sRGB only has 256 levels per channel, which causes visible banding after repeated exposure shifts or deep shadow lifts. Promote buffers to Image16 (0..65535 per channel, 16-bit PNG/TIFF lossless) or Image32F (unbounded linear-light floats where values above 1.0 represent bright highlights like sun glare) before heavy grading.",
+                codeTitle: "HDR linear exposure & ACES Filmic tone mapping",
+                codeLang: "up",
+                runnable: true,
+                code: "import { img32fNew, img16New } from up.image\n\nfunc main() {\n    hdr = img32fNew(64, 48, 2.4, 1.6, 0.8, 1.0)\n    exposed = hdr.adjustExposure(-1.0)\n    ldr = exposed.toneMapAcesFilmic().toImage8()\n    u16 = img16New(32, 32, 52000, 32768, 16000, 65535)\n    p = ldr.getPixel(0, 0)\n    print(\"hdr->ldr:\", p.toHex(), \"u16_r:\", u16.getPixel16(0, 0)[0])\n}",
+                expectedOutput: "hdr->ldr: #ece1c2 u16_r: 52000",
+                widget: {
+                    type: "figure",
+                    badge: "Image32F Linear HDR Exposure Sweep",
+                    meta: "-1.5 EV | 0.0 EV | +1.5 EV",
+                    src: "/docs/docs_hdr_exposure.png",
+                    alt: "HDR 32-bit float synthetic sun scene exposed at -1.5 EV, 0.0 EV, and +1.5 EV with ACES Filmic tone mapping",
+                    caption: "Because Image32F stores unbounded linear values (> 1.0), highlight roll-off stays smooth across a 3-stop exposure sweep."
+                }
+            },
+            {
+                id: "format-selection",
+                heading: "Choosing the Right Buffer Format",
+                body: "Match pixel depth to your workload so you do not waste memory bandwidth on simple thumbnails or clip highlights on HDR renders.",
+                table: {
+                    headers: ["Type", "Bytes / Pixel", "Range & Space", "Best Used For"],
+                    rows: [
+                        ["Image (RGBA8)", "4 B", "0..255 sRGB (or linear via toLinearRgbImage)", "Web thumbnails, UI canvas, real-time filters, GIF/WebP/JPEG"],
+                        ["Image16 (RGBA16 / Gray16)", "8 B / 2 B", "0..65535 integer", "Print prepress, medical/scientific imaging, 16-bit PNG & TIFF"],
+                        ["Image32F (RGBA32F)", "16 B", "Unbounded linear float32", "HDR compositing, EV exposure shifts, ACES/Reinhard tone mapping"]
+                    ]
+                },
+                callout: {
+                    tone: "warning",
+                    title: "Pitfall: Storing HDR values in Image (RGBA8)",
+                    body: "Clamping HDR light > 1.0 into RGBA8 destroys specular detail permanently. Keep multi-stop lighting in `Image32F` and convert to `Image` once at the very end via `toneMapAcesFilmic().toImage8()`."
+                }
+            },
+            {
+                id: "related-guides",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    slugs: ["color-spaces", "tone-color-grading", "geometric-transforms", "codecs"]
+                }
+            }
+        ]
+    },
+    {
+        slug: "geometric-transforms",
+        group: "Start & Foundations",
+        title: "Geometric Transforms",
+        subtitle: "Linear-light resampling (Nearest, Bilinear, Mitchell, Lanczos3, Area), smartCrop, rotation, affine, and perspective warps.",
+        description: "Master image resizing quality vs speed trade-offs, gamma-correct linear-light resampling, entropy-based smartCrop, and 2D/3D homography warps.",
+        sections: [
+            {
+                id: "resampling-principles",
+                heading: "How Resampling Works & Why Linear Light Matters",
+                body: "When shrinking or enlarging an image, each output pixel samples a weighted neighborhood of source pixels. A box/nearest kernel samples 1 pixel (aliasing); Bilinear interpolates 2x2 neighbors; Mitchell-Netravali and Catmull-Rom use 4x4 cubic polynomials; Lanczos3 evaluates a 6x6 windowed sinc function for razor-sharp detail.",
+                paragraphs: [
+                    "Crucially, sRGB pixel values are gamma-encoded (~2.2). Averaging black (0) and white (255) directly in sRGB yields 128 (~21% physical light instead of 50%), creating dark halos around thin lines and high-contrast textures. Calling resizeLinear() or resizeLanczosLinear() converts through a precomputed LUT to linear light, resamples, and re-encodes to sRGB — yielding the physically accurate midpoint 188 (~50% light)."
+                ],
+                widget: {
+                    type: "figure",
+                    badge: "Resampling Kernel Comparison — Rendered by up.image",
+                    meta: "256x256 -> 80x80 (2x Zoomed)",
+                    src: "/docs/docs_resize_compare.png",
+                    alt: "Comparison of Nearest, Bilinear, Mitchell Linear, and Lanczos3 Linear downscaling on concentric circles",
+                    caption: "Concentric 1.6px rings downscaled 3.2x and zoomed 2x. Nearest shatters lines; Bilinear blurs; Linear-light Mitchell and Lanczos3 preserve crisp geometry without dark gamma ringing."
+                },
+                table: {
+                    headers: ["Filter", "Support", "Speed", "Visual Character & Best Use"],
+                    rows: [
+                        ["ResampleFilter.Nearest", "1x1", "Fastest", "Crisp hard blocks; pixel art and integer magnification"],
+                        ["ResampleFilter.Bilinear", "2x2", "Very Fast", "Smooth, slight blur; real-time video/UI previews"],
+                        ["ResampleFilter.Area", "Adaptive box", "Fast", "Exact area averaging; eliminates moire on extreme downscales (> 4x)"],
+                        ["ResampleFilter.Mitchell", "4x4 cubic", "Medium", "Balanced sharpness with minimal haloing; general photo scaling"],
+                        ["ResampleFilter.CatmullRom", "4x4 cubic", "Medium", "Sharper edges than Mitchell; mild ringing on sharp text"],
+                        ["ResampleFilter.Lanczos", "6x6 sinc", "Slower (2-pass)", "Maximum detail retention; hero thumbnails and print assets"]
+                    ]
+                },
+                callout: {
+                    tone: "warning",
+                    title: "Pitfall: Upscaling pixel art with Lanczos3",
+                    body: "Lanczos3 has negative filter lobes that create dark/bright ringing halos around 1-pixel sprite edges. Always use `resizeNearest()` for pixel art and QR codes."
+                }
+            },
+            {
+                id: "fit-smartcrop",
+                heading: "Aspect-Ratio Fit & Entropy Smart Crop",
+                body: "For user-uploaded avatars and responsive hero banners, fit(w, h, FitMode.Cover) mimics CSS object-fit, while smartCrop(w, h) scores candidate windows by local luminance entropy and edge saliency so the busiest subject stays centered automatically.",
+                codeTitle: "Linear resize, fit, and smartCrop",
+                codeLang: "up",
+                runnable: true,
+                code: "import { FitMode, ResampleFilter, genMandelbrot } from up.image\n\nfunc main() {\n    src = genMandelbrot(320, 180, 48)\n    sharp = src.resizeLinear(160, 90, ResampleFilter.Lanczos)\n    cover = src.fit(120, 120, FitMode.Cover)\n    smart = src.smartCrop(160, 160)\n    print(\"sharp:\", sharp.width, \"cover:\", cover.width, \"smart:\", smart.width, \"x\", smart.height)\n}",
+                expectedOutput: "sharp: 160 cover: 120 smart: 160 x 160",
+                widget: {
+                    type: "figure",
+                    badge: "Entropy-Guided smartCrop — Rendered by up.image",
+                    meta: "360x160 -> 160x160",
+                    src: "/docs/docs_smartcrop.png",
+                    alt: "Wide image with off-center fractal subject cropped automatically onto the focal region by smartCrop",
+                    caption: "smartCrop() automatically detects the high-detail fractal on the right rather than blindly cropping the empty center."
+                }
+            },
+            {
+                id: "perspective-warps",
+                heading: "Rotation, Affine & Perspective Homography",
+                body: "Beyond orthogonal rotate90()/rotate180()/rotate270() and arbitrary rotate(deg, bg), up.image solves 8-DOF planar homographies via solveHomography() and freeTransform(dstQuad) for 3D card tilts, document deskewing, and camera projection (Camera3D).",
+                codeTitle: "3D card perspective warp with freeTransform",
+                codeLang: "up",
+                runnable: true,
+                code: "import { Canvas, rgb, savePng } from up.image\n\nfunc main() {\n    cv = Canvas(240, 160, rgb(24, 32, 54))\n    cv.fillRoundedRect(20.0, 20.0, 200.0, 120.0, 12.0, rgb(56, 189, 248))\n    cv.drawText(\"CARD\", 88, 72, 2, rgb(14, 16, 22))\n    dstQuad = [24.0, 14.0, 218.0, 34.0, 230.0, 144.0, 10.0, 154.0]\n    warped = cv.img.freeTransform(dstQuad, 240, 160, rgb(12, 14, 18))\n    bytes = savePng(\"warped.png\", warped)\n    print(\"warped:\", warped.width, \"x\", warped.height, \"bytes=\", bytes)\n}",
+                expectedOutput: "warped: 240 x 160 bytes= 6246",
+                widget: {
+                    type: "before-after",
+                    badge: "Perspective Homography — Rendered by up.image",
+                    before: "/docs/docs_transform_before.png",
+                    after: "/docs/docs_transform_after.png",
+                    beforeLabel: "Before (Flat Card)",
+                    afterLabel: "After (freeTransform)",
+                    caption: "Mapping the 4 corners of a flat card onto an arbitrary quadrilateral via bilinear inverse homography."
+                }
+            },
+            {
+                id: "related-guides",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    slugs: ["pixel-buffers", "alpha-blending", "lazy-pipelines", "migration-guide"]
+                }
+            }
+        ]
+    },
+    {
+        slug: "color-spaces",
+        group: "Start & Foundations",
+        title: "Color Spaces",
+        subtitle: "sRGB, IEC Linear RGB, perceptually uniform OKLab/OKLCH, CIE Lab D65 with CIEDE2000, HSL, HSV, CMYK, and YCbCr.",
+        description: "Understand how sRGB, Linear RGB, OKLab, OKLCH, CIE Lab (DeltaE 2000), HSL, HSV, and CMYK work in up.image with rendered perceptual gradient comparisons and an interactive converter.",
+        sections: [
+            {
+                id: "why-color-spaces",
+                heading: "Why Multiple Color Spaces Exist",
+                body: "sRGB is designed for compact 8-bit display storage, not math. Its non-linear gamma curve compresses bright values and stretches dark values. When you interpolate two complementary colors like blue (#1d4ed8) and amber (#f59e0b) directly in sRGB, the midpoint collapses into muddy gray. Linear RGB fixes physical light energy, while OKLab models human perceptual lightness and chroma so transitions stay vibrant and uniform.",
+                widget: {
+                    type: "figure",
+                    badge: "Gradient Space Comparison — Rendered by up.image",
+                    meta: "sRGB vs Linear RGB vs OKLab",
+                    src: "/docs/docs_colorspace_grad.png",
+                    alt: "Three gradient bars from blue to amber comparing sRGB, Linear RGB, and OKLab interpolation",
+                    caption: "Identical endpoints (#1d4ed8 to #f59e0b): sRGB dips into a dark gray trough; Linear RGB preserves photon energy; OKLab keeps perceived brightness smooth across the entire span."
+                }
+            },
+            {
+                id: "live-color-lab",
+                heading: "Interactive Color Space Converter",
+                body: "Move the R, G, and B sliders to inspect exact Linear RGB, OKLab, and OKLCH coordinates and compare the 50% midpoint against warm amber in real time.",
+                widget: {
+                    type: "live-color"
+                }
+            },
+            {
+                id: "oklab-deltae2000",
+                heading: "OKLab/OKLCH & CIE DeltaE 2000 Perceptual Matching",
+                body: "Use Color.toOklab() / Color.toOklch() / Color.mixOklab() for UI themes and smooth palettes (roundtrip error < 1e-4), and Color.deltaE2000() (full Sharma-Wu-Dalal CIEDE2000) or Image.replaceColorLab() when matching colors the way human eyes actually judge similarity.",
+                codeTitle: "OKLab mixing and CIEDE2000 color replacement",
+                codeLang: "up",
+                runnable: true,
+                code: "import { fromOklch, rgb } from up.image\n\nfunc main() {\n    blue = rgb(29, 78, 216)\n    amber = rgb(245, 158, 11)\n    mid = blue.mixOklab(amber, 0.5)\n    accent = fromOklch(0.72, 0.16, 210.0, 255)\n    dE = blue.deltaE2000(amber)\n    print(\"mixOklab:\", mid.toHex(), \"oklch:\", accent.toHex(), \"deltaE2000:\", int(dE))\n}",
+                expectedOutput: "mixOklab: #8b849b oklch: #00bedb deltaE2000: 67",
+                widget: {
+                    type: "figure",
+                    badge: "Perceptual Lab Color Replacement — Rendered by up.image",
+                    meta: "replaceColorLab(tolerance=38, softness=12)",
+                    src: "/docs/docs_lab_replace.png",
+                    alt: "Before and after perceptual Lab color replacement turning cyan circle to emerald while preserving luminance",
+                    caption: "replaceColorLab() shifts only pixels within CIE Lab Delta-E tolerance while keeping highlights and anti-aliased edges intact."
+                }
+            },
+            {
+                id: "space-guide-table",
+                heading: "Which Color Space Should I Pick?",
+                table: {
+                    headers: ["Space", "APIs", "Strengths & Typical Use"],
+                    rows: [
+                        ["sRGB (RGBA8)", "rgb(), rgba(), hexColor()", "Storage, PNG/WebP/BMP interchange, exact hex literals"],
+                        ["Linear RGB", "toLinearRgb(), toLinearRgbImage()", "Physically accurate blur, resize, exposure, HDR compositing"],
+                        ["OKLab / OKLCH", "toOklab(), toOklch(), mixOklab()", "Perceptually uniform gradients, UI ramps, gamut-safe palettes"],
+                        ["CIE Lab (D65)", "toLab(), deltaE2000(), replaceColorLab()", "Color difference tolerances, print QA, selective color replacement"],
+                        ["HSL / HSV", "toHsl(), fromHsl(), toHsv(), fromHsv()", "Intuitive hue/saturation/lightness sliders and hue rotation"],
+                        ["CMYK / YCbCr", "toCmyk(), toYCbCr(), splitYCbCr()", "Print prepress separation (CMYK) and JPEG chroma subsampling (YCbCr)"]
+                    ]
+                },
+                callout: {
+                    tone: "warning",
+                    title: "Pitfall: Using Euclidean RGB distance to detect similar colors",
+                    body: "Human vision is far more sensitive to green shifts than blue shifts. A distance of 30 in RGB can look identical in blue and jarring in green. Always measure similarity with `deltaE2000()` or `replaceColorLab()`."
+                }
+            },
+            {
+                id: "related-guides",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    slugs: ["pixel-buffers", "alpha-blending", "tone-color-grading", "palette-dithering"]
+                }
+            }
+        ]
+    },
+    {
+        slug: "alpha-blending",
+        group: "Start & Foundations",
+        title: "Alpha Compositing & Blend Modes",
+        subtitle: "Straight vs premultiplied alpha, Porter-Duff math, 23 blend modes, and soft alpha masking.",
+        description: "Learn Porter-Duff alpha compositing, straight vs premultiplied alpha pitfalls, all 23 Photoshop and Porter-Duff blend modes, and radial alpha masks in up.image.",
+        sections: [
+            {
+                id: "porter-duff-math",
+                heading: "Porter-Duff Compositing & Premultiplied Alpha",
+                body: "Every pixel in Image stores straight (unassociated) RGBA8 channels. When compositing source pixel (sr, sg, sb, sa) over destination (dr, dg, db, da), Normal source-over computes out_a = sa + da * (1 - sa) and weights RGB by each layer's alpha contribution.",
+                paragraphs: [
+                    "When applying spatial filters (Gaussian blur, bilinear resize) to sprites with transparent borders, straight alpha bleeds invisible rgb(0, 0, 0, 0) pixels into opaque edges, creating dark fringes. Convert with img.premultiplyAlpha() before filtering and restore with img.unpremultiplyAlpha() afterward — up.image clamps superluminous channels safely so division by small alpha never overflows."
+                ],
+                callout: {
+                    tone: "warning",
+                    title: "Pitfall: Dark fringes around blurred or resized transparent PNGs",
+                    body: "Transparent background pixels are usually `(0, 0, 0, 0)`. Blurring straight RGBA mixes black into semi-transparent edges. Wrap transparent images in `img.premultiplyAlpha()` before blur/resize, then call `.unpremultiplyAlpha()`."
+                },
+                widget: {
+                    type: "before-after",
+                    badge: "Soft Radial Alpha Mask — Rendered by up.image",
+                    before: "/docs/docs_alpha_before.png",
+                    after: "/docs/docs_alpha_after.png",
+                    beforeLabel: "Before (Opaque Plasma)",
+                    afterLabel: "After (applyMask + Checkerboard)",
+                    caption: "Applying a radial grayscale alpha mask via applyMask() and compositing cleanly over a dark checkerboard backdrop."
+                }
+            },
+            {
+                id: "blend-modes-gallery",
+                heading: "23 Photoshop & Porter-Duff Blend Modes",
+                body: "Use blendPixel(dst, src, mode), img.composite(overlay, x, y, mode), or img.compositeWithOpacity(overlay, x, y, mode, opacity) across 8 Porter-Duff operators and 15 Photoshop blend modes including Multiply, Screen, Overlay, SoftLight, HardLight, ColorDodge, ColorBurn, Difference, Exclusion, and Add.",
+                widget: {
+                    type: "figure",
+                    badge: "Blend Mode Matrix — Rendered by up.image",
+                    meta: "Normal | Multiply | Screen | Overlay | Difference | Add",
+                    src: "/docs/docs_blend_grid.png",
+                    alt: "2x3 grid comparing Normal, Multiply, Screen, Overlay, Difference, and Add blend modes on plasma",
+                    caption: "Identical amber-to-cyan gradient composited over procedural plasma across 6 distinct BlendMode operators."
+                },
+                codeTitle: "Composite with opacity and alpha mask",
+                codeLang: "up",
+                runnable: true,
+                code: "import { BlendMode, Canvas, genPlasma, rgb, rgba, savePng } from up.image\n\nfunc main() {\n    base = genPlasma(200, 140, 3.0)\n    grad = Canvas(200, 140, rgba(0, 0, 0, 0))\n    grad.fillLinearGradient(0, 0, 200, 140, rgba(250, 204, 21, 220), rgba(56, 189, 248, 220), true)\n    out = base.clone()\n    out.compositeWithOpacity(grad.img, 0, 0, BlendMode.Overlay, 0.85)\n    written = savePng(\"blended.png\", out)\n    print(\"blended bytes=\", written)\n}",
+                expectedOutput: "blended bytes= 45443",
+                table: {
+                    headers: ["BlendMode", "Formula (0..1)", "Visual Effect"],
+                    rows: [
+                        ["BlendMode.Normal", "s", "Standard Porter-Duff source-over"],
+                        ["BlendMode.Multiply", "d * s", "Darkens like stacked ink transparencies; white is neutral"],
+                        ["BlendMode.Screen", "1 - (1 - d) * (1 - s)", "Brightens like dual projectors; black is neutral"],
+                        ["BlendMode.Overlay", "2*d*s (d<0.5) else Screen(2d-1, s)", "Boosts contrast while keeping highlights and shadows"],
+                        ["BlendMode.SoftLight", "Gentle contrast curve", "Subtle tonal lighting without harsh clipping"],
+                        ["BlendMode.Difference", "abs(d - s)", "Visual pixel diffing and artistic inversion"],
+                        ["BlendMode.Add", "clamp01(d + s)", "Linear additive glow, bloom, and light flares"]
+                    ]
+                }
+            },
+            {
+                id: "live-blend-studio",
+                heading: "Interactive Blend Mode Preview",
+                body: "Switch between Multiply, Screen, Overlay, and Difference below to inspect real-time compositing and copy the matching up.image pipeline.",
+                widget: {
+                    type: "live-filter",
+                    title: "Live Blend Mode Inspector",
+                    mode: "blend",
+                    source: "/gallery/vector_poster.png"
+                }
+            },
+            {
+                id: "related-guides",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    slugs: ["color-spaces", "vector-canvas", "tone-color-grading", "geometric-transforms"]
+                }
+            }
+        ]
+    }
+];

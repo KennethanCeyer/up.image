@@ -338,16 +338,34 @@ jobs:
           echo "UPTRANS_BIN=$HOME/.local/bin/uptrans" >> "$GITHUB_ENV"
           echo "UPX_BIN=$HOME/.local/bin/uptrans" >> "$GITHUB_ENV"
 
-      - name: Build static SSR website & verify zero HTML entities
+      - name: Build static SSR website & verify zero HTML entities and image 404s
         working-directory: website
         run: |
           npm run build
           npm run verify:entities
+          npm run verify:assets
           test -f dist/index.html
           test -f dist/docs/getting-started/index.html
           test -f dist/docs/install/index.html
+          test -f dist/docs/pixel-buffers/index.html
+          test -f dist/docs/geometric-transforms/index.html
+          test -f dist/docs/color-spaces/index.html
+          test -f dist/docs/alpha-blending/index.html
+          test -f dist/docs/vector-canvas/index.html
+          test -f dist/docs/typography/index.html
+          test -f dist/docs/svg-rasterization/index.html
+          test -f dist/docs/procedural-noise/index.html
+          test -f dist/docs/blur-sharpen/index.html
+          test -f dist/docs/edge-detection/index.html
+          test -f dist/docs/custom-kernels/index.html
+          test -f dist/docs/morphology-cv/index.html
+          test -f dist/docs/tone-color-grading/index.html
+          test -f dist/docs/codecs/index.html
+          test -f dist/docs/animation-sprites/index.html
+          test -f dist/docs/palette-dithering/index.html
           test -f dist/docs/lazy-pipelines/index.html
           test -f dist/docs/reactive-streams/index.html
+          test -f dist/docs/migration-guide/index.html
           test -f dist/docs/image-parity/index.html
           test -f dist/examples/index.html
           test -f dist/examples/vector-canvas/index.html

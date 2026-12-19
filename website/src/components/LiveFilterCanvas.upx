@@ -104,9 +104,9 @@ func applySobel(src, w, h) {
     return out
 }
 
-export func LiveFilterCanvas({ compact }) {
-    const [source, setSource] = useState("/gallery/mandelbrot.png")
-    const [mode, setMode] = useState("sobel")
+export func LiveFilterCanvas({ compact, initialMode, initialSource }) {
+    const [source, setSource] = useState(initialSource || "/gallery/mandelbrot.png")
+    const [mode, setMode] = useState(initialMode || "sobel")
     const [splitPct, setSplitPct] = useState(50)
     const [blurRadius, setBlurRadius] = useState(2)
     const [brightness, setBrightness] = useState(18)

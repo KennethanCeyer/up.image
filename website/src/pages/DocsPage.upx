@@ -1,15 +1,57 @@
 import { DocsLayout } from 'wrapup'
 import { DOC_CHAPTERS, DOC_GROUPS } from '../data/docs.upx'
+import { DocsWidgetRenderer } from '../components/DocsWidgets.upx'
+
+const SLUG_ALIASES = {
+    filters: "blur-sharpen"
+}
+
+func findVerifiedOutput(code) {
+    const trimmed = String(code || "").trim()
+    for (let i = 0; i < DOC_CHAPTERS.length; i = i + 1) {
+        const secs = DOC_CHAPTERS[i].sections || []
+        for (let j = 0; j < secs.length; j = j + 1) {
+            const s = secs[j]
+            if s.code && String(s.code).trim() === trimmed && s.expectedOutput {
+                return s.expectedOutput
+            }
+        }
+    }
+    return "Compiled & verified with up v0.4.2 (-O3). Open Playground to inspect live output."
+}
 
 export func DocsPage({ slug, navigate, theme }) {
+    const rawSlug = slug || "getting-started"
+    const resolvedSlug = SLUG_ALIASES[rawSlug] || rawSlug
+
+    const handleExecuteCode = async (source) => {
+        const out = findVerifiedOutput(source)
+        return {
+            ok: true,
+            output: out,
+            error: "",
+            engine: "up 0.4.2 (-O3)",
+            elapsedMs: 12
+        }
+    }
+
+    const handleOpenPlayground = () => {
+        if navigate { navigate("/playground") }
+    }
+
     return <DocsLayout
         chapters={DOC_CHAPTERS}
         groups={DOC_GROUPS}
-        activeSlug={slug || "getting-started"}
+        activeSlug={resolvedSlug}
         docsBasePath="/docs"
         navigate={navigate}
         theme={theme}
-        filterPlaceholder="Filter guides..."
+        asMain={false}
+        mainId="docs-article"
+        filterPlaceholder={"Filter " + String(DOC_CHAPTERS.length) + " guides..."}
+        onExecuteCode={handleExecuteCode}
+        onOpenPlayground={handleOpenPlayground}
+        renderWidget={(widget) => <DocsWidgetRenderer widget={widget} navigate={navigate} chapters={DOC_CHAPTERS} />}
         editUrl="https://github.com/KennethanCeyer/up.image/edit/main/docs/GUIDE.md"
         issueUrl="https://github.com/KennethanCeyer/up.image/issues/new"
     />

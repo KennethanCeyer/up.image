@@ -58,7 +58,8 @@ export func getRouteMeta(route) {
         }
     }
     if p === "/docs" || p.startsWith("/docs/") {
-        const slug = p === "/docs" ? "getting-started" : p.slice(6)
+        const rawSlug = p === "/docs" ? "getting-started" : p.slice(6)
+        const slug = rawSlug === "filters" ? "blur-sharpen" : rawSlug
         for (let i = 0; i < DOC_CHAPTERS.length; i = i + 1) {
             if DOC_CHAPTERS[i].slug === slug {
                 return {

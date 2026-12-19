@@ -1,0 +1,424 @@
+// Group 4: Codecs, Animation & Performance (7 single-concept chapters)
+
+export const DOCS_CODECS = [
+    {
+        slug: "codecs",
+        group: "Codecs & Performance",
+        title: "PNG, JPEG, WebP & TIFF Codecs",
+        subtitle: "13 pure-up native formats with magic-byte detection, Progressive JPEG, EXIF/ICC/XMP metadata, 16-bit PNG/TIFF, and VP8L WebP.",
+        description: "Encode, decode, and probe PNG (8/16-bit, Adam7, ICC/tEXt), JPEG (4:4:4/4:2:2/4:2:0, Progressive SOF2, EXIF Orientation 1-8), WebP (VP8L/VP8X/ALPH), TIFF 6.0 (Deflate/PackBits), QOI, ICO, BMP, TGA, PPM, and PGM in pure up.",
+        sections: [
+            {
+                id: "unified-io",
+                heading: "Unified Auto-Detecting I/O & Zero-Decode Probing",
+                body: "openImage(path) and decodeImage(bytes) inspect magic headers automatically so you never have to trust file extensions. Need width, height, and format from 10,000 uploaded images without decompressing pixel payloads? Call probeImageInfo(bytes) to parse headers in microseconds with O(1) memory.",
+                widget: {
+                    type: "figure",
+                    badge: "Native VP8L Lossless WebP — Encoded by up.image",
+                    meta: "docs_codec_sample.webp (RIFF WEBP VP8L)",
+                    src: "/docs/docs_codec_sample.webp",
+                    alt: "Lossless VP8L WebP image directly encoded by up.image and rendered natively by the browser",
+                    caption: "This image is an actual RIFF WEBP VP8L file written by saveWebp() in pure up — zero libwebp dependency."
+                },
+                codeTitle: "Auto-detect, probe headers, EXIF autoOrient, and encode multi-format",
+                codeLang: "up",
+                runnable: true,
+                code: "import { JpegSubsampling, TiffCompression, decodeImage, formatName, imgNew, jpegDecodeAutoOrient, jpegEncodeProgressive, jpegEncodeWithOptions, probeImageInfo, rgba, tiffEncode } from up.image\n\nfunc main() {\n    src = imgNew(48, 32, rgba(56, 189, 248, 230)).withExifOrientation(6)\n    jpg = jpegEncodeWithOptions(src, 88, JpegSubsampling.Yuv420)\n    prog = jpegEncodeProgressive(src, 85)\n    upright = jpegDecodeAutoOrient(jpg)\n    tif = tiffEncode(upright, TiffCompression.Deflate)\n    info = probeImageInfo(tif)\n    print(\"upright:\", upright.width, \"x\", upright.height, \"prog:\", prog.len(), \"tif:\", formatName(info.format), info.width, \"x\", info.height)\n}",
+                expectedOutput: "upright: 32 x 48 prog: 804 tif: tiff 32 x 48",
+                widget: {
+                    type: "output",
+                    title: "Verified Codec & Metadata Output",
+                    command: "up run -O3 codec_roundtrip.up",
+                    lines: [
+                        "upright: 32 x 48 prog: 804 tif: tiff 32 x 48"
+                    ]
+                }
+            },
+            {
+                id: "lossless-vs-lossy",
+                heading: "Visual Quality & Compression Trade-Offs",
+                body: "Lossless formats (PNG, WebP VP8L, QOI, TIFF Deflate) reproduce every single RGBA bit identically — ideal for UI screenshots, diagrams, and intermediate pipelines. Lossy JPEG uses 8x8 DCT quantization and optional YCbCr 4:2:0 chroma subsampling: Q85 is visually near-identical for photos while Q30 introduces visible ringing around sharp edges (highlighted in the 5x amplified imageDiff panel).",
+                widget: {
+                    type: "figure",
+                    badge: "PNG vs JPEG Quality & 5x Diff — Rendered by up.image",
+                    meta: "PNG Lossless | JPEG Q85 | JPEG Q30 | 5x Amplified Diff",
+                    src: "/docs/docs_codec_compare.png",
+                    alt: "Four-panel comparison showing lossless PNG, JPEG quality 85, JPEG quality 30, and 5x amplified difference map",
+                    caption: "imageDiff(orig, j30, 5.0) exposes exactly where aggressive JPEG quantization introduces block artifacts along text and circle boundaries."
+                },
+                table: {
+                    headers: ["Format", "Alpha / Depth", "Metadata & Features", "Best Choice For"],
+                    rows: [
+                        ["PNG / PNG16", "RGBA8, RGBA16, Gray16", "Lossless fast zlib, Adam7 interlaced, strict CRC-32, iCCP, tEXt, PLTE+tRNS", "Universal lossless web/UI graphics & 16-bit masters"],
+                        ["JPEG", "Opaque YCbCr", "Baseline & Progressive (SOF2), 4:4:4/4:2:2/4:2:0, EXIF 1-8, ICC APP2, XMP", "Photographs and bandwidth-sensitive hero banners"],
+                        ["WebP", "RGBA8 (ALPH)", "VP8L lossless, VP8X extended, ANIM/ANMF animation, ICCP/EXIF/XMP", "Modern web delivery with alpha or animation"],
+                        ["TIFF 6.0", "8-bit & 16-bit", "Little/Big-Endian, Uncompressed, Deflate, PackBits", "Archival scans, print prepress, scientific imaging"],
+                        ["QOI", "RGBA8", "Ultra-fast O(N) hash+RLE lossless codec", "High-speed cache serialization & IPC pipelines"],
+                        ["GIF89a / ICO / BMP / TGA / PPM", "1-bit / RGBA8 / RGB", "Animated GIF, multi-res ICO, raw interchange formats", "Legacy icons, sprite animations, raw tool interop"]
+                    ]
+                },
+                callout: {
+                    tone: "warning",
+                    title: "Pitfall: Ignoring EXIF Orientation on camera photos",
+                    body: "Smartphones store portrait photos rotated 90 degrees with an EXIF Orientation=6 tag. Always call `jpegDecodeAutoOrient(bytes)` or `img.autoOrient()` on user uploads before cropping or generating thumbnails."
+                }
+            },
+            {
+                id: "related-guides",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    slugs: ["animation-sprites", "palette-dithering", "pixel-buffers", "svg-rasterization"]
+                }
+            }
+        ]
+    },
+    {
+        slug: "animation-sprites",
+        group: "Codecs & Performance",
+        title: "Animated GIF, APNG, WebP & Sprite Sheets",
+        subtitle: "Procedural timelines, 12 easing curves, 8 transitions, adaptive-palette GIF89a, 32-bit APNG, animated WebP, and sprite sheets.",
+        description: "Build frame-accurate animations with renderAnimation, Easing curves, TransitionKind crossfades/wipes, adaptive Median-Cut GIF89a, lossless 32-bit APNG, animated WebP, and sprite sheet packing/slicing.",
+        sections: [
+            {
+                id: "timeline-procedural",
+                heading: "Procedural Animation Timelines & Easing Curves",
+                body: "Animation stores a sequence of (Image, delayMs) frames plus loopCount (0 = infinite). Generate frames procedurally with renderAnimation(frameCount, fps, loopCount, fn), interpolate smoothly using 12 built-in Easing curves (Linear, EaseIn/Out/InOut Quad, Cubic, Sine, Expo, Bounce), or splice slides together with 8 built-in TransitionKind wipes, slides, zooms, and crossfades.",
+                widget: {
+                    type: "figure",
+                    badge: "Live Animated GIF89a — Rendered by up.image",
+                    meta: "12 Frames @ 12 FPS | Adaptive Median-Cut + Floyd-Steinberg",
+                    src: "/docs/docs_anim_orb.gif",
+                    alt: "Smoothly looping animated GIF89a of a glowing cyan and pink orb gliding across a dark gradient",
+                    caption: "Actual looping GIF89a generated by renderAnimation() + anim.saveGif(path, true, true) in pure up."
+                }
+            },
+            {
+                id: "spritesheets-formats",
+                heading: "Sprite Sheet Packing, Slicing & Format Selection",
+                body: "Convert any Animation into a single grid texture for game engines or CSS sprite animations via anim.toSpriteSheet(cols, gap, bg), and slice existing sprite sheets back into timelines with animationFromSpriteSheet(sheet, cols, rows, delayMs). Export the same timeline to adaptive GIF89a (universal compatibility), lossless 32-bit APNG (full 8-bit alpha without 256-color banding), or animated WebP (ANIM/ANMF).",
+                widget: {
+                    type: "figure",
+                    badge: "Generated 4x3 Sprite Sheet — Rendered by up.image",
+                    meta: "anim.toSpriteSheet(4, 4, bg)",
+                    src: "/docs/docs_anim_spritesheet.png",
+                    alt: "4x3 sprite sheet grid packing all 12 frames of the orb animation with 4px gutters",
+                    caption: "Every frame of the animation above packed cleanly into a 4-column sprite sheet."
+                },
+                codeTitle: "Render procedural animation, export GIF/APNG/WebP, and pack sprite sheet",
+                codeLang: "up",
+                runnable: true,
+                code: "import { Canvas, Image, TransitionKind, apngEncode, renderAnimation, rgb, rgba, webpEncodeAnimated } from up.image\n\nfunc orbFrame(idx: int, t: float) -> Image {\n    cv = Canvas(64, 40, rgb(14, 16, 22))\n    cv.fillCircle(14.0 + 36.0 * t, 20.0, 10.0, rgba(56, 189, 248, 240))\n    return cv.img\n}\n\nfunc main() {\n    anim = renderAnimation(6, 12.0, 0, (idx: int, t: float) -> Image => orbFrame(idx, t))\n    gifBytes = anim.encodeGif(true, true)\n    apngBytes = apngEncode(anim)\n    webpBytes = webpEncodeAnimated(anim)\n    sheet = anim.toSpriteSheet(3, 2, rgb(10, 12, 16))\n    print(\"frames:\", anim.frameCount(), \"gif:\", gifBytes.len(), \"apng:\", apngBytes.len(), \"webp:\", webpBytes.len(), \"sheet:\", sheet.width, \"x\", sheet.height)\n}",
+                expectedOutput: "frames: 6 gif: 2042 apng: 2743 webp: 62276 sheet: 196 x 82",
+                table: {
+                    headers: ["Animated Format", "Color Depth & Alpha", "Best Used For"],
+                    rows: [
+                        ["GIF89a (encodeGif)", "256 colors / 1-bit transparency", "Universal chat/email/README embeds; enable adaptivePalette=true + dither=true"],
+                        ["APNG (encodeApng)", "Full 24-bit RGB + 8-bit alpha", "UI micro-animations and stickers needing smooth semi-transparent shadows"],
+                        ["Animated WebP (webpEncodeAnimated)", "Full 24-bit RGB + 8-bit alpha", "Modern web apps wanting lossless alpha animation in a RIFF container"]
+                    ]
+                },
+                callout: {
+                    tone: "warning",
+                    title: "Pitfall: Exporting smooth gradients to GIF without adaptive dithering",
+                    body: "A fixed 6x6x6 web palette produces heavy posterization bands on gradients. Keep `adaptivePalette = true` and `dither = true` on `anim.encodeGif()` so up.image builds a Median-Cut palette tailored to your frames."
+                }
+            },
+            {
+                id: "related-guides",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    slugs: ["codecs", "palette-dithering", "vector-canvas", "reactive-streams"]
+                }
+            }
+        ]
+    },
+    {
+        slug: "palette-dithering",
+        group: "Codecs & Performance",
+        title: "Color Quantization, Indexed Palettes & Dithering",
+        subtitle: "32,768-bin RGB555 Median-Cut, K-Means dominant colors, IndexedImage, PLTE+tRNS PNG, and 5 dithering modes.",
+        description: "Extract dominant color palettes with Median-Cut and K-Means, build IndexedImage buffers and compact indexed PNGs, and compare Floyd-Steinberg, Atkinson, and Ordered Bayer dithering.",
+        sections: [
+            {
+                id: "quantization-mechanics",
+                heading: "How Median-Cut Quantization & Error-Diffusion Dithering Work",
+                body: "Truecolor RGBA8 supports 16.7 million colors, while indexed PNG (PLTE+tRNS) and GIF use at most 256 palette entries. extractPalette() buckets pixels into a 32,768-bin RGB555 histogram and recursively splits the color box along its widest channel axis (Median-Cut), while extractDominantColors() clusters representative brand swatches via K-Means. Mapping pixels back uses an O(1) 32,768-entry nearest-color cache.",
+                paragraphs: [
+                    "Simply snapping each pixel to its nearest palette entry creates flat contour bands. Error-diffusion dithering (Floyd-Steinberg or Atkinson) pushes each pixel's quantization residual onto neighboring unvisited pixels so your eye blends the dots back into smooth tonal transitions."
+                ],
+                widget: {
+                    type: "before-after",
+                    badge: "16-Color Median-Cut + Floyd-Steinberg — Rendered by up.image",
+                    before: "/docs/docs_dither_before.png",
+                    after: "/docs/docs_dither_after.png",
+                    beforeLabel: "Before (24-bit Truecolor)",
+                    afterLabel: "After (16 Colors, Floyd-Steinberg)",
+                    caption: "Reducing a continuous 24-bit plasma field to just 16 palette colors while preserving smooth perceived gradients."
+                }
+            },
+            {
+                id: "dither-modes-compare",
+                heading: "Comparing No Dither, Floyd-Steinberg, Atkinson & Ordered Bayer",
+                body: "Different dithering algorithms have distinct visual signatures and compression trade-offs: Ordered Bayer matrices create crisp crosshatch patterns that compress dramatically smaller in PNG/GIF, Atkinson preserves high-contrast vintage Macintosh clarity by diffusing only 6/8 of the error, and Floyd-Steinberg delivers the smoothest photographic fidelity.",
+                widget: {
+                    type: "figure",
+                    badge: "Dithering Algorithms Compared — Rendered by up.image",
+                    meta: "No Dither | Floyd-Steinberg | Atkinson | Ordered Bayer 8x8",
+                    src: "/docs/docs_dither_compare.png",
+                    alt: "Four-panel comparison of 8-color un-dithered quantization, Floyd-Steinberg, Atkinson, and Ordered Bayer 8x8 dithering",
+                    caption: "Notice severe contour banding with DitherMode.None vs smooth diffusion in Floyd-Steinberg and crisp geometric halftones in Bayer 8x8."
+                },
+                codeTitle: "Quantize to indexed palette, swap palette entry, and encode indexed PNG",
+                codeLang: "up",
+                runnable: true,
+                code: "import { DitherMode, extractDominantColors, genPlasma, quantizeToIndexed, rgb } from up.image\n\nfunc main() {\n    src = genPlasma(128, 96, 3.0)\n    idx = quantizeToIndexed(src, 16, DitherMode.FloydSteinberg)\n    dom = extractDominantColors(src, 4, 8)\n    pngIdx = idx.encodePngIndexed()\n    idx.replaceColorIndex(0, rgb(255, 255, 255))\n    print(\"palette:\", idx.paletteSize(), \"indexed_png:\", pngIdx.len(), \"top_color:\", dom[0].toHex())\n}",
+                expectedOutput: "palette: 16 indexed_png: 4356 top_color: #bfcd25",
+                table: {
+                    headers: ["DitherMode", "Pattern", "Compression & Use Case"],
+                    rows: [
+                        ["DitherMode.None", "Flat solid regions", "Smallest PNG/GIF; best for flat icons and pixel art"],
+                        ["DitherMode.FloydSteinberg", "Organic error diffusion", "Best photographic gradient smoothness; larger file size"],
+                        ["DitherMode.Atkinson", "High-contrast 6/8 diffusion", "Crisp retro 1-bit/e-ink look without muddy midtones"],
+                        ["DitherMode.OrderedBayer4x4 / 8x8", "Deterministic threshold matrix", "Flicker-free in video/GIF animations; compresses well"]
+                    ]
+                },
+                callout: {
+                    tone: "warning",
+                    title: "Pitfall: Using Floyd-Steinberg on animated sprites with moving cameras",
+                    body: "Error diffusion reacts to subtle frame-to-frame noise, causing distracting 'boiling' grain in animations. Prefer `DitherMode.OrderedBayer8x8` for stable, flicker-free animated GIFs."
+                }
+            },
+            {
+                id: "related-guides",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    slugs: ["animation-sprites", "codecs", "color-spaces", "procedural-noise"]
+                }
+            }
+        ]
+    },
+    {
+        slug: "lazy-pipelines",
+        group: "Codecs & Performance",
+        title: "Parallel Pipelines, Lazy Fusion & Tiling",
+        subtitle: "Fuse chained transforms into 1 pass with 0 intermediate full-frame buffers and scale across CPU cores via upflow.",
+        description: "Eliminate intermediate allocations using Image.lazy() single-pass fusion, dispatch multi-core tiled kernels, and stream batch directory conversions with ImageBatch.",
+        sections: [
+            {
+                id: "lazy-fusion-mechanics",
+                heading: "How Single-Pass .lazy() Fusion Eliminates Allocations",
+                body: "In naive eager pipelines, chaining 6 operations (crop -> flip -> toLinearRgb -> adjustExposure -> adjustContrast -> adjustGamma -> toSrgb) allocates 6 full-frame RGBA8 buffers and reads/writes RAM 12 times. Calling img.lazy() builds an execution DAG instead: adjacent 1D per-channel transforms collapse into one precomputed 256-entry LUT, geometric stages compose backwards into a single coordinate sample, and eval() executes the entire chain in 1 memory pass — cutting latency by ~1.82x with allocationsSaved() intermediate buffers avoided.",
+                widget: {
+                    type: "before-after",
+                    badge: "Fused 1-Pass .lazy() Linear Grading — Rendered by up.image",
+                    before: "/docs/docs_lazy_before.png",
+                    after: "/docs/docs_lazy_after.png",
+                    beforeLabel: "Before (Raw Plasma)",
+                    afterLabel: "After (.lazy().parallel(4).eval())",
+                    caption: "Six chained stages (toLinearRgb -> exposure +0.35 -> contrast 1.22 -> gamma 1.08 -> toSrgb) fused into a single parallel tile sweep."
+                },
+                codeTitle: "Single-pass fused .lazy() linear-light grading pipeline",
+                codeLang: "up",
+                runnable: true,
+                code: "import { genPlasma } from up.image\n\nfunc main() {\n    src = genPlasma(160, 120, 3.5)\n    pipe = src.lazy().crop(8, 8, 144, 104).flipH().toLinearRgb().adjustExposure(0.35).adjustContrast(1.20).adjustGamma(1.08).toSrgb().parallel(4)\n    out = pipe.eval()\n    print(\"fused:\", out.width, \"x\", out.height, \"allocs_saved:\", pipe.allocationsSaved())\n}",
+                expectedOutput: "fused: 144 x 104 allocs_saved: 6",
+                widget: {
+                    type: "output",
+                    title: "Verified Pipeline Telemetry",
+                    command: "up run -O3 lazy_fused.up",
+                    lines: [
+                        "fused: 144 x 104 allocs_saved: 6"
+                    ]
+                }
+            },
+            {
+                id: "parallel-tiling-batch",
+                heading: "Multi-Core Row Strip Tiling & ImageBatch",
+                body: "Heavy spatial kernels partition images into horizontal row strips sized for L1/L2 cache locality and execute across worker threads via upflow: resizeBilinearParallel, resizeBicubicParallel, resizeLanczosParallel, gaussianBlurParallel, bilateralFilterParallel, convolve2dParallel, cannyEdgesParallel, affineTransformParallel, and perspectiveWarpParallel. For folders of assets, ImageBatch processes images concurrently while emitting live BatchProgressEvent notifications.",
+                codeTitle: "Parallel kernels and streaming ImageBatch",
+                codeLang: "up",
+                runnable: true,
+                code: "import { batchFromImages, genPlasma } from up.image\n\nfunc main() {\n    src = genPlasma(96, 96, 3.0)\n    lz = src.resizeLanczosParallel(64, 64, 4)\n    edges = src.cannyParallel(25.0, 75.0, 4)\n    batch = batchFromImages([src, lz, edges]).parallel(2).map { it.thumbnail(32, 32) }\n    evs = batch.stream().collect()\n    thumbs = batch.collect()\n    print(\"thumbs:\", len(thumbs), \"events:\", len(evs), \"first:\", thumbs[0].width, \"x\", thumbs[0].height)\n}",
+                expectedOutput: "thumbs: 3 events: 3 first: 32 x 32",
+                table: {
+                    headers: ["Execution Mode", "Allocations", "Best For"],
+                    rows: [
+                        ["Eager single calls", "1 per call", "1–2 operations or small icons (< 256x256)"],
+                        ["img.lazy().eval()", "1 total (0 intermediate)", "3+ chained crop/flip/tone/LUT stages at 720p–4K"],
+                        ["*Parallel(workers)", "1 output + L1 strip scratch", "Heavy 1080p/4K Lanczos3, bilateral, Canny, 2D convolution"],
+                        ["batchFromImages / batchFromDir", "Bounded worker pool", "Bulk thumbnailing and format transcoding pipelines"]
+                    ]
+                },
+                callout: {
+                    tone: "warning",
+                    title: "Pitfall: Parallelizing tiny thumbnails (< 64x64) across 8 threads",
+                    body: "Thread dispatch overhead outweighs compute on tiny icons. Use single-threaded calls (or `parallel(1)`) below ~128x128, and parallelize across 4–8 workers at HD/4K or at the outer `ImageBatch` level."
+                }
+            },
+            {
+                id: "related-guides",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    slugs: ["reactive-streams", "tone-color-grading", "geometric-transforms", "image-parity"]
+                }
+            }
+        ]
+    },
+    {
+        slug: "reactive-streams",
+        group: "Codecs & Performance",
+        title: "Reactive Watch & Filter Graphs",
+        subtitle: "Bind watchFloat, watchInt, watchColor, and watchImage signals to live fused filter graphs and GIF recorders.",
+        description: "Build acyclic, zero-leak reactive image processing graphs with watchFloat, ReactiveFilterGraph, ImageStream, and animated GIF frame recording.",
+        sections: [
+            {
+                id: "reactive-signals",
+                heading: "Signal-Driven Live Previews with Zero Memory Leaks",
+                body: "Interactive editors, parameter sweeps, and animation rigs often re-evaluate the same filter graph whenever a slider changes. ReactiveFilterGraph binds external watchFloat / watchInt / watchColor / watchImage signals directly to a fused .lazy() pipeline. Updating any signal automatically recomputes only the downstream graph and pushes the resulting frame into subscribers or an animated GIF recorder — verified with 0 leaked bytes under UP_LEAK_STRICT=1.",
+                codeTitle: "ReactiveFilterGraph with animated GIF capture",
+                codeLang: "up",
+                runnable: true,
+                code: "import { genPlasma, watchFloat } from up.image\n\nfunc main() {\n    exposure = watchFloat(0.0)\n    contrast = watchFloat(1.0)\n    graph = genPlasma(64, 48, 2.5).reactive(2).bindExposure(exposure).bindContrast(contrast)\n    recorder = graph.stream().recordFrames(12)\n    exposure.set(0.25)\n    contrast.set(1.18)\n    exposure.set(0.55)\n    gif = recorder.encodeGif()\n    print(\"recomputes:\", graph.recomputeCount(), \"frames:\", recorder.frameCount(), \"gif_bytes:\", gif.len())\n}",
+                expectedOutput: "recomputes: 3 frames: 3 gif_bytes: 3318",
+                widget: {
+                    type: "output",
+                    title: "Verified Reactive Stream Output",
+                    command: "up run -O3 reactive_graph.up",
+                    lines: [
+                        "recomputes: 3 frames: 3 gif_bytes: 3318"
+                    ]
+                },
+                callout: {
+                    tone: "warning",
+                    title: "Pitfall: Mutating a signal inside its own subscriber",
+                    body: "Keep `ReactiveFilterGraph` pipelines strictly acyclic (inputs -> graph -> sink/recorder). Calling `exposure.set(...)` inside a frame subscriber creates an infinite recompute loop."
+                }
+            },
+            {
+                id: "related-guides",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    slugs: ["lazy-pipelines", "animation-sprites", "tone-color-grading", "getting-started"]
+                }
+            }
+        ]
+    },
+    {
+        slug: "migration-guide",
+        group: "Codecs & Performance",
+        title: "Pillow & Sharp Migration Guide",
+        subtitle: "Translate Python Pillow (PIL) and Node.js Sharp (libvips) pipelines directly into zero-dependency up.image.",
+        description: "Side-by-side migration recipes converting common Pillow and Sharp image workflows into idiomatic, high-speed up.image code.",
+        sections: [
+            {
+                id: "api-translation",
+                heading: "Side-by-Side API Translation Table",
+                body: "If your team already knows Pillow or Sharp, every everyday operation maps 1:1 to up.image with fluent chaining, native `-O3` speed, and no libvips/libjpeg native addon packaging headaches.",
+                table: {
+                    headers: ["Task", "Pillow (Python)", "Sharp (Node.js)", "up.image (Pure up)"],
+                    rows: [
+                        ["Open any format", "Image.open(path)", "sharp(path)", "openImage(path)"],
+                        ["EXIF auto-rotate", "ImageOps.exif_transpose(im)", ".rotate()", "img.autoOrient()"],
+                        ["Cover crop resize", "ImageOps.fit(im, (w, h))", ".resize(w, h, { fit: 'cover' })", "img.fit(w, h, FitMode.Cover)"],
+                        ["Entropy smart crop", "External / manual", ".resize(w, h, { position: 'entropy' })", "img.smartCrop(w, h)"],
+                        ["Linear Lanczos3", "Manual gamma convert", ".resize(w, h, { kernel: 'lanczos3' })", "img.resizeLanczosLinear(w, h)"],
+                        ["Gaussian blur", "im.filter(GaussianBlur(r))", ".blur(sigma)", "img.gaussianBlur(sigma)"],
+                        ["Composite overlay", "Image.alpha_composite(a, b)", ".composite([{ input, blend }])", "img.compositeWithOpacity(over, x, y, BlendMode.Overlay, 0.8)"],
+                        ["Save WebP / JPEG", "im.save('out.webp')", ".webp().toFile('out.webp')", "img.save(\"out.webp\", quality = 90)"],
+                        ["Header probe (no decode)", "im.size (lazy open)", "sharp(buf).metadata()", "probeImageInfo(bytes)"]
+                    ]
+                }
+            },
+            {
+                id: "complete-migration-example",
+                heading: "Migrating a Sharp/Pillow Upload Pipeline",
+                body: "A classic web media worker auto-orients an uploaded photo, crops a smart thumbnail, sharpens subtly, stamps a subtle watermark, and writes both PNG and WebP outputs.",
+                codeTitle: "Idiomatic up.image media worker",
+                codeLang: "up",
+                runnable: true,
+                code: "import { WatermarkPos, genMandelbrot, rgb } from up.image\n\nfunc main() {\n    uploaded = genMandelbrot(320, 200, 48)\n    thumb = uploaded.autoOrient().smartCrop(180, 180).resizeLanczosLinear(128, 128).unsharpMask(1.0, 0.6).watermarkText(\"DEMO\", 0.30, WatermarkPos.BottomRight, 1, rgb(255, 255, 255))\n    pngB = thumb.encodePng()\n    webpB = thumb.encodeWebp(95)\n    print(\"thumb:\", thumb.width, \"x\", thumb.height, \"png=\", pngB.len(), \"webp=\", webpB.len())\n}",
+                expectedOutput: "thumb: 128 x 128 png= 28172 webp= 65656",
+                widget: {
+                    type: "output",
+                    title: "Verified Migration Pipeline Output",
+                    command: "up run -O3 media_worker.up",
+                    lines: [
+                        "thumb: 128 x 128 png= 28172 webp= 65656"
+                    ]
+                },
+                callout: {
+                    tone: "warning",
+                    title: "Migration Gotcha: In-place vs Immutable returns",
+                    body: "Geometric transforms, filters, and tone methods (`crop`, `resizeLinear`, `gaussianBlur`, `adjustContrast`) return a NEW `Image` without mutating the source, whereas `setPixel`, `fill`, `composite`, and `compositeWithOpacity` mutate the receiver in place for zero-copy speed. Call `.clone()` before mutating a shared base image."
+                }
+            },
+            {
+                id: "related-guides",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    slugs: ["image-parity", "getting-started", "codecs", "lazy-pipelines"]
+                }
+            }
+        ]
+    },
+    {
+        slug: "image-parity",
+        group: "Codecs & Performance",
+        title: "Feature Parity & Benchmark Matrix",
+        subtitle: "1:1 capability matrix across Pillow, Sharp, OpenCV imgproc, Skia, and Rust image.",
+        description: "Verify complete feature parity across 39 pure-up modules (1,035 documented public APIs) covering color management, HDR pipelines, 23 blend modes, filters, computer vision, 2D vector canvas, animation, and 13 native codecs.",
+        sections: [
+            {
+                id: "parity-matrix",
+                heading: "Industry Library Parity Summary",
+                body: "up.image implements 39 pure-up modules (1,035 public symbols, 100% src/ docstring coverage, 0 external C dependencies, 0-byte leak verified) spanning everyday Pillow, Sharp, OpenCV imgproc, Skia 2D, and Rust image crate workflows — plus up-native lazy fusion, multi-core upflow tiling, and reactive filter graphs.",
+                table: {
+                    headers: ["Domain", "up.image (Pure up)", "Peer Coverage (Pillow / Sharp / OpenCV / Skia / image-rs)"],
+                    rows: [
+                        ["Pixel Formats & HDR", "RGBA8, RGBA16, Gray16, unbounded RGBA32F linear, ACES Filmic & Reinhard tone mapping", "Matches Sharp/OpenCV/image-rs HDR & 16-bit pipelines"],
+                        ["Color Management", "sRGB, Linear RGB, OKLab/OKLCH (<1e-4), CIE Lab D65 + CIEDE2000, HSL, HSV, CMYK, YCbCr, premultiplied alpha", "Exceeds Pillow/image-rs with native OKLab & CIEDE2000"],
+                        ["Compositing", "23 blend modes (8 Porter-Duff + 15 Photoshop), opacity, alpha masking, matte compositing", "Matches Sharp composite and Skia SkBlendMode"],
+                        ["Resampling & Warps", "Linear-light Nearest/Bilinear/Mitchell/Catmull-Rom/Lanczos3/Area, fit, smartCrop, EXIF autoOrient, Affine, Perspective/Homography, Quad, Mesh, Lens, UV, Camera3D", "Matches Sharp resize, OpenCV warpPerspective, and PIL transform"],
+                        ["Filters, Vision & FFT", "Gaussian, Box, Median, Bilateral, denoiseFast, Unsharp, Clarity, Convolve2D (4 border modes), Sobel/Scharr/Prewitt/Laplacian/Canny, Morphology, O(W*H) 2D EDT, CLAHE, Otsu, AdaptiveThreshold, CCL, FloodFill, 2D FFT", "Matches OpenCV imgproc and Pillow ImageFilter + frequency domain"],
+                        ["2D Canvas, Text & SVG", "SDF primitives, Path2D, Beziers, splines, transform/clip stacks, Mesh & RBF gradients, styled bitmap typography, anti-aliased watermarks, viewBox SVG rasterizer & SvgDoc", "Matches Skia 2D essentials and Pillow ImageDraw with zero font deps"],
+                        ["13 Native Codecs & Anim", "PNG (1/2/4/8/16-bit, Adam7, ICC/tEXt), APNG, JPEG (4:4:4/4:2:2/4:2:0, Progressive SOF2, EXIF 1-8, ICC/XMP), WebP (VP8L/VP8X/ALPH/ANIM), TIFF 6.0 (Deflate/PackBits), GIF89a (adaptive), ICO, QOI, BMP, TGA, PPM, PGM, SVG", "Full pure-up stack with 64 MP decompression-bomb defense"],
+                        ["up-Native Architecture", "Single-pass .lazy() fusion (1.82x faster), upflow multi-core strip kernels, ImageBatch streams, watchFloat ReactiveFilterGraph", "Unique to up with deterministic 0-byte memory cleanup"]
+                    ]
+                }
+            },
+            {
+                id: "benchmark-highlights",
+                heading: "Measured GCP n2-standard-8 Benchmark Highlights",
+                body: "In isolated ephemeral GCP n2-standard-8 benchmarks against Pillow, ImageMagick, Rust image, and Go imaging (verified bit/checksum equivalent), up.image (-O3) leads 5 of 6 workloads:",
+                bullets: [
+                    "Alpha Composite (1080p): 0.40 ms — 10.15x faster than Go imaging, 41.88x faster than Rust image.",
+                    "PNG Encode (1080p): 1.40 ms — 1.34x faster than Rust image with 45x smaller output via fast zlib.",
+                    "PNG Decode (1080p): 1.40 ms — 2.04x faster than Rust image.",
+                    "Bilinear Resize (1080p): 1.70 ms — 2.51x faster than ImageMagick, 4.60x faster than Pillow.",
+                    "Gaussian Blur (1080p): 27.00 ms — 1.71x faster than Go imaging."
+                ],
+                callout: {
+                    tone: "info",
+                    title: "Inspect Full Methodology & Charts",
+                    body: "Every benchmark fixture, warmup count, checksum, and machine spec is published on the Benchmarks page.",
+                    href: "/benchmarks",
+                    linkLabel: "Open Benchmarks"
+                }
+            },
+            {
+                id: "related-guides",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    slugs: ["migration-guide", "lazy-pipelines", "codecs", "getting-started"]
+                }
+            }
+        ]
+    }
+];

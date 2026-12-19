@@ -1,0 +1,393 @@
+// Group 3: Filters, Vision & Grading (5 single-concept chapters)
+
+export const DOCS_FILTERS = [
+    {
+        slug: "blur-sharpen",
+        group: "Filters, Vision & Grading",
+        title: "Blur & Sharpen Filters",
+        subtitle: "Separable Gaussian blur, box blur, median impulse denoising, edge-preserving bilateral, unsharp mask, and motion/radial blur.",
+        description: "Compare separable Gaussian, box, median, bilateral, unsharp mask, clarity, motion, and radial blur filters with rendered Before/After visuals and a live interactive studio.",
+        sections: [
+            {
+                id: "separable-gaussian",
+                heading: "How Separable Gaussian Blur Achieves O(r) Speed",
+                body: "A naive 2D Gaussian blur of radius r visits (2r+1)^2 neighbors per pixel — 225 reads per pixel at r=7. Because the 2D Gaussian kernel G(x,y) = G(x) * G(y) is mathematically separable, up.image runs a horizontal 1D pass followed by a vertical 1D pass using 64-bit SWAR fixed-point accumulation. That drops work from (2r+1)^2 to 2*(2r+1) — over 7x fewer reads at r=7 — while producing identical output.",
+                widget: {
+                    type: "before-after",
+                    badge: "Separable Gaussian Blur (sigma=2.5) — Rendered by up.image",
+                    before: "/docs/docs_blur_before.png",
+                    after: "/docs/docs_blur_after.png",
+                    beforeLabel: "Before (Original)",
+                    afterLabel: "After (gaussianBlur 2.5)",
+                    caption: "Separable 2-pass Gaussian smoothing with clamp-to-edge boundaries."
+                }
+            },
+            {
+                id: "denoise-sharpen-compare",
+                heading: "Choosing Between Gaussian, Median, Bilateral & Unsharp Mask",
+                body: "Not all blur and sharpening filters solve the same problem. Median blur sorts neighborhood intensities and picks the middle value, completely erasing salt-and-pepper hot pixels without softening edges. Bilateral filtering weights neighbors by both spatial distance (sigmaSpace) and color similarity (sigmaColor) so flat skin or sky becomes smooth while hard boundaries remain razor sharp. Unsharp masking adds back high-frequency detail: sharp = orig + amount * (orig - gaussianBlur(orig, sigma)).",
+                widget: {
+                    type: "figure",
+                    badge: "4-Way Filter Comparison — Rendered by up.image",
+                    meta: "Gaussian | Median | Bilateral | Unsharp Mask",
+                    src: "/docs/docs_blur_compare.png",
+                    alt: "Four-panel comparison of Gaussian blur, Median denoising on noisy input, Bilateral edge-preserving filter, and Unsharp Mask",
+                    caption: "Compare low-pass smoothing (Gaussian), impulse cleanup (Median), edge-preserving smoothing (Bilateral), and detail boost (Unsharp Mask)."
+                },
+                codeTitle: "Gaussian, median, bilateral, and unsharp mask",
+                codeLang: "up",
+                runnable: true,
+                code: "import { bilateralFilter, gaussianBlur, genMandelbrot, medianBlur, unsharpMask } from up.image\n\nfunc main() {\n    src = genMandelbrot(160, 120, 48)\n    soft = gaussianBlur(src, 2.0)\n    clean = medianBlur(src.addSaltAndPepperNoise(0.03, 7), 1)\n    smoothEdges = bilateralFilter(src, 2, 2.5, 32.0)\n    crisp = unsharpMask(src, 1.5, 1.4)\n    print(\"gaussian:\", soft.width, \"median:\", clean.width, \"bilateral:\", smoothEdges.width, \"unsharp:\", crisp.width)\n}",
+                expectedOutput: "gaussian: 160 median: 160 bilateral: 160 unsharp: 160",
+                table: {
+                    headers: ["Filter", "Complexity", "Strengths & Trade-Offs"],
+                    rows: [
+                        ["boxBlur(img, radius)", "O(W * H) sliding window", "Fastest uniform smoothing; slight rectangular bokeh on bright highlights"],
+                        ["gaussianBlur(img, sigma)", "O(W * H * r) separable", "Isotropic smooth roll-off; ideal for drop shadows, bloom, anti-aliasing"],
+                        ["medianBlur(img, radius)", "O(W * H * k^2)", "Removes salt-and-pepper / hot-pixel noise cleanly without blurring edges"],
+                        ["bilateralFilter / denoiseFast", "Edge-aware neighborhood", "Smooths flat noise while preserving crisp silhouettes; slower than Gaussian"],
+                        ["unsharpMask(img, sigma, amount)", "Gaussian + diff boost", "Restores perceived sharpness after downscaling; excessive amount causes halos"]
+                    ]
+                }
+            },
+            {
+                id: "directional-blurs",
+                heading: "Motion Blur, Radial Blur & Clarity",
+                body: "Simulate camera pan with motionBlur(distance, angleDeg), zoom-burst depth with radialBlur(cx, cy, strength, samples), or boost midtone local micro-contrast with img.clarity(amount, sigma).",
+                widget: {
+                    type: "figure",
+                    badge: "Directional Blurs — Rendered by up.image",
+                    meta: "motionBlur(11, 15 deg) | radialBlur(0.14)",
+                    src: "/docs/docs_motion_radial.png",
+                    alt: "Side-by-side comparison of angled motion blur and center-focused radial zoom blur",
+                    caption: "Left: linear directional motion blur at 15 degrees. Right: radial zoom blur centered at (100, 65)."
+                },
+                callout: {
+                    tone: "warning",
+                    title: "Pitfall: Over-sharpening compressed JPEGs",
+                    body: "Running `unsharpMask` with `amount > 1.8` on already-compressed JPEG images amplifies 8x8 DCT blocking artifacts. Apply subtle `denoiseFast()` first, or keep `amount` between `0.5` and `1.2`."
+                }
+            },
+            {
+                id: "live-blur-studio",
+                heading: "Try Gaussian Blur Live",
+                body: "Adjust the Sigma slider and drag the split curtain to inspect blur radius impact in real time.",
+                widget: {
+                    type: "live-filter",
+                    title: "Live Gaussian Blur Inspector",
+                    mode: "blur",
+                    source: "/gallery/mandelbrot.png"
+                }
+            },
+            {
+                id: "related-guides",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    slugs: ["edge-detection", "custom-kernels", "procedural-noise", "lazy-pipelines"]
+                }
+            }
+        ]
+    },
+    {
+        slug: "edge-detection",
+        group: "Filters, Vision & Grading",
+        title: "Edge Detection & Gradients",
+        subtitle: "First-order Sobel, Scharr, and Prewitt gradients, second-order Laplacian, and 4-stage Canny contours.",
+        description: "Understand gradient magnitude edge detectors (Sobel, Scharr, Prewitt, Laplacian) and the 4-stage Canny edge pipeline with rendered comparisons and a live interactive preview.",
+        sections: [
+            {
+                id: "gradient-theory",
+                heading: "How Image Gradients Detect Edges",
+                body: "An edge is a rapid spatial jump in luminance. First-order operators (Sobel, Scharr, Prewitt) convolve luminance with a horizontal derivative kernel Gx and vertical derivative kernel Gy, then compute gradient magnitude M = sqrt(Gx^2 + Gy^2) and orientation theta = atan2(Gy, Gx). Second-order Laplacian detects zero-crossings in every direction simultaneously with a single isotropic kernel, making it sensitive to fine detail and noise.",
+                widget: {
+                    type: "figure",
+                    badge: "4-Way Edge Detector Comparison — Rendered by up.image",
+                    meta: "Sobel | Scharr | Laplacian | Canny (30 / 90)",
+                    src: "/docs/docs_edges_compare.png",
+                    alt: "Comparison of Sobel, Scharr, Laplacian, and Canny edge detectors on geometric vector shapes",
+                    caption: "Sobel and Scharr yield thick shaded gradients; Laplacian reacts sharply to corners; Canny thins contours to crisp 1-pixel binary lines."
+                }
+            },
+            {
+                id: "canny-pipeline",
+                heading: "Inside the 4-Stage Canny Edge Detector",
+                body: "cannyEdges(img, lowThresh, highThresh) produces clean 1-pixel-wide structural outlines through four sequential stages:",
+                steps: [
+                    { title: "Gaussian Pre-Smoothing", text: "Suppresses high-frequency sensor noise before computing derivatives so noise specks do not trigger false edges." },
+                    { title: "Sobel Gradient & Orientation", text: "Computes edge strength M and quantizes gradient direction into 0, 45, 90, or 135 degrees." },
+                    { title: "Non-Maximum Suppression (NMS)", text: "Keeps only local maxima along the gradient normal, thinning thick blurred ramps down to 1-pixel ridges." },
+                    { title: "Double-Threshold Hysteresis", text: "Pixels above highThresh are strong edges; pixels between lowThresh and highThresh survive only if connected to a strong edge." }
+                ],
+                widget: {
+                    type: "before-after",
+                    badge: "4-Stage Canny Edges — Rendered by up.image",
+                    before: "/docs/docs_edges_before.png",
+                    after: "/docs/docs_edges_after.png",
+                    beforeLabel: "Before (Color Scene)",
+                    afterLabel: "After (cannyEdges 30 / 90)",
+                    caption: "Hysteresis thresholding keeps clean closed contours around the circles, card border, and typography."
+                },
+                codeTitle: "Compare Sobel, Scharr, Laplacian, and Canny",
+                codeLang: "up",
+                runnable: true,
+                code: "import { cannyEdges, genMandelbrot, laplacianEdges, scharrEdges, sobelEdges } from up.image\n\nfunc main() {\n    src = genMandelbrot(160, 120, 48)\n    s = sobelEdges(src)\n    sc = scharrEdges(src)\n    lap = laplacianEdges(src)\n    can = cannyEdges(src, 30.0, 90.0)\n    print(\"sobel:\", s.width, \"scharr:\", sc.width, \"lap:\", lap.width, \"canny:\", can.width)\n}",
+                expectedOutput: "sobel: 160 scharr: 160 lap: 160 canny: 160",
+                table: {
+                    headers: ["Operator", "Output", "Best Use Case"],
+                    rows: [
+                        ["sobelEdges(img)", "Grayscale magnitude", "General-purpose fast gradient map with built-in mild smoothing"],
+                        ["scharrEdges(img)", "Grayscale magnitude", "Superior rotational symmetry for diagonal edges (3/10/3 weights)"],
+                        ["prewittEdges(img)", "Grayscale magnitude", "Unweighted central differences; simplest baseline gradient"],
+                        ["laplacianEdges(img)", "Second-derivative magnitude", "Blob/focus sharpness scoring (variance of Laplacian)"],
+                        ["cannyEdges(img, lo, hi)", "1-pixel binary contours", "Document boundary detection, vectorization, shape analysis"]
+                    ]
+                },
+                callout: {
+                    tone: "warning",
+                    title: "Pitfall: Setting Canny lowThresh and highThresh too close",
+                    body: "Keep a 1:2 to 1:3 ratio between `lowThresh` and `highThresh` (for example `30.0` and `90.0`). If both thresholds are equal, hysteresis disables weak-edge linking and breaks contours into dotted fragments."
+                }
+            },
+            {
+                id: "live-edge-studio",
+                heading: "Try Sobel Edges Live",
+                body: "Switch between Fractal, Vector, and Grid 3D sources to see how Sobel responds to organic gradients vs sharp synthetic lines.",
+                widget: {
+                    type: "live-filter",
+                    title: "Live Sobel Edge Inspector",
+                    mode: "sobel",
+                    source: "/gallery/vector_poster.png"
+                }
+            },
+            {
+                id: "related-guides",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    slugs: ["blur-sharpen", "custom-kernels", "morphology-cv", "lazy-pipelines"]
+                }
+            }
+        ]
+    },
+    {
+        slug: "custom-kernels",
+        group: "Filters, Vision & Grading",
+        title: "Custom Convolution Kernels & 2D FFT",
+        subtitle: "Arbitrary NxM spatial convolution with 4 border modes plus 2D Radix-2 FFT frequency-domain filtering.",
+        description: "Design custom 2D convolution kernels with convolve2d and BorderMode, experiment in a live 3x3 kernel lab, and filter periodic noise in the 2D FFT frequency domain.",
+        sections: [
+            {
+                id: "spatial-convolution",
+                heading: "Spatial Convolution & Border Modes",
+                body: "A 2D convolution slides a weight matrix K of size kw x kh across every pixel, multiplies each neighbor by its kernel weight, divides by divisor, and adds bias. When a kernel's weights sum to 1 (after dividing by divisor), overall image brightness stays unchanged; when weights sum to 0 (like Emboss or Laplacian), add bias = 128.0 to center flat regions at mid-gray.",
+                widget: {
+                    type: "figure",
+                    badge: "Spatial Kernels & 2D FFT — Rendered by up.image",
+                    meta: "Original | Emboss | 3x3 Sharpen | 2D FFT Log Magnitude",
+                    src: "/docs/docs_kernel_compare.png",
+                    alt: "Four-panel comparison showing Original, Emboss, 3x3 Sharpen convolution, and 2D FFT log-magnitude spectrum",
+                    caption: "Left to right: source fractal, directional emboss, custom 3x3 sharpen kernel, and 2D FFT centered log-magnitude spectrum."
+                },
+                table: {
+                    headers: ["BorderMode", "Out-of-Bounds Sampling Behavior", "When to Use"],
+                    rows: [
+                        ["BorderMode.Clamp", "Repeats nearest edge pixel (aaa|abcd|ddd)", "Default for photos; avoids dark frame vignetting"],
+                        ["BorderMode.Mirror", "Reflects across edge (cba|abcd|dcb)", "Best for periodic textures and wavelets"],
+                        ["BorderMode.Wrap", "Tiles opposite edge (bcd|abcd|abc)", "Seamless game textures and skyboxes"],
+                        ["BorderMode.Constant", "Fills with transparent/black zero", "Mask erosion and sparse feature maps"]
+                    ]
+                }
+            },
+            {
+                id: "live-kernel-lab",
+                heading: "Interactive 3x3 Convolution Kernel Lab",
+                body: "Switch presets to see the exact 3x3 weight matrix, divisor, bias, and real-time filtered output alongside the matching convolve2d() call.",
+                widget: {
+                    type: "live-kernel"
+                }
+            },
+            {
+                id: "fft-frequency-domain",
+                heading: "2D FFT Frequency Domain & Moire Removal",
+                body: "Large filters or periodic artifacts (halftone screen moire, scanline interference) are far cleaner in frequency space. fft2d(img) decomposes R/G/B planes via parallel 2D Radix-2 Cooley-Tukey FFT. Apply frequencyLowPass, frequencyHighPass, frequencyBandPass, conjugate frequencyNotch(uNorm, vNorm, radius) to erase repeating moire spikes, or frequencySeparate(sigma) for skin/portrait frequency-separation retouching.",
+                widget: {
+                    type: "before-after",
+                    badge: "2D FFT Gaussian Low-Pass — Rendered by up.image",
+                    before: "/docs/docs_fft_before.png",
+                    after: "/docs/docs_fft_after.png",
+                    beforeLabel: "Before (Full Spectrum)",
+                    afterLabel: "After (frequencyLowPass 0.18)",
+                    caption: "Attenuating high spatial frequencies directly in the 2D Fourier domain via frequencyLowPass(0.18, 2, true)."
+                },
+                codeTitle: "Custom 2D convolution and 2D FFT frequency filtering",
+                codeLang: "up",
+                runnable: true,
+                code: "import { BorderMode, convolve2d, fft2d, genMandelbrot } from up.image\n\nfunc main() {\n    src = genMandelbrot(128, 128, 48)\n    embossK = [-2.0, -1.0, 0.0, -1.0, 1.0, 1.0, 0.0, 1.0, 2.0]\n    emb = convolve2d(src, embossK, 3, 3, 1.0, 128.0, BorderMode.Clamp)\n    spec = fft2d(src)\n    mag = spec.magnitudeImage(true)\n    low = src.frequencyLowPass(0.20, 2, true)\n    print(\"emboss:\", emb.width, \"fft_mag:\", mag.width, \"lowpass:\", low.width)\n}",
+                expectedOutput: "emboss: 128 fft_mag: 128 lowpass: 128",
+                callout: {
+                    tone: "warning",
+                    title: "Pitfall: Sharp brick-wall cutoff in FFT causes ringing",
+                    body: "An ideal step mask in frequency space convolves with a sinc function in spatial space, creating concentric Gibbs ringing ripples. Keep `gaussian = true` (the default) on `frequencyLowPass` and `frequencyHighPass` for smooth artifact-free roll-off."
+                }
+            },
+            {
+                id: "related-guides",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    slugs: ["blur-sharpen", "edge-detection", "morphology-cv", "lazy-pipelines"]
+                }
+            }
+        ]
+    },
+    {
+        slug: "morphology-cv",
+        group: "Filters, Vision & Grading",
+        title: "Morphological Operations & Computer Vision",
+        subtitle: "Erode, Dilate, Opening, Closing, Morphological Gradient, Otsu/Adaptive Threshold, Connected Components, Flood Fill, and 2D EDT.",
+        description: "Process binary masks and extract regions with StructElem morphology, Otsu and adaptive thresholding, connected component bounding boxes, scanline flood fill, and O(W*H) Euclidean distance transforms.",
+        sections: [
+            {
+                id: "morph-operators",
+                heading: "Structuring Elements & Morphological Operators",
+                body: "Mathematical morphology probes binary or grayscale shapes with a structuring element (StructElem.Rect, StructElem.Cross, or StructElem.Ellipse). Erosion shrinks bright regions by taking the local minimum; Dilation expands them via the local maximum. Combining them unlocks Opening (erode then dilate — deletes isolated bright speckles without shrinking large objects), Closing (dilate then erode — seals small pinholes), and Morphological Gradient (dilate minus erode — outlines shape thickness).",
+                widget: {
+                    type: "figure",
+                    badge: "Morphological Operations — Rendered by up.image",
+                    meta: "Otsu Binary | Erode r=3 | Dilate r=3 | Morph Gradient",
+                    src: "/docs/docs_morph_compare.png",
+                    alt: "Four-panel comparison showing Otsu binary mask, elliptical erosion, elliptical dilation, and morphological gradient outline",
+                    caption: "Using StructElem.Ellipse preserves rounded corners during erosion and dilation."
+                },
+                table: {
+                    headers: ["Operation", "Definition", "Practical Role"],
+                    rows: [
+                        ["morphErode(img, r, shape)", "Local minimum in structuring element", "Detach touching objects, shrink masks by r px"],
+                        ["morphDilate(img, r, shape)", "Local maximum in structuring element", "Thicken thin strokes, bridge broken contours"],
+                        ["morphOpen(img, r, shape)", "Dilate(Erode(img))", "Remove bright salt noise while keeping main blob area"],
+                        ["morphClose(img, r, shape)", "Erode(Dilate(img))", "Fill dark pinholes inside foreground silhouettes"],
+                        ["morphGradient(img, r, shape)", "Dilate(img) - Erode(img)", "Extract symmetric hollow boundary masks"]
+                    ]
+                }
+            },
+            {
+                id: "threshold-ccl-edt",
+                heading: "Otsu, Connected Components & Exact 2D Distance Transform",
+                body: "Convert grayscale photos to clean masks with otsuBinarize() (automatic bimodal variance maximization) or adaptiveThreshold(blockSize, cOffset) when lighting varies across the page. Label discrete objects with connectedComponents() + componentBoundingBoxes(), fill contiguous regions with non-recursive scanline floodFill(), or compute exact O(W*H) Felzenszwalb-Huttenlocher 2D Euclidean Distance Transforms with distanceTransformImage().",
+                widget: {
+                    type: "before-after",
+                    badge: "Exact O(W*H) 2D Euclidean Distance Transform",
+                    before: "/docs/docs_cv_edt_before.png",
+                    after: "/docs/docs_cv_edt_after.png",
+                    beforeLabel: "Before (otsuBinarize)",
+                    afterLabel: "After (distanceTransformImage)",
+                    caption: "Each foreground pixel's brightness encodes its exact Euclidean distance to the nearest background pixel — useful for skeletonization, watershed seeds, and SDF generation."
+                },
+                codeTitle: "Otsu binarization, CCL bounding boxes, and distance transform",
+                codeLang: "up",
+                runnable: true,
+                code: "import { Canvas, StructElem, componentBoundingBoxes, connectedComponents, countConnectedComponents, distanceTransformImage, morphOpen, otsuBinarize, rgb } from up.image\n\nfunc main() {\n    cv = Canvas(160, 100, rgb(10, 10, 12))\n    cv.fillCircle(44.0, 50.0, 22.0, rgb(245, 245, 245))\n    cv.fillRoundedRect(92.0, 26.0, 44.0, 48.0, 6.0, rgb(245, 245, 245))\n    bin = morphOpen(otsuBinarize(cv.img), 1, StructElem.Ellipse)\n    labels = connectedComponents(bin, 128)\n    boxes = componentBoundingBoxes(labels, bin.width, bin.height)\n    edt = distanceTransformImage(bin, 128)\n    print(\"components:\", countConnectedComponents(labels), \"boxes:\", len(boxes), \"edt:\", edt.width, \"x\", edt.height)\n}",
+                expectedOutput: "components: 2 boxes: 2 edt: 160 x 100",
+                callout: {
+                    tone: "warning",
+                    title: "Pitfall: Using global Otsu on unevenly lit document scans",
+                    body: "Global `otsuBinarize()` picks one single threshold for the entire frame — shadows across a scanned receipt will turn solid black. Use `adaptiveThreshold(15, 6.0)` whenever illumination is non-uniform."
+                }
+            },
+            {
+                id: "live-threshold-studio",
+                heading: "Interactive Threshold Explorer",
+                body: "Slide the Cutoff control to watch how global luminance thresholding isolates highlights and contours.",
+                widget: {
+                    type: "live-filter",
+                    title: "Live Threshold Inspector",
+                    mode: "threshold",
+                    source: "/gallery/mandelbrot.png"
+                }
+            },
+            {
+                id: "related-guides",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    slugs: ["edge-detection", "custom-kernels", "tone-color-grading", "blur-sharpen"]
+                }
+            }
+        ]
+    },
+    {
+        slug: "tone-color-grading",
+        group: "Filters, Vision & Grading",
+        title: "Tone Mapping, Histogram & Color Grading",
+        subtitle: "Brightness, contrast, exposure, vibrance, shadows/highlights, CLAHE, ACES Filmic/Reinhard HDR tone mapping, duotone, split-tone, and 3D LUTs.",
+        description: "Grade images with fast LUT-accelerated tone adjustments, local CLAHE contrast enhancement, ACES Filmic and Reinhard tone mapping, selective color bands, and 3D LUTs.",
+        sections: [
+            {
+                id: "tone-and-clahe",
+                heading: "Global Histograms vs Local CLAHE Enhancement",
+                body: "Basic brightness, contrast, and gamma run through a single L1-cached 256-entry lookup table across CPU cores. Global equalizeHistogram() stretches the full frame's cumulative distribution function (CDF), whereas CLAHE (Contrast-Limited Adaptive Histogram Equalization) divides the image into local tiles (tileGrid x tileGrid), clips histogram peaks at clipLimit to prevent amplifying flat background noise, and bilinearly interpolates tile boundaries.",
+                widget: {
+                    type: "before-after",
+                    badge: "CLAHE + Vibrance + Split-Tone Grading — Rendered by up.image",
+                    before: "/docs/docs_grading_before.png",
+                    after: "/docs/docs_grading_after.png",
+                    beforeLabel: "Before (Flat Low-Contrast)",
+                    afterLabel: "After (CLAHE + Vibrance + Split-Tone)",
+                    caption: "Recovering shadow and midtone punch with clahe(4, 2.6), adjustVibrance(0.45), and cool-shadow/warm-highlight splitTone()."
+                }
+            },
+            {
+                id: "creative-grading-tonemap",
+                heading: "ACES Filmic Tone Mapping, Duotone, Selective Color & 3D LUTs",
+                body: "Compress high-dynamic-range luminance cleanly without harsh clipping via ACES Filmic (toneMapAces) or extended Reinhard (toneMapReinhard). For stylized editorial looks, pair duotone(), gradientMap(), splitTone(), temperature/tint white balance (adjustTemperatureTint), 9-band selectiveColor(ColorBand.Blues, ...), or trilinear 3D color LUTs (applyLut3d).",
+                widget: {
+                    type: "figure",
+                    badge: "Grading & Tone Mapping Styles — Rendered by up.image",
+                    meta: "Low Contrast | CLAHE | Duotone | ACES Filmic",
+                    src: "/docs/docs_grading_styles.png",
+                    alt: "Four-panel grading comparison: Low Contrast source, CLAHE local contrast, Navy-Gold Duotone, and ACES Filmic tone mapping",
+                    caption: "Comparing local contrast restoration (CLAHE), creative color remapping (Duotone), and filmic S-curve highlight roll-off (ACES)."
+                },
+                codeTitle: "CLAHE, vibrance, split-tone, and ACES Filmic pipeline",
+                codeLang: "up",
+                runnable: true,
+                code: "import { ColorBand, clahe, genMandelbrot, rgb } from up.image\n\nfunc main() {\n    src = genMandelbrot(160, 120, 48).adjustContrast(0.6)\n    graded = clahe(src, 4, 2.5).adjustVibrance(0.35).selectiveColor(ColorBand.Blues, -0.15, 0.0, 0.1, 0.0)\n    duo = src.duotone(rgb(18, 24, 58), rgb(250, 204, 21))\n    aces = src.toneMapAces(0.6)\n    st = graded.stats()\n    print(\"luma_mean:\", int(st.meanLuma), \"duo:\", duo.width, \"aces:\", aces.width)\n}",
+                expectedOutput: "luma_mean: 86 duo: 160 aces: 160",
+                table: {
+                    headers: ["Adjustment", "Key Parameters", "Best Used For"],
+                    rows: [
+                        ["adjustSaturation vs adjustVibrance", "factor / amount", "Saturation scales all pixels equally; Vibrance boosts muted colors while protecting already-saturated skin tones"],
+                        ["equalizeHistogram vs clahe", "tileGrid, clipLimit", "Use CLAHE (clipLimit 2.0..3.0) to recover foggy/backlit local detail without blowing out noise"],
+                        ["toneMapAces vs toneMapReinhard", "exposureEv, whitePoint", "ACES yields cinematic contrast & subtle highlight desaturation; Reinhard preserves neutral hue ratios"],
+                        ["autoWhiteBalance / autoLevels", "clipPercent (0.01)", "One-call gray-world color cast removal and percentile black/white stretching"]
+                    ]
+                },
+                callout: {
+                    tone: "warning",
+                    title: "Pitfall: Stacking multiple 8-bit contrast/gamma passes separately",
+                    body: "Each separate 8-bit pass quantizes pixels back to integers, causing histogram combing and gradient banding. Chain multi-step tone curves inside `img.lazy()` (which fuses 1D stages into a single 256-entry LUT) or work in `Image32F`."
+                }
+            },
+            {
+                id: "live-tone-studio",
+                heading: "Try Contrast & Brightness Live",
+                body: "Adjust Contrast and Brightness sliders interactively and inspect the matching up.image pipeline.",
+                widget: {
+                    type: "live-filter",
+                    title: "Live Contrast & Brightness Inspector",
+                    mode: "tone",
+                    source: "/gallery/mandelbrot.png"
+                }
+            },
+            {
+                id: "related-guides",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    slugs: ["color-spaces", "pixel-buffers", "lazy-pipelines", "morphology-cv"]
+                }
+            }
+        ]
+    }
+];

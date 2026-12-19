@@ -27,21 +27,34 @@ function extractFencedUpBlocks(filePath, label) {
 }
 
 function extractDocsUpxBlocks() {
-  const docsPath = path.join(repoRoot, "website", "src", "data", "docs.upx");
-  const content = fs.readFileSync(docsPath, "utf8");
+  const dataDir = path.join(repoRoot, "website", "src", "data");
+  const files = [path.join(dataDir, "docs.upx")];
+  const docsSubdir = path.join(dataDir, "docs");
+  if (fs.existsSync(docsSubdir)) {
+    for (const f of fs.readdirSync(docsSubdir).sort()) {
+      if (f.endsWith(".upx")) files.push(path.join(docsSubdir, f));
+    }
+  }
   const blocks = [];
-  // Match section objects with codeLang: "up" and code: "..."
-  const sectionRegex = /id:\s*"([^"]+)"[\s\S]*?codeLang:\s*"([^"]+)"[\s\S]*?code:\s*"((?:[^"\\]|\\.)*)"/g;
-  let match;
-  while ((match = sectionRegex.exec(content)) !== null) {
-    const [, id, lang, rawCode] = match;
-    if (lang !== "up") continue;
-    const code = JSON.parse(`"${rawCode}"`);
-    blocks.push({
-      id: `docs.upx:${id}`,
-      source: "website/src/data/docs.upx",
-      code: code.trim(),
-    });
+  for (const filePath of files) {
+    if (!fs.existsSync(filePath)) continue;
+    const content = fs.readFileSync(filePath, "utf8");
+    const rel = path.relative(repoRoot, filePath);
+    // Split on section `id: "..."` so codeLang/code never span across sections
+    const parts = content.split(/(?=\bid:\s*"[^"]+")/);
+    for (const part of parts) {
+      const idMatch = part.match(/^id:\s*"([^"]+)"/);
+      if (!idMatch) continue;
+      const langMatch = part.match(/\bcodeLang:\s*"([^"]+)"/);
+      const codeMatch = part.match(/\bcode:\s*"((?:[^"\\]|\\.)*)"/);
+      if (!langMatch || !codeMatch || langMatch[1] !== "up") continue;
+      const code = JSON.parse(`"${codeMatch[1]}"`);
+      blocks.push({
+        id: `${path.basename(filePath)}:${idMatch[1]}`,
+        source: rel,
+        code: code.trim(),
+      });
+    }
   }
   return blocks;
 }
