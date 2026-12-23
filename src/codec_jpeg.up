@@ -75,7 +75,7 @@ func jpegScaleQuant(base: List<int>, quality: int) -> List<int> {
 ## Build an 8x8 DCT cosine lookup table cos((2*x + 1) * u * pi / 16) with orthonormal scaling.
 ## @return 64 entry float table indexed by u * 8 + x.
 func jpegCosTable() -> List<float> {
-    pi = 3.14159265358979323846
+    pi = math.pi()
     tbl = listFill(64, 0.0)
     invSqrt2 = 0.7071067811865475244
     for u in range(8) {

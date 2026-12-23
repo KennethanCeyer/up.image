@@ -10,4 +10,4 @@ entry = "src/mod.up"
 [dependencies]
 
 [toolchain]
-up = "0.4.2"
+up = "0.5.0"

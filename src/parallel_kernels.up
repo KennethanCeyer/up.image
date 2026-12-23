@@ -495,7 +495,7 @@ func convolve2dParallel(img: Image, kernel: List<float>, kw: int, kh: int, divis
 ## @param y1 Exclusive end row.
 ## @return Number of rows processed.
 func cannyGradStrip(lp: Ptr, magP: Ptr, dirP: Ptr, w: int, h: int, y0: int, y1: int) -> int {
-    pi = 3.14159265358979323846
+    pi = math.pi()
     for y in range(y0, y1) {
         if y == 0 || y >= h - 1 { continue }
         for x in range(1, w - 1) {

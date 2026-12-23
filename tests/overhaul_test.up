@@ -6,7 +6,8 @@ import os
 import path
 import {
     BorderMode, Color, FitMode, Image, ImageFlowPool, ImageFormat, SvgDoc,
-    batchFromDir, batchFromImages, batchFromPaths, decodeImage, formatFromPath,
+    batchFromDir, batchFromImages, batchFromPaths, decodeGifFrames, decodeImage,
+    detectImageFormat, extractExif, formatFromPath,
     formatName, gifDecode, gifDecodeAnimated, icoDecodeAll, icoEncodeMulti,
     imageFrames, imgFromData, imgNew, jpegDecode, jpegEncode, loadGif,
     loadGifAnimated, loadIco, loadJpeg, loadWebp, openImage, rgb, rgba,

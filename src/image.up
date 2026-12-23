@@ -110,7 +110,7 @@ func lanczosWeight(x: float, a: float) -> float {
     ax = abs(x)
     if ax < 1e-8 { return 1.0 }
     if ax >= a { return 0.0 }
-    pi = 3.14159265358979323846
+    pi = math.pi()
     px = pi * ax
     return (a * math.sin(px) * math.sin(px / a)) / (px * px)
 }
@@ -644,7 +644,7 @@ class Image {
     func rotateAngle(deg: float, bg: Color) -> Image {
         w = this.width; h = this.height
         dst = listFill(w * h, packRgba(bg.r, bg.g, bg.b, bg.a))
-        rad = -deg * 3.14159265358979323846 / 180.0
+        rad = -deg * math.pi() / 180.0
         cs = math.cos(rad); sn = math.sin(rad)
         cx = float(w - 1) * 0.5; cy = float(h - 1) * 0.5
         maxX = float(w - 1); maxY = float(h - 1)

@@ -43,17 +43,17 @@ jobs:
           ref: main
           path: up
 
-      - name: Install standalone up v0.4.2 toolchain (Unix)
+      - name: Install standalone up v0.5.0 toolchain (Unix)
         if: runner.os != 'Windows'
         shell: bash
         run: |
           set -euo pipefail
-          curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/v0.4.2/install.sh | UP_VERSION=v0.4.2 sh
+          curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/v0.5.0/install.sh | UP_VERSION=v0.5.0 sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.local/bin:$PATH"
           VER_OUT="$(up version --verbose)"
           echo "$VER_OUT"
-          echo "$VER_OUT" | grep -q "up 0.4.2"
+          echo "$VER_OUT" | grep -q "up 0.5.0"
           if [ "${{ runner.os }}" = "Linux" ]; then
             echo "$VER_OUT" | grep -q "libLLVM 18 in-process"
           elif echo "$VER_OUT" | grep -q "driver (zig cc)"; then
@@ -65,23 +65,23 @@ jobs:
             "$HOME/.local/bin/zig" version
           fi
 
-      - name: Install standalone up v0.4.2 toolchain (Windows, zero Zig required)
+      - name: Install standalone up v0.5.0 toolchain (Windows, zero Zig required)
         if: runner.os == 'Windows'
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          UP_VERSION: v0.4.2
+          UP_VERSION: v0.5.0
         run: |
           $ErrorActionPreference = "Stop"
           $Script = Join-Path $env:RUNNER_TEMP "install-up.ps1"
-          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/KennethanCeyer/up/v0.4.2/install.ps1" -OutFile $Script -UseBasicParsing
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/KennethanCeyer/up/v0.5.0/install.ps1" -OutFile $Script -UseBasicParsing
           pwsh -NoProfile -File $Script
           $UpBinDir = Join-Path $env:LOCALAPPDATA "up\bin"
           Add-Content -Path $env:GITHUB_PATH -Value $UpBinDir
           $ver = & (Join-Path $UpBinDir "up.exe") version --verbose
           Write-Host ($ver -join "`n")
-          if (($ver -join "`n") -notmatch "up 0\.4\.2") {
-            throw "Expected up 0.4.2 on Windows"
+          if (($ver -join "`n") -notmatch "up 0\.5\.0") {
+            throw "Expected up 0.5.0 on Windows"
           }
           if (($ver -join "`n") -notmatch "libLLVM 18 in-process") {
             throw "Expected embedded libLLVM 18 backend on Windows"
@@ -200,11 +200,11 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Install standalone up v0.4.2 toolchain
+      - name: Install standalone up v0.5.0 toolchain
         shell: bash
         run: |
           set -euo pipefail
-          curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/v0.4.2/install.sh | UP_VERSION=v0.4.2 sh
+          curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/v0.5.0/install.sh | UP_VERSION=v0.5.0 sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.local/bin:$PATH"
           up version --verbose
@@ -308,10 +308,10 @@ jobs:
             chmod +x /tmp/up-musl-boot/up-musl
             cp -f /tmp/up-musl-boot/up-musl "$HOME/.local/bin/up"
           else
-            curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/v0.4.2/install.sh | UP_VERSION=v0.4.2 sh
+            curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/v0.5.0/install.sh | UP_VERSION=v0.5.0 sh
             VER_OUT="$(up version --verbose)"
             echo "$VER_OUT"
-            echo "$VER_OUT" | grep -q "up 0.4.2"
+            echo "$VER_OUT" | grep -q "up 0.5.0"
             if echo "$VER_OUT" | grep -q "libLLVM 18 in-process"; then
               export UP_BACKEND=embedded
             elif echo "$VER_OUT" | grep -q "driver (zig cc)"; then
@@ -351,7 +351,7 @@ jobs:
       - name: Install uptrans compiler
         run: |
           mkdir -p "$HOME/.local/bin"
-          curl -fsSL "https://github.com/KennethanCeyer/uptrans/releases/download/v0.2.2/uptrans-linux-x86_64" \
+          curl -fsSL "https://github.com/KennethanCeyer/uptrans/releases/download/v0.3.0/uptrans-linux-x86_64" \
             -o "$HOME/.local/bin/uptrans"
           chmod +x "$HOME/.local/bin/uptrans"
           echo "UPTRANS_BIN=$HOME/.local/bin/uptrans" >> "$GITHUB_ENV"

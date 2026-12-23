@@ -57,9 +57,7 @@ func clampByte(v: int) -> int {
 ## @param v Input floating point value.
 ## @return Clamped value between 0.0 and 1.0 inclusive.
 func clamp01(v: float) -> float {
-    if v < 0.0 { return 0.0 }
-    if v > 1.0 { return 1.0 }
-    return v
+    return math.clamp(v, 0.0, 1.0)
 }
 
 ## Convert an ASCII hex digit byte ('0'-'9', 'A'-'F', 'a'-'f') to its integer value 0..15.

@@ -38,7 +38,7 @@ func fft1dList(re: List<float>, im: List<float>, n: int, inverse: int) -> nil {
     # Iterative Cooley-Tukey butterfly stages directly over typed List<float>
     sign = -1.0
     if inverse == 1 { sign = 1.0 }
-    pi = 3.14159265358979323846
+    pi = math.pi()
     step = 2
     while step <= n {
         half = step >> 1
@@ -203,7 +203,7 @@ class FrequencySpectrum {
         dst = listFill(n, 0)
         halfW = fw >> 1
         halfH = fh >> 1
-        pi = 3.14159265358979323846
+        pi = math.pi()
         invTwoPi = 1.0 / (2.0 * pi)
         opaque = 255 << 24
         for y in range(fh) {

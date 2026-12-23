@@ -406,7 +406,7 @@ func Image.dropShadow(offsetX: int = 6, offsetY: int = 6, blurSigma: float = 6.0
 ## @return Halftone-screened RGBA8 Image.
 func Image.halftone(dotSize: int = 6, angleDeg: float = 45.0) -> Image {
     pitch = float(max(2, dotSize))
-    rad = angleDeg * 3.14159265358979323846 / 180.0
+    rad = angleDeg * math.pi() / 180.0
     ca = math.cos(rad); sa = math.sin(rad)
     w = this.width; h = this.height
     src = this.data

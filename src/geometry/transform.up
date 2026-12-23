@@ -208,7 +208,7 @@ func Image.shear(sx: float = 0.0, sy: float = 0.0, bg: Color = Color(0, 0, 0, 0)
 ## @example     print(rot.width > 24, rot.height > 12)
 ## @example }
 func Image.rotateExpand(deg: float, bg: Color = Color(0, 0, 0, 0)) -> Image {
-    rad = deg * 3.14159265358979323846 / 180.0
+    rad = deg * math.pi() / 180.0
     cs = math.cos(rad); sn = math.sin(rad)
     acs = abs(cs); asn = abs(sn)
     sw = float(this.width); sh = float(this.height)
@@ -462,7 +462,7 @@ func Image.remapUv(uvMap: Image, wrap: int = WrapMode.Clamp) -> Image {
 ## @example     print(len(hMat))
 ## @example }
 func cameraProjectionMatrix(cam: Camera3D, w: int, h: int) -> List<float> {
-    pi = 3.14159265358979323846
+    pi = math.pi()
     fovRad = max(5.0, min(160.0, cam.fovDeg)) * pi / 180.0
     f = (float(h) * 0.5) / math.tan(fovRad * 0.5)
     cx = float(w) * 0.5; cy = float(h) * 0.5
@@ -499,7 +499,7 @@ func cameraProjectionMatrix(cam: Camera3D, w: int, h: int) -> List<float> {
 ## @example     print(len(pt), pt[2] > 0.0)
 ## @example }
 func projectPoint3D(x: float, y: float, z: float, cam: Camera3D, w: int, h: int) -> List<float> {
-    pi = 3.14159265358979323846
+    pi = math.pi()
     fovRad = max(5.0, min(160.0, cam.fovDeg)) * pi / 180.0
     f = (float(h) * 0.5) / math.tan(fovRad * 0.5)
     cx = float(w) * 0.5; cy = float(h) * 0.5

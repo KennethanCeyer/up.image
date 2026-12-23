@@ -84,7 +84,7 @@ func fromOklab(l: float, a: float, b: float, alpha: int = 255) -> Color {
 ## @example     print(c.toHex())
 ## @example }
 func fromOklch(l: float, c: float, hDeg: float, alpha: int = 255) -> Color {
-    rad = hDeg * 3.14159265358979323846 / 180.0
+    rad = hDeg * math.pi() / 180.0
     a = c * math.cos(rad)
     b = c * math.sin(rad)
     return fromOklab(l, a, b, alpha)
@@ -105,7 +105,7 @@ func Color.toOklch() -> List<float> {
     c = sqrt(a * a + b * b)
     h = 0.0
     if c > 1e-8 {
-        h = math.atan2(b, a) * 180.0 / 3.14159265358979323846
+        h = math.atan2(b, a) * 180.0 / math.pi()
         if h < 0.0 { h += 360.0 }
     }
     return [lab[0], c, h]
@@ -140,8 +140,8 @@ func Color.mixOklab(other: Color, t: float = 0.5) -> Color {
 ## @example     print(d)
 ## @example }
 func deltaE2000Lab(l1: float, a1: float, b1: float, l2: float, a2: float, b2: float) -> float {
-    deg2rad = 3.14159265358979323846 / 180.0
-    rad2deg = 180.0 / 3.14159265358979323846
+    deg2rad = math.pi() / 180.0
+    rad2deg = 180.0 / math.pi()
     c1 = sqrt(a1 * a1 + b1 * b1)
     c2 = sqrt(a2 * a2 + b2 * b2)
     cBar = (c1 + c2) * 0.5

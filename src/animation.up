@@ -51,7 +51,7 @@ enum TransitionKind {
 ## @example }
 func evalEasing(kind: int, t: float) -> float {
     x = clamp01(t)
-    pi = 3.14159265358979323846
+    pi = math.pi()
     if kind == Easing.EaseInQuad { return x * x }
     if kind == Easing.EaseOutQuad { return 1.0 - (1.0 - x) * (1.0 - x) }
     if kind == Easing.EaseInOutQuad {

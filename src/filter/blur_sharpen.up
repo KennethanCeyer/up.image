@@ -486,7 +486,7 @@ func bilateralFilter(img: Image, radius: int, sigmaSpace: float, sigmaColor: flo
 func motionBlur(img: Image, distance: int = 9, angleDeg: float = 0.0) -> Image {
     steps = max(1, distance)
     if steps <= 1 { return img.clone() }
-    rad = angleDeg * 3.14159265358979323846 / 180.0
+    rad = angleDeg * math.pi() / 180.0
     dx = math.cos(rad); dy = math.sin(rad)
     w = img.width; h = img.height
     src = img.data; dst = listFill(w * h, 0)

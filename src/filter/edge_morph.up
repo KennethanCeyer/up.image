@@ -187,7 +187,7 @@ func cannyEdges(img: Image, lowThresh: float, highThresh: float) -> Image {
             gy = -p00 - 2.0 * p10 - p20 + p02 + 2.0 * p12 + p22
             idx = r1 + x
             mag[idx] = sqrt(gx * gx + gy * gy)
-            ang = math.atan2(gy, gx) * 180.0 / 3.14159265358979323846
+            ang = math.atan2(gy, gx) * 180.0 / math.pi()
             if ang < 0.0 { ang += 180.0 }
             if ang < 22.5 || ang >= 157.5 { dir[idx] = 0 }
             else if ang < 67.5 { dir[idx] = 45 }

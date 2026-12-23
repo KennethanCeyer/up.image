@@ -41,52 +41,53 @@ func fastAdler32Ptr(p: Ptr, off: int, n: int) -> int {
     return ((s2 << 16) | s1) & 4294967295
 }
 
-## Compute IEEE 802.3 CRC-32 checksum over n bytes starting at (p + off) using a 4-table slicing-by-4 lookup.
+## Build the 4-table slicing-by-4 IEEE 802.3 CRC-32 lookup table (4 x 256 x 4 = 4096 bytes) once at module init.
+## @return 4096-byte little-endian u32 lookup table.
+func buildFastCrc32Table() -> Bytes {
+    tbl = bytes.alloc(4096)
+    poly = 0xEDB88320
+    for i in range(256) {
+        v = i
+        for _ in range(8) {
+            if (v & 1) != 0 { v = (v >>> 1) ^ poly } else { v = v >>> 1 }
+        }
+        tbl.writeU32Le(i * 4, v)
+    }
+    for i in range(256) {
+        v1 = tbl.readU32Le(i * 4)
+        v2 = tbl.readU32Le((v1 & 255) * 4) ^ (v1 >>> 8)
+        v3 = tbl.readU32Le((v2 & 255) * 4) ^ (v2 >>> 8)
+        v4 = tbl.readU32Le((v3 & 255) * 4) ^ (v3 >>> 8)
+        tbl.writeU32Le(1024 + i * 4, v2)
+        tbl.writeU32Le(2048 + i * 4, v3)
+        tbl.writeU32Le(3072 + i * 4, v4)
+    }
+    return tbl
+}
+
+var gFastCrc32Table: Bytes = buildFastCrc32Table()
+var gFastCrc32Ptr: Ptr = gFastCrc32Table.ptr()
+
+## Compute IEEE 802.3 CRC-32 checksum over n bytes starting at (p + off) using a cached 4-table slicing-by-4 lookup.
 ## @param p Base raw pointer.
 ## @param off Byte offset from p.
 ## @param n Number of bytes to checksum.
 ## @return Unsigned 32-bit CRC-32 checksum.
 func fastCrc32Ptr(p: Ptr, off: int, n: int) -> int {
-    # Build slicing-by-4 tables (4 x 256 x 4 = 4096 bytes) on demand in L1 cache
-    tMem = c.alloc(4096)
-    tp = tMem.ptr()
-    poly = 3988292384 # 0xEDB88320
-    i = 0
-    while i < 256 {
-        v = i
-        k = 0
-        while k < 8 {
-            if (v & 1) != 0 { v = (v >> 1) ^ poly } else { v = v >> 1 }
-            k += 1
-        }
-        tp.writeI32(i * 4, v)
-        i += 1
-    }
-    i = 0
-    while i < 256 {
-        v1 = tp.readU32(i * 4)
-        v2 = tp.readU32((v1 & 255) * 4) ^ (v1 >> 8)
-        v3 = tp.readU32((v2 & 255) * 4) ^ (v2 >> 8)
-        v4 = tp.readU32((v3 & 255) * 4) ^ (v3 >> 8)
-        tp.writeI32(1024 + i * 4, v2)
-        tp.writeI32(2048 + i * 4, v3)
-        tp.writeI32(3072 + i * 4, v4)
-        i += 1
-    }
-
+    tp = gFastCrc32Ptr
     crc = 4294967295
     pos = 0
     while pos + 4 <= n {
         w = p.readU32(off + pos) ^ crc
         crc = tp.readU32(3072 + (w & 255) * 4) ^
-              tp.readU32(2048 + ((w >> 8) & 255) * 4) ^
-              tp.readU32(1024 + ((w >> 16) & 255) * 4) ^
-              tp.readU32(((w >> 24) & 255) * 4)
+              tp.readU32(2048 + ((w >>> 8) & 255) * 4) ^
+              tp.readU32(1024 + ((w >>> 16) & 255) * 4) ^
+              tp.readU32(((w >>> 24) & 255) * 4)
         pos += 4
     }
     while pos < n {
         b = p.readU8(off + pos)
-        crc = tp.readU32(((crc ^ b) & 255) * 4) ^ (crc >> 8)
+        crc = tp.readU32(((crc ^ b) & 255) * 4) ^ (crc >>> 8)
         pos += 1
     }
     return (crc ^ 4294967295) & 4294967295

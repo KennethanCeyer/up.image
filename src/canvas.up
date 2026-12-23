@@ -231,7 +231,7 @@ class Path2D {
     ## @return This Path2D for fluent chaining.
     func roundedRect(x: float, y: float, w: float, h: float, r: float) -> Path2D {
         rr = min(max(0.0, r), min(w, h) * 0.5)
-        pi = 3.141592653589793
+        pi = math.pi()
         _ = this.moveTo(x + rr, y)
         _ = this.lineTo(x + w - rr, y)
         _ = this.arc(x + w - rr, y + rr, rr, -pi * 0.5, 0.0, 8)
