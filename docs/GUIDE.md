@@ -4,7 +4,7 @@ This guide shows how to load, transform, draw on, filter, and save images with `
 
 ## Installation
 
-Requires **`up v0.3.0`** or newer from [uplang.dev](https://uplang.dev). Add `up.image` to your project with [upkg](https://upkg.uplang.dev):
+Requires **`up v0.5.1`** or newer from [uplang.dev](https://uplang.dev). Add `up.image` to your project with [upkg](https://upkg.uplang.dev):
 
 ```bash
 up pkg add up.image
@@ -17,7 +17,7 @@ Or declare it in `upkg.toml`:
 "up.image" = "0.1.0"
 
 [toolchain]
-up = "0.3.0"
+up = "0.5.1"
 ```
 
 Compile image processing pipelines with `-O3` (`up run -O3` or `up build -O3`) so LLVM 18 optimizes packed RGBA32 channel math and separable filter passes while preserving strict IEEE-754 floating-point parity with `-O0`.

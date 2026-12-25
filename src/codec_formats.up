@@ -127,7 +127,7 @@ func ppmDecode(data: Bytes) -> Image {
     tokens = List<int>()
     while pos < dlen && len(tokens) < 3 {
         b = data.get(pos)
-        if b == 32 || b == 10 || b == 13 || b == 9 { pos += 1; continue }
+        if b == b' ' || b == b'\n' || b == b'\r' || b == b'\t' { pos += 1; continue }
         if b == 35 {
             while pos < dlen && data.get(pos) != 10 { pos += 1 }
             continue
@@ -590,7 +590,7 @@ func pgmDecode(data: Bytes) -> Image {
     tokens = List<int>()
     while pos < dlen && len(tokens) < 3 {
         b = data.get(pos)
-        if b == 32 || b == 10 || b == 13 || b == 9 { pos += 1; continue }
+        if b == b' ' || b == b'\n' || b == b'\r' || b == b'\t' { pos += 1; continue }
         if b == 35 {
             while pos < dlen && data.get(pos) != 10 { pos += 1 }
             continue

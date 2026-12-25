@@ -48,9 +48,7 @@ enum ColorSpace {
 ## @param v Input integer channel value.
 ## @return Clamped integer between 0 and 255 inclusive.
 func clampByte(v: int) -> int {
-    if v < 0 { return 0 }
-    if v > 255 { return 255 }
-    return v
+    return clamp(v, 0, 255)
 }
 
 ## Clamp a floating point value to the normalized unit interval [0.0, 1.0].
@@ -64,9 +62,9 @@ func clamp01(v: float) -> float {
 ## @param b ASCII byte code of the hex digit.
 ## @return Integer value in [0, 15], or 0 for non-hex bytes.
 func hexDigitVal(b: int) -> int {
-    if b >= 48 && b <= 57 { return b - 48 }
-    if b >= 65 && b <= 70 { return b - 55 }
-    if b >= 97 && b <= 102 { return b - 87 }
+    if b >= b'0' && b <= b'9' { return b - b'0' }
+    if b >= b'A' && b <= b'F' { return b - b'A' + 10 }
+    if b >= b'a' && b <= b'f' { return b - b'a' + 10 }
     return 0
 }
 

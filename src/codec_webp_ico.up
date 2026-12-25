@@ -487,8 +487,7 @@ func webpApplyAlphChunk(img: Image, data: Bytes, alphPos: int, alphLen: int) -> 
                 b = y > 0 ? alpha[(y - 1) * w + x] : 0
                 c = (x > 0 && y > 0) ? alpha[(y - 1) * w + x - 1] : 0
                 pred = a + b - c
-                if pred < 0 { pred = 0 }
-                if pred > 255 { pred = 255 }
+                pred = clamp(pred, 0, 255)
                 alpha[y * w + x] = (alpha[y * w + x] + pred) & 255
             }
         }

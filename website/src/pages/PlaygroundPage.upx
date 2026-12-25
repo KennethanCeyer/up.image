@@ -527,7 +527,7 @@ export func PlaygroundPage({ theme, initialCode }) {
                                 <span>Execution Output</span>
                             </span>
                             {runnerResult != null && <span className="code-output-time tnum">
-                                {(runnerResult.engine || "up 0.4.2 (-O3)") + " | " + String(runnerResult.elapsedMs || 0) + " ms"}
+                                {(runnerResult.engine || "up 0.5.1 (-O3)") + " | " + String(runnerResult.elapsedMs || 0) + " ms"}
                             </span>}
                         </div>
                         <pre className="pg-runner-out" role="region" aria-label="Playground execution output" aria-live="polite">

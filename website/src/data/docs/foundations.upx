@@ -11,7 +11,7 @@ export const DOCS_FOUNDATIONS = [
             {
                 id: "add-package",
                 heading: "Install via upkg",
-                body: "With the up v0.4.2+ toolchain installed from uplang.dev, add up.image to any workspace in a single command. up.image ships as pure up source compiled directly to native machine code via embedded libLLVM 18 — zero libpng, libjpeg, libwebp, or ImageMagick C dependencies are needed on Linux, macOS, or Windows.",
+                body: "With the up v0.5.1+ toolchain installed from uplang.dev, add up.image to any workspace in a single command. up.image ships as pure up source compiled directly to native machine code via embedded libLLVM 18 — zero libpng, libjpeg, libwebp, or ImageMagick C dependencies are needed on Linux, macOS, or Windows.",
                 codeTitle: "Add up.image to your workspace",
                 codeLang: "bash",
                 code: "up pkg add up.image",
@@ -27,7 +27,7 @@ export const DOCS_FOUNDATIONS = [
                 body: "Pin both up.image and your target up compiler version in upkg.toml so CI runners and local workstations produce identical binaries.",
                 codeTitle: "upkg.toml",
                 codeLang: "toml",
-                code: "[package]\nname = \"my-graphics-app\"\nversion = \"0.1.0\"\n\n[dependencies]\n\"up.image\" = \"0.1.0\"\n\n[toolchain]\nup = \"0.4.2\""
+                code: "[package]\nname = \"my-graphics-app\"\nversion = \"0.1.0\"\n\n[dependencies]\n\"up.image\" = \"0.1.0\"\n\n[toolchain]\nup = \"0.5.1\""
             },
             {
                 id: "verify-install",

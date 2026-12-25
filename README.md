@@ -25,7 +25,7 @@
 
 ## Installation
 
-Requires **`up v0.5.0`** or newer from [uplang.dev](https://uplang.dev). Install `up.image` with [upkg](https://upkg.uplang.dev):
+Requires **`up v0.5.1`** or newer from [uplang.dev](https://uplang.dev). Install `up.image` with [upkg](https://upkg.uplang.dev):
 
 ```bash
 up pkg add up.image
@@ -38,7 +38,7 @@ Or declare it in `upkg.toml` and run `up pkg install`:
 "up.image" = "0.1.0"
 
 [toolchain]
-up = "0.4.2"
+up = "0.5.1"
 ```
 
 ## Quick Start

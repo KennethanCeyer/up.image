@@ -82,9 +82,9 @@ func svgParseNums(s: str) -> List<float> {
     cur = StrBuf()
     for i in range(len(s)) {
         b = s.byteAt(i)
-        isDigit = (b >= 48 && b <= 57) || b == 46 || b == 45 || b == 43
+        isDigit = (b >= b'0' && b <= b'9') || b == b'.' || b == b'-' || b == b'+'
         if isDigit {
-            if (b == 45 || b == 43) && len(cur.str()) > 0 {
+            if (b == b'-' || b == b'+') && len(cur.str()) > 0 {
                 out.push(cur.str().toFloat())
                 cur = StrBuf()
             }
@@ -107,24 +107,24 @@ func svgBuildPathData(p: Path2D, dStr: str) -> nil {
     dn = len(dStr)
     while i < dn {
         ch = dStr.byteAt(i)
-        isCmd = (ch >= 65 && ch <= 90) || (ch >= 97 && ch <= 122)
+        isCmd = (ch >= b'A' && ch <= b'Z') || (ch >= b'a' && ch <= b'z')
         if !isCmd { i += 1; continue }
         cmd = ch
         i += 1
         segStart = i
         while i < dn {
             c2 = dStr.byteAt(i)
-            if (c2 >= 65 && c2 <= 90) || (c2 >= 97 && c2 <= 122) { break }
+            if (c2 >= b'A' && c2 <= b'Z') || (c2 >= b'a' && c2 <= b'z') { break }
             i += 1
         }
         nums = svgParseNums(dStr.readN(segStart, i - segStart).toStr())
-        if cmd == 77 && len(nums) >= 2 { _ = p.moveTo(nums[0], nums[1]) }
-        else if cmd == 76 && len(nums) >= 2 { _ = p.lineTo(nums[0], nums[1]) }
-        else if cmd == 72 && len(nums) >= 1 { _ = p.lineTo(nums[0], p.curY) }
-        else if cmd == 86 && len(nums) >= 1 { _ = p.lineTo(p.curX, nums[0]) }
-        else if cmd == 81 && len(nums) >= 4 { _ = p.quadTo(nums[0], nums[1], nums[2], nums[3]) }
-        else if cmd == 67 && len(nums) >= 6 { _ = p.cubicTo(nums[0], nums[1], nums[2], nums[3], nums[4], nums[5]) }
-        else if cmd == 90 || cmd == 122 { _ = p.close() }
+        if cmd == b'M' && len(nums) >= 2 { _ = p.moveTo(nums[0], nums[1]) }
+        else if cmd == b'L' && len(nums) >= 2 { _ = p.lineTo(nums[0], nums[1]) }
+        else if cmd == b'H' && len(nums) >= 1 { _ = p.lineTo(nums[0], p.curY) }
+        else if cmd == b'V' && len(nums) >= 1 { _ = p.lineTo(p.curX, nums[0]) }
+        else if cmd == b'Q' && len(nums) >= 4 { _ = p.quadTo(nums[0], nums[1], nums[2], nums[3]) }
+        else if cmd == b'C' && len(nums) >= 6 { _ = p.cubicTo(nums[0], nums[1], nums[2], nums[3], nums[4], nums[5]) }
+        else if cmd == b'Z' || cmd == b'z' { _ = p.close() }
     }
 }
 

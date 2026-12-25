@@ -24,9 +24,7 @@ enum ToneMap {
 ## @param v Signed integer sample value.
 ## @return Clamped uint16 value in [0, 65535].
 func clampU16(v: int) -> int {
-    if v < 0 { return 0 }
-    if v > 65535 { return 65535 }
-    return v
+    return clamp(v, 0, 65535)
 }
 
 ## 16-bit per channel raster buffer supporting RGBA16 (4 channels) and Gray16 (1 channel).

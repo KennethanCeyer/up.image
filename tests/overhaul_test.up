@@ -458,28 +458,28 @@ test "up.image: reactive watch signals, ImageStream, and ReactiveFilterGraph" {
     # WatchFloat + ParamStream filter/map/subscribe/collect
     wf = watchFloat(0.0)
     wfSeen = wf.stream().filter { it > 0.1 }.map { it * 2.0 }.collect()
-    subHits = [0]
-    _ = wf.stream().subscribe { _ => subHits[0] = subHits[0] + 1 }
+    subHits = 0
+    _ = wf.stream().subscribe { _ => subHits += 1 }
     wf.set(0.05)
     wf.set(0.5)
     assertEq(len(wfSeen), 1)
     assertTrue(abs(wfSeen[0] - 1.0) < 1e-6)
-    assertEq(subHits[0], 2)
+    assertEq(subHits, 2)
 
     # WatchInt & WatchColor
     wi = watchInt(1)
-    wiLast = [0]
-    _ = wi.subscribe { _, nv => wiLast[0] = nv }
+    wiLast = 0
+    _ = wi.subscribe { _, nv => wiLast = nv }
     wi.set(7)
     assertEq(wi.get(), 7)
-    assertEq(wiLast[0], 7)
+    assertEq(wiLast, 7)
 
     wc = watchColor(rgb(10, 20, 30))
-    wcHit = [0]
-    _ = wc.subscribe { _, nc => wcHit[0] = nc.r }
+    wcHit = 0
+    _ = wc.subscribe { _, nc => wcHit = nc.r }
     wc.set(rgb(99, 20, 30))
     assertEq(wc.get().r, 99)
-    assertEq(wcHit[0], 99)
+    assertEq(wcHit, 99)
 
     # WatchImage + ImageStream
     base = imgNew(20, 16, rgb(100, 120, 140))

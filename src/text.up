@@ -248,15 +248,15 @@ func glyphForChar(code: int) -> GlyphMetrics {
 func glyphKerning(leftCode: int, rightCode: int) -> int {
     l = leftCode
     r = rightCode
-    if l >= 97 && l <= 122 { l -= 32 }
-    if r >= 97 && r <= 122 { r -= 32 }
+    if l >= b'a' && l <= b'z' { l -= 32 }
+    if r >= b'a' && r <= b'z' { r -= 32 }
     # Classic negative kerning pairs
-    if l == 65 && (r == 86 || r == 87 || r == 84 || r == 89) { return -1 } # AV AW AT AY
-    if (l == 86 || l == 87 || l == 84 || l == 89) && r == 65 { return -1 } # VA WA TA YA
-    if l == 84 && (r == 79 || r == 46 || r == 44) { return -1 }            # TO T. T,
-    if l == 76 && (r == 84 || r == 86 || r == 87 || r == 89) { return -1 } # LT LV LW LY
-    if l == 70 && (r == 65 || r == 46 || r == 44) { return -1 }            # FA F. F,
-    if l == 80 && (r == 65 || r == 46 || r == 44) { return -1 }            # PA P. P,
+    if l == b'A' && (r == b'V' || r == b'W' || r == b'T' || r == b'Y') { return -1 } # AV AW AT AY
+    if (l == b'V' || l == b'W' || l == b'T' || l == b'Y') && r == b'A' { return -1 } # VA WA TA YA
+    if l == b'T' && (r == b'O' || r == b'.' || r == b',') { return -1 }              # TO T. T,
+    if l == b'L' && (r == b'T' || r == b'V' || r == b'W' || r == b'Y') { return -1 } # LT LV LW LY
+    if l == b'F' && (r == b'A' || r == b'.' || r == b',') { return -1 }              # FA F. F,
+    if l == b'P' && (r == b'A' || r == b'.' || r == b',') { return -1 }              # PA P. P,
     return 0
 }
 

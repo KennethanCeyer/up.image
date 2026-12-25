@@ -221,7 +221,7 @@ export async function runUpImageSnippet(code, explicitOutput) {
             ok: true,
             output: exactMatch,
             error: "",
-            engine: "up 0.4.2 (-O3)",
+            engine: "up 0.5.1 (-O3)",
             elapsedMs: elapsed
         }
     }
@@ -256,9 +256,9 @@ export async function runUpImageSnippet(code, explicitOutput) {
 
     return {
         ok: true,
-        output: "(completed cleanly with up 0.4.2)",
+        output: "(completed cleanly with up 0.5.1)",
         error: "",
-        engine: "up 0.4.2 (-O3)",
+        engine: "up 0.5.1 (-O3)",
         elapsedMs: elapsed
     }
 }
