@@ -1,6 +1,6 @@
 # up.image API Reference
 
-Complete API reference for `up.image` across 39 modules (1035 public symbols).
+Complete API reference for `up.image` across 39 modules (1036 public symbols).
 
 ## Modules
 
@@ -32,7 +32,7 @@ Complete API reference for `up.image` across 39 modules (1035 public symbols).
 - [Parallel Heavy Kernels (`src/parallel_kernels.up`)](#parallel-kernels): 23 symbols
 - [Parallel Batch Processor & FlowPool (`src/batch.up`)](#batch): 27 symbols
 - [Reactive Watch & Stream Filter Graphs (`src/reactive.up`)](#reactive): 64 symbols
-- [Pure-up Zlib/DEFLATE Engine (`src/zlib_fast.up`)](#zlib-fast): 9 symbols
+- [Pure-up Zlib/DEFLATE Engine (`src/zlib_fast.up`)](#zlib-fast): 10 symbols
 - [PNG Codec (`src/codec_png.up`)](#codec-png): 27 symbols
 - [Extended PNG (1/2/4/16-bit & Adam7) (`src/codec_png_ext.up`)](#codec-png-ext): 18 symbols
 - [BMP, PPM, PGM, TGA, QOI & SVG Codecs (`src/codec_formats.up`)](#codec-formats): 29 symbols
@@ -13594,13 +13594,23 @@ Compute RFC 1950 Adler-32 checksum over n bytes starting at (p + off) using 8-by
 
 **Returns**: Unsigned 32-bit Adler-32 checksum.
 
+### `buildFastCrc32Table`
+
+```up
+func buildFastCrc32Table() -> Bytes
+```
+
+Build the 4-table slicing-by-4 IEEE 802.3 CRC-32 lookup table (4 x 256 x 4 = 4096 bytes) once at module init.
+
+**Returns**: 4096-byte little-endian u32 lookup table.
+
 ### `fastCrc32Ptr`
 
 ```up
 func fastCrc32Ptr(p: Ptr, off: int, n: int) -> int
 ```
 
-Compute IEEE 802.3 CRC-32 checksum over n bytes starting at (p + off) using a 4-table slicing-by-4 lookup.
+Compute IEEE 802.3 CRC-32 checksum over n bytes starting at (p + off) using a cached 4-table slicing-by-4 lookup.
 
 **Parameters**
 
