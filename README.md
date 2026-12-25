@@ -25,7 +25,7 @@
 
 ## Installation
 
-Requires **`up v0.4.2`** or newer from [uplang.dev](https://uplang.dev). Install `up.image` with [upkg](https://upkg.uplang.dev):
+Requires **`up v0.5.0`** or newer from [uplang.dev](https://uplang.dev). Install `up.image` with [upkg](https://upkg.uplang.dev):
 
 ```bash
 up pkg add up.image
