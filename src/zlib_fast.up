@@ -962,5 +962,6 @@ func fastZlibDecompressBytes(data: Bytes, outHint: int = 0) -> Bytes {
         }
         return out
     }
-    return compress.zlibDecompress(data)
+    fbCap = max(cap + 65536, max(67108864, n * 64))
+    return compress.zlibDecompressBounded(data, fbCap)
 }

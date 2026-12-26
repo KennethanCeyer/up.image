@@ -410,7 +410,7 @@ func pngDecode(data: Bytes) -> Image {
     if len(idatStarts) == 1 {
         got = fastZlibDecompressInto(dp, idatStarts[0], idatLens[0], rawPtr, expectedRaw)
         if got < 0 {
-            fb = compress.zlibDecompress(data.slice(idatStarts[0], idatStarts[0] + idatLens[0]))
+            fb = compress.zlibDecompressBounded(data.slice(idatStarts[0], idatStarts[0] + idatLens[0]), expectedRaw + 65536)
             got = fb.len()
             if got >= expectedRaw {
                 fbp = c.bytesPtr(fb); k = 0
@@ -425,7 +425,7 @@ func pngDecode(data: Bytes) -> Image {
         for i in range(len(idatStarts)) { _ = idatAll.copyFrom(off, data, idatStarts[i], idatLens[i]); off += idatLens[i] }
         got = fastZlibDecompressInto(c.bytesPtr(idatAll), 0, idatLen, rawPtr, expectedRaw)
         if got < 0 {
-            fb = compress.zlibDecompress(idatAll); got = fb.len()
+            fb = compress.zlibDecompressBounded(idatAll, expectedRaw + 65536); got = fb.len()
             if got >= expectedRaw {
                 fbp = c.bytesPtr(fb); k = 0
                 while k + 8 <= expectedRaw { rawPtr.writeI64(k, fbp.readI64(k)); k += 8 }

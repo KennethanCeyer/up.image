@@ -377,7 +377,7 @@ func tiffDecompressStrips(data: Bytes, hdr: TiffHeader) -> Bytes {
             sub = bytes.alloc(sLen)
             _ = sub.copyFrom(0, data, sOff, sLen)
             dec = fastZlibDecompressBytes(sub, expect)
-            if dec.len() < expect { dec = compress.zlibDecompress(sub) }
+            if dec.len() < expect { dec = compress.zlibDecompressBounded(sub, expect + 65536) }
             if dec.len() < expect { throw Error("tiffDecode: truncated Deflate strip") }
             _ = raw.copyFrom(outRow * rowBytes, dec, 0, expect)
         } else if hdr.compression == 32773 {
