@@ -1,6 +1,5 @@
 # up.image: 2D Radix-2 FFT/IFFT frequency-domain filtering, notch/bandpass/equalizer, and spatial frequency separation
 
-import c
 import math
 import clampByte, clamp01 from color
 import Image, imgFromData from image
@@ -88,8 +87,8 @@ func fft2dPlaneWorker(rePtr: Ptr, imPtr: Ptr, fw: int, fh: int, inverse: int) ->
     # 1. Row-wise 1D FFT
     rowRe = listFill(fw, 0.0)
     rowIm = listFill(fw, 0.0)
-    rrp = c.listPtr(rowRe)
-    rip = c.listPtr(rowIm)
+    rrp = rowRe.cPtr()
+    rip = rowIm.cPtr()
     rowBytes = fw * 8
     for y in range(fh) {
         off = y * rowBytes
@@ -257,14 +256,14 @@ func fft2d(img: Image) -> FrequencySpectrum {
         }
     }
     if n >= 4096 {
-        fR = up fft2dPlaneWorker(c.listPtr(reR), c.listPtr(imR), fw, fh, 0)
-        fG = up fft2dPlaneWorker(c.listPtr(reG), c.listPtr(imG), fw, fh, 0)
-        _ = fft2dPlaneWorker(c.listPtr(reB), c.listPtr(imB), fw, fh, 0)
+        fR = up fft2dPlaneWorker(reR.cPtr(), imR.cPtr(), fw, fh, 0)
+        fG = up fft2dPlaneWorker(reG.cPtr(), imG.cPtr(), fw, fh, 0)
+        _ = fft2dPlaneWorker(reB.cPtr(), imB.cPtr(), fw, fh, 0)
         _ = (down fR) + (down fG)
     } else {
-        _ = fft2dPlaneWorker(c.listPtr(reR), c.listPtr(imR), fw, fh, 0)
-        _ = fft2dPlaneWorker(c.listPtr(reG), c.listPtr(imG), fw, fh, 0)
-        _ = fft2dPlaneWorker(c.listPtr(reB), c.listPtr(imB), fw, fh, 0)
+        _ = fft2dPlaneWorker(reR.cPtr(), imR.cPtr(), fw, fh, 0)
+        _ = fft2dPlaneWorker(reG.cPtr(), imG.cPtr(), fw, fh, 0)
+        _ = fft2dPlaneWorker(reB.cPtr(), imB.cPtr(), fw, fh, 0)
     }
     return FrequencySpectrum(ow, oh, fw, fh, reR, imR, reG, imG, reB, imB, alpha)
 }
@@ -284,18 +283,18 @@ func ifft2d(spec: FrequencySpectrum) -> Image {
     reG = listFill(n, 0.0); imG = listFill(n, 0.0)
     reB = listFill(n, 0.0); imB = listFill(n, 0.0)
     bytes = n * 8
-    c.listPtr(reR).copyFrom(c.listPtr(spec.reR), bytes); c.listPtr(imR).copyFrom(c.listPtr(spec.imR), bytes)
-    c.listPtr(reG).copyFrom(c.listPtr(spec.reG), bytes); c.listPtr(imG).copyFrom(c.listPtr(spec.imG), bytes)
-    c.listPtr(reB).copyFrom(c.listPtr(spec.reB), bytes); c.listPtr(imB).copyFrom(c.listPtr(spec.imB), bytes)
+    reR.cPtr().copyFrom(spec.reR.cPtr(), bytes); imR.cPtr().copyFrom(spec.imR.cPtr(), bytes)
+    reG.cPtr().copyFrom(spec.reG.cPtr(), bytes); imG.cPtr().copyFrom(spec.imG.cPtr(), bytes)
+    reB.cPtr().copyFrom(spec.reB.cPtr(), bytes); imB.cPtr().copyFrom(spec.imB.cPtr(), bytes)
     if n >= 4096 {
-        fR = up fft2dPlaneWorker(c.listPtr(reR), c.listPtr(imR), fw, fh, 1)
-        fG = up fft2dPlaneWorker(c.listPtr(reG), c.listPtr(imG), fw, fh, 1)
-        _ = fft2dPlaneWorker(c.listPtr(reB), c.listPtr(imB), fw, fh, 1)
+        fR = up fft2dPlaneWorker(reR.cPtr(), imR.cPtr(), fw, fh, 1)
+        fG = up fft2dPlaneWorker(reG.cPtr(), imG.cPtr(), fw, fh, 1)
+        _ = fft2dPlaneWorker(reB.cPtr(), imB.cPtr(), fw, fh, 1)
         _ = (down fR) + (down fG)
     } else {
-        _ = fft2dPlaneWorker(c.listPtr(reR), c.listPtr(imR), fw, fh, 1)
-        _ = fft2dPlaneWorker(c.listPtr(reG), c.listPtr(imG), fw, fh, 1)
-        _ = fft2dPlaneWorker(c.listPtr(reB), c.listPtr(imB), fw, fh, 1)
+        _ = fft2dPlaneWorker(reR.cPtr(), imR.cPtr(), fw, fh, 1)
+        _ = fft2dPlaneWorker(reG.cPtr(), imG.cPtr(), fw, fh, 1)
+        _ = fft2dPlaneWorker(reB.cPtr(), imB.cPtr(), fw, fh, 1)
     }
     ow = spec.origW; oh = spec.origH
     dst = listFill(ow * oh, 0)

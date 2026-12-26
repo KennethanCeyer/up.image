@@ -1,6 +1,5 @@
 # up.image: High-performance L1-tiled blending, compositing, and tone adjustment kernels for Image
 
-import c
 import math
 import Color, BlendMode, clampByte, clamp01, blendPixel from color
 import Image, imgFromData from image
@@ -17,7 +16,7 @@ func grayscaleListStrip(sp: Ptr, dp: Ptr, start: int, end: int) -> int {
     tileN = 4096
     if rem < tileN { tileN = rem }
     tile = listFill(tileN, 0)
-    tp = c.listPtr(tile)
+    tp = tile.cPtr()
     alphaMask = 255 << 24
     i = start
     while i < end {
@@ -48,11 +47,11 @@ func lutSingleListStrip(sp: Ptr, dp: Ptr, lutPtr: Ptr, start: int, end: int) -> 
     rem = end - start
     if rem <= 0 { return 0 }
     lut = listFill(256, 0)
-    c.listPtr(lut).copyFrom(lutPtr, 2048)
+    lut.cPtr().copyFrom(lutPtr, 2048)
     tileN = 4096
     if rem < tileN { tileN = rem }
     tile = listFill(tileN, 0)
-    tp = c.listPtr(tile)
+    tp = tile.cPtr()
     alphaMask = 255 << 24
     i = start
     while i < end {
@@ -79,9 +78,9 @@ func applySingleLutImage(img: Image, lut: List<int>) -> Image {
     n = img.width * img.height
     dst = listFill(n, 0)
     if n >= 131072 {
-        sp = c.listPtr(img.data)
-        dp = c.listPtr(dst)
-        lp = c.listPtr(lut)
+        sp = img.data.cPtr()
+        dp = dst.cPtr()
+        lp = lut.cPtr()
         q1 = n / 4; q2 = n / 2; q3 = (n * 3) / 4
         f0 = up lutSingleListStrip(sp, dp, lp, 0, q1)
         f1 = up lutSingleListStrip(sp, dp, lp, q1, q2)
@@ -152,7 +151,7 @@ func hslScaleListStrip(sp: Ptr, dp: Ptr, hueDelta: float, satScale: float, start
     tileN = 4096
     if rem < tileN { tileN = rem }
     tile = listFill(tileN, 0)
-    tp = c.listPtr(tile)
+    tp = tile.cPtr()
     alphaMask = 255 << 24
     inv255 = 1.0 / 255.0
     i = start
@@ -258,8 +257,8 @@ func compositeNormalListStrip(dp: Ptr, sp: Ptr, start: int, end: int) -> int {
     if rem < tileN { tileN = rem }
     dt = listFill(tileN, 0)
     st = listFill(tileN, 0)
-    dtp = c.listPtr(dt)
-    stp = c.listPtr(st)
+    dtp = dt.cPtr()
+    stp = st.cPtr()
     halfRGB = 128 | (128 << 16) | (128 << 32)
     maskLow8 = 255 | (255 << 16) | (255 << 32)
     alphaOpaque = 255 << 24
@@ -299,8 +298,8 @@ func compositeNormalListStrip(dp: Ptr, sp: Ptr, start: int, end: int) -> int {
 func Image.toGrayscale() -> Image {
     n = this.width * this.height
     dst = listFill(n, 0)
-    sp = c.listPtr(this.data)
-    dp = c.listPtr(dst)
+    sp = this.data.cPtr()
+    dp = dst.cPtr()
     if n >= 524288 {
         c1 = n / 8; c2 = n / 4; c3 = (n * 3) / 8; c4 = n / 2
         c5 = (n * 5) / 8; c6 = (n * 3) / 4; c7 = (n * 7) / 8
@@ -387,8 +386,8 @@ func Image.adjustSaturation(factor: float) -> Image {
     f = max(0.0, factor)
     n = this.width * this.height
     dst = listFill(n, 0)
-    sp = c.listPtr(this.data)
-    dp = c.listPtr(dst)
+    sp = this.data.cPtr()
+    dp = dst.cPtr()
     if n >= 131072 {
         q1 = n / 4; q2 = n / 2; q3 = (n * 3) / 4
         f0 = up hslScaleListStrip(sp, dp, 0.0, f, 0, q1)
@@ -414,8 +413,8 @@ func Image.adjustSaturation(factor: float) -> Image {
 func Image.hueShift(degrees: float) -> Image {
     n = this.width * this.height
     dst = listFill(n, 0)
-    sp = c.listPtr(this.data)
-    dp = c.listPtr(dst)
+    sp = this.data.cPtr()
+    dp = dst.cPtr()
     if n >= 131072 {
         q1 = n / 4; q2 = n / 2; q3 = (n * 3) / 4
         f0 = up hslScaleListStrip(sp, dp, degrees, 1.0, 0, q1)
@@ -463,8 +462,8 @@ func Image.composite(overlay: Image, ox: int, oy: int, mode: int) -> nil {
     if mode == BlendMode.Normal {
         if ox == 0 && oy == 0 && sw == dw && sh == dh {
             n = dw * dh
-            dpPtr = c.listPtr(dst)
-            spPtr = c.listPtr(src)
+            dpPtr = dst.cPtr()
+            spPtr = src.cPtr()
             if dpPtr != spPtr && n >= 524288 {
                 c1 = n / 8; c2 = n / 4; c3 = (n * 3) / 8; c4 = n / 2
                 c5 = (n * 5) / 8; c6 = (n * 3) / 4; c7 = (n * 7) / 8

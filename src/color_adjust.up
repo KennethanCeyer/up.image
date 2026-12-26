@@ -1,6 +1,5 @@
 # up.image: Professional tone grading, vibrance, white balance, selective color, Lab replacement, channel ops, and 3D LUT
 
-import c
 import Color, clampByte, clamp01, fromHsl, fromYCbCr from color
 import Image, imgFromData, packRgba from image
 import GradientStop, buildGradientLut from gradient
@@ -31,13 +30,13 @@ func lutRgbFastStrip(sp: Ptr, dp: Ptr, lrPtr: Ptr, lgPtr: Ptr, lbPtr: Ptr, start
     rem = end - start
     if rem <= 0 { return 0 }
     lr = listFill(256, 0); lg = listFill(256, 0); lb = listFill(256, 0)
-    c.listPtr(lr).copyFrom(lrPtr, 2048)
-    c.listPtr(lg).copyFrom(lgPtr, 2048)
-    c.listPtr(lb).copyFrom(lbPtr, 2048)
+    lr.cPtr().copyFrom(lrPtr, 2048)
+    lg.cPtr().copyFrom(lgPtr, 2048)
+    lb.cPtr().copyFrom(lbPtr, 2048)
     tileN = 4096
     if rem < tileN { tileN = rem }
     tile = listFill(tileN, 0)
-    tp = c.listPtr(tile)
+    tp = tile.cPtr()
     alphaMask = 255 << 24
     i = start
     while i < end {
@@ -66,9 +65,9 @@ func applyRgbLutFast(img: Image, lutR: List<int>, lutG: List<int>, lutB: List<in
     n = img.width * img.height
     dst = listFill(n, 0)
     if n >= 131072 {
-        sp = c.listPtr(img.data)
-        dp = c.listPtr(dst)
-        lrp = c.listPtr(lutR); lgp = c.listPtr(lutG); lbp = c.listPtr(lutB)
+        sp = img.data.cPtr()
+        dp = dst.cPtr()
+        lrp = lutR.cPtr(); lgp = lutG.cPtr(); lbp = lutB.cPtr()
         q1 = n / 4; q2 = n / 2; q3 = (n * 3) / 4
         f0 = up lutRgbFastStrip(sp, dp, lrp, lgp, lbp, 0, q1)
         f1 = up lutRgbFastStrip(sp, dp, lrp, lgp, lbp, q1, q2)
@@ -99,7 +98,7 @@ func vibranceListStrip(sp: Ptr, dp: Ptr, amtFixed: int, start: int, end: int) ->
     tileN = 4096
     if rem < tileN { tileN = rem }
     tile = listFill(tileN, 0)
-    tp = c.listPtr(tile)
+    tp = tile.cPtr()
     alphaMask = 255 << 24
     i = start
     while i < end {
@@ -142,8 +141,8 @@ func Image.adjustVibrance(amount: float = 0.35) -> Image {
     amtFixed = int(round(clamp(amount, -1.0, 2.0) * 256.0))
     n = this.width * this.height
     dst = listFill(n, 0)
-    sp = c.listPtr(this.data)
-    dp = c.listPtr(dst)
+    sp = this.data.cPtr()
+    dp = dst.cPtr()
     if n >= 131072 {
         q1 = n / 4; q2 = n / 2; q3 = (n * 3) / 4
         f0 = up vibranceListStrip(sp, dp, amtFixed, 0, q1)
@@ -666,7 +665,7 @@ func channelMixerStrip(sp: Ptr, dp: Ptr, rr: int, rg: int, rb: int, gr: int, gg:
     tileN = 4096
     if rem < tileN { tileN = rem }
     tile = listFill(tileN, 0)
-    tp = c.listPtr(tile)
+    tp = tile.cPtr()
     alphaMask = 255 << 24
     i = start
     while i < end {
@@ -720,8 +719,8 @@ func Image.channelMixer(rWeights: List<float>, gWeights: List<float>, bWeights: 
     if monochrome { mono = 1 }
     n = this.width * this.height
     dst = listFill(n, 0)
-    sp = c.listPtr(this.data)
-    dp = c.listPtr(dst)
+    sp = this.data.cPtr()
+    dp = dst.cPtr()
     if n >= 131072 {
         q1 = n / 4; q2 = n / 2; q3 = (n * 3) / 4
         f0 = up channelMixerStrip(sp, dp, rr, rg, rb, gr, gg, gb, br, bg, bb, mono, 0, q1)

@@ -1,7 +1,6 @@
 # up.image: Core RGBA8 Image buffer, cropping, padding, rotation, resampling, and histograms
 
 import bytes
-import c
 import math
 import Color, BlendMode, clampByte, blendPixel from color
 
@@ -415,7 +414,7 @@ class Image {
         dst = listFill(nw * nh, 0)
         scaleX = float(sw) / float(nw)
         x0Arr = listFill(nw, 0); x1Arr = listFill(nw, 0); wxArr = listFill(nw, 0)
-        x0p = c.listPtr(x0Arr); x1p = c.listPtr(x1Arr); wxp = c.listPtr(wxArr)
+        x0p = x0Arr.cPtr(); x1p = x1Arr.cPtr(); wxp = wxArr.cPtr()
         for x in range(nw) {
             fx = (float(x) + 0.5) * scaleX - 0.5
             if fx < 0.0 { fx = 0.0 }
@@ -428,8 +427,8 @@ class Image {
             x1p.writeI64(xo, ix1 * 8)
             wxp.writeI64(xo, int(round((fx - float(ix)) * 256.0)))
         }
-        sp = c.listPtr(this.data)
-        dp = c.listPtr(dst)
+        sp = this.data.cPtr()
+        dp = dst.cPtr()
         outPixels = nw * nh
         if outPixels >= 131072 && nh >= 16 {
             q1 = nh / 4; q2 = nh / 2; q3 = (nh * 3) / 4

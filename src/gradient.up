@@ -1,6 +1,5 @@
 # up.image: Multi-stop linear, radial, conic, bicubic grid mesh, and scattered RBF mesh gradients
 
-import c
 import math
 import Color, clampByte, clamp01, srgbToLinear, linearToSrgb from color
 import Image, imgFromData, packRgba from image
@@ -160,7 +159,7 @@ func buildGradientLut(stops: List<GradientStop>, linearLight: bool = false) -> L
 func linearGradStrip(dp: Ptr, lutPtr: Ptr, w: int, h: int, dx: float, dy: float, baseT: float, y0: int, y1: int) -> int {
     _ = h
     row = listFill(w, 0)
-    rp = c.listPtr(row)
+    rp = row.cPtr()
     rowBytes = w * 8
     y = y0
     while y < y1 {
@@ -204,8 +203,8 @@ func genLinearGradient(w: int, h: int, angleDeg: float, stops: List<GradientStop
     dx = ca * invSpan
     dy = sa * invSpan
     baseT = 0.5 - hw * dx - hh * dy
-    dp = c.listPtr(dst)
-    lp = c.listPtr(lut)
+    dp = dst.cPtr()
+    lp = lut.cPtr()
     if w * h >= 65536 && h >= 8 {
         q1 = h / 4; q2 = h / 2; q3 = (h * 3) / 4
         f0 = up linearGradStrip(dp, lp, w, h, dx, dy, baseT, 0, q1)
@@ -325,11 +324,11 @@ func meshCatmullRom(p0: float, p1: float, p2: float, p3: float, t: float) -> flo
 func meshGridStrip(dp: Ptr, crPtr: Ptr, cgPtr: Ptr, cbPtr: Ptr, caPtr: Ptr, uxPtr: Ptr, vyPtr: Ptr, l2sPtr: Ptr, cols: int, rows: int, w: int, h: int, useLinear: int, hasWarp: int, y0: int, y1: int) -> int {
     # Precompute horizontal indices & Catmull-Rom weights for uniform fast path
     row = listFill(w, 0)
-    rp = c.listPtr(row)
+    rp = row.cPtr()
     rowBytes = w * 8
     l2s = listFill(4096, 0)
     if useLinear == 1 {
-        c.listPtr(l2s).copyFrom(l2sPtr, 4096 * 8)
+        l2s.cPtr().copyFrom(l2sPtr, 4096 * 8)
     }
     invW = 1.0 / float(max(1, w - 1))
     invH = 1.0 / float(max(1, h - 1))
@@ -340,10 +339,10 @@ func meshGridStrip(dp: Ptr, crPtr: Ptr, cgPtr: Ptr, cbPtr: Ptr, caPtr: Ptr, uxPt
         # Copy control grid into local L1 lists to avoid per-element inttoptr
         nGrid = cols * rows
         cr = listFill(nGrid, 0.0); cg = listFill(nGrid, 0.0); cb = listFill(nGrid, 0.0); ca = listFill(nGrid, 0.0)
-        c.listPtr(cr).copyFrom(crPtr, nGrid * 8)
-        c.listPtr(cg).copyFrom(cgPtr, nGrid * 8)
-        c.listPtr(cb).copyFrom(cbPtr, nGrid * 8)
-        c.listPtr(ca).copyFrom(caPtr, nGrid * 8)
+        cr.cPtr().copyFrom(crPtr, nGrid * 8)
+        cg.cPtr().copyFrom(cgPtr, nGrid * 8)
+        cb.cPtr().copyFrom(cbPtr, nGrid * 8)
+        ca.cPtr().copyFrom(caPtr, nGrid * 8)
         # Precompute horizontal Catmull-Rom tap indices & weights
         xIdx = listFill(w * 4, 0)
         xWgt = listFill(w * 4, 0.0)
@@ -571,10 +570,10 @@ class MeshGradient {
             ca[i] = float(c0.a) / 255.0
         }
         dst = listFill(w * h, 0)
-        dp = c.listPtr(dst)
-        crP = c.listPtr(cr); cgP = c.listPtr(cg); cbP = c.listPtr(cb); caP = c.listPtr(ca)
-        uxP = c.listPtr(this.du); vyP = c.listPtr(this.dv)
-        l2sP = c.listPtr(l2s)
+        dp = dst.cPtr()
+        crP = cr.cPtr(); cgP = cg.cPtr(); cbP = cb.cPtr(); caP = ca.cPtr()
+        uxP = this.du.cPtr(); vyP = this.dv.cPtr()
+        l2sP = l2s.cPtr()
         useLin = 0
         if linearLight { useLin = 1 }
         hasW = 0
@@ -645,11 +644,11 @@ func genMeshGradient(w: int, h: int, cols: int, rows: int, colors: List<Color>, 
 ## @return Number of rows rendered.
 func meshScatteredStrip(dp: Ptr, pxPtr: Ptr, pyPtr: Ptr, invR2Ptr: Ptr, crPtr: Ptr, cgPtr: Ptr, cbPtr: Ptr, caPtr: Ptr, l2sPtr: Ptr, nPts: int, w: int, h: int, power: float, useLinear: int, y0: int, y1: int) -> int {
     row = listFill(w, 0)
-    rp = c.listPtr(row)
+    rp = row.cPtr()
     rowBytes = w * 8
     l2s = listFill(4096, 0)
     if useLinear == 1 {
-        c.listPtr(l2s).copyFrom(l2sPtr, 4096 * 8)
+        l2s.cPtr().copyFrom(l2sPtr, 4096 * 8)
     }
     invW = 1.0 / float(max(1, w - 1))
     invH = 1.0 / float(max(1, h - 1))
@@ -751,18 +750,18 @@ func genScatteredMeshGradient(w: int, h: int, points: List<MeshPoint>, power: fl
         cas[i] = float(pt.color.a) / 255.0
     }
     dst = listFill(w * h, 0)
-    dp = c.listPtr(dst)
+    dp = dst.cPtr()
     useLin = 0
     if linearLight { useLin = 1 }
     if w * h >= 65536 && h >= 8 {
         q1 = h / 4; q2 = h / 2; q3 = (h * 3) / 4
-        f0 = up meshScatteredStrip(dp, c.listPtr(pxs), c.listPtr(pys), c.listPtr(ir2), c.listPtr(crs), c.listPtr(cgs), c.listPtr(cbs), c.listPtr(cas), c.listPtr(l2s), nPts, w, h, power, useLin, 0, q1)
-        f1 = up meshScatteredStrip(dp, c.listPtr(pxs), c.listPtr(pys), c.listPtr(ir2), c.listPtr(crs), c.listPtr(cgs), c.listPtr(cbs), c.listPtr(cas), c.listPtr(l2s), nPts, w, h, power, useLin, q1, q2)
-        f2 = up meshScatteredStrip(dp, c.listPtr(pxs), c.listPtr(pys), c.listPtr(ir2), c.listPtr(crs), c.listPtr(cgs), c.listPtr(cbs), c.listPtr(cas), c.listPtr(l2s), nPts, w, h, power, useLin, q2, q3)
-        _ = meshScatteredStrip(dp, c.listPtr(pxs), c.listPtr(pys), c.listPtr(ir2), c.listPtr(crs), c.listPtr(cgs), c.listPtr(cbs), c.listPtr(cas), c.listPtr(l2s), nPts, w, h, power, useLin, q3, h)
+        f0 = up meshScatteredStrip(dp, pxs.cPtr(), pys.cPtr(), ir2.cPtr(), crs.cPtr(), cgs.cPtr(), cbs.cPtr(), cas.cPtr(), l2s.cPtr(), nPts, w, h, power, useLin, 0, q1)
+        f1 = up meshScatteredStrip(dp, pxs.cPtr(), pys.cPtr(), ir2.cPtr(), crs.cPtr(), cgs.cPtr(), cbs.cPtr(), cas.cPtr(), l2s.cPtr(), nPts, w, h, power, useLin, q1, q2)
+        f2 = up meshScatteredStrip(dp, pxs.cPtr(), pys.cPtr(), ir2.cPtr(), crs.cPtr(), cgs.cPtr(), cbs.cPtr(), cas.cPtr(), l2s.cPtr(), nPts, w, h, power, useLin, q2, q3)
+        _ = meshScatteredStrip(dp, pxs.cPtr(), pys.cPtr(), ir2.cPtr(), crs.cPtr(), cgs.cPtr(), cbs.cPtr(), cas.cPtr(), l2s.cPtr(), nPts, w, h, power, useLin, q3, h)
         _ = (down f0) + (down f1) + (down f2)
     } else {
-        _ = meshScatteredStrip(dp, c.listPtr(pxs), c.listPtr(pys), c.listPtr(ir2), c.listPtr(crs), c.listPtr(cgs), c.listPtr(cbs), c.listPtr(cas), c.listPtr(l2s), nPts, w, h, power, useLin, 0, h)
+        _ = meshScatteredStrip(dp, pxs.cPtr(), pys.cPtr(), ir2.cPtr(), crs.cPtr(), cgs.cPtr(), cbs.cPtr(), cas.cPtr(), l2s.cPtr(), nPts, w, h, power, useLin, 0, h)
     }
     return imgFromData(w, h, dst)
 }

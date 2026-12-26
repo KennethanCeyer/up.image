@@ -132,11 +132,11 @@ func ppmDecode(data: Bytes) -> Image {
             while pos < dlen && data.get(pos) != 10 { pos += 1 }
             continue
         }
-        if b < 48 || b > 57 { throw Error("ppmDecode: invalid token in header") }
+        if b < b'0' || b > b'9' { throw Error("ppmDecode: invalid token in header") }
         v = 0
-        while pos < dlen && data.get(pos) >= 48 && data.get(pos) <= 57 {
+        while pos < dlen && data.get(pos) >= b'0' && data.get(pos) <= b'9' {
             if v > 100000000 { throw Error("ppmDecode: header value overflow") }
-            v = v * 10 + (data.get(pos) - 48)
+            v = v * 10 + (data.get(pos) - b'0')
             pos += 1
         }
         tokens.push(v)
@@ -595,11 +595,11 @@ func pgmDecode(data: Bytes) -> Image {
             while pos < dlen && data.get(pos) != 10 { pos += 1 }
             continue
         }
-        if b < 48 || b > 57 { throw Error("pgmDecode: invalid token in header") }
+        if b < b'0' || b > b'9' { throw Error("pgmDecode: invalid token in header") }
         v = 0
-        while pos < dlen && data.get(pos) >= 48 && data.get(pos) <= 57 {
+        while pos < dlen && data.get(pos) >= b'0' && data.get(pos) <= b'9' {
             if v > 100000000 { throw Error("pgmDecode: header value overflow") }
-            v = v * 10 + (data.get(pos) - 48)
+            v = v * 10 + (data.get(pos) - b'0')
             pos += 1
         }
         tokens.push(v)

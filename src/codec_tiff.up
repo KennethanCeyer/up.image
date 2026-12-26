@@ -1,7 +1,6 @@
 # up.image: Pure-up Baseline & Extended TIFF 6.0 encoder/decoder (LE/BE, Uncompressed, Deflate, PackBits, 8-bit & 16-bit)
 
 import bytes
-import c
 import compress
 import file
 import Color from color
@@ -214,7 +213,7 @@ func tiffWriteIfdEntry(out: Bytes, pos: int, tag: int, ftype: int, count: int, v
 func tiffBuildContainer(w: int, h: int, samplesPerPixel: int, bitsPerSample: int, compression: int, rawPixels: Bytes, bigEnd: bool) -> Bytes {
     payload = rawPixels
     if compression == TiffCompression.Deflate {
-        payload = fastZlibCompressPtr(c.bytesPtr(rawPixels), 0, rawPixels.len())
+        payload = fastZlibCompressPtr(rawPixels.ptr(), 0, rawPixels.len())
     } else if compression == TiffCompression.PackBits {
         payload = tiffPackBitsEncode(rawPixels)
     }
