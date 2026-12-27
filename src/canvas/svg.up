@@ -240,7 +240,7 @@ func rasterizeSvg(svg: str) -> Image {
                 fc = svgParseColor(svgReadAttr(tag, "fill"), op)
                 if fc.a == 0 { fc = rgb(255, 255, 255) }
                 cv.drawText(body, x, max(0, y - 7 * scale), scale, fc)
-                pos = pos + closeIdx + 7
+                pos += closeIdx + 7
             }
         } else {
             svgDrawElement(cv, tag, vbSx, vbSy, vbTx, vbTy)

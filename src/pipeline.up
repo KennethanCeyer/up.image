@@ -234,9 +234,9 @@ func applyFusedPixelStages(px: int, x: int, y: int, w: int, h: int, stages: List
             sr = rf * 0.393 + gf * 0.769 + bf * 0.189
             sg = rf * 0.349 + gf * 0.686 + bf * 0.168
             sb = rf * 0.272 + gf * 0.534 + bf * 0.131
-            rf = rf + (sr - rf) * amt
-            gf = gf + (sg - gf) * amt
-            bf = bf + (sb - bf) * amt
+            rf += (sr - rf) * amt
+            gf += (sg - gf) * amt
+            bf += (sb - bf) * amt
         } else if op == PipelineOp.Opacity {
             af = af * clamp01(st.f1)
         } else if op == PipelineOp.Threshold {
@@ -323,7 +323,7 @@ func buildFusedLut1d(stages: List<PipelineStage>, startIdx: int, endIdx: int) ->
             } else if op == PipelineOp.Exposure {
                 x = x * math.pow(2.0, st.f1)
             } else if op == PipelineOp.Brightness {
-                x = x + float(st.i1)
+                x += float(st.i1)
             } else if op == PipelineOp.Contrast {
                 x = (x - 128.0) * st.f1 + 128.0
             } else if op == PipelineOp.Gamma {
@@ -482,9 +482,9 @@ func fusedPixelStripWorker(srcPtr: Ptr, dstPtr: Ptr, sw: int, sh: int, ow: int, 
                     sr = rf * 0.393 + gf * 0.769 + bf * 0.189
                     sg = rf * 0.349 + gf * 0.686 + bf * 0.168
                     sb = rf * 0.272 + gf * 0.534 + bf * 0.131
-                    rf = rf + (sr - rf) * f1
-                    gf = gf + (sg - gf) * f1
-                    bf = bf + (sb - bf) * f1
+                    rf += (sr - rf) * f1
+                    gf += (sg - gf) * f1
+                    bf += (sb - bf) * f1
                 } else if op == PipelineOp.Opacity {
                     af = af * f1
                 } else if op == PipelineOp.Threshold {

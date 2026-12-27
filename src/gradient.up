@@ -277,7 +277,7 @@ func genConicGradient(w: int, h: int, cx: float, cy: float, startAngleDeg: float
             dx = float(x) - cx
             ang = math.atan2(dy, dx) - startRad
             t = ang * invTwoPi
-            t = t - floor(t)
+            t -= floor(t)
             idx = clamp(int(t * 1023.0 + 0.5), 0, 1023)
             dst[row + x] = lut[idx]
         }
