@@ -4,6 +4,7 @@ import file
 import os
 import bytes
 import compress
+import math
 import {
     BlendMode, BorderMode, Canvas, ColorSpace, FitMode, Image, LineCap, LineJoin,
     ResampleFilter, StructElem, SvgDoc, TextAlign, WrapMode, asyncBatchProcess,
@@ -628,7 +629,7 @@ test "up.image: Path2D, Canvas transforms, shapes, splines, and SVG rasterizer" 
         _ = p.roundedRect(8.0, 8.0, 20.0, 14.0, 4.0)
     })
     _ = cv.clipPath((p: Path2D) => {
-        _ = p.arc(32.0, 32.0, 16.0, 0.0, 6.2831853, 12).close()
+        _ = p.arc(32.0, 32.0, 16.0, 0.0, 2.0 * math.pi(), 12).close()
     })
     cv.fillRect(0, 0, 64, 64, rgba(255, 100, 100, 64))
     cv.resetClip()

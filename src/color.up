@@ -1,6 +1,7 @@
 # up.image: Color spaces (RGBA, RGB, Gray, GrayA, HSL, HSV, Lab, YCbCr, CMYK, LinearRGB),
 # premultiplied alpha, Porter-Duff & Photoshop blend modes, and idiomatic Color receivers.
 
+import bytes
 import math
 
 ## Compositing and Porter-Duff blend modes used by blendChannel, blendPixel, and Image.composite.
@@ -123,18 +124,14 @@ class Color {
     ## Format this color as a lowercase hexadecimal string (#rrggbb or #rrggbbaa when alpha < 255).
     ## @return Hex color string starting with '#'.
     func toHex() -> str {
-        hex = "0123456789abcdef"
-        sb = StrBuf()
-        sb.append("#")
-        vals = [this.r, this.g, this.b, this.a]
         cnt = 3
         if this.a != 255 { cnt = 4 }
-        for i in range(cnt) {
-            v = vals[i]
-            sb.append(hex[(v >> 4) & 15])
-            sb.append(hex[v & 15])
-        }
-        return sb.str()
+        buf = bytes.alloc(cnt)
+        _ = buf.set(0, this.r & 255)
+        _ = buf.set(1, this.g & 255)
+        _ = buf.set(2, this.b & 255)
+        if cnt == 4 { _ = buf.set(3, this.a & 255) }
+        return "#" + buf.toHex()
     }
 
     ## Convert this RGB color to HSL [hueDegrees, saturation, lightness].

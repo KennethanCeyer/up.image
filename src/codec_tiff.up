@@ -22,8 +22,8 @@ enum TiffCompression {
 ## @return Unsigned 16-bit integer.
 func tiffReadU16(data: Bytes, off: int, bigEnd: bool) -> int {
     if off < 0 || off + 2 > data.len() { throw Error("tiffDecode: truncated U16 field") }
-    if bigEnd { return (data.get(off) << 8) | data.get(off + 1) }
-    return data.get(off) | (data.get(off + 1) << 8)
+    if bigEnd { return data.readU16Be(off) }
+    return data.readU16Le(off)
 }
 
 ## Read a 32-bit unsigned integer from data at byte offset off honoring endianness.
@@ -33,10 +33,8 @@ func tiffReadU16(data: Bytes, off: int, bigEnd: bool) -> int {
 ## @return Unsigned 32-bit integer.
 func tiffReadU32(data: Bytes, off: int, bigEnd: bool) -> int {
     if off < 0 || off + 4 > data.len() { throw Error("tiffDecode: truncated U32 field") }
-    if bigEnd {
-        return (data.get(off) << 24) | (data.get(off + 1) << 16) | (data.get(off + 2) << 8) | data.get(off + 3)
-    }
-    return data.get(off) | (data.get(off + 1) << 8) | (data.get(off + 2) << 16) | (data.get(off + 3) << 24)
+    if bigEnd { return data.readU32Be(off) }
+    return data.readU32Le(off)
 }
 
 ## Write a 16-bit unsigned integer into out at byte offset off honoring endianness.
@@ -46,9 +44,9 @@ func tiffReadU32(data: Bytes, off: int, bigEnd: bool) -> int {
 ## @param bigEnd True for big-endian, false for little-endian.
 func tiffWriteU16(out: Bytes, off: int, val: int, bigEnd: bool) -> nil {
     if bigEnd {
-        _ = out.set(off, (val >> 8) & 255); _ = out.set(off + 1, val & 255)
+        _ = out.writeU16Be(off, val)
     } else {
-        _ = out.set(off, val & 255); _ = out.set(off + 1, (val >> 8) & 255)
+        _ = out.writeU16Le(off, val)
     }
 }
 
@@ -59,11 +57,9 @@ func tiffWriteU16(out: Bytes, off: int, val: int, bigEnd: bool) -> nil {
 ## @param bigEnd True for big-endian, false for little-endian.
 func tiffWriteU32(out: Bytes, off: int, val: int, bigEnd: bool) -> nil {
     if bigEnd {
-        _ = out.set(off, (val >> 24) & 255); _ = out.set(off + 1, (val >> 16) & 255)
-        _ = out.set(off + 2, (val >> 8) & 255); _ = out.set(off + 3, val & 255)
+        _ = out.writeU32Be(off, val)
     } else {
-        _ = out.set(off, val & 255); _ = out.set(off + 1, (val >> 8) & 255)
-        _ = out.set(off + 2, (val >> 16) & 255); _ = out.set(off + 3, (val >> 24) & 255)
+        _ = out.writeU32Le(off, val)
     }
 }
 
