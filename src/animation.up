@@ -525,11 +525,11 @@ func gifEncodeAdaptive(anim: Animation, dither: bool = true) -> Bytes {
         q = quantizeWithPalette(img, pal, dMode)
         lzw = gifLzwCompress(q.indices)
         _ = out.pushU8(8)
-        pos = 0; ln = len(lzw)
+        pos = 0; ln = lzw.len()
         while pos < ln {
             blk = min(255, ln - pos)
             _ = out.pushU8(blk)
-            for k in range(blk) { _ = out.pushU8(lzw[pos + k]) }
+            for k in range(blk) { _ = out.pushU8(lzw.get(pos + k)) }
             pos += blk
         }
         _ = out.pushU8(0)

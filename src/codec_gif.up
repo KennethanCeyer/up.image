@@ -145,15 +145,15 @@ func gifQuantizePixel(p: int) -> int {
 }
 
 ## Emit an LSB-first LZW code into GIF sub-blocks.
-## @param out Byte accumulator for raw LZW bytes.
+## @param out ByteBuf accumulator for raw LZW bytes.
 ## @param bitState 2 entry state [bitBuf, bitCount].
 ## @param code LZW code value.
 ## @param codeSize Current bit width in [3, 12].
-func gifLzwEmit(out: List<int>, bitState: List<int>, code: int, codeSize: int) -> nil {
+func gifLzwEmit(out: ByteBuf, bitState: List<int>, code: int, codeSize: int) -> nil {
     bitState[0] = bitState[0] | (code << bitState[1])
     bitState[1] = bitState[1] + codeSize
     while bitState[1] >= 8 {
-        out.push(bitState[0] & 255)
+        _ = out.pushU8(bitState[0] & 255)
         bitState[0] = bitState[0] >> 8
         bitState[1] = bitState[1] - 8
     }
@@ -161,11 +161,11 @@ func gifLzwEmit(out: List<int>, bitState: List<int>, code: int, codeSize: int) -
 
 ## Compress a list of 8 bit palette indices using GIF variable-width LZW (minCodeSize = 8).
 ## @param indices Palette index list of length w * h.
-## @return Compressed LZW byte stream (ready to split into <=255 byte GIF sub-blocks).
-func gifLzwCompress(indices: List<int>) -> List<int> {
+## @return Compressed LZW Bytes stream (ready to split into <=255 byte GIF sub-blocks).
+func gifLzwCompress(indices: List<int>) -> Bytes {
     clearCode = 256
     eoiCode = 257
-    out = List<int>()
+    out = ByteBuf(256)
     bitState = [0, 0]
     codeSize = 9
     nextCode = 258
@@ -178,8 +178,8 @@ func gifLzwCompress(indices: List<int>) -> List<int> {
     n = len(indices)
     if n == 0 {
         gifLzwEmit(out, bitState, eoiCode, codeSize)
-        if bitState[1] > 0 { out.push(bitState[0] & 255) }
-        return out
+        if bitState[1] > 0 { _ = out.pushU8(bitState[0] & 255) }
+        return out.toBytes()
     }
 
     prefix = indices[0]
@@ -217,16 +217,16 @@ func gifLzwCompress(indices: List<int>) -> List<int> {
     }
     gifLzwEmit(out, bitState, prefix, codeSize)
     gifLzwEmit(out, bitState, eoiCode, codeSize)
-    if bitState[1] > 0 { out.push(bitState[0] & 255) }
-    return out
+    if bitState[1] > 0 { _ = out.pushU8(bitState[0] & 255) }
+    return out.toBytes()
 }
 
 ## Decompress a GIF LZW sub-block payload into palette indices.
-## @param lzwBytes Concatenated raw LZW bytes.
+## @param lzwBytes Concatenated raw LZW Bytes.
 ## @param minCodeSize Minimum LZW code size (typically 2..8).
 ## @param expectedCount Maximum number of pixels to output.
 ## @return Decoded palette index list.
-func gifLzwDecompress(lzwBytes: List<int>, minCodeSize: int, expectedCount: int) -> List<int> {
+func gifLzwDecompress(lzwBytes: Bytes, minCodeSize: int, expectedCount: int) -> List<int> {
     clearCode = 1 << minCodeSize
     eoiCode = clearCode + 1
     codeSize = minCodeSize + 1
@@ -242,13 +242,13 @@ func gifLzwDecompress(lzwBytes: List<int>, minCodeSize: int, expectedCount: int)
     bitBuf = 0
     bitCount = 0
     bytePos = 0
-    nBytes = len(lzwBytes)
+    nBytes = lzwBytes.len()
     prevCode = -1
     firstChar = 0
 
     while len(out) < expectedCount {
         while bitCount < codeSize && bytePos < nBytes {
-            bitBuf = bitBuf | (lzwBytes[bytePos] << bitCount)
+            bitBuf = bitBuf | (lzwBytes.get(bytePos) << bitCount)
             bitCount += 8
             bytePos += 1
         }
@@ -361,12 +361,12 @@ func gifEncodeAnimated(anim: ImageFrames) -> Bytes {
         lzw = gifLzwCompress(indices)
         _ = out.pushU8(8) # LZW min code size
         pos = 0
-        ln = len(lzw)
+        ln = lzw.len()
         while pos < ln {
             blk = ln - pos
             if blk > 255 { blk = 255 }
             _ = out.pushU8(blk)
-            for k in range(blk) { _ = out.pushU8(lzw[pos + k]) }
+            for k in range(blk) { _ = out.pushU8(lzw.get(pos + k)) }
             pos += blk
         }
         _ = out.pushU8(0) # Block terminator
@@ -473,15 +473,15 @@ func gifDecodeAnimated(data: Bytes) -> ImageFrames {
             if minCodeSize < 2 || minCodeSize > 11 { throw Error("gifDecodeAnimated: invalid LZW minimum code size") }
             if lw <= 0 || lh <= 0 { throw Error("gifDecodeAnimated: invalid frame dimensions") }
             validateImageDimensions(lw, lh, "gifDecodeAnimated")
-            lzwBytes = List<int>()
+            lzwBuf = ByteBuf(256)
             while pos < n {
                 sz = data.get(pos); pos += 1
                 if sz == 0 { break }
                 for k in range(sz) {
-                    if pos < n { lzwBytes.push(data.get(pos)); pos += 1 }
+                    if pos < n { _ = lzwBuf.pushU8(data.get(pos)); pos += 1 }
                 }
             }
-            indices = gifLzwDecompress(lzwBytes, minCodeSize, lw * lh)
+            indices = gifLzwDecompress(lzwBuf.toBytes(), minCodeSize, lw * lh)
             frameBuf = listFill(sw * sh, 0)
             for i in range(sw * sh) { frameBuf[i] = canvasBuf[i] }
             for y in range(lh) {

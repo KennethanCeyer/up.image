@@ -218,12 +218,12 @@ func jpegStdHuffSpec(which: int) -> List<int> {
     ]
 }
 
-## Append nbits MSB-first into a JPEG entropy-coded byte buffer with automatic 0xFF00 byte stuffing.
-## @param out Output byte accumulator list.
+## Append nbits MSB-first into a JPEG entropy-coded ByteBuf with automatic 0xFF00 byte stuffing.
+## @param out Output ByteBuf accumulator.
 ## @param state 2 entry bit buffer state [bitBuf, bitCount].
 ## @param bits Value whose lower nbits are emitted.
 ## @param nbits Number of bits to emit.
-func jpegWriteBits(out: List<int>, state: List<int>, bits: int, nbits: int) -> nil {
+func jpegWriteBits(out: ByteBuf, state: List<int>, bits: int, nbits: int) -> nil {
     if nbits <= 0 { return }
     mask = (1 << nbits) - 1
     state[0] = (state[0] << nbits) | (bits & mask)
@@ -231,8 +231,8 @@ func jpegWriteBits(out: List<int>, state: List<int>, bits: int, nbits: int) -> n
     while state[1] >= 8 {
         state[1] = state[1] - 8
         b = (state[0] >> state[1]) & 255
-        out.push(b)
-        if b == 255 { out.push(0) }
+        _ = out.pushU8(b)
+        if b == 255 { _ = out.pushU8(0) }
     }
 }
 
@@ -241,10 +241,10 @@ func jpegWriteBits(out: List<int>, state: List<int>, bits: int, nbits: int) -> n
 ## @param prevDc Previous DC value for this component.
 ## @param dcEnc 512 entry DC Huffman encode table.
 ## @param acEnc 512 entry AC Huffman encode table.
-## @param out Output byte accumulator list.
+## @param out Output ByteBuf accumulator.
 ## @param state 2 entry bit buffer state [bitBuf, bitCount].
 ## @return Current DC coefficient for the next block predictor.
-func jpegEncodeBlock(qBlk: List<int>, prevDc: int, dcEnc: List<int>, acEnc: List<int>, out: List<int>, state: List<int>) -> int {
+func jpegEncodeBlock(qBlk: List<int>, prevDc: int, dcEnc: List<int>, acEnc: List<int>, out: ByteBuf, state: List<int>) -> int {
     dc = qBlk[0]
     diff = dc - prevDc
     cat = jpegCategory(diff)
@@ -331,44 +331,44 @@ func jpegEncode(img: Image, quality: int = 85) -> Bytes {
     acYEnc = jpegBuildHuffEnc(specAcY.slice(0, 16), specAcY.slice(16, len(specAcY)))
     acCEnc = jpegBuildHuffEnc(specAcC.slice(0, 16), specAcC.slice(16, len(specAcC)))
 
-    out = List<int>()
+    out = ByteBuf(1024)
     # SOI
-    out.push(0xFF); out.push(0xD8)
+    _ = out.pushU8(0xFF); _ = out.pushU8(0xD8)
     # JFIF APP0
     app0 = [0xFF,0xE0,0x00,0x10, 0x4A,0x46,0x49,0x46,0x00, 0x01,0x01,0x00, 0x00,0x01,0x00,0x01, 0x00,0x00]
-    for i in range(len(app0)) { out.push(app0[i]) }
+    for i in range(len(app0)) { _ = out.pushU8(app0[i]) }
     # EXIF APP1 when orientation != 1
     if img.exifOrientation >= 1 && img.exifOrientation <= 8 && img.exifOrientation != 1 {
         app1 = jpegBuildExifApp1(img.exifOrientation)
-        for i in range(len(app1)) { out.push(app1[i]) }
+        for i in range(len(app1)) { _ = out.pushU8(app1[i]) }
     }
     # DQT (Y=0, C=1)
-    out.push(0xFF); out.push(0xDB); out.push(0x00); out.push(67); out.push(0)
-    for i in range(64) { out.push(qY[i]) }
-    out.push(0xFF); out.push(0xDB); out.push(0x00); out.push(67); out.push(1)
-    for i in range(64) { out.push(qC[i]) }
+    _ = out.pushU8(0xFF); _ = out.pushU8(0xDB); _ = out.pushU8(0x00); _ = out.pushU8(67); _ = out.pushU8(0)
+    for i in range(64) { _ = out.pushU8(qY[i]) }
+    _ = out.pushU8(0xFF); _ = out.pushU8(0xDB); _ = out.pushU8(0x00); _ = out.pushU8(67); _ = out.pushU8(1)
+    for i in range(64) { _ = out.pushU8(qC[i]) }
     # SOF0 (Baseline DCT, 3 components, 4:4:4 sampling 1x1)
-    out.push(0xFF); out.push(0xC0); out.push(0x00); out.push(17); out.push(8)
-    out.push((h >> 8) & 255); out.push(h & 255)
-    out.push((w >> 8) & 255); out.push(w & 255)
-    out.push(3)
-    out.push(1); out.push(0x11); out.push(0)
-    out.push(2); out.push(0x11); out.push(1)
-    out.push(3); out.push(0x11); out.push(1)
+    _ = out.pushU8(0xFF); _ = out.pushU8(0xC0); _ = out.pushU8(0x00); _ = out.pushU8(17); _ = out.pushU8(8)
+    _ = out.pushU16Be(h)
+    _ = out.pushU16Be(w)
+    _ = out.pushU8(3)
+    _ = out.pushU8(1); _ = out.pushU8(0x11); _ = out.pushU8(0)
+    _ = out.pushU8(2); _ = out.pushU8(0x11); _ = out.pushU8(1)
+    _ = out.pushU8(3); _ = out.pushU8(0x11); _ = out.pushU8(1)
     # DHT tables (0x00 DC Y, 0x01 DC C, 0x10 AC Y, 0x11 AC C)
     specs = [specDcY, specDcC, specAcY, specAcC]
     ids = [0x00, 0x01, 0x10, 0x11]
     for t in range(4) {
         sp = specs[t]
         segLen = 3 + len(sp)
-        out.push(0xFF); out.push(0xC4)
-        out.push((segLen >> 8) & 255); out.push(segLen & 255)
-        out.push(ids[t])
-        for i in range(len(sp)) { out.push(sp[i]) }
+        _ = out.pushU8(0xFF); _ = out.pushU8(0xC4)
+        _ = out.pushU16Be(segLen)
+        _ = out.pushU8(ids[t])
+        for i in range(len(sp)) { _ = out.pushU8(sp[i]) }
     }
     # SOS
     sos = [0xFF,0xDA,0x00,0x0C, 3, 1,0x00, 2,0x11, 3,0x11, 0x00,0x3F,0x00]
-    for i in range(len(sos)) { out.push(sos[i]) }
+    for i in range(len(sos)) { _ = out.pushU8(sos[i]) }
 
     src = img.data
     state = [0, 0]
@@ -423,11 +423,8 @@ func jpegEncode(img: Image, quality: int = 85) -> Bytes {
         jpegWriteBits(out, state, (1 << pad) - 1, pad)
     }
     # EOI
-    out.push(0xFF); out.push(0xD9)
-
-    res = bytes.alloc(len(out))
-    for i in range(len(out)) { res.set(i, out[i]) }
-    return res
+    _ = out.pushU8(0xFF); _ = out.pushU8(0xD9)
+    return out.toBytes()
 }
 
 ## Extract EXIF Orientation tag (1..8) from an APP1 EXIF segment inside JPEG bytes.

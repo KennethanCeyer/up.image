@@ -15101,14 +15101,14 @@ Standard Annex K Huffman bit-length counts and symbol tables for baseline JPEG.
 ### `jpegWriteBits`
 
 ```up
-func jpegWriteBits(out: List<int>, state: List<int>, bits: int, nbits: int) -> nil
+func jpegWriteBits(out: ByteBuf, state: List<int>, bits: int, nbits: int) -> nil
 ```
 
-Append nbits MSB-first into a JPEG entropy-coded byte buffer with automatic 0xFF00 byte stuffing.
+Append nbits MSB-first into a JPEG entropy-coded ByteBuf with automatic 0xFF00 byte stuffing.
 
 **Parameters**
 
-- `out`: Output byte accumulator list.
+- `out`: Output ByteBuf accumulator.
 - `state`: 2 entry bit buffer state [bitBuf, bitCount].
 - `bits`: Value whose lower nbits are emitted.
 - `nbits`: Number of bits to emit.
@@ -15116,7 +15116,7 @@ Append nbits MSB-first into a JPEG entropy-coded byte buffer with automatic 0xFF
 ### `jpegEncodeBlock`
 
 ```up
-func jpegEncodeBlock(qBlk: List<int>, prevDc: int, dcEnc: List<int>, acEnc: List<int>, out: List<int>, state: List<int>) -> int
+func jpegEncodeBlock(qBlk: List<int>, prevDc: int, dcEnc: List<int>, acEnc: List<int>, out: ByteBuf, state: List<int>) -> int
 ```
 
 Encode a single 8x8 quantized block (DC delta + AC run-length symbols) into the JPEG bitstream.
@@ -15127,7 +15127,7 @@ Encode a single 8x8 quantized block (DC delta + AC run-length symbols) into the 
 - `prevDc`: Previous DC value for this component.
 - `dcEnc`: 512 entry DC Huffman encode table.
 - `acEnc`: 512 entry AC Huffman encode table.
-- `out`: Output byte accumulator list.
+- `out`: Output ByteBuf accumulator.
 - `state`: 2 entry bit buffer state [bitBuf, bitCount].
 
 **Returns**: Current DC coefficient for the next block predictor.
@@ -15494,14 +15494,14 @@ Embed an EXIF Orientation tag (1..8) APP1 segment into an existing JPEG byte str
 ### `jpegWriteCommonHeaders`
 
 ```up
-func jpegWriteCommonHeaders(out: List<int>, w: int, h: int, sofMarker: int, yHv: int, qY: List<int>, qC: List<int>, orient: int, iccProfile: Bytes, xmpXml: str) -> nil
+func jpegWriteCommonHeaders(out: ByteBuf, w: int, h: int, sofMarker: int, yHv: int, qY: List<int>, qC: List<int>, orient: int, iccProfile: Bytes, xmpXml: str) -> nil
 ```
 
 Internal helper writing common JPEG headers (SOI, APP0, optional EXIF/ICC/XMP, DQT, SOF, DHT).
 
 **Parameters**
 
-- `out`: Destination byte list.
+- `out`: Destination ByteBuf accumulator.
 - `w`: Image width.
 - `h`: Image height.
 - `sofMarker`: 0xC0 for Baseline or 0xC2 for Progressive.
@@ -15533,7 +15533,7 @@ Encode an Image as Baseline JPEG with configurable quality, chroma subsampling (
 ### `jpegWriteProgressiveAcScan`
 
 ```up
-func jpegWriteProgressiveAcScan(blocks: List<List<int>>, compId: int, acTableId: int, ss: int, se: int, acEnc: List<int>, out: List<int>) -> nil
+func jpegWriteProgressiveAcScan(blocks: List<List<int>>, compId: int, acTableId: int, ss: int, se: int, acEnc: List<int>, out: ByteBuf) -> nil
 ```
 
 Internal helper encoding a single non-interleaved Progressive AC spectral band [ss..se] (Ah=0, Al=0) for one component.
@@ -15546,7 +15546,7 @@ Internal helper encoding a single non-interleaved Progressive AC spectral band [
 - `ss`: Spectral selection start (1..63).
 - `se`: Spectral selection end (ss..63).
 - `acEnc`: Encoded AC Huffman lookup table.
-- `out`: Destination JPEG byte stream.
+- `out`: Destination JPEG ByteBuf stream.
 
 ### `jpegEncodeProgressive`
 
@@ -15866,14 +15866,14 @@ Quantize a single RGBA8 pixel to the nearest index in the standard 256 entry GIF
 ### `gifLzwEmit`
 
 ```up
-func gifLzwEmit(out: List<int>, bitState: List<int>, code: int, codeSize: int) -> nil
+func gifLzwEmit(out: ByteBuf, bitState: List<int>, code: int, codeSize: int) -> nil
 ```
 
 Emit an LSB-first LZW code into GIF sub-blocks.
 
 **Parameters**
 
-- `out`: Byte accumulator for raw LZW bytes.
+- `out`: ByteBuf accumulator for raw LZW bytes.
 - `bitState`: 2 entry state [bitBuf, bitCount].
 - `code`: LZW code value.
 - `codeSize`: Current bit width in [3, 12].
@@ -15881,7 +15881,7 @@ Emit an LSB-first LZW code into GIF sub-blocks.
 ### `gifLzwCompress`
 
 ```up
-func gifLzwCompress(indices: List<int>) -> List<int>
+func gifLzwCompress(indices: List<int>) -> Bytes
 ```
 
 Compress a list of 8 bit palette indices using GIF variable-width LZW (minCodeSize = 8).
@@ -15890,19 +15890,19 @@ Compress a list of 8 bit palette indices using GIF variable-width LZW (minCodeSi
 
 - `indices`: Palette index list of length w * h.
 
-**Returns**: Compressed LZW byte stream (ready to split into <=255 byte GIF sub-blocks).
+**Returns**: Compressed LZW Bytes stream (ready to split into <=255 byte GIF sub-blocks).
 
 ### `gifLzwDecompress`
 
 ```up
-func gifLzwDecompress(lzwBytes: List<int>, minCodeSize: int, expectedCount: int) -> List<int>
+func gifLzwDecompress(lzwBytes: Bytes, minCodeSize: int, expectedCount: int) -> List<int>
 ```
 
 Decompress a GIF LZW sub-block payload into palette indices.
 
 **Parameters**
 
-- `lzwBytes`: Concatenated raw LZW bytes.
+- `lzwBytes`: Concatenated raw LZW Bytes.
 - `minCodeSize`: Minimum LZW code size (typically 2..8).
 - `expectedCount`: Maximum number of pixels to output.
 
@@ -16080,14 +16080,14 @@ Reverse the lowest nbits of an integer for VP8L canonical LSB-first Huffman code
 ### `webpWriteBits`
 
 ```up
-func webpWriteBits(out: List<int>, state: List<int>, val: int, nbits: int) -> nil
+func webpWriteBits(out: ByteBuf, state: List<int>, val: int, nbits: int) -> nil
 ```
 
-Append nbits LSB-first into a WebP VP8L byte accumulator.
+Append nbits LSB-first into a WebP VP8L ByteBuf accumulator.
 
 **Parameters**
 
-- `out`: Output byte list.
+- `out`: Output ByteBuf.
 - `state`: 2 entry bit writer state [bitBuf, bitCount].
 - `val`: Unsigned bit payload.
 - `nbits`: Number of bits to write.
@@ -16111,28 +16111,28 @@ Read nbits LSB-first from a WebP VP8L byte stream.
 ### `webpWriteUniform8Code`
 
 ```up
-func webpWriteUniform8Code(out: List<int>, state: List<int>, trailingZeros: int) -> nil
+func webpWriteUniform8Code(out: ByteBuf, state: List<int>, trailingZeros: int) -> nil
 ```
 
 Emit a VP8L canonical uniform 8 bit prefix code covering symbols 0..255 (exact RFC 9649 format).
 
 **Parameters**
 
-- `out`: Output byte list.
+- `out`: Output ByteBuf.
 - `state`: Bit writer state [bitBuf, bitCount].
 - `trailingZeros`: Number of trailing unused zero-length symbols after 255 (24 for Green alphabet 280, 0 for R/B/A 256).
 
 ### `webpWriteSingleZeroCode`
 
 ```up
-func webpWriteSingleZeroCode(out: List<int>, state: List<int>) -> nil
+func webpWriteSingleZeroCode(out: ByteBuf, state: List<int>) -> nil
 ```
 
 Emit a VP8L 1 symbol simple prefix code for symbol 0 (used for unused Distance alphabet).
 
 **Parameters**
 
-- `out`: Output byte list.
+- `out`: Output ByteBuf.
 - `state`: Bit writer state [bitBuf, bitCount].
 
 ### `webpEncodeVp8lPayload`
@@ -16446,28 +16446,28 @@ Extended VP8X WebP container with ALPH alpha planes, Animated WebP (ANIM/ANMF) m
 ### `webpAppendRiffChunk`
 
 ```up
-func webpAppendRiffChunk(out: List<int>, fourCc: str, payload: Bytes) -> nil
+func webpAppendRiffChunk(out: ByteBuf, fourCc: str, payload: Bytes) -> nil
 ```
 
 Append a 4-byte FourCC + little-endian size + payload (+ 1-byte zero pad if odd) RIFF chunk to out.
 
 **Parameters**
 
-- `out`: Destination byte list.
+- `out`: Destination ByteBuf accumulator.
 - `fourCc`: 4 character ASCII chunk FourCC (e.g. "VP8X", "ANIM", "ANMF", "ALPH", "ICCP", "EXIF", "XMP ").
 - `payload`: Raw chunk payload Bytes.
 
 ### `webpWrapRiff`
 
 ```up
-func webpWrapRiff(chunksBody: List<int>) -> Bytes
+func webpWrapRiff(chunksBody: ByteBuf) -> Bytes
 ```
 
-Wrap a list of RIFF chunk body bytes in a complete "RIFF" + size + "WEBP" header.
+Wrap a ByteBuf of RIFF chunk body bytes in a complete "RIFF" + size + "WEBP" header.
 
 **Parameters**
 
-- `chunksBody`: Pre-encoded RIFF sub-chunks bytes.
+- `chunksBody`: Pre-encoded RIFF sub-chunks ByteBuf.
 
 **Returns**: Complete RIFF WEBP Bytes.
 

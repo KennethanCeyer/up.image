@@ -52,15 +52,11 @@ function mpPerSec(pixels, ms) {
 function main() {
   const upBin = resolveUpBin();
   const upVer = execFileSync(upBin, ["version"], { encoding: "utf8" }).trim().split(/\r?\n/)[0];
-  let ccVer = "zig cc";
+  let ccVer = "cc";
   try {
-    ccVer = execFileSync("cc", ["--version"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim().split(/\r?\n/)[0] || "zig cc";
+    ccVer = execFileSync("cc", ["--version"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim().split(/\r?\n/)[0] || "cc";
   } catch {
-    try {
-      ccVer = "zig cc (" + execFileSync("zig", ["version"], { encoding: "utf8" }).trim() + ")";
-    } catch {
-      ccVer = "zig cc";
-    }
+    ccVer = "cc";
   }
   const pyVer = execFileSync("python3", ["--version"], { encoding: "utf8" }).trim();
 

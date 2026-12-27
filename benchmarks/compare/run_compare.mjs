@@ -4,7 +4,7 @@
  *
  * Compiles and runs identical raster/filter/codec kernels across:
  *   1. up.image  (up build -O3, libLLVM 18 in-process)
- *   2. C++20     (zig c++ / g++ -O3 -march=native -std=c++20)
+ *   2. C++20     (c++ / g++ -O3 -march=native -std=c++20)
  *   3. Rust      (rustc -C opt-level=3 -C target-cpu=native)
  *   4. Go        (go build, stdlib image + image/png)
  *   5. Java 21   (javac + java HotSpot JIT, DataBufferInt + ImageIO)
@@ -134,7 +134,7 @@ try {
 
   run("up", ["build", "-O3", "benchmarks/bench_compare_up.up", "-o", upBin]);
   run("up", ["build", "-O3", "benchmarks/bench_image.up", "-o", legacyUpBin]);
-  run("zig", ["c++", "-O3", "-march=native", "-std=c++20", "benchmarks/compare/bench_cpp.cpp", "-o", cppBin]);
+  run("c++", ["-O3", "-march=native", "-std=c++20", "benchmarks/compare/bench_cpp.cpp", "-o", cppBin]);
   run("rustc", ["-C", "opt-level=3", "-C", "target-cpu=native", "benchmarks/compare/bench_rust.rs", "-o", rustBin]);
   run("go", ["build", "-o", goBin, "benchmarks/compare/bench_go.go"]);
   run("javac", ["-d", tmpDir, "benchmarks/compare/BenchJava.java"]);
@@ -308,7 +308,7 @@ try {
       iterations: 9,
       compilers: {
         up: `${getVersion("up", ["--version"])} (up build -O3, libLLVM 18)`,
-        cpp: `${getVersion("zig", ["c++", "--version"])} (zig c++ -O3 -march=native -std=c++20)`,
+        cpp: `${getVersion("c++", ["--version"])} (c++ -O3 -march=native -std=c++20)`,
         rust: `${getVersion("rustc", ["--version"])} (-C opt-level=3 -C target-cpu=native)`,
         go: `${getVersion("go", ["version"])} (go build)`,
         java: `${getVersion("javac", ["-version"])} (HotSpot JIT, 5 warmup iters)`,

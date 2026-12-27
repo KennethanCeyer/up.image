@@ -68,15 +68,15 @@ func tiffWriteU32(out: Bytes, off: int, val: int, bigEnd: bool) -> nil {
 ## @return PackBits-compressed Bytes.
 func tiffPackBitsEncode(src: Bytes) -> Bytes {
     n = src.len()
-    out = List<int>()
+    out = ByteBuf(n + 64)
     i = 0
     while i < n {
         # Check for run of >= 3 identical bytes
         run = 1
         while i + run < n && run < 128 && src.get(i + run) == src.get(i) { run += 1 }
         if run >= 3 {
-            out.push((257 - run) & 255)
-            out.push(src.get(i))
+            _ = out.pushU8((257 - run) & 255)
+            _ = out.pushU8(src.get(i))
             i += run
         } else {
             litStart = i
@@ -85,13 +85,11 @@ func tiffPackBitsEncode(src: Bytes) -> Bytes {
                 if i + 2 < n && src.get(i) == src.get(i + 1) && src.get(i) == src.get(i + 2) { break }
                 i += 1; litLen += 1
             }
-            out.push((litLen - 1) & 255)
-            for k in range(litLen) { out.push(src.get(litStart + k)) }
+            _ = out.pushU8((litLen - 1) & 255)
+            for k in range(litLen) { _ = out.pushU8(src.get(litStart + k)) }
         }
     }
-    res = bytes.alloc(len(out))
-    for k in range(len(out)) { _ = res.set(k, out[k]) }
-    return res
+    return out.toBytes()
 }
 
 ## Decompress PackBits-encoded strip bytes into a fixed-length output Bytes buffer.

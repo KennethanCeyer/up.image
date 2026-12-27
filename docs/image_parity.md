@@ -1,6 +1,6 @@
 # up.image 1:1 Parity Matrix (Pillow, OpenCV, Sharp, Skia)
 
-This document tracks 1:1 API parity between `up.image` (18 pure `up` modules, 0 external C dependencies) and Pillow (`PIL`), OpenCV (`cv2.imgproc`), Sharp, and Skia 2D graphics, alongside the 5 `up` native architectural pillars and verified `up 0.3.0` compiler notes.
+This document tracks 1:1 API parity between `up.image` (18 pure `up` modules, 0 external C dependencies) and Pillow (`PIL`), OpenCV (`cv2.imgproc`), Sharp, and Skia 2D graphics, alongside the 5 `up` native architectural pillars and verified `up 0.5.8` compiler notes.
 
 ## 5 `up` Native Architectural Pillars
 
@@ -92,12 +92,12 @@ Measured with `up build -O3` on `benchmarks/bench_lazy_and_parallel.up` (5 runs 
 | 3x3 homography `perspectiveWarp` (512x512) | 43 ms (1 worker) | **32 ms** (4 `upflow` workers) | **1.34x faster** |
 | Separable Lanczos3 resize (512->256) | 684 ms (2D non-separable) | **32 ms** (1T) / **50 ms** (4T under host contention) | **10x+ faster** via separable precomputed weight tables |
 
-## 8. Documented `up 0.3.0` Compiler Edge Cases & Idiomatic Solutions
+## 8. Documented `up 0.5.8` Compiler Edge Cases & Idiomatic Solutions
 
-During this overhaul on `up 0.3.0`, we documented and cleanly handled 5 real compiler behaviors so `up.image` compiles with 0 warnings, passes >= 95% coverage, and passes strict 0 byte leak checks (`UP_LEAK_STRICT=1`):
+Verified through `up 0.5.8`, `up.image` documents and handles these compiler/runtime patterns so the library compiles with 0 warnings, passes >= 95% coverage, and passes strict 0 byte leak checks (`UP_LEAK_STRICT=1`):
 
-1. **Built-in `Bytes` receiver extension return type fallback (`up/src/types.up:2801`)**: `up 0.3.0` intercepts method calls on built-in `Bytes` before checking user-defined receiver extensions (`func Bytes.decodeImage() -> Image`), returning `int` in the typechecker even though runtime codegen returns the `Image` handle cleanly. `up.image` exports both `bytes.decodeImage()` / `bytes.detectImageFormat()` / `bytes.extractExif()` and typed `decodeImage(bytes)` / `gifDecodeAnimated(bytes)` / `parseExifFromBytes(bytes)` so callers can chain typed `Image` methods without type errors.
-2. **Methods on `Bytes` inside `func Bytes.method()`**: Inside a `Bytes` extension method, calling module-qualified `bytes.len(this)` or `bytes.toStr(this)` triggers IR mismatches; using instance methods `this.len()`, `this.get(i)`, `this.toStr()` or delegating to a free function compiles cleanly.
-3. **Upcoming `watch`, `static func`, and `FlowPool`/`FlowGroup` syntax**: `up 0.3.0`'s parser does not yet accept `watch x = ...`, `static func`, or `with FlowPool(n)` constructors, while `pipe.new/send/recv/close/free` and `up`/`down` concurrency primitives are fully native. `up.image` provides `openImage()`/`batchFromDir()`/`ImageFlowPool` (backed by real `pipe` + `up`/`down` workers) and `watchFloat()`/`watchInt()`/`watchColor()`/`watchImage()`/`ReactiveFilterGraph` matching `up.num`'s `stream.up` idioms.
+1. **Built-in `Bytes` receiver extension compatibility**: `up.image` exports both `bytes.decodeImage()` / `bytes.detectImageFormat()` / `bytes.extractExif()` and typed `decodeImage(bytes)` / `gifDecodeAnimated(bytes)` / `parseExifFromBytes(bytes)` so callers can chain typed `Image` methods cleanly across compiler versions.
+2. **Methods on `Bytes` inside `func Bytes.method()`**: Inside a `Bytes` extension method, using instance methods `this.len()`, `this.get(i)`, `this.toStr()` or delegating to a free function keeps IR emission clean.
+3. **Concurrency & Reactive Patterns**: `pipe.new/send/recv/close/free` and `up`/`down` concurrency primitives are fully native; `up.image` provides `openImage()`/`batchFromDir()`/`ImageFlowPool` (backed by real `pipe` + `up`/`down` workers) and `watchFloat()`/`watchInt()`/`watchColor()`/`watchImage()`/`ReactiveFilterGraph` matching `up.num`'s `stream.up` idioms.
 4. **Scope-based RAII lifetimes (`CMem` and inner loop lists)**: `CMem` returned by `c.alloc()` is automatically freed at scope exit (no `.free()` method exists), and pre-allocating outer-scope tables before inner loops prevents inner-scope lists from escaping a `while` block.
 5. **Acyclic Reactive Ownership (`ReactiveFilterGraph`)**: In `up`'s deterministic scope-memory model without GC, storing a closure capturing `this` inside a child field of `this` forms a reference cycle at scope exit. `ReactiveFilterGraph` keeps external `WatchFloat`/`WatchImage` bindings strictly acyclic (`graph.bindExposure(sig)`) and stores derived stream children in parent `children` lists, achieving 0 leaked bytes and 0 bad frees under `UP_LEAK_STRICT=1`.

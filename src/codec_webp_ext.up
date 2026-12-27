@@ -9,29 +9,29 @@ import Animation, AnimationFrame from animation
 import webpEncodeVp8lPayload, webpDecodeVp8lPayload, webpApplyAlphChunk from codec_webp_ico
 
 ## Append a 4-byte FourCC + little-endian size + payload (+ 1-byte zero pad if odd) RIFF chunk to out.
-## @param out Destination byte list.
+## @param out Destination ByteBuf accumulator.
 ## @param fourCc 4 character ASCII chunk FourCC (e.g. "VP8X", "ANIM", "ANMF", "ALPH", "ICCP", "EXIF", "XMP ").
 ## @param payload Raw chunk payload Bytes.
-func webpAppendRiffChunk(out: List<int>, fourCc: str, payload: Bytes) -> nil {
-    for k in range(4) { out.push(fourCc.byteAt(k)) }
+func webpAppendRiffChunk(out: ByteBuf, fourCc: str, payload: Bytes) -> nil {
+    _ = out.pushStr(fourCc)
     sz = payload.len()
-    out.push(sz & 255); out.push((sz >> 8) & 255); out.push((sz >> 16) & 255); out.push((sz >> 24) & 255)
-    for i in range(sz) { out.push(payload.get(i)) }
-    if (sz & 1) == 1 { out.push(0) }
+    _ = out.pushU32Le(sz)
+    _ = out.pushBytes(payload)
+    if (sz & 1) == 1 { _ = out.pushU8(0) }
 }
 
-## Wrap a list of RIFF chunk body bytes in a complete "RIFF" + size + "WEBP" header.
-## @param chunksBody Pre-encoded RIFF sub-chunks bytes.
+## Wrap a ByteBuf of RIFF chunk body bytes in a complete "RIFF" + size + "WEBP" header.
+## @param chunksBody Pre-encoded RIFF sub-chunks ByteBuf.
 ## @return Complete RIFF WEBP Bytes.
-func webpWrapRiff(chunksBody: List<int>) -> Bytes {
-    riffSize = 4 + len(chunksBody)
-    out = bytes.alloc(8 + riffSize)
-    _ = out.set(0, 0x52); _ = out.set(1, 0x49); _ = out.set(2, 0x46); _ = out.set(3, 0x46)
-    _ = out.set(4, riffSize & 255); _ = out.set(5, (riffSize >> 8) & 255)
-    _ = out.set(6, (riffSize >> 16) & 255); _ = out.set(7, (riffSize >> 24) & 255)
-    _ = out.set(8, 0x57); _ = out.set(9, 0x45); _ = out.set(10, 0x42); _ = out.set(11, 0x50)
-    for i in range(len(chunksBody)) { _ = out.set(12 + i, chunksBody[i]) }
-    return out
+func webpWrapRiff(chunksBody: ByteBuf) -> Bytes {
+    bodyBytes = chunksBody.toBytes()
+    riffSize = 4 + bodyBytes.len()
+    out = ByteBuf(8 + riffSize)
+    _ = out.pushStr("RIFF")
+    _ = out.pushU32Le(riffSize)
+    _ = out.pushStr("WEBP")
+    _ = out.pushBytes(bodyBytes)
+    return out.toBytes()
 }
 
 ## Build a 10-byte VP8X extended WebP header chunk payload.
@@ -72,7 +72,7 @@ func webpEncodeExtended(img: Image, iccProfile: Bytes = bytes.alloc(0), exifData
         if ((img.data[i] >> 24) & 255) != 255 { hasAlpha = true; break }
     }
     xmpBytes = bytes.fromStr(xmpXml)
-    body = List<int>()
+    body = ByteBuf(1024)
     vp8x = webpBuildVp8xPayload(w, h, iccProfile.len() > 0, hasAlpha, exifData.len() > 0, xmpBytes.len() > 0, false)
     webpAppendRiffChunk(body, "VP8X", vp8x)
     if iccProfile.len() > 0 { webpAppendRiffChunk(body, "ICCP", iccProfile) }
@@ -161,7 +161,7 @@ func webpEncodeAnimated(anim: Animation, loopCount: int = -1) -> Bytes {
     validateImageDimensions(w, h, "webpEncodeAnimated")
     loops = anim.loopCount
     if loopCount >= 0 { loops = loopCount }
-    body = List<int>()
+    body = ByteBuf(1024)
     webpAppendRiffChunk(body, "VP8X", webpBuildVp8xPayload(w, h, false, true, false, false, true))
     # ANIM chunk: 4-byte BGRA background (0) + 2-byte LE loop count
     animPayload = bytes.alloc(6)

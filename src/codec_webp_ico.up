@@ -20,18 +20,18 @@ func webpReverseBits(val: int, nbits: int) -> int {
     return r
 }
 
-## Append nbits LSB-first into a WebP VP8L byte accumulator.
-## @param out Output byte list.
+## Append nbits LSB-first into a WebP VP8L ByteBuf accumulator.
+## @param out Output ByteBuf.
 ## @param state 2 entry bit writer state [bitBuf, bitCount].
 ## @param val Unsigned bit payload.
 ## @param nbits Number of bits to write.
-func webpWriteBits(out: List<int>, state: List<int>, val: int, nbits: int) -> nil {
+func webpWriteBits(out: ByteBuf, state: List<int>, val: int, nbits: int) -> nil {
     if nbits <= 0 { return }
     mask = (1 << nbits) - 1
     state[0] = state[0] | ((val & mask) << state[1])
     state[1] = state[1] + nbits
     while state[1] >= 8 {
-        out.push(state[0] & 255)
+        _ = out.pushU8(state[0] & 255)
         state[0] = state[0] >> 8
         state[1] = state[1] - 8
     }
@@ -61,10 +61,10 @@ func webpReadBits(data: Bytes, rState: List<int>, nbits: int) -> int {
 }
 
 ## Emit a VP8L canonical uniform 8 bit prefix code covering symbols 0..255 (exact RFC 9649 format).
-## @param out Output byte list.
+## @param out Output ByteBuf.
 ## @param state Bit writer state [bitBuf, bitCount].
 ## @param trailingZeros Number of trailing unused zero-length symbols after 255 (24 for Green alphabet 280, 0 for R/B/A 256).
-func webpWriteUniform8Code(out: List<int>, state: List<int>, trailingZeros: int) -> nil {
+func webpWriteUniform8Code(out: ByteBuf, state: List<int>, trailingZeros: int) -> nil {
     # Normal code length code: simple=0
     webpWriteBits(out, state, 0, 1)
     # num_code_lengths = 12 (indices 0..11 of kCodeLengthCodeOrder cover sym 18 at idx 1, sym 16 at idx 8, sym 8 at idx 11)
@@ -108,9 +108,9 @@ func webpWriteUniform8Code(out: List<int>, state: List<int>, trailingZeros: int)
 }
 
 ## Emit a VP8L 1 symbol simple prefix code for symbol 0 (used for unused Distance alphabet).
-## @param out Output byte list.
+## @param out Output ByteBuf.
 ## @param state Bit writer state [bitBuf, bitCount].
-func webpWriteSingleZeroCode(out: List<int>, state: List<int>) -> nil {
+func webpWriteSingleZeroCode(out: ByteBuf, state: List<int>) -> nil {
     webpWriteBits(out, state, 1, 1) # simple_code = 1
     webpWriteBits(out, state, 0, 1) # num_symbols - 1 = 0
     webpWriteBits(out, state, 0, 1) # is_first_8bits = 0
@@ -137,8 +137,8 @@ func webpEncodeVp8lPayload(img: Image, quality: int = 100) -> Bytes {
     qMask = 255
     if quality < 60 { qMask = 248 }
     else if quality < 80 { qMask = 252 }
-    vp8l = List<int>()
-    vp8l.push(0x2F)
+    vp8l = ByteBuf(w * h * 4 + 256)
+    _ = vp8l.pushU8(0x2F)
     st = [0, 0]
     webpWriteBits(vp8l, st, w - 1, 14)
     webpWriteBits(vp8l, st, h - 1, 14)
@@ -164,10 +164,8 @@ func webpEncodeVp8lPayload(img: Image, quality: int = 100) -> Bytes {
         webpWriteBits(vp8l, st, rev8[b], 8)
         webpWriteBits(vp8l, st, rev8[a], 8)
     }
-    if st[1] > 0 { vp8l.push(st[0] & 255) }
-    res = bytes.alloc(len(vp8l))
-    for i in range(len(vp8l)) { _ = res.set(i, vp8l[i]) }
-    return res
+    if st[1] > 0 { _ = vp8l.pushU8(st[0] & 255) }
+    return vp8l.toBytes()
 }
 
 ## Encode an RGBA8 Image into RFC 9649 RIFF WebP (VP8L) bytes.

@@ -179,7 +179,7 @@ func jpegEmbedExifOrientation(jpegBytes: Bytes, orientation: int) -> Bytes {
 }
 
 ## Internal helper writing common JPEG headers (SOI, APP0, optional EXIF/ICC/XMP, DQT, SOF, DHT).
-## @param out Destination byte list.
+## @param out Destination ByteBuf accumulator.
 ## @param w Image width.
 ## @param h Image height.
 ## @param sofMarker 0xC0 for Baseline or 0xC2 for Progressive.
@@ -189,40 +189,40 @@ func jpegEmbedExifOrientation(jpegBytes: Bytes, orientation: int) -> Bytes {
 ## @param orient EXIF orientation (1..8).
 ## @param iccProfile Optional ICC profile bytes.
 ## @param xmpXml Optional XMP XML packet.
-func jpegWriteCommonHeaders(out: List<int>, w: int, h: int, sofMarker: int, yHv: int, qY: List<int>, qC: List<int>, orient: int, iccProfile: Bytes, xmpXml: str) -> nil {
-    out.push(0xFF); out.push(0xD8)
+func jpegWriteCommonHeaders(out: ByteBuf, w: int, h: int, sofMarker: int, yHv: int, qY: List<int>, qC: List<int>, orient: int, iccProfile: Bytes, xmpXml: str) -> nil {
+    _ = out.pushU8(0xFF); _ = out.pushU8(0xD8)
     app0 = [0xFF,0xE0,0x00,0x10, 0x4A,0x46,0x49,0x46,0x00, 0x01,0x01,0x00, 0x00,0x01,0x00,0x01, 0x00,0x00]
-    for i in range(len(app0)) { out.push(app0[i]) }
+    for i in range(len(app0)) { _ = out.pushU8(app0[i]) }
     if orient >= 1 && orient <= 8 && orient != 1 {
         app1 = jpegBuildExifApp1(orient)
-        for i in range(len(app1)) { out.push(app1[i]) }
+        for i in range(len(app1)) { _ = out.pushU8(app1[i]) }
     }
     if iccProfile.len() > 0 {
         app2 = jpegBuildIccApp2(iccProfile)
-        for i in range(len(app2)) { out.push(app2[i]) }
+        for i in range(len(app2)) { _ = out.pushU8(app2[i]) }
     }
     if len(xmpXml) > 0 {
         xSeg = jpegBuildXmpApp1(xmpXml)
-        for i in range(len(xSeg)) { out.push(xSeg[i]) }
+        for i in range(len(xSeg)) { _ = out.pushU8(xSeg[i]) }
     }
-    out.push(0xFF); out.push(0xDB); out.push(0x00); out.push(67); out.push(0)
-    for i in range(64) { out.push(qY[i]) }
-    out.push(0xFF); out.push(0xDB); out.push(0x00); out.push(67); out.push(1)
-    for i in range(64) { out.push(qC[i]) }
-    out.push(0xFF); out.push(sofMarker); out.push(0x00); out.push(17); out.push(8)
-    out.push((h >> 8) & 255); out.push(h & 255)
-    out.push((w >> 8) & 255); out.push(w & 255)
-    out.push(3)
-    out.push(1); out.push(yHv); out.push(0)
-    out.push(2); out.push(0x11); out.push(1)
-    out.push(3); out.push(0x11); out.push(1)
+    _ = out.pushU8(0xFF); _ = out.pushU8(0xDB); _ = out.pushU8(0x00); _ = out.pushU8(67); _ = out.pushU8(0)
+    for i in range(64) { _ = out.pushU8(qY[i]) }
+    _ = out.pushU8(0xFF); _ = out.pushU8(0xDB); _ = out.pushU8(0x00); _ = out.pushU8(67); _ = out.pushU8(1)
+    for i in range(64) { _ = out.pushU8(qC[i]) }
+    _ = out.pushU8(0xFF); _ = out.pushU8(sofMarker); _ = out.pushU8(0x00); _ = out.pushU8(17); _ = out.pushU8(8)
+    _ = out.pushU16Be(h)
+    _ = out.pushU16Be(w)
+    _ = out.pushU8(3)
+    _ = out.pushU8(1); _ = out.pushU8(yHv); _ = out.pushU8(0)
+    _ = out.pushU8(2); _ = out.pushU8(0x11); _ = out.pushU8(1)
+    _ = out.pushU8(3); _ = out.pushU8(0x11); _ = out.pushU8(1)
     specs = [jpegStdHuffSpec(0), jpegStdHuffSpec(1), jpegStdHuffSpec(2), jpegStdHuffSpec(3)]
     ids = [0x00, 0x01, 0x10, 0x11]
     for t in range(4) {
         sp = specs[t]; segLen = 3 + len(sp)
-        out.push(0xFF); out.push(0xC4)
-        out.push((segLen >> 8) & 255); out.push(segLen & 255); out.push(ids[t])
-        for i in range(len(sp)) { out.push(sp[i]) }
+        _ = out.pushU8(0xFF); _ = out.pushU8(0xC4)
+        _ = out.pushU16Be(segLen); _ = out.pushU8(ids[t])
+        for i in range(len(sp)) { _ = out.pushU8(sp[i]) }
     }
 }
 
@@ -248,10 +248,10 @@ func jpegEncodeWithOptions(img: Image, quality: int = 85, subsampling: int = Jpe
     hSamp = 1; vSamp = 1; yHv = 0x11
     if subsampling == JpegSubsampling.Yuv422 { hSamp = 2; vSamp = 1; yHv = 0x21 }
     else if subsampling == JpegSubsampling.Yuv420 { hSamp = 2; vSamp = 2; yHv = 0x22 }
-    out = List<int>()
+    out = ByteBuf(1024)
     jpegWriteCommonHeaders(out, w, h, 0xC0, yHv, qY, qC, img.exifOrientation, iccProfile, xmpXml)
     sos = [0xFF,0xDA,0x00,0x0C, 3, 1,0x00, 2,0x11, 3,0x11, 0x00,0x3F,0x00]
-    for i in range(len(sos)) { out.push(sos[i]) }
+    for i in range(len(sos)) { _ = out.pushU8(sos[i]) }
     src = img.data; state = [0, 0]
     prevY = 0; prevCb = 0; prevCr = 0
     blkY = listFill(64, 0.0); blkCb = listFill(64, 0.0); blkCr = listFill(64, 0.0); qBlk = listFill(64, 0)
@@ -302,10 +302,8 @@ func jpegEncodeWithOptions(img: Image, quality: int = 85, subsampling: int = Jpe
         my += mcuH
     }
     if state[1] > 0 { pad = 8 - state[1]; jpegWriteBits(out, state, (1 << pad) - 1, pad) }
-    out.push(0xFF); out.push(0xD9)
-    res = bytes.alloc(len(out))
-    for i in range(len(out)) { _ = res.set(i, out[i]) }
-    return res
+    _ = out.pushU8(0xFF); _ = out.pushU8(0xD9)
+    return out.toBytes()
 }
 
 ## Internal helper encoding a single non-interleaved Progressive AC spectral band [ss..se] (Ah=0, Al=0) for one component.
@@ -315,10 +313,10 @@ func jpegEncodeWithOptions(img: Image, quality: int = 85, subsampling: int = Jpe
 ## @param ss Spectral selection start (1..63).
 ## @param se Spectral selection end (ss..63).
 ## @param acEnc Encoded AC Huffman lookup table.
-## @param out Destination JPEG byte stream.
-func jpegWriteProgressiveAcScan(blocks: List<List<int>>, compId: int, acTableId: int, ss: int, se: int, acEnc: List<int>, out: List<int>) -> nil {
+## @param out Destination JPEG ByteBuf stream.
+func jpegWriteProgressiveAcScan(blocks: List<List<int>>, compId: int, acTableId: int, ss: int, se: int, acEnc: List<int>, out: ByteBuf) -> nil {
     sos = [0xFF, 0xDA, 0x00, 0x08, 1, compId, acTableId & 15, ss, se, 0x00]
-    for i in range(len(sos)) { out.push(sos[i]) }
+    for i in range(len(sos)) { _ = out.pushU8(sos[i]) }
     state = [0, 0]
     for b in range(len(blocks)) {
         qBlk = blocks[b]
@@ -389,11 +387,11 @@ func jpegEncodeProgressive(img: Image, quality: int = 85) -> Bytes {
         }
         by += 8
     }
-    out = List<int>()
+    out = ByteBuf(1024)
     jpegWriteCommonHeaders(out, w, h, 0xC2, 0x11, qY, qC, img.exifOrientation, bytes.alloc(0), "")
     # Scan 1: Interleaved DC first scan with point transform Al=1 (Ss=0, Se=0, Ah=0, Al=1)
     sosDc1 = [0xFF, 0xDA, 0x00, 0x0C, 3, 1, 0x00, 2, 0x10, 3, 0x10, 0, 0, 0x01]
-    for i in range(len(sosDc1)) { out.push(sosDc1[i]) }
+    for i in range(len(sosDc1)) { _ = out.pushU8(sosDc1[i]) }
     st = [0, 0]; pY = 0; pCb = 0; pCr = 0
     for b in range(len(yBlocks)) {
         dy = (yBlocks[b][0] >> 1) - pY; pY = yBlocks[b][0] >> 1
@@ -409,7 +407,7 @@ func jpegEncodeProgressive(img: Image, quality: int = 85) -> Bytes {
     if st[1] > 0 { pad = 8 - st[1]; jpegWriteBits(out, st, (1 << pad) - 1, pad) }
     # Scan 2: Interleaved DC refinement scan (Ss=0, Se=0, Ah=1, Al=0)
     sosDc2 = [0xFF, 0xDA, 0x00, 0x0C, 3, 1, 0x00, 2, 0x10, 3, 0x10, 0, 0, 0x10]
-    for i in range(len(sosDc2)) { out.push(sosDc2[i]) }
+    for i in range(len(sosDc2)) { _ = out.pushU8(sosDc2[i]) }
     st = [0, 0]
     for b in range(len(yBlocks)) {
         jpegWriteBits(out, st, yBlocks[b][0] & 1, 1)
@@ -423,10 +421,8 @@ func jpegEncodeProgressive(img: Image, quality: int = 85) -> Bytes {
     jpegWriteProgressiveAcScan(yBlocks, 1, 0, 21, 63, acYEnc, out)
     jpegWriteProgressiveAcScan(cbBlocks, 2, 1, 1, 63, acCEnc, out)
     jpegWriteProgressiveAcScan(crBlocks, 3, 1, 1, 63, acCEnc, out)
-    out.push(0xFF); out.push(0xD9)
-    res = bytes.alloc(len(out))
-    for i in range(len(out)) { _ = res.set(i, out[i]) }
-    return res
+    _ = out.pushU8(0xFF); _ = out.pushU8(0xD9)
+    return out.toBytes()
 }
 
 ## Internal helper decoding one AC first or refinement scan over a single component's coefficient array.
