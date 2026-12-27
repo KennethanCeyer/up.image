@@ -52,26 +52,12 @@ func checksumImg(img: Image) -> int {
     return s
 }
 
-func sortFloats(arr: List<float>) -> List<float> {
-    n = len(arr)
-    for i in range(1, n) {
-        v = arr[i]
-        j = i - 1
-        while j >= 0 && arr[j] > v {
-            arr[j + 1] = arr[j]
-            j -= 1
-        }
-        arr[j + 1] = v
-    }
-    return arr
-}
-
 func report(name: str, samples: List<float>, checksum: int, extra: int) -> nil {
-    s = sortFloats(samples)
-    n = len(s)
-    med = s[n / 2]
+    samples.sort()
+    n = len(samples)
+    med = samples[n / 2]
     p95Idx = int(float(n - 1) * 0.95)
-    p95 = s[p95Idx]
+    p95 = samples[p95Idx]
     print("BENCH|" + name + "|" + formatFloat(med, 4) + "|" + formatFloat(p95, 4) + "|" + str(checksum) + "|" + str(extra))
 }
 

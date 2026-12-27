@@ -316,22 +316,24 @@ func gifEncodeAnimated(anim: ImageFrames) -> Bytes {
     w = anim.frames[0].image.width
     h = anim.frames[0].image.height
     pal = gifBuildPalette()
-    out = List<int>()
+    out = ByteBuf(1024)
 
     # Header "GIF89a"
-    hdr = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]
-    for i in range(6) { out.push(hdr[i]) }
+    _ = out.pushStr("GIF89a")
     # Logical Screen Descriptor: w, h, packed(GCT=1, colorRes=7, sort=0, size=7 => 256 entries), bg=255, aspect=0
-    out.push(w & 255); out.push((w >> 8) & 255)
-    out.push(h & 255); out.push((h >> 8) & 255)
-    out.push(0xF7); out.push(255); out.push(0)
+    _ = out.pushU16Le(w)
+    _ = out.pushU16Le(h)
+    _ = out.pushU8(0xF7); _ = out.pushU8(255); _ = out.pushU8(0)
     # Global Color Table (768 bytes)
-    for i in range(768) { out.push(pal[i]) }
+    for i in range(768) { _ = out.pushU8(pal[i]) }
 
     # NETSCAPE2.0 Application Extension for multi-frame looping
     if len(anim.frames) > 1 {
-        net = [0x21, 0xFF, 11, 0x4E,0x45,0x54,0x53,0x43,0x41,0x50,0x45,0x32,0x2E,0x30, 3, 1, anim.loopCount & 255, (anim.loopCount >> 8) & 255, 0]
-        for i in range(len(net)) { out.push(net[i]) }
+        _ = out.pushU8(0x21); _ = out.pushU8(0xFF); _ = out.pushU8(11)
+        _ = out.pushStr("NETSCAPE2.0")
+        _ = out.pushU8(3); _ = out.pushU8(1)
+        _ = out.pushU16Le(anim.loopCount)
+        _ = out.pushU8(0)
     }
 
     for fIdx in range(len(anim.frames)) {
@@ -340,40 +342,37 @@ func gifEncodeAnimated(anim: ImageFrames) -> Bytes {
         delay = fr.delayCs
         if delay < 0 { delay = 0 }
         # Graphic Control Extension (disposal=2 restore background, transparency flag=1, index=255)
-        out.push(0x21); out.push(0xF9); out.push(4)
-        out.push(0x09)
-        out.push(delay & 255); out.push((delay >> 8) & 255)
-        out.push(255); out.push(0)
+        _ = out.pushU8(0x21); _ = out.pushU8(0xF9); _ = out.pushU8(4)
+        _ = out.pushU8(0x09)
+        _ = out.pushU16Le(delay)
+        _ = out.pushU8(255); _ = out.pushU8(0)
 
         # Image Descriptor
         fw = img.width; fh = img.height
-        out.push(0x2C)
-        out.push(0); out.push(0); out.push(0); out.push(0)
-        out.push(fw & 255); out.push((fw >> 8) & 255)
-        out.push(fh & 255); out.push((fh >> 8) & 255)
-        out.push(0)
+        _ = out.pushU8(0x2C)
+        _ = out.pushU16Le(0); _ = out.pushU16Le(0)
+        _ = out.pushU16Le(fw)
+        _ = out.pushU16Le(fh)
+        _ = out.pushU8(0)
 
         indices = listFill(fw * fh, 0)
         src = img.data
         for i in range(fw * fh) { indices[i] = gifQuantizePixel(src[i]) }
         lzw = gifLzwCompress(indices)
-        out.push(8) # LZW min code size
+        _ = out.pushU8(8) # LZW min code size
         pos = 0
         ln = len(lzw)
         while pos < ln {
             blk = ln - pos
             if blk > 255 { blk = 255 }
-            out.push(blk)
-            for k in range(blk) { out.push(lzw[pos + k]) }
+            _ = out.pushU8(blk)
+            for k in range(blk) { _ = out.pushU8(lzw[pos + k]) }
             pos += blk
         }
-        out.push(0) # Block terminator
+        _ = out.pushU8(0) # Block terminator
     }
-    out.push(0x3B) # GIF Trailer
-
-    res = bytes.alloc(len(out))
-    for i in range(len(out)) { res.set(i, out[i]) }
-    return res
+    _ = out.pushU8(0x3B) # GIF Trailer
+    return out.toBytes()
 }
 
 ## Encode a single Image into GIF89a bytes.

@@ -81,9 +81,9 @@ func genBufferAndHdrAssets(outDir: str) -> nil {
             sun = 4.5 / (1.0 + d2 * 3.8)
             sky = 0.22 * (1.0 - float(y) / 120.0)
             hdr.setPixelF(x, y, sun * 1.15 + sky * 0.4, sun * 0.85 + sky * 0.7, sun * 0.45 + sky * 1.3, 1.0)
-            x = x + 1
+            x += 1
         }
-        y = y + 1
+        y += 1
     }
     evLow = hdr.adjustExposure(-1.5).toneMapAcesFilmic().toImage8()
     evMid = hdr.toneMapAcesFilmic().toImage8()
@@ -102,7 +102,7 @@ func genGeometryAssets(outDir: str) -> nil {
     r = 16
     while r <= 120 {
         hi.strokeCircle(128.0, 128.0, float(r), rgb(240, 244, 248), 1.6)
-        r = r + 10
+        r += 10
     }
     hi.drawLine(12.0, 12.0, 244.0, 244.0, rgb(56, 189, 248), 2.0)
     hi.drawLine(244.0, 12.0, 12.0, 244.0, rgb(244, 114, 182), 2.0)
@@ -151,9 +151,9 @@ func genColorAndBlendAssets(outDir: str) -> nil {
         y = 0
         while y < barH {
             okBar.setPixel(x, y, mc)
-            y = y + 1
+            y += 1
         }
-        x = x + 1
+        x += 1
     }
     gradStack = Canvas(w, barH * 3 + 12, rgb(14, 16, 20))
     gradStack.img.composite(labelCard(srgbBar, "SRGB LERP (DARK MIDPOINT)"), 0, 0, BlendMode.Normal)

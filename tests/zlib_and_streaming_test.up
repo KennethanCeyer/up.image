@@ -2,14 +2,13 @@
 # iCCP/tEXt metadata helpers, container header probing, and zero-copy multi-core pixel kernels.
 
 import bytes
-import c
 import compress
 import { BlendMode, Image, ImageFormat, PngFilter, PngScanlineDecoder, PngScanlineEncoder, formatName, imgFromData, imgNew, packRgba, pngAppendChunk, pngDecode, pngEmbedIccProfile, pngEmbedText, pngEncode, pngEncodeWithOptions, pngExtractIccProfile, pngExtractText, pngProbeHeader, probeImageInfo, rgb, rgba } from mod
 import { fastAdler32Ptr, fastCrc32Ptr, fastZlibCompressPtr, fastZlibDecompressBytes, fastZlibDecompressInto, fastZlibStorePtr } from zlib_fast
 
 func makeSyntheticImg(w: int, h: int) -> Image {
     dst = listFill(w * h, 0)
-    dp = c.listPtr(dst)
+    dp = dst.cPtr()
     for y in range(h) {
         row = y * w
         for x in range(w) {
@@ -26,7 +25,7 @@ func makeSyntheticImg(w: int, h: int) -> Image {
 
 test "fast zlib CRC32, Adler32, fixed/dynamic/stored deflate roundtrip" {
     payload = bytes.fromStr("up.image fast RFC 1950/1951 lossless deflate test 0123456789!@#$%^&*()\n" * 64)
-    pPtr = c.bytesPtr(payload)
+    pPtr = payload.ptr()
     pLen = payload.len()
     assertEq(fastCrc32Ptr(pPtr, 0, pLen), compress.crc32Bytes(payload))
     assertEq(fastAdler32Ptr(pPtr, 0, pLen), compress.adler32Bytes(payload))
@@ -46,15 +45,15 @@ test "fast zlib CRC32, Adler32, fixed/dynamic/stored deflate roundtrip" {
 
     # Tiny & empty payloads (Stored block path)
     tiny = bytes.fromStr("hi!")
-    zTiny = fastZlibCompressPtr(c.bytesPtr(tiny), 0, tiny.len())
+    zTiny = fastZlibCompressPtr(tiny.ptr(), 0, tiny.len())
     assertEq(fastZlibDecompressBytes(zTiny, 16).toStr(), "hi!")
     empty = bytes.alloc(0)
-    zEmpty = fastZlibStorePtr(c.bytesPtr(empty), 0, 0, 1)
+    zEmpty = fastZlibStorePtr(empty.ptr(), 0, 0, 1)
     assertEq(fastZlibDecompressBytes(zEmpty, 16).len(), 0)
 
     # Incompressible pseudo-random bytes (tests Stored fallback + >512 dist + slow Huffman paths)
     rnd = bytes.alloc(12000)
-    rp = c.bytesPtr(rnd)
+    rp = rnd.ptr()
     seed = 987654321
     for i in range(12000) {
         seed = (seed * 1103515245 + 12345) & 2147483647
@@ -63,11 +62,11 @@ test "fast zlib CRC32, Adler32, fixed/dynamic/stored deflate roundtrip" {
     zr = fastZlibCompressPtr(rp, 0, 12000)
     dr = fastZlibDecompressBytes(zr, 12000)
     assertEq(dr.len(), 12000)
-    assertEq(fastCrc32Ptr(c.bytesPtr(dr), 0, 12000), fastCrc32Ptr(rp, 0, 12000))
+    assertEq(fastCrc32Ptr(dr.ptr(), 0, 12000), fastCrc32Ptr(rp, 0, 12000))
 
     # Large distance matches (> 4097 and > 16385) + dist=1 RLE + dist=4 RGBA pattern
     mix = bytes.alloc(24000)
-    mp = c.bytesPtr(mix)
+    mp = mix.ptr()
     for i in range(24000) {
         if i < 2000 { mp.writeI8(i, 65) }
         else if i < 4000 { mp.writeI8(i, (i & 3) * 37) }
@@ -78,14 +77,14 @@ test "fast zlib CRC32, Adler32, fixed/dynamic/stored deflate roundtrip" {
     zMix = fastZlibCompressPtr(mp, 0, 24000)
     dMix = fastZlibDecompressBytes(zMix, 24000)
     assertEq(dMix.len(), 24000)
-    assertEq(fastCrc32Ptr(c.bytesPtr(dMix), 0, 24000), fastCrc32Ptr(mp, 0, 24000))
+    assertEq(fastCrc32Ptr(dMix.ptr(), 0, 24000), fastCrc32Ptr(mp, 0, 24000))
     zMixDyn = compress.zlibCompressBytes(mix, 6)
     dMixDyn = fastZlibDecompressBytes(zMixDyn, 24000)
-    assertEq(fastCrc32Ptr(c.bytesPtr(dMixDyn), 0, 24000), fastCrc32Ptr(mp, 0, 24000))
+    assertEq(fastCrc32Ptr(dMixDyn.ptr(), 0, 24000), fastCrc32Ptr(mp, 0, 24000))
 
     # Multi-block (>65535 bytes) incompressible random payload + buffer growth + dist in {2,3,5,6,7}
     bigRnd = bytes.alloc(72000)
-    brp = c.bytesPtr(bigRnd)
+    brp = bigRnd.ptr()
     s2 = 42424242
     for i in range(72000) {
         s2 = (s2 * 1103515245 + 12345) & 2147483647
@@ -94,11 +93,11 @@ test "fast zlib CRC32, Adler32, fixed/dynamic/stored deflate roundtrip" {
     zBigRnd = fastZlibCompressPtr(brp, 0, 72000)
     dBigRnd = fastZlibDecompressBytes(zBigRnd, 72000)
     assertEq(dBigRnd.len(), 72000)
-    assertEq(fastCrc32Ptr(c.bytesPtr(dBigRnd), 0, 72000), fastCrc32Ptr(brp, 0, 72000))
+    assertEq(fastCrc32Ptr(dBigRnd.ptr(), 0, 72000), fastCrc32Ptr(brp, 0, 72000))
 
     # Semi-compressible 80KB buffer (triggers adaptive outCap doubling without falling back to stored)
     semi = bytes.alloc(80000)
-    sp2 = c.bytesPtr(semi)
+    sp2 = semi.ptr()
     s3 = 77777
     for i in range(80000) {
         if (i & 3) == 0 {
@@ -111,11 +110,11 @@ test "fast zlib CRC32, Adler32, fixed/dynamic/stored deflate roundtrip" {
     zSemi = fastZlibCompressPtr(sp2, 0, 80000)
     dSemi = fastZlibDecompressBytes(zSemi, 80000)
     assertEq(dSemi.len(), 80000)
-    assertEq(fastCrc32Ptr(c.bytesPtr(dSemi), 0, 80000), fastCrc32Ptr(sp2, 0, 80000))
+    assertEq(fastCrc32Ptr(dSemi.ptr(), 0, 80000), fastCrc32Ptr(sp2, 0, 80000))
 
     # Repeating 3-byte and 5-byte patterns (dist==3 and dist==5) + skewed histogram for >10-bit dynamic Huffman
     skew = bytes.alloc(16000)
-    skp = c.bytesPtr(skew)
+    skp = skew.ptr()
     for i in range(16000) {
         if i < 12000 { skp.writeI8(i, 65 + (i % 3)) }
         else if i < 15000 { skp.writeI8(i, 70 + (i % 5)) }
@@ -127,7 +126,7 @@ test "fast zlib CRC32, Adler32, fixed/dynamic/stored deflate roundtrip" {
     }
     zSkew = compress.zlibCompressBytes(skew, 6)
     dSkew = fastZlibDecompressBytes(zSkew, 16000)
-    assertEq(fastCrc32Ptr(c.bytesPtr(dSkew), 0, 16000), fastCrc32Ptr(skp, 0, 16000))
+    assertEq(fastCrc32Ptr(dSkew.ptr(), 0, 16000), fastCrc32Ptr(skp, 0, 16000))
     # Also test fastZlibDecompressBytes fallback when outHint is deliberately tiny
     dFallback = fastZlibDecompressBytes(zSkew, 16)
     assertEq(dFallback.len(), 16000)
@@ -135,32 +134,32 @@ test "fast zlib CRC32, Adler32, fixed/dynamic/stored deflate roundtrip" {
     # Small dynamic & fixed Huffman streams (exercises near-EOF byte refill branches cleanly)
     for sz in [17, 23, 31, 45, 97] {
         sb = bytes.alloc(sz)
-        sbp = c.bytesPtr(sb)
+        sbp = sb.ptr()
         for i in range(sz) { sbp.writeI8(i, (i * 19 + 7) & 63) }
         zfSmall = fastZlibCompressPtr(sbp, 0, sz)
         assertEq(fastZlibDecompressBytes(zfSmall, sz).len(), sz)
         zdSmall = compress.zlibCompressBytes(sb, 6)
         dfSmall = fastZlibDecompressBytes(zdSmall, sz)
         assertEq(dfSmall.len(), sz)
-        assertEq(fastCrc32Ptr(c.bytesPtr(dfSmall), 0, sz), fastCrc32Ptr(sbp, 0, sz))
+        assertEq(fastCrc32Ptr(dfSmall.ptr(), 0, sz), fastCrc32Ptr(sbp, 0, sz))
     }
 
     # Invalid zlib headers / corrupted Adler-32 / unsupported BTYPE return -1 cleanly
     bad = bytes.fromStr("not-zlib-data")
-    outMem = c.alloc(64)
-    assertEq(fastZlibDecompressInto(c.bytesPtr(bad), 0, bad.len(), outMem.ptr(), 32), -1)
-    assertEq(fastZlibDecompressInto(c.bytesPtr(bad), 0, 2, outMem.ptr(), 32), -1)
+    outMem = bytes.alloc(64)
+    assertEq(fastZlibDecompressInto(bad.ptr(), 0, bad.len(), outMem.ptr(), 32), -1)
+    assertEq(fastZlibDecompressInto(bad.ptr(), 0, 2, outMem.ptr(), 32), -1)
     # Valid CMF/FLG (0x78 0x01) with invalid BTYPE=3 (0b111 = 7)
     badBtype = bytes.alloc(8)
     _ = badBtype.set(0, 0x78); _ = badBtype.set(1, 0x01); _ = badBtype.set(2, 7)
-    assertEq(fastZlibDecompressInto(c.bytesPtr(badBtype), 0, 8, outMem.ptr(), 32), -1)
+    assertEq(fastZlibDecompressInto(badBtype.ptr(), 0, 8, outMem.ptr(), 32), -1)
     # Valid CMF/FLG with preset dictionary flag set (0x78 0xBB -> 30907 % 31 == 0)
     fdict = bytes.alloc(8)
     _ = fdict.set(0, 0x78); _ = fdict.set(1, 0xBB)
-    assertEq(fastZlibDecompressInto(c.bytesPtr(fdict), 0, 8, outMem.ptr(), 32), -1)
+    assertEq(fastZlibDecompressInto(fdict.ptr(), 0, 8, outMem.ptr(), 32), -1)
     corruptZ = zTiny.slice(0, zTiny.len())
     _ = corruptZ.set(corruptZ.len() - 1, (corruptZ.get(corruptZ.len() - 1) ^ 255) & 255)
-    assertEq(fastZlibDecompressInto(c.bytesPtr(corruptZ), 0, corruptZ.len(), outMem.ptr(), 32), -1)
+    assertEq(fastZlibDecompressInto(corruptZ.ptr(), 0, corruptZ.len(), outMem.ptr(), 32), -1)
 }
 
 test "PNG all 5 filter modes, levels, streaming scanline encoder/decoder" {
@@ -197,7 +196,7 @@ test "PNG all 5 filter modes, levels, streaming scanline encoder/decoder" {
                 _ = rawScans.set(rowOff + 1 + x, v)
             }
         }
-        zIdat = fastZlibCompressPtr(c.bytesPtr(rawScans), 0, rawScans.len())
+        zIdat = fastZlibCompressPtr(rawScans.ptr(), 0, rawScans.len())
         half = zIdat.len() / 2
         chunks = List<Bytes>()
         sig = bytes.alloc(8)

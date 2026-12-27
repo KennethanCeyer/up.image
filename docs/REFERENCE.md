@@ -11245,7 +11245,7 @@ func main() {
 ### `imageToCmem`
 
 ```up
-func imageToCmem(img: Image) -> CMem
+func imageToCmem(img: Image) -> Bytes
 ```
 
 Copy an Image's packed RGBA32 List<int> buffer into a contiguous scope-owned CMem raw u32 buffer.

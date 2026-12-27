@@ -492,19 +492,21 @@ func gifEncodeAdaptive(anim: Animation, dither: bool = true) -> Bytes {
     while len(pal) < 255 { pal.push(Color(0, 0, 0, 255)) }
     pal.push(Color(0, 0, 0, 0))
 
-    out = List<int>()
-    hdr = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]
-    for i in range(6) { out.push(hdr[i]) }
-    out.push(w & 255); out.push((w >> 8) & 255)
-    out.push(h & 255); out.push((h >> 8) & 255)
-    out.push(0xF7); out.push(255); out.push(0)
+    out = ByteBuf(1024)
+    _ = out.pushStr("GIF89a")
+    _ = out.pushU16Le(w)
+    _ = out.pushU16Le(h)
+    _ = out.pushU8(0xF7); _ = out.pushU8(255); _ = out.pushU8(0)
     for i in range(256) {
         c0 = pal[i]
-        out.push(c0.r & 255); out.push(c0.g & 255); out.push(c0.b & 255)
+        _ = out.pushU8(c0.r & 255); _ = out.pushU8(c0.g & 255); _ = out.pushU8(c0.b & 255)
     }
     if nFrames > 1 {
-        net = [0x21, 0xFF, 11, 0x4E,0x45,0x54,0x53,0x43,0x41,0x50,0x45,0x32,0x2E,0x30, 3, 1, anim.loopCount & 255, (anim.loopCount >> 8) & 255, 0]
-        for i in range(len(net)) { out.push(net[i]) }
+        _ = out.pushU8(0x21); _ = out.pushU8(0xFF); _ = out.pushU8(11)
+        _ = out.pushStr("NETSCAPE2.0")
+        _ = out.pushU8(3); _ = out.pushU8(1)
+        _ = out.pushU16Le(anim.loopCount)
+        _ = out.pushU8(0)
     }
     dMode = DitherMode.None
     if dither { dMode = DitherMode.FloydSteinberg }
@@ -513,30 +515,27 @@ func gifEncodeAdaptive(anim: Animation, dither: bool = true) -> Bytes {
         img = fr.image
         if img.width != w || img.height != h { img = img.resizeBilinear(w, h) }
         delayCs = max(1, (fr.delayMs + 5) / 10)
-        out.push(0x21); out.push(0xF9); out.push(4); out.push(0x09)
-        out.push(delayCs & 255); out.push((delayCs >> 8) & 255)
-        out.push(255); out.push(0)
-        out.push(0x2C); out.push(0); out.push(0); out.push(0); out.push(0)
-        out.push(w & 255); out.push((w >> 8) & 255)
-        out.push(h & 255); out.push((h >> 8) & 255)
-        out.push(0)
+        _ = out.pushU8(0x21); _ = out.pushU8(0xF9); _ = out.pushU8(4); _ = out.pushU8(0x09)
+        _ = out.pushU16Le(delayCs)
+        _ = out.pushU8(255); _ = out.pushU8(0)
+        _ = out.pushU8(0x2C); _ = out.pushU16Le(0); _ = out.pushU16Le(0)
+        _ = out.pushU16Le(w)
+        _ = out.pushU16Le(h)
+        _ = out.pushU8(0)
         q = quantizeWithPalette(img, pal, dMode)
         lzw = gifLzwCompress(q.indices)
-        out.push(8)
+        _ = out.pushU8(8)
         pos = 0; ln = len(lzw)
         while pos < ln {
             blk = min(255, ln - pos)
-            out.push(blk)
-            for k in range(blk) { out.push(lzw[pos + k]) }
+            _ = out.pushU8(blk)
+            for k in range(blk) { _ = out.pushU8(lzw[pos + k]) }
             pos += blk
         }
-        out.push(0)
+        _ = out.pushU8(0)
     }
-    out.push(0x3B)
-    res = bytes.alloc(len(out))
-    rp = res.ptr()
-    for i in range(len(out)) { rp.writeU8(i, out[i]) }
-    return res
+    _ = out.pushU8(0x3B)
+    return out.toBytes()
 }
 
 ## Helper: write a big-endian 32 bit unsigned integer into Ptr at byte offset off.
@@ -544,10 +543,7 @@ func gifEncodeAdaptive(anim: Animation, dither: bool = true) -> Bytes {
 ## @param off Byte offset.
 ## @param v 32 bit integer value.
 func apngWriteU32(p: Ptr, off: int, v: int) -> nil {
-    p.writeU8(off, (v >> 24) & 255)
-    p.writeU8(off + 1, (v >> 16) & 255)
-    p.writeU8(off + 2, (v >> 8) & 255)
-    p.writeU8(off + 3, v & 255)
+    p.writeU32Be(off, v)
 }
 
 ## Helper: read a big-endian 32 bit unsigned integer from Ptr at byte offset off.
@@ -555,7 +551,7 @@ func apngWriteU32(p: Ptr, off: int, v: int) -> nil {
 ## @param off Byte offset.
 ## @return 32 bit integer value.
 func apngReadU32(p: Ptr, off: int) -> int {
-    return (p.readU8(off) << 24) | (p.readU8(off + 1) << 16) | (p.readU8(off + 2) << 8) | p.readU8(off + 3)
+    return p.readU32Be(off)
 }
 
 ## Encode an Animation into a standards-compliant lossless 32-bit RGBA APNG byte buffer (acTL, fcTL, IDAT, fdAT).
@@ -602,14 +598,14 @@ func apngEncode(anim: Animation) -> Bytes {
 
     ihdr = bytes.alloc(13)
     ip = ihdr.ptr()
-    apngWriteU32(ip, 0, w); apngWriteU32(ip, 4, h)
+    ip.writeU32Be(0, w); ip.writeU32Be(4, h)
     ip.writeU8(8, 8); ip.writeU8(9, 6); ip.writeU8(10, 0); ip.writeU8(11, 0); ip.writeU8(12, 0)
     pos = pngWriteChunkPtr(op, 8, 0x49484452, ip, 13)
 
     actl = bytes.alloc(8)
     ap = actl.ptr()
-    apngWriteU32(ap, 0, nFrames)
-    apngWriteU32(ap, 4, anim.loopCount)
+    ap.writeU32Be(0, nFrames)
+    ap.writeU32Be(4, anim.loopCount)
     pos = pngWriteChunkPtr(op, pos, 0x6163544C, ap, 8)
 
     fctl = bytes.alloc(26)
@@ -617,11 +613,11 @@ func apngEncode(anim: Animation) -> Bytes {
     seq = 0
     for fIdx in range(nFrames) {
         delay = clamp(anim.frames[fIdx].delayMs, 1, 65535)
-        apngWriteU32(fp, 0, seq); seq += 1
-        apngWriteU32(fp, 4, w); apngWriteU32(fp, 8, h)
-        apngWriteU32(fp, 12, 0); apngWriteU32(fp, 16, 0)
-        fp.writeU8(20, (delay >> 8) & 255); fp.writeU8(21, delay & 255)
-        fp.writeU8(22, (1000 >> 8) & 255); fp.writeU8(23, 1000 & 255)
+        fp.writeU32Be(0, seq); seq += 1
+        fp.writeU32Be(4, w); fp.writeU32Be(8, h)
+        fp.writeU32Be(12, 0); fp.writeU32Be(16, 0)
+        fp.writeU16Be(20, delay)
+        fp.writeU16Be(22, 1000)
         fp.writeU8(24, 1) # APNG_DISPOSE_OP_BACKGROUND
         fp.writeU8(25, 0) # APNG_BLEND_OP_SOURCE
         pos = pngWriteChunkPtr(op, pos, 0x6663544C, fp, 26)
@@ -632,7 +628,7 @@ func apngEncode(anim: Animation) -> Bytes {
         } else {
             fdat = bytes.alloc(4 + zf.len())
             fdp = fdat.ptr()
-            apngWriteU32(fdp, 0, seq); seq += 1
+            fdp.writeU32Be(0, seq); seq += 1
             fdp.offset(4).copyFrom(zf.ptr(), zf.len())
             pos = pngWriteChunkPtr(op, pos, 0x66644154, fdp, 4 + zf.len())
         }
@@ -690,22 +686,22 @@ func apngDecode(data: Bytes) -> Animation {
 
     pos = 8
     while pos + 12 <= n {
-        clen = apngReadU32(dp, pos)
+        clen = dp.readU32Be(pos)
         if clen < 0 || clen > n - pos - 12 { throw Error("apngDecode: truncated chunk") }
-        tag = apngReadU32(dp, pos + 4)
+        tag = dp.readU32Be(pos + 4)
         pStart = pos + 8
 
         if tag == 0x49484452 {
             if clen < 13 { throw Error("apngDecode: truncated IHDR chunk") }
-            canvasW = apngReadU32(dp, pStart)
-            canvasH = apngReadU32(dp, pStart + 4)
+            canvasW = dp.readU32Be(pStart)
+            canvasH = dp.readU32Be(pStart + 4)
             validateImageDimensions(canvasW, canvasH, "apngDecode")
             canvas = listFill(canvasW * canvasH, 0)
             prevCanvas = listFill(canvasW * canvasH, 0)
             fw = canvasW; fh = canvasH
         } else if tag == 0x6163544C {
             if clen < 8 { throw Error("apngDecode: truncated acTL chunk") }
-            loopCnt = apngReadU32(dp, pStart + 4)
+            loopCnt = dp.readU32Be(pStart + 4)
         } else if tag == 0x6663544C || tag == 0x49454E44 {
             # Flush previous accumulated frame data if any
             if len(curChunks) > 0 {
@@ -760,16 +756,16 @@ func apngDecode(data: Bytes) -> Animation {
             if tag == 0x49454E44 { break }
             if clen < 26 { throw Error("apngDecode: truncated fcTL chunk") }
             hasFctl = true
-            fw = apngReadU32(dp, pStart + 4)
-            fh = apngReadU32(dp, pStart + 8)
-            fx = apngReadU32(dp, pStart + 12)
-            fy = apngReadU32(dp, pStart + 16)
+            fw = dp.readU32Be(pStart + 4)
+            fh = dp.readU32Be(pStart + 8)
+            fx = dp.readU32Be(pStart + 12)
+            fy = dp.readU32Be(pStart + 16)
             validateImageDimensions(fw, fh, "apngDecode")
             if fx < 0 || fy < 0 || fw > canvasW || fh > canvasH || fx + fw > canvasW || fy + fh > canvasH {
                 throw Error("apngDecode: frame bounds exceed canvas")
             }
-            dNum = (dp.readU8(pStart + 20) << 8) | dp.readU8(pStart + 21)
-            dDen = (dp.readU8(pStart + 22) << 8) | dp.readU8(pStart + 23)
+            dNum = dp.readU16Be(pStart + 20)
+            dDen = dp.readU16Be(pStart + 22)
             if dDen == 0 { dDen = 100 }
             delayMs = max(1, (dNum * 1000 + (dDen >> 1)) / dDen)
             disposeOp = dp.readU8(pStart + 24)
