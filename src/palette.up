@@ -1,7 +1,6 @@
 # up.image: Indexed color quantization (histogram Median-Cut & K-Means), palette extraction, dithering, and indexed PNG
 
 import bytes
-import c
 import Color, clampByte from color
 import Image, imgFromData, packRgba from image
 import fastZlibCompressPtr from zlib_fast
@@ -126,7 +125,7 @@ class IndexedImage {
         }
         # Build raw scanlines (1 filter byte 0 + w index bytes per row)
         rawLen = h * (w + 1)
-        rawMem = c.alloc(rawLen)
+        rawMem = bytes.alloc(rawLen)
         rp = rawMem.ptr()
         idx = this.indices
         for y in range(h) {
@@ -143,14 +142,14 @@ class IndexedImage {
         idat = fastZlibCompressPtr(rp, 0, rawLen)
 
         ihdr = bytes.alloc(13)
-        ip = c.bytesPtr(ihdr)
+        ip = ihdr.ptr()
         ip.writeU8(0, (w >> 24) & 255); ip.writeU8(1, (w >> 16) & 255); ip.writeU8(2, (w >> 8) & 255); ip.writeU8(3, w & 255)
         ip.writeU8(4, (h >> 24) & 255); ip.writeU8(5, (h >> 16) & 255); ip.writeU8(6, (h >> 8) & 255); ip.writeU8(7, h & 255)
         ip.writeU8(8, 8); ip.writeU8(9, 3); ip.writeU8(10, 0); ip.writeU8(11, 0); ip.writeU8(12, 0)
 
         plteLen = nPal * 3
         plte = bytes.alloc(plteLen)
-        pp = c.bytesPtr(plte)
+        pp = plte.ptr()
         for i in range(nPal) {
             c0 = this.palette[i]
             pp.writeU8(i * 3, c0.r & 255)
@@ -161,7 +160,7 @@ class IndexedImage {
         trnsLen = 0
         if hasAlpha { trnsLen = nPal }
         trns = bytes.alloc(max(1, trnsLen))
-        tp = c.bytesPtr(trns)
+        tp = trns.ptr()
         if hasAlpha {
             for i in range(nPal) { tp.writeU8(i, this.palette[i].a & 255) }
         }
@@ -169,7 +168,7 @@ class IndexedImage {
         total = 8 + (12 + 13) + (12 + plteLen) + (12 + idat.len()) + 12
         if hasAlpha { total += 12 + trnsLen }
         out = bytes.alloc(total)
-        op = c.bytesPtr(out)
+        op = out.ptr()
         op.writeU8(0, 137); op.writeU8(1, 80); op.writeU8(2, 78); op.writeU8(3, 71)
         op.writeU8(4, 13); op.writeU8(5, 10); op.writeU8(6, 26); op.writeU8(7, 10)
         pos = pngWriteChunkPtr(op, 8, 0x49484452, ip, 13)
@@ -177,7 +176,7 @@ class IndexedImage {
         if hasAlpha {
             pos = pngWriteChunkPtr(op, pos, 0x74524E53, tp, trnsLen)
         }
-        pos = pngWriteChunkPtr(op, pos, 0x49444154, c.bytesPtr(idat), idat.len())
+        pos = pngWriteChunkPtr(op, pos, 0x49444154, idat.ptr(), idat.len())
         _ = pngWriteChunkPtr(op, pos, 0x49454E44, ip, 0)
         return out
     }
@@ -388,18 +387,9 @@ func extractPalette(img: Image, maxColors: int = 256) -> List<Color> {
         }
         outPop[bi] = pop
     }
-    # Insertion sort palette entries by descending pixel population
     pOrd = listFill(numBoxes, 0)
     for i in range(numBoxes) { pOrd[i] = i }
-    for i in range(1, numBoxes) {
-        cur = pOrd[i]
-        j = i - 1
-        while j >= 0 && outPop[pOrd[j]] < outPop[cur] {
-            pOrd[j + 1] = pOrd[j]
-            j -= 1
-        }
-        pOrd[j + 1] = cur
-    }
+    pOrd.sort((a, b) => outPop[b] - outPop[a])
     pal = List<Color>()
     for i in range(numBoxes) {
         id = pOrd[i]
@@ -483,14 +473,7 @@ func extractDominantColors(img: Image, count: int = 5, maxIter: int = 8) -> List
     # Order centroids by descending cluster weight
     ord = listFill(nSeeds, 0)
     for i in range(nSeeds) { ord[i] = i }
-    for i in range(1, nSeeds) {
-        cur = ord[i]; j = i - 1
-        while j >= 0 && cPop[ord[j]] < cPop[cur] {
-            ord[j + 1] = ord[j]
-            j -= 1
-        }
-        ord[j + 1] = cur
-    }
+    ord.sort((a, b) => cPop[b] - cPop[a])
     out = List<Color>()
     for i in range(nSeeds) {
         ci = ord[i]

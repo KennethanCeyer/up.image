@@ -1,7 +1,6 @@
 # up.image: Extended RFC 2083 PNG support — 1/2/4/8/16-bit depth, Adam7 interlacing, tRNS, strict CRC-32, and 16-bit RGBA16/Gray16 codecs
 
 import bytes
-import c
 import compress
 import file
 import Color from color
@@ -270,7 +269,7 @@ func pngDecodeExtended(dp: Ptr, rawPtr: Ptr, w: int, h: int, bitDepth: int, colo
     dst = listFill(w * h, 0)
     if interlace == 0 {
         stride = (w * spp * bitDepth + 7) / 8
-        prevMem = c.alloc(stride + 8); curMem = c.alloc(stride + 8)
+        prevMem = bytes.alloc(stride + 8); curMem = bytes.alloc(stride + 8)
         prevPtr = prevMem.ptr(); curPtr = curMem.ptr()
         for k in range(stride) { prevPtr.writeI8(k, 0) }
         for y in range(h) {
@@ -284,7 +283,7 @@ func pngDecodeExtended(dp: Ptr, rawPtr: Ptr, w: int, h: int, bitDepth: int, colo
     xStart = [0, 4, 0, 2, 0, 1, 0]; yStart = [0, 0, 4, 0, 2, 0, 1]
     xStep = [8, 8, 4, 4, 2, 2, 1]; yStep = [8, 8, 8, 4, 4, 2, 2]
     maxStride = (w * spp * bitDepth + 7) / 8
-    prevMem = c.alloc(maxStride + 8); curMem = c.alloc(maxStride + 8)
+    prevMem = bytes.alloc(maxStride + 8); curMem = bytes.alloc(maxStride + 8)
     rawOff = 0
     for pIdx in range(7) {
         pw = w > xStart[pIdx] ? (w - xStart[pIdx] + xStep[pIdx] - 1) / xStep[pIdx] : 0
@@ -317,19 +316,19 @@ func pngAssembleCustom(w: int, h: int, bitDepth: int, colorType: int, interlace:
     idatLen = idatData.len()
     plteChunkLen = plteData.len() > 0 ? 12 + plteData.len() : 0
     out = bytes.alloc(57 + plteChunkLen + idatLen)
-    op = c.bytesPtr(out)
+    op = out.ptr()
     op.writeI8(0, 137); op.writeI8(1, 80); op.writeI8(2, 78); op.writeI8(3, 71)
     op.writeI8(4, 13); op.writeI8(5, 10); op.writeI8(6, 26); op.writeI8(7, 10)
     ihdr = bytes.alloc(13)
-    ip = c.bytesPtr(ihdr)
+    ip = ihdr.ptr()
     ip.writeI8(0, (w >> 24) & 255); ip.writeI8(1, (w >> 16) & 255); ip.writeI8(2, (w >> 8) & 255); ip.writeI8(3, w & 255)
     ip.writeI8(4, (h >> 24) & 255); ip.writeI8(5, (h >> 16) & 255); ip.writeI8(6, (h >> 8) & 255); ip.writeI8(7, h & 255)
     ip.writeI8(8, bitDepth); ip.writeI8(9, colorType); ip.writeI8(10, 0); ip.writeI8(11, 0); ip.writeI8(12, interlace)
     pos = pngWriteChunkPtr(op, 8, 0x49484452, ip, 13)
     if plteData.len() > 0 {
-        pos = pngWriteChunkPtr(op, pos, 0x504C5445, c.bytesPtr(plteData), plteData.len())
+        pos = pngWriteChunkPtr(op, pos, 0x504C5445, plteData.ptr(), plteData.len())
     }
-    pos = pngWriteChunkPtr(op, pos, 0x49444154, c.bytesPtr(idatData), idatLen)
+    pos = pngWriteChunkPtr(op, pos, 0x49444154, idatData.ptr(), idatLen)
     _ = pngWriteChunkPtr(op, pos, 0x49454E44, ip, 0)
     return out
 }
@@ -345,7 +344,7 @@ func pngEncode16(img: Image16, level: int = 1) -> Bytes {
     stride = w * ch * 2
     rawLen = h * (stride + 1)
     raw = bytes.alloc(rawLen)
-    rp = c.bytesPtr(raw)
+    rp = raw.ptr()
     src = img.data
     for y in range(h) {
         dOff = y * (stride + 1)
@@ -367,7 +366,7 @@ func pngEncode16(img: Image16, level: int = 1) -> Bytes {
 func pngDecode16(data: Bytes) -> Image16 {
     n = data.len()
     if n < 33 { throw Error("pngDecode16: file too short") }
-    dp = c.bytesPtr(data)
+    dp = data.ptr()
     if dp.readU8(0) != 137 || dp.readU8(1) != 80 || dp.readU8(2) != 78 || dp.readU8(3) != 71 {
         throw Error("pngDecode16: invalid PNG signature")
     }
@@ -399,16 +398,16 @@ func pngDecode16(data: Bytes) -> Image16 {
     }
     if len(idatStarts) == 0 { throw Error("pngDecode16: missing IDAT") }
     expectedRaw = pngExpectedRawBytes(w, h, bitDepth, colorType, interlace)
-    rawMem = c.alloc(expectedRaw + 16); rawPtr = rawMem.ptr()
+    rawMem = bytes.alloc(expectedRaw + 16); rawPtr = rawMem.ptr()
     idatLen = 0
     for i in range(len(idatLens)) { idatLen += idatLens[i] }
     idatAll = bytes.alloc(idatLen); off = 0
     for i in range(len(idatStarts)) { _ = idatAll.copyFrom(off, data, idatStarts[i], idatLens[i]); off += idatLens[i] }
-    got = fastZlibDecompressInto(c.bytesPtr(idatAll), 0, idatLen, rawPtr, expectedRaw)
+    got = fastZlibDecompressInto(idatAll.ptr(), 0, idatLen, rawPtr, expectedRaw)
     if got < 0 {
         fb = compress.zlibDecompressBounded(idatAll, expectedRaw + 65536); got = fb.len()
         if got >= expectedRaw {
-            fbp = c.bytesPtr(fb)
+            fbp = fb.ptr()
             for k in range(expectedRaw) { rawPtr.writeI8(k, fbp.readU8(k)) }
         }
     }
@@ -419,7 +418,7 @@ func pngDecode16(data: Bytes) -> Image16 {
     spp = pngSamplesPerPixel(colorType)
     bpp = spp * 2
     stride = w * bpp
-    prevMem = c.alloc(stride + 8); curMem = c.alloc(stride + 8)
+    prevMem = bytes.alloc(stride + 8); curMem = bytes.alloc(stride + 8)
     prevPtr = prevMem.ptr(); curPtr = curMem.ptr()
     for k in range(stride) { prevPtr.writeI8(k, 0) }
     outCh = colorType == 0 ? 1 : 4
@@ -462,7 +461,7 @@ func pngEncodeInterlaced(img: Image, level: int = 1) -> Bytes {
     validateImageDimensions(img.width, img.height, "pngEncodeInterlaced")
     w = img.width; h = img.height; src = img.data
     rawLen = pngExpectedRawBytes(w, h, 8, 6, 1)
-    raw = bytes.alloc(rawLen); rp = c.bytesPtr(raw)
+    raw = bytes.alloc(rawLen); rp = raw.ptr()
     xStart = [0, 4, 0, 2, 0, 1, 0]; yStart = [0, 0, 4, 0, 2, 0, 1]
     xStep = [8, 8, 4, 4, 2, 2, 1]; yStep = [8, 8, 8, 4, 4, 2, 2]
     pos = 0
@@ -498,7 +497,7 @@ func pngEncodeGraySubByte(img: Image, bitDepth: int) -> Bytes {
     perByte = 8 / bitDepth; maxVal = (1 << bitDepth) - 1
     stride = (w * bitDepth + 7) / 8
     rawLen = h * (stride + 1)
-    raw = bytes.alloc(rawLen); rp = c.bytesPtr(raw)
+    raw = bytes.alloc(rawLen); rp = raw.ptr()
     for y in range(h) {
         rOff = y * (stride + 1); rp.writeI8(rOff, 0)
         for bx in range(stride) { rp.writeI8(rOff + 1 + bx, 0) }

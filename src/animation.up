@@ -1,7 +1,6 @@
 # up.image: Animation timeline, easing curves, transitions, sprite sheets, adaptive GIF89a, and native lossless APNG
 
 import bytes
-import c
 import file
 import math
 import Color, BlendMode, clampByte, clamp01 from color
@@ -535,7 +534,7 @@ func gifEncodeAdaptive(anim: Animation, dither: bool = true) -> Bytes {
     }
     out.push(0x3B)
     res = bytes.alloc(len(out))
-    rp = c.bytesPtr(res)
+    rp = res.ptr()
     for i in range(len(out)) { rp.writeU8(i, out[i]) }
     return res
 }
@@ -576,7 +575,7 @@ func apngEncode(anim: Animation) -> Bytes {
     h = anim.frames[0].image.height
     stride = w * 4
     rawLen = h * (stride + 1)
-    rawMem = c.alloc(rawLen)
+    rawMem = bytes.alloc(rawLen)
     rp = rawMem.ptr()
 
     # Pre-compress all frames using SWAR Sub filter + fastZlibCompressPtr
@@ -585,7 +584,7 @@ func apngEncode(anim: Animation) -> Bytes {
     for fIdx in range(nFrames) {
         img = anim.frames[fIdx].image
         if img.width != w || img.height != h { img = img.resizeBilinear(w, h) }
-        pngFilterScanlinesPtr(c.listPtr(img.data), rp, w, h, PngFilter.Sub)
+        pngFilterScanlinesPtr(img.data.cPtr(), rp, w, h, PngFilter.Sub)
         zf = fastZlibCompressPtr(rp, 0, rawLen)
         zFrames.push(zf)
         totalBytes += (12 + 26) # fcTL
@@ -597,24 +596,24 @@ func apngEncode(anim: Animation) -> Bytes {
     }
 
     out = bytes.alloc(totalBytes)
-    op = c.bytesPtr(out)
+    op = out.ptr()
     op.writeU8(0, 137); op.writeU8(1, 80); op.writeU8(2, 78); op.writeU8(3, 71)
     op.writeU8(4, 13); op.writeU8(5, 10); op.writeU8(6, 26); op.writeU8(7, 10)
 
     ihdr = bytes.alloc(13)
-    ip = c.bytesPtr(ihdr)
+    ip = ihdr.ptr()
     apngWriteU32(ip, 0, w); apngWriteU32(ip, 4, h)
     ip.writeU8(8, 8); ip.writeU8(9, 6); ip.writeU8(10, 0); ip.writeU8(11, 0); ip.writeU8(12, 0)
     pos = pngWriteChunkPtr(op, 8, 0x49484452, ip, 13)
 
     actl = bytes.alloc(8)
-    ap = c.bytesPtr(actl)
+    ap = actl.ptr()
     apngWriteU32(ap, 0, nFrames)
     apngWriteU32(ap, 4, anim.loopCount)
     pos = pngWriteChunkPtr(op, pos, 0x6163544C, ap, 8)
 
     fctl = bytes.alloc(26)
-    fp = c.bytesPtr(fctl)
+    fp = fctl.ptr()
     seq = 0
     for fIdx in range(nFrames) {
         delay = clamp(anim.frames[fIdx].delayMs, 1, 65535)
@@ -629,12 +628,12 @@ func apngEncode(anim: Animation) -> Bytes {
 
         zf = zFrames[fIdx]
         if fIdx == 0 {
-            pos = pngWriteChunkPtr(op, pos, 0x49444154, c.bytesPtr(zf), zf.len())
+            pos = pngWriteChunkPtr(op, pos, 0x49444154, zf.ptr(), zf.len())
         } else {
             fdat = bytes.alloc(4 + zf.len())
-            fdp = c.bytesPtr(fdat)
+            fdp = fdat.ptr()
             apngWriteU32(fdp, 0, seq); seq += 1
-            fdp.offset(4).copyFrom(c.bytesPtr(zf), zf.len())
+            fdp.offset(4).copyFrom(zf.ptr(), zf.len())
             pos = pngWriteChunkPtr(op, pos, 0x66644154, fdp, 4 + zf.len())
         }
     }
@@ -652,12 +651,12 @@ func apngDecodeFrameRgba(zPtr: Ptr, zLen: int, fw: int, fh: int) -> Image {
     validateImageDimensions(fw, fh, "apngDecode")
     stride = fw * 4
     expected = fh * (stride + 1)
-    rawMem = c.alloc(expected + 16)
+    rawMem = bytes.alloc(expected + 16)
     rawPtr = rawMem.ptr()
     got = fastZlibDecompressInto(zPtr, 0, zLen, rawPtr, expected + 16)
     if got < expected { throw Error("apngDecode: truncated frame scanline payload") }
     dst = listFill(fw * fh, 0)
-    dp = c.listPtr(dst)
+    dp = dst.cPtr()
     y = 0
     while y < fh {
         rowOff = y * (stride + 1)
@@ -674,7 +673,7 @@ func apngDecodeFrameRgba(zPtr: Ptr, zLen: int, fw: int, fh: int) -> Image {
 func apngDecode(data: Bytes) -> Animation {
     n = data.len()
     if n < 33 { throw Error("apngDecode: input too short") }
-    dp = c.bytesPtr(data)
+    dp = data.ptr()
     if dp.readU8(0) != 137 || dp.readU8(1) != 80 || dp.readU8(2) != 78 || dp.readU8(3) != 71 {
         throw Error("apngDecode: invalid PNG/APNG signature")
     }
@@ -714,7 +713,7 @@ func apngDecode(data: Bytes) -> Animation {
                 i = 0
                 while i < len(curChunks) { totalZ += curChunks[i + 1]; i += 2 }
                 zBuf = bytes.alloc(totalZ)
-                zp = c.bytesPtr(zBuf)
+                zp = zBuf.ptr()
                 off = 0
                 i = 0
                 while i < len(curChunks) {

@@ -1,7 +1,6 @@
 # up.image: High-speed RFC 2083 PNG encoder, decoder, streaming scanline I/O, and iCCP/tEXt metadata helpers
 
 import bytes
-import c
 import compress
 import file
 import Color from color
@@ -54,9 +53,9 @@ class PngInfo {
 func pngAppendChunk(chunks: List<Bytes>, tag: str, data: Bytes) -> nil {
     dlen = data.len()
     chunk = bytes.alloc(12 + dlen)
-    cp = c.bytesPtr(chunk)
+    cp = chunk.ptr()
     tagU32 = (tag.byteAt(0) << 24) | (tag.byteAt(1) << 16) | (tag.byteAt(2) << 8) | tag.byteAt(3)
-    _ = pngWriteChunkPtr(cp, 0, tagU32, c.bytesPtr(data), dlen)
+    _ = pngWriteChunkPtr(cp, 0, tagU32, data.ptr(), dlen)
     chunks.push(chunk)
 }
 
@@ -162,12 +161,12 @@ func pngAssembleRgba(w: int, h: int, idatData: Bytes) -> Bytes {
     idatLen = idatData.len()
     # 8 (sig) + 25 (IHDR) + (12 + idatLen) (IDAT) + 12 (IEND)
     out = bytes.alloc(57 + idatLen)
-    op = c.bytesPtr(out)
+    op = out.ptr()
     # 8-byte PNG signature
     op.writeI8(0, 137); op.writeI8(1, 80); op.writeI8(2, 78); op.writeI8(3, 71)
     op.writeI8(4, 13);  op.writeI8(5, 10); op.writeI8(6, 26); op.writeI8(7, 10)
 
-    ihdrMem = c.alloc(13)
+    ihdrMem = bytes.alloc(13)
     ip = ihdrMem.ptr()
     ip.writeI8(0, (w >> 24) & 255); ip.writeI8(1, (w >> 16) & 255); ip.writeI8(2, (w >> 8) & 255); ip.writeI8(3, w & 255)
     ip.writeI8(4, (h >> 24) & 255); ip.writeI8(5, (h >> 16) & 255); ip.writeI8(6, (h >> 8) & 255); ip.writeI8(7, h & 255)
@@ -178,7 +177,7 @@ func pngAssembleRgba(w: int, h: int, idatData: Bytes) -> Bytes {
     ip.writeI8(12, 0) # no interlace
 
     pos = pngWriteChunkPtr(op, 8, 0x49484452, ip, 13)
-    pos = pngWriteChunkPtr(op, pos, 0x49444154, c.bytesPtr(idatData), idatLen)
+    pos = pngWriteChunkPtr(op, pos, 0x49444154, idatData.ptr(), idatLen)
     _ = pngWriteChunkPtr(op, pos, 0x49454E44, ip, 0)
     return out
 }
@@ -200,13 +199,13 @@ func pngEncodeWithOptions(img: Image, level: int = 1, filterMode: int = PngFilte
     rawLen = h * (w * 4 + 1)
     if level >= 4 {
         rawBytes = bytes.alloc(rawLen)
-        pngFilterScanlinesPtr(c.listPtr(img.data), c.bytesPtr(rawBytes), w, h, filterMode)
+        pngFilterScanlinesPtr(img.data.cPtr(), rawBytes.ptr(), w, h, filterMode)
         idatData = compress.zlibCompressBytes(rawBytes, min(9, level))
         return pngAssembleRgba(w, h, idatData)
     }
-    rawMem = c.alloc(rawLen + 16)
+    rawMem = bytes.alloc(rawLen + 16)
     rp = rawMem.ptr()
-    pngFilterScanlinesPtr(c.listPtr(img.data), rp, w, h, filterMode)
+    pngFilterScanlinesPtr(img.data.cPtr(), rp, w, h, filterMode)
     idatData = fastZlibCompressPtr(rp, 0, rawLen)
     return pngAssembleRgba(w, h, idatData)
 }
@@ -224,9 +223,9 @@ func pngEncode(img: Image) -> Bytes {
     w = img.width
     h = img.height
     rawLen = h * (w * 4 + 1)
-    rawMem = c.alloc(rawLen + 16)
+    rawMem = bytes.alloc(rawLen + 16)
     rp = rawMem.ptr()
-    pngFilterScanlinesPtr(c.listPtr(img.data), rp, w, h, PngFilter.Sub)
+    pngFilterScanlinesPtr(img.data.cPtr(), rp, w, h, PngFilter.Sub)
     idatData = fastZlibCompressPtr(rp, 0, rawLen)
     return pngAssembleRgba(w, h, idatData)
 }
@@ -366,7 +365,7 @@ func pngUnfilterRgbaRowPtr(rawPtr: Ptr, sBase: int, ftype: int, dstPtr: Ptr, dRo
 func pngDecode(data: Bytes) -> Image {
     n = data.len()
     if n < 33 { throw Error("pngDecode: file too short") }
-    dp = c.bytesPtr(data)
+    dp = data.ptr()
     if dp.readU8(0) != 137 || dp.readU8(1) != 80 || dp.readU8(2) != 78 || dp.readU8(3) != 71 {
         throw Error("pngDecode: invalid PNG signature")
     }
@@ -404,7 +403,7 @@ func pngDecode(data: Bytes) -> Image {
     if len(idatStarts) == 0 { throw Error("pngDecode: missing IDAT chunk") }
 
     expectedRaw = pngExpectedRawBytes(w, h, bitDepth, colorType, interlace)
-    rawMem = c.alloc(expectedRaw + 16)
+    rawMem = bytes.alloc(expectedRaw + 16)
     rawPtr = rawMem.ptr()
     got = -1
     if len(idatStarts) == 1 {
@@ -413,7 +412,7 @@ func pngDecode(data: Bytes) -> Image {
             fb = compress.zlibDecompressBounded(data.slice(idatStarts[0], idatStarts[0] + idatLens[0]), expectedRaw + 65536)
             got = fb.len()
             if got >= expectedRaw {
-                fbp = c.bytesPtr(fb); k = 0
+                fbp = fb.ptr(); k = 0
                 while k + 8 <= expectedRaw { rawPtr.writeI64(k, fbp.readI64(k)); k += 8 }
                 while k < expectedRaw { rawPtr.writeI8(k, fbp.readU8(k)); k += 1 }
             }
@@ -423,11 +422,11 @@ func pngDecode(data: Bytes) -> Image {
         for i in range(len(idatLens)) { idatLen += idatLens[i] }
         idatAll = bytes.alloc(idatLen); off = 0
         for i in range(len(idatStarts)) { _ = idatAll.copyFrom(off, data, idatStarts[i], idatLens[i]); off += idatLens[i] }
-        got = fastZlibDecompressInto(c.bytesPtr(idatAll), 0, idatLen, rawPtr, expectedRaw)
+        got = fastZlibDecompressInto(idatAll.ptr(), 0, idatLen, rawPtr, expectedRaw)
         if got < 0 {
             fb = compress.zlibDecompressBounded(idatAll, expectedRaw + 65536); got = fb.len()
             if got >= expectedRaw {
-                fbp = c.bytesPtr(fb); k = 0
+                fbp = fb.ptr(); k = 0
                 while k + 8 <= expectedRaw { rawPtr.writeI64(k, fbp.readI64(k)); k += 8 }
                 while k < expectedRaw { rawPtr.writeI8(k, fbp.readU8(k)); k += 1 }
             }
@@ -438,7 +437,7 @@ func pngDecode(data: Bytes) -> Image {
     # Single-pass RGBA8 zero-intermediate-buffer unfilter fast path
     if colorType == 6 && bitDepth == 8 && interlace == 0 {
         dst = listFill(w * h, 0)
-        dstPtr = c.listPtr(dst)
+        dstPtr = dst.cPtr()
         stride = w * 4
         y = 0
         while y < h {
@@ -475,7 +474,7 @@ func pngCopySubBytes(src: Bytes, start: int, end: int) -> Bytes {
 func pngProbeHeader(data: Bytes) -> PngInfo {
     n = data.len()
     if n < 33 { throw Error("pngProbeHeader: file too short") }
-    dp = c.bytesPtr(data)
+    dp = data.ptr()
     if dp.readU8(0) != 137 || dp.readU8(1) != 80 || dp.readU8(2) != 78 || dp.readU8(3) != 71 {
         throw Error("pngProbeHeader: invalid PNG signature")
     }
@@ -524,7 +523,7 @@ func pngProbeHeader(data: Bytes) -> PngInfo {
 func pngExtractIccProfile(data: Bytes) -> Bytes {
     n = data.len()
     if n < 33 { return bytes.alloc(0) }
-    dp = c.bytesPtr(data)
+    dp = data.ptr()
     pos = 8
     while pos + 12 <= n {
         clen = (dp.readU8(pos) << 24) | (dp.readU8(pos + 1) << 16) | (dp.readU8(pos + 2) << 8) | dp.readU8(pos + 3)
@@ -554,7 +553,7 @@ func pngExtractIccProfile(data: Bytes) -> Bytes {
 func pngEmbedIccProfile(pngBytes: Bytes, profileName: str, iccData: Bytes) -> Bytes {
     n = pngBytes.len()
     if n < 33 { throw Error("pngEmbedIccProfile: invalid PNG") }
-    zIcc = fastZlibCompressPtr(c.bytesPtr(iccData), 0, iccData.len())
+    zIcc = fastZlibCompressPtr(iccData.ptr(), 0, iccData.len())
     nameBytes = bytes.fromStr(profileName)
     nLen = min(79, nameBytes.len())
     payloadLen = nLen + 2 + zIcc.len()
@@ -569,7 +568,7 @@ func pngEmbedIccProfile(pngBytes: Bytes, profileName: str, iccData: Bytes) -> By
     chunkLen = 12 + payloadLen
     out = bytes.alloc(n + chunkLen)
     _ = out.copyFrom(0, pngBytes, 0, insertAt)
-    _ = pngWriteChunkPtr(c.bytesPtr(out), insertAt, 0x69434350, c.bytesPtr(payload), payloadLen)
+    _ = pngWriteChunkPtr(out.ptr(), insertAt, 0x69434350, payload.ptr(), payloadLen)
     _ = out.copyFrom(insertAt + chunkLen, pngBytes, insertAt, n - insertAt)
     return out
 }
@@ -587,7 +586,7 @@ func pngExtractText(data: Bytes) -> Map<str, str> {
     out = Map<str, str>()
     n = data.len()
     if n < 33 { return out }
-    dp = c.bytesPtr(data)
+    dp = data.ptr()
     pos = 8
     while pos + 12 <= n {
         clen = (dp.readU8(pos) << 24) | (dp.readU8(pos + 1) << 16) | (dp.readU8(pos + 2) << 8) | dp.readU8(pos + 3)
@@ -632,7 +631,7 @@ func pngEmbedText(pngBytes: Bytes, key: str, value: str) -> Bytes {
     chunkLen = 12 + payloadLen
     out = bytes.alloc(n + chunkLen)
     _ = out.copyFrom(0, pngBytes, 0, insertAt)
-    _ = pngWriteChunkPtr(c.bytesPtr(out), insertAt, 0x74455874, c.bytesPtr(payload), payloadLen)
+    _ = pngWriteChunkPtr(out.ptr(), insertAt, 0x74455874, payload.ptr(), payloadLen)
     _ = out.copyFrom(insertAt + chunkLen, pngBytes, insertAt, n - insertAt)
     return out
 }
@@ -676,9 +675,9 @@ class PngScanlineEncoder {
         w = this.width
         rowStride = w * 4
         dOff = this.rowsWritten * (rowStride + 1)
-        rp = c.bytesPtr(this.rawBuf)
-        sp = c.listPtr(rowPixels)
-        pp = c.listPtr(this.prevRow)
+        rp = this.rawBuf.ptr()
+        sp = rowPixels.cPtr()
+        pp = this.prevRow.cPtr()
         hi = 0x80808080
         lo = 0x7F7F7F7F
         pos = dOff + 1
@@ -733,7 +732,7 @@ class PngScanlineEncoder {
             idat = compress.zlibCompressBytes(this.rawBuf, min(9, level))
             return pngAssembleRgba(this.width, this.height, idat)
         }
-        idat = fastZlibCompressPtr(c.bytesPtr(this.rawBuf), 0, this.rawBuf.len())
+        idat = fastZlibCompressPtr(this.rawBuf.ptr(), 0, this.rawBuf.len())
         return pngAssembleRgba(this.width, this.height, idat)
     }
 }
@@ -768,8 +767,8 @@ class PngScanlineDecoder {
         w = this.width
         h = this.height
         this.rawBuf = bytes.alloc(w * h * 4)
-        rp = c.bytesPtr(this.rawBuf)
-        sp = c.listPtr(decoded.data)
+        rp = this.rawBuf.ptr()
+        sp = decoded.data.cPtr()
         n = w * h
         i = 0
         while i < n {
@@ -791,8 +790,8 @@ class PngScanlineDecoder {
         if this.curY >= this.height { throw Error("PngScanlineDecoder: no more rows") }
         w = this.width
         row = listFill(w, 0)
-        dp = c.listPtr(row)
-        rp = c.bytesPtr(this.rawBuf)
+        dp = row.cPtr()
+        rp = this.rawBuf.ptr()
         base = this.curY * w * 4
         x = 0
         while x < w {

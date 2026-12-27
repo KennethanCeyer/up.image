@@ -3,7 +3,6 @@
 # 8-byte LZ77 match extension/copy, and slicing-by-4 CRC-32.
 
 import bytes
-import c
 import compress
 
 ## Compute RFC 1950 Adler-32 checksum over n bytes starting at (p + off) using 8-byte unrolled loads.
@@ -119,7 +118,7 @@ func fastZlibStorePtr(srcPtr: Ptr, srcOff: int, srcLen: int, adler: int) -> Byte
     nBlocks = (srcLen + 65534) / 65535
     if nBlocks < 1 { nBlocks = 1 }
     out = bytes.alloc(2 + srcLen + nBlocks * 5 + 4)
-    op = c.bytesPtr(out)
+    op = out.ptr()
     op.writeI8(0, 0x78)
     op.writeI8(1, 0x01)
     pos = 2
@@ -177,7 +176,7 @@ func fastZlibCompressPtr(srcPtr: Ptr, srcOff: int, srcLen: int) -> Bytes {
     # lenTab[259]: (revCode | (extraVal << symBits)) | (totalBits << 24)
     # distSmall[513]: (revDistCode | (extraVal << 5)) | (totalBits << 24)
     # distBase[30], distExtra[30], distRev[30]
-    litMem = c.alloc(256 * 4)
+    litMem = bytes.alloc(256 * 4)
     litTab = litMem.ptr()
     i = 0
     while i < 144 {
@@ -191,7 +190,7 @@ func fastZlibCompressPtr(srcPtr: Ptr, srcOff: int, srcLen: int) -> Bytes {
 
     lenBases = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258]
     lenExtras = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0]
-    lenMem = c.alloc(259 * 4)
+    lenMem = bytes.alloc(259 * 4)
     lenTab = lenMem.ptr()
     ci = 0
     while ci < 29 {
@@ -223,9 +222,9 @@ func fastZlibCompressPtr(srcPtr: Ptr, srcOff: int, srcLen: int) -> Bytes {
 
     distBases = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577]
     distExtras = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13]
-    distSmallMem = c.alloc(513 * 4)
+    distSmallMem = bytes.alloc(513 * 4)
     distSmall = distSmallMem.ptr()
-    distMetaMem = c.alloc(30 * 12)
+    distMetaMem = bytes.alloc(30 * 12)
     distMeta = distMetaMem.ptr()
     di = 0
     while di < 30 {
@@ -250,7 +249,7 @@ func fastZlibCompressPtr(srcPtr: Ptr, srcOff: int, srcLen: int) -> Bytes {
     }
 
     # Direct-mapped 14-bit hash table (16,384 slots = 64 KB in L2 cache), stores pos + 1 (0 = empty)
-    htMem = c.alloc(16384 * 4)
+    htMem = bytes.alloc(16384 * 4)
     ht = htMem.ptr()
 
     # Adaptive output buffer: start compact (25% of input + 8KB) to avoid zeroing >1MB unnecessarily
@@ -258,7 +257,7 @@ func fastZlibCompressPtr(srcPtr: Ptr, srcOff: int, srcLen: int) -> Bytes {
     outCap = (srcLen >> 2) + 8192
     if outCap < 65536 { outCap = 65536 }
     if outCap > maxStored + 64 { outCap = maxStored + 64 }
-    outMem = c.alloc(outCap)
+    outMem = bytes.alloc(outCap)
     op = outMem.ptr()
 
     # Zlib header: CMF=0x78, FLG=0x01
@@ -279,7 +278,7 @@ func fastZlibCompressPtr(srcPtr: Ptr, srcOff: int, srcLen: int) -> Bytes {
             }
             newCap = outCap * 2
             if newCap > maxStored + 64 { newCap = maxStored + 64 }
-            newMem = c.alloc(newCap)
+            newMem = bytes.alloc(newCap)
             np = newMem.ptr()
             k = 0
             while k + 8 <= outPos {
@@ -411,7 +410,7 @@ func fastZlibCompressPtr(srcPtr: Ptr, srcOff: int, srcLen: int) -> Bytes {
     outPos += 4
 
     res = bytes.alloc(outPos)
-    rp = c.bytesPtr(res)
+    rp = res.ptr()
     k = 0
     while k + 8 <= outPos {
         rp.writeI64(k, op.readI64(k))
@@ -464,7 +463,7 @@ func buildHuffmanTable(lensPtr: Ptr, numSyms: int, fastTab: Ptr, meta: Ptr, syms
     }
 
     # Scratch cursors for nextCode[1..15] and nextOff[1..15]
-    curMem = c.alloc(128)
+    curMem = bytes.alloc(128)
     cur = curMem.ptr()
     ln = 1
     while ln <= 15 {
@@ -554,7 +553,7 @@ func fastZlibDecompressInto(srcPtr: Ptr, srcOff: int, srcLen: int, dstPtr: Ptr, 
     distExtList = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13]
     clOrder = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]
 
-    ldMem = c.alloc(64 * 8)
+    ldMem = bytes.alloc(64 * 8)
     ldTab = ldMem.ptr()
     i = 0
     while i < 29 {
@@ -568,13 +567,13 @@ func fastZlibDecompressInto(srcPtr: Ptr, srcOff: int, srcLen: int, dstPtr: Ptr, 
     }
 
     # Reusable Huffman table buffers
-    litFastMem = c.alloc(4096)
-    litMetaMem = c.alloc(192)
-    litSymsMem = c.alloc(320 * 4)
-    distFastMem = c.alloc(4096)
-    distMetaMem = c.alloc(192)
-    distSymsMem = c.alloc(32 * 4)
-    lensMem = c.alloc(320 * 4)
+    litFastMem = bytes.alloc(4096)
+    litMetaMem = bytes.alloc(192)
+    litSymsMem = bytes.alloc(320 * 4)
+    distFastMem = bytes.alloc(4096)
+    distMetaMem = bytes.alloc(192)
+    distSymsMem = bytes.alloc(32 * 4)
+    lensMem = bytes.alloc(320 * 4)
 
     litFast = litFastMem.ptr()
     litMeta = litMetaMem.ptr()
@@ -669,7 +668,7 @@ func fastZlibDecompressInto(srcPtr: Ptr, srcOff: int, srcLen: int, dstPtr: Ptr, 
                 bitCnt -= 14
                 if hlit > 286 || hdist > 30 { return -1 }
 
-                clLensMem = c.alloc(19 * 4)
+                clLensMem = bytes.alloc(19 * 4)
                 clLens = clLensMem.ptr()
                 i = 0
                 while i < hclen {
@@ -762,7 +761,7 @@ func fastZlibDecompressInto(srcPtr: Ptr, srcOff: int, srcLen: int, dstPtr: Ptr, 
 
                 # Build lit/len and distance 10-bit lookup tables
                 if buildHuffmanTable(lens, hlit, litFast, litMeta, litSyms) == 0 { return -1 }
-                dLensMem = c.alloc(32 * 4)
+                dLensMem = bytes.alloc(32 * 4)
                 dLens = dLensMem.ptr()
                 i = 0
                 while i < hdist {
@@ -945,11 +944,11 @@ func fastZlibDecompressBytes(data: Bytes, outHint: int = 0) -> Bytes {
     n = data.len()
     cap = outHint
     if cap <= 0 { cap = max(4096, n * 6) }
-    bufMem = c.alloc(cap + 16)
-    got = fastZlibDecompressInto(c.bytesPtr(data), 0, n, bufMem.ptr(), cap)
+    bufMem = bytes.alloc(cap + 16)
+    got = fastZlibDecompressInto(data.ptr(), 0, n, bufMem.ptr(), cap)
     if got >= 0 {
         out = bytes.alloc(got)
-        op = c.bytesPtr(out)
+        op = out.ptr()
         bp = bufMem.ptr()
         k = 0
         while k + 8 <= got {

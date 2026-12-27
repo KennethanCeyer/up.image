@@ -1,6 +1,7 @@
 # up.image: Multi-core parallel pixel engine (upflow + raw Ptr SWAR kernels),
 # hardware accelerator probing (OpenCL/Vulkan/SWAR), and asyncio concurrent batch I/O.
 
+import bytes
 import c
 import asyncio
 import file
@@ -67,11 +68,11 @@ func detectAccelerator() -> AcceleratorInfo {
 ## Copy an Image's packed RGBA32 List<int> buffer into a contiguous scope-owned CMem raw u32 buffer.
 ## @param img Source Image.
 ## @return Scope-owned CMem buffer of width * height * 4 bytes.
-func imageToCmem(img: Image) -> CMem {
+func imageToCmem(img: Image) -> Bytes {
     n = img.width * img.height
-    mem = c.alloc(max(4, n * 4))
+    mem = bytes.alloc(max(4, n * 4))
     p = mem.ptr()
-    sp = c.listPtr(img.data)
+    sp = img.data.cPtr()
     i = 0
     n4 = n - 3
     while i < n4 {
@@ -100,7 +101,7 @@ func imageToCmem(img: Image) -> CMem {
 func ptrToImage(ptr: Ptr, w: int, h: int) -> Image {
     n = w * h
     dst = listFill(n, 0)
-    dp = c.listPtr(dst)
+    dp = dst.cPtr()
     i = 0
     n4 = n - 3
     while i < n4 {
@@ -320,7 +321,7 @@ func gaussianBlurParallel(img: Image, sigma: float = 2.0, workers: int = 4) -> I
     rad = kLen / 2
 
     srcMem = imageToCmem(img)
-    tmpMem = c.alloc(max(4, w * h * 4))
+    tmpMem = bytes.alloc(max(4, w * h * 4))
     sp = srcMem.ptr()
     tp = tmpMem.ptr()
     dp = sp
@@ -363,7 +364,7 @@ func gaussianBlurParallel(img: Image, sigma: float = 2.0, workers: int = 4) -> I
         return ptrToImage(dp, w, h)
     }
 
-    wMem = c.alloc(kLen * 4)
+    wMem = bytes.alloc(kLen * 4)
     wp = wMem.ptr()
     wSum = 0
     for i in range(kLen) {
@@ -515,7 +516,7 @@ func boxBlurParallel(img: Image, radius: int = 2, workers: int = 4) -> Image {
     w = img.width
     h = img.height
     srcMem = imageToCmem(img)
-    tmpMem = c.alloc(max(4, w * h * 4))
+    tmpMem = bytes.alloc(max(4, w * h * 4))
     sp = srcMem.ptr(); tp = tmpMem.ptr(); dp = sp
     if h < 16 || w < 16 || workers <= 1 {
         _ = boxHorizStrip(sp, tp, w, radius, 0, h)
@@ -607,7 +608,7 @@ func resizeBilinearStrip(srcPtr: Ptr, dstPtr: Ptr, xTabPtr: Ptr, sw: int, sh: in
 ## @example }
 func resizeBilinearParallel(img: Image, nw: int, nh: int, workers: int = 4) -> Image {
     sw = img.width; sh = img.height
-    xTabMem = c.alloc(max(12, nw * 12))
+    xTabMem = bytes.alloc(max(12, nw * 12))
     xt = xTabMem.ptr()
     scaleX = float(sw) / float(nw)
     for x in range(nw) {
@@ -622,7 +623,7 @@ func resizeBilinearParallel(img: Image, nw: int, nh: int, workers: int = 4) -> I
         xt.writeI32(x * 12 + 8, int(round((fx - float(ix)) * 256.0)))
     }
     srcMem = imageToCmem(img)
-    dstMem = c.alloc(max(4, nw * nh * 4))
+    dstMem = bytes.alloc(max(4, nw * nh * 4))
     sp = srcMem.ptr(); dp = dstMem.ptr()
     if nh < 16 || workers <= 1 {
         _ = resizeBilinearStrip(sp, dp, xt, sw, sh, nw, nh, 0, nh)
@@ -689,7 +690,7 @@ func sobelStrip(lumaPtr: Ptr, dstPtr: Ptr, w: int, h: int, y0: int, y1: int) -> 
 func sobelEdgesParallel(img: Image, workers: int = 4) -> Image {
     w = img.width; h = img.height
     n = w * h
-    lumaMem = c.alloc(max(1, n))
+    lumaMem = bytes.alloc(max(1, n))
     lp = lumaMem.ptr()
     src = img.data
     i = 0
@@ -699,7 +700,7 @@ func sobelEdgesParallel(img: Image, workers: int = 4) -> Image {
         lp.writeU8(i, g)
         i += 1
     }
-    dstMem = c.alloc(max(4, n * 4))
+    dstMem = bytes.alloc(max(4, n * 4))
     dp = dstMem.ptr()
     if h < 16 || workers <= 1 {
         _ = sobelStrip(lp, dp, w, h, 0, h)
@@ -820,7 +821,7 @@ func compositeParallel(base: Image, overlay: Image, mode: int = BlendMode.Normal
     opFixed = int(round(clamp01(opacity) * 256.0))
     dstMem = imageToCmem(base)
     srcMem = imageToCmem(overlay)
-    outMem = c.alloc(max(4, n * 4))
+    outMem = bytes.alloc(max(4, n * 4))
     dp = dstMem.ptr(); sp = srcMem.ptr(); op = outMem.ptr()
     if n < 256 || workers <= 1 {
         _ = compositeStrip(dp, sp, op, mode, opFixed, 0, n)
@@ -870,7 +871,7 @@ func grayscaleStrip(srcPtr: Ptr, dstPtr: Ptr, start: int, end: int) -> int {
 func toGrayscaleParallel(img: Image, workers: int = 4) -> Image {
     w = img.width; h = img.height; n = w * h
     srcMem = imageToCmem(img)
-    dstMem = c.alloc(max(4, n * 4))
+    dstMem = bytes.alloc(max(4, n * 4))
     sp = srcMem.ptr(); dp = dstMem.ptr()
     if n < 256 || workers <= 1 {
         _ = grayscaleStrip(sp, dp, 0, n)
@@ -930,7 +931,7 @@ func applyLutParallel(img: Image, lutR: List<int>, lutG: List<int>, lutB: List<i
         throw Error("applyLutParallel requires 256 entries per channel")
     }
     w = img.width; h = img.height; n = w * h
-    lutMem = c.alloc(768)
+    lutMem = bytes.alloc(768)
     lp = lutMem.ptr()
     for i in range(256) {
         lp.writeU8(i, lutR[i] & 255)
@@ -938,7 +939,7 @@ func applyLutParallel(img: Image, lutR: List<int>, lutG: List<int>, lutB: List<i
         lp.writeU8(512 + i, lutB[i] & 255)
     }
     srcMem = imageToCmem(img)
-    dstMem = c.alloc(max(4, n * 4))
+    dstMem = bytes.alloc(max(4, n * 4))
     sp = srcMem.ptr(); dp = dstMem.ptr()
     if n < 256 || workers <= 1 {
         _ = lutStrip(sp, dp, lp, 0, n)
@@ -1027,7 +1028,7 @@ func pixelateParallel(img: Image, blockSize: int = 8, workers: int = 4) -> Image
     w = img.width; h = img.height
     nBlockRows = (h + bs - 1) / bs
     srcMem = imageToCmem(img)
-    dstMem = c.alloc(max(4, w * h * 4))
+    dstMem = bytes.alloc(max(4, w * h * 4))
     sp = srcMem.ptr(); dp = dstMem.ptr()
     if nBlockRows < 4 || workers <= 1 {
         _ = pixelateStrip(sp, dp, w, h, bs, 0, nBlockRows)

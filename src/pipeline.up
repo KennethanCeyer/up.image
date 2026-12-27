@@ -1,6 +1,6 @@
 # up.image: Zero-intermediate-allocation lazy fused pixel, geometry, and tiled convolution pipelines
 
-import c
+import bytes
 import math
 import Color, clampByte, clamp01, srgbToLinear, linearToSrgb, fromHsl from color
 import Image, imgFromData from image
@@ -930,8 +930,8 @@ class ImagePipeline {
                 return imgFromData(outW, outH, dst)
             }
             srcMem = imageToCmem(this.source)
-            dstMem = c.alloc(outW * outH * 4)
-            lutMem = c.alloc(256 * 4)
+            dstMem = bytes.alloc(outW * outH * 4)
+            lutMem = bytes.alloc(256 * 4)
             lp = lutMem.ptr()
             for i in range(256) { lp.writeI32(i * 4, lut[i]) }
             sp = srcMem.ptr(); dp = dstMem.ptr()
@@ -955,10 +955,10 @@ class ImagePipeline {
         if canFastParallel && outH >= 8 {
             nPixOps = nStages - geoEnd
             srcMem = imageToCmem(this.source)
-            dstMem = c.alloc(outW * outH * 4)
-            opsMem = c.alloc(max(nPixOps, 1) * 4)
-            p1Mem = c.alloc(max(nPixOps, 1) * 8)
-            p2Mem = c.alloc(max(nPixOps, 1) * 8)
+            dstMem = bytes.alloc(outW * outH * 4)
+            opsMem = bytes.alloc(max(nPixOps, 1) * 4)
+            p1Mem = bytes.alloc(max(nPixOps, 1) * 8)
+            p2Mem = bytes.alloc(max(nPixOps, 1) * 8)
             opsPtr = opsMem.ptr(); p1Ptr = p1Mem.ptr(); p2Ptr = p2Mem.ptr()
             for k in range(nPixOps) {
                 st = this.stages[geoEnd + k]

@@ -1,6 +1,6 @@
 # up.image: Multi-core upflow strip-parallel kernels for bicubic/Lanczos resize, bilateral filter, 2D convolution, Canny edges, affine transform, and perspective warp
 
-import c
+import bytes
 import math
 import Color, clampByte from color
 import Image, imgFromData, cubicWeight, lanczosWeight from image
@@ -80,10 +80,10 @@ func resizeBicubicParallel(img: Image, nw: int, nh: int, workers: int = 4) -> Im
     if workers <= 1 || (img.height < 16 && nh < 16) { return img.resizeBicubic(nw, nh) }
     sw = img.width; sh = img.height
     srcMem = imageToCmem(img)
-    tmpMem = c.alloc(nw * sh * 4)
-    dstMem = c.alloc(nw * nh * 4)
-    xIdxM = c.alloc(nw * 4 * 4); xWgtM = c.alloc(nw * 4 * 8)
-    yIdxM = c.alloc(nh * 4 * 4); yWgtM = c.alloc(nh * 4 * 8)
+    tmpMem = bytes.alloc(nw * sh * 4)
+    dstMem = bytes.alloc(nw * nh * 4)
+    xIdxM = bytes.alloc(nw * 4 * 4); xWgtM = bytes.alloc(nw * 4 * 8)
+    yIdxM = bytes.alloc(nh * 4 * 4); yWgtM = bytes.alloc(nh * 4 * 8)
     xIdxP = xIdxM.ptr(); xWgtP = xWgtM.ptr()
     yIdxP = yIdxM.ptr(); yWgtP = yWgtM.ptr()
 
@@ -238,14 +238,14 @@ func resizeLanczosParallel(img: Image, nw: int, nh: int, workers: int = 4) -> Im
     if workers <= 1 || (img.height < 16 && nh < 16) { return img.resizeLanczos(nw, nh) }
     sw = img.width; sh = img.height
     srcMem = imageToCmem(img)
-    tmpMem = c.alloc(nw * sh * 4)
-    dstMem = c.alloc(nw * nh * 4)
+    tmpMem = bytes.alloc(nw * sh * 4)
+    dstMem = bytes.alloc(nw * nh * 4)
 
     scaleX = float(sw) / float(nw)
     supX = 3.0 * max(1.0, scaleX)
     invSX = 1.0 / max(1.0, scaleX)
     maxTX = int(math.ceil(supX * 2.0)) + 2
-    xStM = c.alloc(nw * 4); xCnM = c.alloc(nw * 4); xWgM = c.alloc(nw * maxTX * 8)
+    xStM = bytes.alloc(nw * 4); xCnM = bytes.alloc(nw * 4); xWgM = bytes.alloc(nw * maxTX * 8)
     xStP = xStM.ptr(); xCnP = xCnM.ptr(); xWgP = xWgM.ptr()
     for x in range(nw) {
         fx = (float(x) + 0.5) * scaleX - 0.5
@@ -270,7 +270,7 @@ func resizeLanczosParallel(img: Image, nw: int, nh: int, workers: int = 4) -> Im
     supY = 3.0 * max(1.0, scaleY)
     invSY = 1.0 / max(1.0, scaleY)
     maxTY = int(math.ceil(supY * 2.0)) + 2
-    yStM = c.alloc(nh * 4); yCnM = c.alloc(nh * 4); yWgM = c.alloc(nh * maxTY * 8)
+    yStM = bytes.alloc(nh * 4); yCnM = bytes.alloc(nh * 4); yWgM = bytes.alloc(nh * maxTY * 8)
     yStP = yStM.ptr(); yCnP = yCnM.ptr(); yWgP = yWgM.ptr()
     for y in range(nh) {
         fy = (float(y) + 0.5) * scaleY - 0.5
@@ -381,7 +381,7 @@ func bilateralFilterParallel(img: Image, radius: int = 2, sigmaSpace: float = 3.
     inv2ss = -0.5 / max(sigmaSpace * sigmaSpace, 1e-6)
     inv2sc = -0.5 / max(sigmaColor * sigmaColor, 1e-6)
     srcMem = imageToCmem(img)
-    dstMem = c.alloc(w * h * 4)
+    dstMem = bytes.alloc(w * h * 4)
     sp = srcMem.ptr(); dp = dstMem.ptr()
     if workers <= 1 || h < 16 {
         _ = bilateralStrip(sp, dp, w, h, radius, inv2ss, inv2sc, 0, h)
@@ -461,8 +461,8 @@ func convolve2dParallel(img: Image, kernel: List<float>, kw: int, kh: int, divis
     invDiv = 1.0
     if divisor != 0.0 { invDiv = 1.0 / divisor }
     srcMem = imageToCmem(img)
-    dstMem = c.alloc(w * h * 4)
-    kMem = c.alloc(len(kernel) * 8)
+    dstMem = bytes.alloc(w * h * 4)
+    kMem = bytes.alloc(len(kernel) * 8)
     kp = kMem.ptr()
     for i in range(len(kernel)) { kp.writeF64(i * 8, kernel[i]) }
     sp = srcMem.ptr(); dp = dstMem.ptr()
@@ -533,9 +533,9 @@ func cannyEdgesParallel(img: Image, low: float = 30.0, high: float = 90.0, worke
     smoothed = gaussianBlurParallel(img, 1.4, workers)
     w = smoothed.width; h = smoothed.height
     n = w * h
-    lMem = c.alloc(n * 8)
-    magMem = c.alloc(n * 8)
-    dirMem = c.alloc(n * 4)
+    lMem = bytes.alloc(n * 8)
+    magMem = bytes.alloc(n * 8)
+    dirMem = bytes.alloc(n * 4)
     lp = lMem.ptr(); magP = magMem.ptr(); dirP = dirMem.ptr()
     src = smoothed.data
     for i in range(n) {
@@ -671,7 +671,7 @@ func affineTransformParallel(img: Image, m: List<float>, outW: int = 0, outH: in
     oh = outH; if oh <= 0 { oh = img.height }
     bgPacked = bg.r | (bg.g << 8) | (bg.b << 16) | (bg.a << 24)
     srcMem = imageToCmem(img)
-    dstMem = c.alloc(ow * oh * 4)
+    dstMem = bytes.alloc(ow * oh * 4)
     sp = srcMem.ptr(); dp = dstMem.ptr()
     sw = img.width; sh = img.height
     if workers <= 1 || oh < 16 {
@@ -758,8 +758,8 @@ func perspectiveWarpParallel(img: Image, hMat: List<float>, outW: int = 0, outH:
     oh = outH; if oh <= 0 { oh = img.height }
     bgPacked = bg.r | (bg.g << 8) | (bg.b << 16) | (bg.a << 24)
     srcMem = imageToCmem(img)
-    dstMem = c.alloc(ow * oh * 4)
-    hMem = c.alloc(9 * 8)
+    dstMem = bytes.alloc(ow * oh * 4)
+    hMem = bytes.alloc(9 * 8)
     hp = hMem.ptr()
     for i in range(9) { hp.writeF64(i * 8, hMat[i]) }
     sp = srcMem.ptr(); dp = dstMem.ptr()
