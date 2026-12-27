@@ -26,7 +26,7 @@ export func getRouteMeta(route) {
     const p = normalizePath(route)
     if p === "/examples" || p.startsWith("/examples/") {
         const exSlug = p === "/examples" ? "" : p.slice(10)
-        for (let i = 0; i < SHOWCASE_EXAMPLES.length; i = i + 1) {
+        for (let i = 0; i < SHOWCASE_EXAMPLES.length; i += 1) {
             if exSlug === "" || SHOWCASE_EXAMPLES[i].slug === exSlug || SHOWCASE_EXAMPLES[i].id === exSlug {
                 const ex = SHOWCASE_EXAMPLES[i]
                 return {
@@ -61,7 +61,7 @@ export func getRouteMeta(route) {
     if p === "/docs" || p.startsWith("/docs/") {
         const rawSlug = p === "/docs" ? "getting-started" : p.slice(6)
         const slug = rawSlug === "filters" ? "blur-sharpen" : rawSlug
-        for (let i = 0; i < DOC_CHAPTERS.length; i = i + 1) {
+        for (let i = 0; i < DOC_CHAPTERS.length; i += 1) {
             if DOC_CHAPTERS[i].slug === slug {
                 return {
                     title: DOC_CHAPTERS[i].title + " | up.image Docs",

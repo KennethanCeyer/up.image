@@ -24,7 +24,7 @@ func extractParamsAndReturn(sig, detail) {
     }
     const lines = [header]
     if detail && detail.params && detail.params.length > 0 {
-        for (let i = 0; i < detail.params.length; i = i + 1) {
+        for (let i = 0; i < detail.params.length; i += 1) {
             const p = detail.params[i]
             lines.push("@param " + p.name + (p.desc ? (" - " + p.desc) : ""))
         }
@@ -93,7 +93,7 @@ export func ReferencePage({ onRunSnippet }) {
 
     const modMap = useMemo(() => {
         const m = {}
-        for (let i = 0; i < API_MODULE_INDEX.length; i = i + 1) {
+        for (let i = 0; i < API_MODULE_INDEX.length; i += 1) {
             m[API_MODULE_INDEX[i].id] = API_MODULE_INDEX[i]
         }
         return m
@@ -113,7 +113,7 @@ export func ReferencePage({ onRunSnippet }) {
             .then((data) => {
                 const byId = {}
                 const syms = data && data.symbols ? data.symbols : []
-                for (let i = 0; i < syms.length; i = i + 1) {
+                for (let i = 0; i < syms.length; i += 1) {
                     byId[syms[i].id] = syms[i]
                 }
                 setModuleCache((prev) => {
@@ -193,7 +193,7 @@ export func ReferencePage({ onRunSnippet }) {
     const filteredSymbols = useMemo(() => {
         const q = query.trim().toLowerCase()
         const out = []
-        for (let i = 0; i < API_SYMBOLS.length; i = i + 1) {
+        for (let i = 0; i < API_SYMBOLS.length; i += 1) {
             const s = API_SYMBOLS[i]
             if activeMod !== "all" && s.module !== activeMod { continue }
             if activeKind !== "all" && s.kind !== activeKind { continue }
@@ -218,7 +218,7 @@ export func ReferencePage({ onRunSnippet }) {
     const visibleGroups = useMemo(() => {
         const groups = []
         const byMod = {}
-        for (let i = 0; i < visibleSymbols.length; i = i + 1) {
+        for (let i = 0; i < visibleSymbols.length; i += 1) {
             const s = visibleSymbols[i]
             if !byMod[s.module] {
                 const meta = modMap[s.module] || { id: s.module, file: s.file, title: s.module, description: "", count: 0 }
@@ -242,7 +242,7 @@ export func ReferencePage({ onRunSnippet }) {
         if activeMod !== "all" {
             ensureModuleLoaded(activeMod)
         }
-        for (let i = 0; i < visibleGroups.length; i = i + 1) {
+        for (let i = 0; i < visibleGroups.length; i += 1) {
             ensureModuleLoaded(visibleGroups[i].id)
         }
     }, [activeMod, visibleGroups, ensureModuleLoaded])
@@ -253,7 +253,7 @@ export func ReferencePage({ onRunSnippet }) {
         const el = sentinelRef.current
         if !el || visibleSymbols.length >= filteredSymbols.length { return }
         const io = new IntersectionObserver((entries) => {
-            for (let i = 0; i < entries.length; i = i + 1) {
+            for (let i = 0; i < entries.length; i += 1) {
                 if entries[i].isIntersecting {
                     setVisibleLimit((prev) => prev + PAGE_STEP)
                     break
@@ -304,7 +304,7 @@ export func ReferencePage({ onRunSnippet }) {
 
     const modTabs = useMemo(() => {
         const tabs = [{ id: "all", label: "All (" + API_STATS.total + ")" }]
-        for (let i = 0; i < API_MODULE_INDEX.length; i = i + 1) {
+        for (let i = 0; i < API_MODULE_INDEX.length; i += 1) {
             tabs.push({
                 id: API_MODULE_INDEX[i].id,
                 label: API_MODULE_INDEX[i].id + " (" + API_MODULE_INDEX[i].count + ")"

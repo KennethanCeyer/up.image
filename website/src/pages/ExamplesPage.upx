@@ -7,7 +7,7 @@ export func findExampleBySlug(slug) {
     if !slug || slug === "" {
         return { item: SHOWCASE_EXAMPLES[0], index: 0 }
     }
-    for (let i = 0; i < SHOWCASE_EXAMPLES.length; i = i + 1) {
+    for (let i = 0; i < SHOWCASE_EXAMPLES.length; i += 1) {
         if SHOWCASE_EXAMPLES[i].slug === slug || SHOWCASE_EXAMPLES[i].id === slug {
             return { item: SHOWCASE_EXAMPLES[i], index: i }
         }
@@ -30,7 +30,7 @@ export func ExamplesPage({ slug, navigate, theme, onRunSnippet }) {
         if typeof window === "undefined" { return }
         const h = window.location.hash ? window.location.hash.slice(1) : ""
         if h !== "" && navigate {
-            for (let i = 0; i < SHOWCASE_EXAMPLES.length; i = i + 1) {
+            for (let i = 0; i < SHOWCASE_EXAMPLES.length; i += 1) {
                 if SHOWCASE_EXAMPLES[i].id === h || SHOWCASE_EXAMPLES[i].slug === h {
                     navigate(SHOWCASE_EXAMPLES[i].href)
                     break

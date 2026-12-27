@@ -140,7 +140,7 @@ func evaluateSimpleUpPrints(code) {
     const lines = String(code || "").split(/\r?\n/)
     const logs = []
     const vars = {}
-    for (let i = 0; i < lines.length; i = i + 1) {
+    for (let i = 0; i < lines.length; i += 1) {
         const raw = lines[i].replace(/#.*$/, "").trim()
         if raw === "" || raw.startsWith("import ") || raw.startsWith("func ") || raw === "}" { continue }
         const rgbAssign = /^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/.exec(raw)

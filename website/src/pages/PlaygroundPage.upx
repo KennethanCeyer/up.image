@@ -275,7 +275,7 @@ export func PlaygroundPage({ theme, initialCode }) {
     const [blendMode, setBlendMode] = useState("Overlay")
 
     let activeStep = PIPELINE_STEPS[0]
-    for (let i = 0; i < PIPELINE_STEPS.length; i = i + 1) {
+    for (let i = 0; i < PIPELINE_STEPS.length; i += 1) {
         if PIPELINE_STEPS[i].id === stepId {
             activeStep = PIPELINE_STEPS[i]
             break
