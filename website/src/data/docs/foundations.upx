@@ -11,7 +11,7 @@ export const DOCS_FOUNDATIONS = [
             {
                 id: "add-package",
                 heading: "Install via upkg",
-                body: "With the up v0.5.10+ toolchain installed from uplang.dev, add up.image to any workspace in a single command. up.image ships as pure up source compiled directly to native machine code via embedded libLLVM 18 — zero libpng, libjpeg, libwebp, or ImageMagick C dependencies are needed on Linux, macOS, or Windows.",
+                body: "With the up v0.5.11+ toolchain installed from uplang.dev, add up.image to any workspace in a single command. up.image ships as pure up source compiled directly to native machine code via embedded libLLVM 18 — zero libpng, libjpeg, libwebp, or ImageMagick C dependencies are needed on Linux, macOS, or Windows.",
                 codeTitle: "Add up.image to your workspace",
                 codeLang: "bash",
                 code: "up pkg add up.image",

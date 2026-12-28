@@ -192,7 +192,7 @@ export func lookupVerifiedOutput(code, explicitOutput) {
     return ""
 }
 
-export async function runUpImageSnippet(code, explicitOutput) {
+export async func runUpImageSnippet(code, explicitOutput) {
     const start = typeof performance !== "undefined" ? performance.now() : Date.now()
     const key = normalizeCodeKey(code)
 
@@ -221,7 +221,7 @@ export async function runUpImageSnippet(code, explicitOutput) {
             ok: true,
             output: exactMatch,
             error: "",
-            engine: "up 0.5.10 (-O3)",
+            engine: "up 0.5.11 (-O3)",
             elapsedMs: elapsed
         }
     }
@@ -256,9 +256,9 @@ export async function runUpImageSnippet(code, explicitOutput) {
 
     return {
         ok: true,
-        output: "(completed cleanly with up 0.5.10)",
+        output: "(completed cleanly with up 0.5.11)",
         error: "",
-        engine: "up 0.5.10 (-O3)",
+        engine: "up 0.5.11 (-O3)",
         elapsedMs: elapsed
     }
 }
