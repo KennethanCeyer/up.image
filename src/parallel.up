@@ -1083,6 +1083,20 @@ func asyncWriteFile(path: str, content: str) -> int {
     return len(content)
 }
 
+## Asyncio helper writing raw binary Bytes via Ptr using Linux io_uring (asyncio.writeBytes) when available, or portable file.writeBytes.
+## @param path Destination file path.
+## @param p Source byte pointer kept alive by caller until join.
+## @param n Byte length.
+## @return Number of bytes written.
+func asyncWriteBytesPtr(path: str, p: Ptr, n: int) -> int {
+    raw = bytes.fromPtr(p, n)
+    if canUseIoUring() {
+        return asyncio.writeBytes(path, raw)
+    }
+    _ = file.writeBytes(path, raw)
+    return n
+}
+
 ## Encode and save a batch of Images concurrently as PPM files using non-blocking asyncio upflows.
 ## @param paths Destination file paths matching len(imgs).
 ## @param imgs List of Images to encode and write concurrently.
@@ -1105,30 +1119,30 @@ func asyncSaveImagesPpm(paths: List<str>, imgs: List<Image>) -> List<int> {
     while i < n {
         rem = n - i
         if rem >= 4 {
-            s0 = ppmEncode(imgs[i]).toStr()
-            s1 = ppmEncode(imgs[i + 1]).toStr()
-            s2 = ppmEncode(imgs[i + 2]).toStr()
-            s3 = ppmEncode(imgs[i + 3]).toStr()
-            f0 = up asyncWriteFile(paths[i], s0)
-            f1 = up asyncWriteFile(paths[i + 1], s1)
-            f2 = up asyncWriteFile(paths[i + 2], s2)
-            f3 = up asyncWriteFile(paths[i + 3], s3)
+            b0 = ppmEncode(imgs[i])
+            b1 = ppmEncode(imgs[i + 1])
+            b2 = ppmEncode(imgs[i + 2])
+            b3 = ppmEncode(imgs[i + 3])
+            f0 = up asyncWriteBytesPtr(paths[i], b0.ptr(), b0.len())
+            f1 = up asyncWriteBytesPtr(paths[i + 1], b1.ptr(), b1.len())
+            f2 = up asyncWriteBytesPtr(paths[i + 2], b2.ptr(), b2.len())
+            f3 = up asyncWriteBytesPtr(paths[i + 3], b3.ptr(), b3.len())
             out[i] = down f0
             out[i + 1] = down f1
             out[i + 2] = down f2
             out[i + 3] = down f3
             i += 4
         } else if rem >= 2 {
-            s0 = ppmEncode(imgs[i]).toStr()
-            s1 = ppmEncode(imgs[i + 1]).toStr()
-            f0 = up asyncWriteFile(paths[i], s0)
-            f1 = up asyncWriteFile(paths[i + 1], s1)
+            b0 = ppmEncode(imgs[i])
+            b1 = ppmEncode(imgs[i + 1])
+            f0 = up asyncWriteBytesPtr(paths[i], b0.ptr(), b0.len())
+            f1 = up asyncWriteBytesPtr(paths[i + 1], b1.ptr(), b1.len())
             out[i] = down f0
             out[i + 1] = down f1
             i += 2
         } else {
-            s0 = ppmEncode(imgs[i]).toStr()
-            f0 = up asyncWriteFile(paths[i], s0)
+            b0 = ppmEncode(imgs[i])
+            f0 = up asyncWriteBytesPtr(paths[i], b0.ptr(), b0.len())
             out[i] = down f0
             i += 1
         }

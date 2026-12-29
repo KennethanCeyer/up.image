@@ -15,47 +15,46 @@ enum JpegSubsampling {
     Yuv420 = 2
 }
 
-## Build a JPEG APP2 ICC_PROFILE segment list wrapping raw ICC profile bytes.
+## Build a JPEG APP2 ICC_PROFILE segment wrapping raw ICC profile bytes.
 ## @param iccData Raw ICC color profile Bytes.
-## @return Encoded APP2 marker bytes (empty if iccData is empty).
-func jpegBuildIccApp2(iccData: Bytes) -> List<int> {
-    out = List<int>()
+## @return Encoded APP2 marker Bytes (empty if iccData is empty).
+func jpegBuildIccApp2(iccData: Bytes) -> Bytes {
     n = iccData.len()
-    if n <= 0 { return out }
+    if n <= 0 { return bytes.alloc(0) }
+    out = ByteBuf()
     chunkMax = 65519
     totalChunks = (n + chunkMax - 1) / chunkMax
-    sig = [0x49, 0x43, 0x43, 0x5F, 0x50, 0x52, 0x4F, 0x46, 0x49, 0x4C, 0x45, 0x00]
+    sig = bytes.fromStr("ICC_PROFILE")
     off = 0
     seq = 1
     while off < n {
         ln = min(chunkMax, n - off)
         segLen = 2 + 12 + 2 + ln
-        out.push(0xFF); out.push(0xE2)
-        out.push((segLen >> 8) & 255); out.push(segLen & 255)
-        for k in range(12) { out.push(sig[k]) }
-        out.push(seq & 255); out.push(totalChunks & 255)
-        for k in range(ln) { out.push(iccData.get(off + k)) }
+        _ = out.pushU8(0xFF); _ = out.pushU8(0xE2)
+        _ = out.pushU16Be(segLen)
+        _ = out.pushBytes(sig); _ = out.pushU8(0)
+        _ = out.pushU8(seq & 255); _ = out.pushU8(totalChunks & 255)
+        _ = out.pushBytesRange(iccData, off, ln)
         off += ln; seq += 1
     }
-    return out
+    return out.toBytes()
 }
 
-## Build a JPEG APP1 XMP segment list wrapping an XMP XML packet string.
+## Build a JPEG APP1 XMP segment wrapping an XMP XML packet string.
 ## @param xmpXml Raw XMP XML packet string.
-## @return Encoded APP1 XMP marker bytes (empty if xmpXml is empty).
-func jpegBuildXmpApp1(xmpXml: str) -> List<int> {
-    out = List<int>()
-    if len(xmpXml) == 0 { return out }
+## @return Encoded APP1 XMP marker Bytes (empty if xmpXml is empty).
+func jpegBuildXmpApp1(xmpXml: str) -> Bytes {
+    if len(xmpXml) == 0 { return bytes.alloc(0) }
     ns = bytes.fromStr("http://ns.adobe.com/xap/1.0/")
     xb = bytes.fromStr(xmpXml)
     segLen = 2 + ns.len() + 1 + xb.len()
     if segLen > 65535 { throw Error("jpegBuildXmpApp1: XMP packet exceeds 64KB APP1 limit") }
-    out.push(0xFF); out.push(0xE1)
-    out.push((segLen >> 8) & 255); out.push(segLen & 255)
-    for k in range(ns.len()) { out.push(ns.get(k)) }
-    out.push(0)
-    for k in range(xb.len()) { out.push(xb.get(k)) }
-    return out
+    out = ByteBuf()
+    _ = out.pushU8(0xFF); _ = out.pushU8(0xE1)
+    _ = out.pushU16Be(segLen)
+    _ = out.pushBytes(ns); _ = out.pushU8(0)
+    _ = out.pushBytes(xb)
+    return out.toBytes()
 }
 
 ## Extract and reassemble an embedded ICC color profile from JPEG APP2 (ICC_PROFILE) markers.
@@ -74,7 +73,7 @@ func jpegExtractIccProfile(data: Bytes) -> Bytes {
         mk = data.get(i); i += 1
         if mk == 0xD9 || mk == 0xDA { break }
         if i + 2 > n { break }
-        segLen = (data.get(i) << 8) | data.get(i + 1)
+        segLen = data.readU16Be(i)
         if segLen < 2 || i + segLen > n { break }
         if mk == 0xE2 && segLen >= 16 {
             if data.get(i + 2) == 0x49 && data.get(i + 3) == 0x43 && data.get(i + 4) == 0x43 && data.get(i + 5) == 0x5F && data.get(i + 13) == 0 {
@@ -119,16 +118,12 @@ func jpegExtractXmp(data: Bytes) -> str {
         mk = data.get(i); i += 1
         if mk == 0xD9 || mk == 0xDA { break }
         if i + 2 > n { break }
-        segLen = (data.get(i) << 8) | data.get(i + 1)
+        segLen = data.readU16Be(i)
         if segLen < 2 || i + segLen > n { break }
         if mk == 0xE1 && segLen > pLen + 3 {
-            hdr = bytes.alloc(pLen)
-            _ = hdr.copyFrom(0, data, i + 2, pLen)
-            if hdr.toStr() == prefix && data.get(i + 2 + pLen) == 0 {
+            if data.readStr(i + 2, pLen) == prefix && data.get(i + 2 + pLen) == 0 {
                 xLen = segLen - 3 - pLen
-                xb = bytes.alloc(xLen)
-                _ = xb.copyFrom(0, data, i + 3 + pLen, xLen)
-                return xb.toStr()
+                return data.readStr(i + 3 + pLen, xLen)
             }
         }
         i += segLen
@@ -136,20 +131,20 @@ func jpegExtractXmp(data: Bytes) -> str {
     return ""
 }
 
-## Insert a raw marker byte list immediately after the JPEG SOI (0xFFD8) marker.
+## Internal helper inserting a Bytes marker segment immediately after JPEG SOI (0xFF 0xD8).
 ## @param jpegBytes Valid JPEG Bytes.
-## @param marker List<int> of marker bytes to insert.
+## @param marker Marker segment Bytes to insert.
 ## @return New JPEG Bytes containing the inserted marker segment.
-func jpegInsertMarkerAfterSoi(jpegBytes: Bytes, marker: List<int>) -> Bytes {
+func jpegInsertMarkerBytesAfterSoi(jpegBytes: Bytes, marker: Bytes) -> Bytes {
     n = jpegBytes.len()
     if n < 4 || jpegBytes.get(0) != 0xFF || jpegBytes.get(1) != 0xD8 {
-        throw Error("jpegInsertMarkerAfterSoi: invalid JPEG")
+        throw Error("jpegInsertMarkerBytesAfterSoi: invalid JPEG")
     }
-    mLen = len(marker)
+    mLen = marker.len()
     if mLen == 0 { return jpegBytes }
     out = bytes.alloc(n + mLen)
     _ = out.set(0, 0xFF); _ = out.set(1, 0xD8)
-    for k in range(mLen) { _ = out.set(2 + k, marker[k]) }
+    _ = out.copyFrom(2, marker, 0, mLen)
     _ = out.copyFrom(2 + mLen, jpegBytes, 2, n - 2)
     return out
 }
@@ -159,7 +154,7 @@ func jpegInsertMarkerAfterSoi(jpegBytes: Bytes, marker: List<int>) -> Bytes {
 ## @param iccData Raw ICC profile Bytes.
 ## @return New JPEG Bytes with embedded APP2 ICC profile.
 func jpegEmbedIccProfile(jpegBytes: Bytes, iccData: Bytes) -> Bytes {
-    return jpegInsertMarkerAfterSoi(jpegBytes, jpegBuildIccApp2(iccData))
+    return jpegInsertMarkerBytesAfterSoi(jpegBytes, jpegBuildIccApp2(iccData))
 }
 
 ## Embed an XMP XML metadata packet (APP1) into an existing JPEG byte stream.
@@ -167,7 +162,7 @@ func jpegEmbedIccProfile(jpegBytes: Bytes, iccData: Bytes) -> Bytes {
 ## @param xmpXml Raw XMP XML string.
 ## @return New JPEG Bytes with embedded APP1 XMP packet.
 func jpegEmbedXmp(jpegBytes: Bytes, xmpXml: str) -> Bytes {
-    return jpegInsertMarkerAfterSoi(jpegBytes, jpegBuildXmpApp1(xmpXml))
+    return jpegInsertMarkerBytesAfterSoi(jpegBytes, jpegBuildXmpApp1(xmpXml))
 }
 
 ## Embed an EXIF Orientation tag (1..8) APP1 segment into an existing JPEG byte stream.
@@ -175,7 +170,7 @@ func jpegEmbedXmp(jpegBytes: Bytes, xmpXml: str) -> Bytes {
 ## @param orientation EXIF Orientation value in [1, 8].
 ## @return New JPEG Bytes with embedded EXIF APP1 orientation.
 func jpegEmbedExifOrientation(jpegBytes: Bytes, orientation: int) -> Bytes {
-    return jpegInsertMarkerAfterSoi(jpegBytes, jpegBuildExifApp1(orientation))
+    return jpegInsertMarkerBytesAfterSoi(jpegBytes, jpegBuildExifApp1(orientation))
 }
 
 ## Internal helper writing common JPEG headers (SOI, APP0, optional EXIF/ICC/XMP, DQT, SOF, DHT).
@@ -194,16 +189,13 @@ func jpegWriteCommonHeaders(out: ByteBuf, w: int, h: int, sofMarker: int, yHv: i
     app0 = [0xFF,0xE0,0x00,0x10, 0x4A,0x46,0x49,0x46,0x00, 0x01,0x01,0x00, 0x00,0x01,0x00,0x01, 0x00,0x00]
     for i in range(len(app0)) { _ = out.pushU8(app0[i]) }
     if orient >= 1 && orient <= 8 && orient != 1 {
-        app1 = jpegBuildExifApp1(orient)
-        for i in range(len(app1)) { _ = out.pushU8(app1[i]) }
+        _ = out.pushBytes(jpegBuildExifApp1(orient))
     }
     if iccProfile.len() > 0 {
-        app2 = jpegBuildIccApp2(iccProfile)
-        for i in range(len(app2)) { _ = out.pushU8(app2[i]) }
+        _ = out.pushBytes(jpegBuildIccApp2(iccProfile))
     }
     if len(xmpXml) > 0 {
-        xSeg = jpegBuildXmpApp1(xmpXml)
-        for i in range(len(xSeg)) { _ = out.pushU8(xSeg[i]) }
+        _ = out.pushBytes(jpegBuildXmpApp1(xmpXml))
     }
     _ = out.pushU8(0xFF); _ = out.pushU8(0xDB); _ = out.pushU8(0x00); _ = out.pushU8(67); _ = out.pushU8(0)
     for i in range(64) { _ = out.pushU8(qY[i]) }
@@ -560,14 +552,14 @@ func jpegDecodeProgressive(data: Bytes) -> Image {
         if mk == 0xD9 { break }
         if mk == 0xD8 || (mk >= 0xD0 && mk <= 0xD7) { continue }
         if i + 2 > n { throw Error("jpegDecodeProgressive: truncated segment") }
-        segLen = (data.get(i) << 8) | data.get(i + 1)
+        segLen = data.readU16Be(i)
         if segLen < 2 || i + segLen > n { throw Error("jpegDecodeProgressive: truncated segment") }
         segEnd = i + segLen
         if mk == 0xDB { jpegParseDqtSegment(data, i + 2, segEnd, qTables) }
         else if mk == 0xC4 { jpegParseDhtSegment(data, i + 2, segEnd, dcCounts, dcSyms, acCounts, acSyms) }
         else if mk == 0xC2 {
             if i + 8 > segEnd { throw Error("jpegDecodeProgressive: truncated SOF2") }
-            h = (data.get(i + 3) << 8) | data.get(i + 4); w = (data.get(i + 5) << 8) | data.get(i + 6)
+            h = data.readU16Be(i + 3); w = data.readU16Be(i + 5)
             nComp = data.get(i + 7)
             if nComp < 1 || nComp > 4 || i + 8 + nComp * 3 > segEnd { throw Error("jpegDecodeProgressive: invalid SOF2") }
             validateImageDimensions(w, h, "jpegDecodeProgressive")
@@ -692,7 +684,7 @@ func jpegIsProgressive(data: Bytes) -> bool {
         if mk == 0xC0 || mk == 0xC1 || mk == 0xDA || mk == 0xD9 { return false }
         if mk == 0xD8 || (mk >= 0xD0 && mk <= 0xD7) { continue }
         if i + 2 > n { break }
-        segLen = (data.get(i) << 8) | data.get(i + 1)
+        segLen = data.readU16Be(i)
         if segLen < 2 || i + segLen > n { break }
         i += segLen
     }

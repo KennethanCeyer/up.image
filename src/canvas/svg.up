@@ -84,7 +84,7 @@ func svgParseNums(s: str) -> List<float> {
         b = s.byteAt(i)
         isDigit = (b >= b'0' && b <= b'9') || b == b'.' || b == b'-' || b == b'+'
         if isDigit {
-            if (b == b'-' || b == b'+') && len(cur.str()) > 0 {
+            if (b == b'-' || b == b'+') && cur.len() > 0 {
                 out.push(cur.str().toFloat())
                 cur = StrBuf()
             }

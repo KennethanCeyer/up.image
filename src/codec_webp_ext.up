@@ -110,7 +110,7 @@ func webpExtractChunk(data: Bytes, fourCc: str) -> Bytes {
     t0 = fourCc.byteAt(0); t1 = fourCc.byteAt(1); t2 = fourCc.byteAt(2); t3 = fourCc.byteAt(3)
     pos = 12
     while pos + 8 <= n {
-        sz = data.get(pos + 4) | (data.get(pos + 5) << 8) | (data.get(pos + 6) << 16) | (data.get(pos + 7) << 24)
+        sz = data.readU32Le(pos + 4)
         if sz < 0 || sz > n - pos - 8 { break }
         if data.get(pos) == t0 && data.get(pos + 1) == t1 && data.get(pos + 2) == t2 && data.get(pos + 3) == t3 {
             out = bytes.alloc(sz)
@@ -207,22 +207,22 @@ func webpDecodeAnimated(data: Bytes) -> Animation {
     pos = 12
     while pos + 8 <= n {
         c0 = data.get(pos); c1 = data.get(pos + 1); c2 = data.get(pos + 2); c3 = data.get(pos + 3)
-        sz = data.get(pos + 4) | (data.get(pos + 5) << 8) | (data.get(pos + 6) << 16) | (data.get(pos + 7) << 24)
+        sz = data.readU32Le(pos + 4)
         if sz < 0 || sz > n - pos - 8 { throw Error("webpDecodeAnimated: truncated RIFF chunk") }
         pStart = pos + 8
         if c0 == 0x56 && c1 == 0x50 && c2 == 0x38 && c3 == 0x58 && sz >= 10 {
-            canvasW = (data.get(pStart + 4) | (data.get(pStart + 5) << 8) | (data.get(pStart + 6) << 16)) + 1
-            canvasH = (data.get(pStart + 7) | (data.get(pStart + 8) << 8) | (data.get(pStart + 9) << 16)) + 1
+            canvasW = data.readU24Le(pStart + 4) + 1
+            canvasH = data.readU24Le(pStart + 7) + 1
             validateImageDimensions(canvasW, canvasH, "webpDecodeAnimated")
         } else if c0 == 0x41 && c1 == 0x4E && c2 == 0x49 && c3 == 0x4D && sz >= 6 {
             bgColor = Color(data.get(pStart + 2), data.get(pStart + 1), data.get(pStart), data.get(pStart + 3))
-            loopCount = data.get(pStart + 4) | (data.get(pStart + 5) << 8)
+            loopCount = data.readU16Le(pStart + 4)
         } else if c0 == 0x41 && c1 == 0x4E && c2 == 0x4D && c3 == 0x46 && sz > 16 {
-            fx = (data.get(pStart) | (data.get(pStart + 1) << 8) | (data.get(pStart + 2) << 16)) * 2
-            fy = (data.get(pStart + 3) | (data.get(pStart + 4) << 8) | (data.get(pStart + 5) << 16)) * 2
-            fw = (data.get(pStart + 6) | (data.get(pStart + 7) << 8) | (data.get(pStart + 8) << 16)) + 1
-            fh = (data.get(pStart + 9) | (data.get(pStart + 10) << 8) | (data.get(pStart + 11) << 16)) + 1
-            dur = data.get(pStart + 12) | (data.get(pStart + 13) << 8) | (data.get(pStart + 14) << 16)
+            fx = data.readU24Le(pStart) * 2
+            fy = data.readU24Le(pStart + 3) * 2
+            fw = data.readU24Le(pStart + 6) + 1
+            fh = data.readU24Le(pStart + 9) + 1
+            dur = data.readU24Le(pStart + 12)
             flags = data.get(pStart + 15)
             disposal = flags & 1
             noBlend = (flags >> 1) & 1
@@ -237,7 +237,7 @@ func webpDecodeAnimated(data: Bytes) -> Animation {
             vpPos = -1; vpLen = 0; alPos = -1; alLen = 0
             while subPos + 8 <= subEnd {
                 s0 = data.get(subPos); s1 = data.get(subPos + 1); s2 = data.get(subPos + 2); s3 = data.get(subPos + 3)
-                sSz = data.get(subPos + 4) | (data.get(subPos + 5) << 8) | (data.get(subPos + 6) << 16) | (data.get(subPos + 7) << 24)
+                sSz = data.readU32Le(subPos + 4)
                 if sSz < 0 || sSz > subEnd - subPos - 8 { throw Error("webpDecodeAnimated: truncated ANMF sub-chunk") }
                 if s0 == 0x56 && s1 == 0x50 && s2 == 0x38 && s3 == 0x4C { vpPos = subPos + 8; vpLen = sSz }
                 else if s0 == 0x41 && s1 == 0x4C && s2 == 0x50 && s3 == 0x48 { alPos = subPos + 8; alLen = sSz }

@@ -242,12 +242,12 @@ func probeImageInfo(data: Bytes) -> ImageInfo {
             if marker == 0xD9 || marker == 0xDA { break }
             if marker == 0x00 || (marker >= 0xD0 && marker <= 0xD8) { continue }
             if pos + 2 > n { break }
-            segLen = (data.get(pos) << 8) | data.get(pos + 1)
+            segLen = data.readU16Be(pos)
             if segLen < 2 || pos + segLen > n { break }
             if marker == 0xC0 || marker == 0xC1 || marker == 0xC2 {
                 if segLen >= 9 {
-                    h = (data.get(pos + 3) << 8) | data.get(pos + 4)
-                    w = (data.get(pos + 5) << 8) | data.get(pos + 6)
+                    h = data.readU16Be(pos + 3)
+                    w = data.readU16Be(pos + 5)
                     ch = data.get(pos + 7)
                 }
             } else if marker == 0xE2 && segLen >= 16 {
@@ -290,8 +290,8 @@ func probeImageInfo(data: Bytes) -> ImageInfo {
         }
         if chunkTag == 0x56503858 && n >= 30 {
             flags = data.get(20)
-            w = (data.get(24) | (data.get(25) << 8) | (data.get(26) << 16)) + 1
-            h = (data.get(27) | (data.get(28) << 8) | (data.get(29) << 16)) + 1
+            w = data.readU24Le(24) + 1
+            h = data.readU24Le(27) + 1
             hasA = (flags & 16) != 0
             hasIcc = (flags & 32) != 0
             return ImageInfo(fmt, w, h, hasA ? 4 : 3, hasA, hasIcc, 1)

@@ -366,7 +366,7 @@ func gifEncodeAnimated(anim: ImageFrames) -> Bytes {
             blk = ln - pos
             if blk > 255 { blk = 255 }
             _ = out.pushU8(blk)
-            for k in range(blk) { _ = out.pushU8(lzw.get(pos + k)) }
+            _ = out.pushBytesRange(lzw, pos, blk)
             pos += blk
         }
         _ = out.pushU8(0) # Block terminator
@@ -401,8 +401,8 @@ func gifDecodeAnimated(data: Bytes) -> ImageFrames {
     if n < 14 || data.get(0) != 0x47 || data.get(1) != 0x49 || data.get(2) != 0x46 {
         throw Error("gifDecodeAnimated: invalid GIF header")
     }
-    sw = data.get(6) | (data.get(7) << 8)
-    sh = data.get(8) | (data.get(9) << 8)
+    sw = data.readU16Le(6)
+    sh = data.readU16Le(8)
     validateImageDimensions(sw, sh, "gifDecodeAnimated")
     packed = data.get(10)
     pos = 13
@@ -431,7 +431,7 @@ func gifDecodeAnimated(data: Bytes) -> ImageFrames {
                 blkSz = data.get(pos); pos += 1
                 gPacked = data.get(pos)
                 hasTrans = (gPacked & 1) != 0
-                curDelay = data.get(pos + 1) | (data.get(pos + 2) << 8)
+                curDelay = data.readU16Le(pos + 1)
                 transIdx = data.get(pos + 3)
                 pos += blkSz
                 if pos < n && data.get(pos) == 0 { pos += 1 }
@@ -445,7 +445,7 @@ func gifDecodeAnimated(data: Bytes) -> ImageFrames {
                     if firstBlk && label == 0xFF && sz == 11 && pos + 11 <= n {
                         if data.get(pos) == 0x4E && data.get(pos + 1) == 0x45 { isNet = true }
                     } else if isNet && sz >= 3 && pos + 3 <= n && data.get(pos) == 1 {
-                        loopCnt = data.get(pos + 1) | (data.get(pos + 2) << 8)
+                        loopCnt = data.readU16Le(pos + 1)
                     }
                     firstBlk = false
                     pos += sz
@@ -453,10 +453,10 @@ func gifDecodeAnimated(data: Bytes) -> ImageFrames {
             }
         } else if b == 0x2C {
             if pos + 9 > n { break }
-            lx = data.get(pos) | (data.get(pos + 1) << 8)
-            ly = data.get(pos + 2) | (data.get(pos + 3) << 8)
-            lw = data.get(pos + 4) | (data.get(pos + 5) << 8)
-            lh = data.get(pos + 6) | (data.get(pos + 7) << 8)
+            lx = data.readU16Le(pos)
+            ly = data.readU16Le(pos + 2)
+            lw = data.readU16Le(pos + 4)
+            lh = data.readU16Le(pos + 6)
             lPacked = data.get(pos + 8)
             pos += 9
 
@@ -477,8 +477,10 @@ func gifDecodeAnimated(data: Bytes) -> ImageFrames {
             while pos < n {
                 sz = data.get(pos); pos += 1
                 if sz == 0 { break }
-                for k in range(sz) {
-                    if pos < n { _ = lzwBuf.pushU8(data.get(pos)); pos += 1 }
+                take = min(sz, n - pos)
+                if take > 0 {
+                    _ = lzwBuf.pushBytesRange(data, pos, take)
+                    pos += take
                 }
             }
             indices = gifLzwDecompress(lzwBuf.toBytes(), minCodeSize, lw * lh)

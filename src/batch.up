@@ -183,12 +183,7 @@ func batchFileWorker(srcPath: str, dstPath: str, maxW: int, maxH: int, quality: 
 ## @param name Filename such as "photo.png".
 ## @return Stem without final extension (e.g. "photo").
 func batchFileStem(name: str) -> str {
-    base = path.base(name)
-    ext = path.ext(base)
-    if len(ext) > 0 && len(base) > len(ext) {
-        return base.slice(0, len(base) - len(ext))
-    }
-    return base
+    return path.stem(name)
 }
 
 ## Parallel upflow + pipe batch image processor supporting directory ingestion, fluent .map/.filter transforms, live .stream() progress, and .saveTo() export.

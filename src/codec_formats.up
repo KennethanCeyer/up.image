@@ -150,7 +150,7 @@ func ppmDecode(data: Bytes) -> Image {
     if pos > dlen || n * 3 > dlen - pos { throw Error("ppmDecode: truncated pixel payload") }
     dst = listFill(n, 255 << 24)
     for i in range(n) {
-        dst[i] = data.get(pos) | (data.get(pos + 1) << 8) | (data.get(pos + 2) << 16) | (255 << 24)
+        dst[i] = data.readU24Le(pos) | (255 << 24)
         pos += 3
     }
     return imgFromData(w, h, dst)

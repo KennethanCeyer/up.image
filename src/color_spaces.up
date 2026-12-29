@@ -84,7 +84,7 @@ func fromOklab(l: float, a: float, b: float, alpha: int = 255) -> Color {
 ## @example     print(c.toHex())
 ## @example }
 func fromOklch(l: float, c: float, hDeg: float, alpha: int = 255) -> Color {
-    rad = hDeg * math.pi() / 180.0
+    rad = math.degToRad(hDeg)
     a = c * math.cos(rad)
     b = c * math.sin(rad)
     return fromOklab(l, a, b, alpha)
@@ -105,7 +105,7 @@ func Color.toOklch() -> List<float> {
     c = sqrt(a * a + b * b)
     h = 0.0
     if c > 1e-8 {
-        h = math.atan2(b, a) * 180.0 / math.pi()
+        h = math.radToDeg(math.atan2(b, a))
         if h < 0.0 { h += 360.0 }
     }
     return [lab[0], c, h]
@@ -140,8 +140,6 @@ func Color.mixOklab(other: Color, t: float = 0.5) -> Color {
 ## @example     print(d)
 ## @example }
 func deltaE2000Lab(l1: float, a1: float, b1: float, l2: float, a2: float, b2: float) -> float {
-    deg2rad = math.pi() / 180.0
-    rad2deg = 180.0 / math.pi()
     c1 = sqrt(a1 * a1 + b1 * b1)
     c2 = sqrt(a2 * a2 + b2 * b2)
     cBar = (c1 + c2) * 0.5
@@ -154,12 +152,12 @@ func deltaE2000Lab(l1: float, a1: float, b1: float, l2: float, a2: float, b2: fl
 
     h1p = 0.0
     if abs(b1) > 1e-12 || abs(a1p) > 1e-12 {
-        h1p = math.atan2(b1, a1p) * rad2deg
+        h1p = math.radToDeg(math.atan2(b1, a1p))
         if h1p < 0.0 { h1p += 360.0 }
     }
     h2p = 0.0
     if abs(b2) > 1e-12 || abs(a2p) > 1e-12 {
-        h2p = math.atan2(b2, a2p) * rad2deg
+        h2p = math.radToDeg(math.atan2(b2, a2p))
         if h2p < 0.0 { h2p += 360.0 }
     }
 
@@ -172,7 +170,7 @@ func deltaE2000Lab(l1: float, a1: float, b1: float, l2: float, a2: float, b2: fl
         else if dh > 180.0 { dhp = dh - 360.0 }
         else { dhp = dh + 360.0 }
     }
-    dHp = 2.0 * sqrt(c1p * c2p) * math.sin((dhp * 0.5) * deg2rad)
+    dHp = 2.0 * sqrt(c1p * c2p) * math.sin(math.degToRad(dhp * 0.5))
 
     lBarp = (l1 + l2) * 0.5
     cBarp = (c1p + c2p) * 0.5
@@ -183,7 +181,7 @@ func deltaE2000Lab(l1: float, a1: float, b1: float, l2: float, a2: float, b2: fl
         else { hBarp = (h1p + h2p - 360.0) * 0.5 }
     }
 
-    tVal = 1.0 - 0.17 * math.cos((hBarp - 30.0) * deg2rad) + 0.24 * math.cos((2.0 * hBarp) * deg2rad) + 0.32 * math.cos((3.0 * hBarp + 6.0) * deg2rad) - 0.20 * math.cos((4.0 * hBarp - 63.0) * deg2rad)
+    tVal = 1.0 - 0.17 * math.cos(math.degToRad(hBarp - 30.0)) + 0.24 * math.cos(math.degToRad(2.0 * hBarp)) + 0.32 * math.cos(math.degToRad(3.0 * hBarp + 6.0)) - 0.20 * math.cos(math.degToRad(4.0 * hBarp - 63.0))
     dTheta = 30.0 * math.exp(-pow((hBarp - 275.0) / 25.0, 2.0))
     cBarp7 = pow(cBarp, 7.0)
     rC = 2.0 * sqrt(cBarp7 / (cBarp7 + 6103515625.0))
@@ -191,7 +189,7 @@ func deltaE2000Lab(l1: float, a1: float, b1: float, l2: float, a2: float, b2: fl
     sL = 1.0 + (0.015 * lDiff50 * lDiff50) / sqrt(20.0 + lDiff50 * lDiff50)
     sC = 1.0 + 0.045 * cBarp
     sH = 1.0 + 0.015 * cBarp * tVal
-    rT = -math.sin(2.0 * dTheta * deg2rad) * rC
+    rT = -math.sin(math.degToRad(2.0 * dTheta)) * rC
 
     termL = dLp / sL
     termC = dCp / sC

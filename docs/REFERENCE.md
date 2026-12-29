@@ -1,6 +1,6 @@
 # up.image API Reference
 
-Complete API reference for `up.image` across 39 modules (1036 public symbols).
+Complete API reference for `up.image` across 39 modules (1038 public symbols).
 
 ## Modules
 
@@ -28,7 +28,7 @@ Complete API reference for `up.image` across 39 modules (1036 public symbols).
 - [Animation Timelines, Transitions, APNG & Adaptive GIF (`src/animation.up`)](#animation): 37 symbols
 - [Metrics, Statistics, Perceptual Hashing & Creative Utilities (`src/essentials.up`)](#essentials): 16 symbols
 - [Lazy Fused Pipelines (`src/pipeline.up`)](#pipeline): 51 symbols
-- [Parallel Engine & Asyncio Pipelines (`src/parallel.up`)](#parallel): 39 symbols
+- [Parallel Engine & Asyncio Pipelines (`src/parallel.up`)](#parallel): 40 symbols
 - [Parallel Heavy Kernels (`src/parallel_kernels.up`)](#parallel-kernels): 23 symbols
 - [Parallel Batch Processor & FlowPool (`src/batch.up`)](#batch): 27 symbols
 - [Reactive Watch & Stream Filter Graphs (`src/reactive.up`)](#reactive): 64 symbols
@@ -36,7 +36,7 @@ Complete API reference for `up.image` across 39 modules (1036 public symbols).
 - [PNG Codec (`src/codec_png.up`)](#codec-png): 27 symbols
 - [Extended PNG (1/2/4/16-bit & Adam7) (`src/codec_png_ext.up`)](#codec-png-ext): 18 symbols
 - [BMP, PPM, PGM, TGA, QOI & SVG Codecs (`src/codec_formats.up`)](#codec-formats): 29 symbols
-- [JPEG Core Codec & EXIF (`src/codec_jpeg.up`)](#codec-jpeg): 25 symbols
+- [JPEG Core Codec & EXIF (`src/codec_jpeg.up`)](#codec-jpeg): 26 symbols
 - [Extended JPEG (Progressive SOF2, 4:2:0 & ICC/XMP) (`src/codec_jpeg_ext.up`)](#codec-jpeg-ext): 20 symbols
 - [GIF89a & Animated ImageFrames Codec (`src/codec_gif.up`)](#codec-gif): 24 symbols
 - [WebP (VP8L/ALPH) & Windows ICO Codecs (`src/codec_webp_ico.up`)](#codec-webp-ico): 23 symbols
@@ -2612,7 +2612,7 @@ Return the base filter support half-width for a ResampleFilter enum value.
 func buildSrgbToLinearLut() -> List<float>
 ```
 
-Build a 256-entry sRGB byte to linear float [0, 1] lookup table.
+Build a 256-entry sRGB byte to linear float [0, 1] lookup table (cached).
 
 **Returns**: 256 entry float LUT.
 
@@ -2622,7 +2622,7 @@ Build a 256-entry sRGB byte to linear float [0, 1] lookup table.
 func buildLinearToSrgbLut() -> List<int>
 ```
 
-Build a 4096-entry linear float [0, 1] to sRGB byte lookup table for fast gamma encoding.
+Build a 4096-entry linear float [0, 1] to sRGB byte lookup table for fast gamma encoding (cached).
 
 **Returns**: 4096 entry int LUT.
 
@@ -11763,6 +11763,22 @@ Asyncio helper writing string bytes to a file via Linux io_uring (asyncio.writeF
 
 **Returns**: Number of bytes written.
 
+### `asyncWriteBytesPtr`
+
+```up
+func asyncWriteBytesPtr(path: str, p: Ptr, n: int) -> int
+```
+
+Asyncio helper writing raw binary Bytes via Ptr using Linux io_uring (asyncio.writeBytes) when available, or portable file.writeBytes.
+
+**Parameters**
+
+- `path`: Destination file path.
+- `p`: Source byte pointer kept alive by caller until join.
+- `n`: Byte length.
+
+**Returns**: Number of bytes written.
+
 ### `asyncSaveImagesPpm`
 
 ```up
@@ -14970,6 +14986,14 @@ Source: `src/codec_jpeg.up`
 
 Pure up Baseline DCT JPEG encoder/decoder, DCT/IDCT kernels, validated Huffman/DQT tables, and EXIF APP1 orientation tag parsing and generation.
 
+### `buildJpegCosTable`
+
+```up
+func buildJpegCosTable() -> List<float>
+```
+
+Precompute the 8x8 baseline DCT cosine basis table used by JPEG encode/decode.
+
 ### `jpegBaseLumaQuant`
 
 ```up
@@ -15135,7 +15159,7 @@ Encode a single 8x8 quantized block (DC delta + AC run-length symbols) into the 
 ### `jpegBuildExifApp1`
 
 ```up
-func jpegBuildExifApp1(orientation: int) -> List<int>
+func jpegBuildExifApp1(orientation: int) -> Bytes
 ```
 
 Build a minimal standard EXIF APP1 segment encoding an Orientation tag (1..8).
@@ -15144,7 +15168,7 @@ Build a minimal standard EXIF APP1 segment encoding an Orientation tag (1..8).
 
 - `orientation`: EXIF Orientation tag value in [1, 8].
 
-**Returns**: List of bytes for the full 0xFFE1 APP1 marker segment.
+**Returns**: Encoded Bytes for the full 0xFFE1 APP1 marker segment.
 
 ### `jpegEncode`
 
@@ -15378,30 +15402,30 @@ Chroma subsampling modes for JPEG encoding.
 ### `jpegBuildIccApp2`
 
 ```up
-func jpegBuildIccApp2(iccData: Bytes) -> List<int>
+func jpegBuildIccApp2(iccData: Bytes) -> Bytes
 ```
 
-Build a JPEG APP2 ICC_PROFILE segment list wrapping raw ICC profile bytes.
+Build a JPEG APP2 ICC_PROFILE segment wrapping raw ICC profile bytes.
 
 **Parameters**
 
 - `iccData`: Raw ICC color profile Bytes.
 
-**Returns**: Encoded APP2 marker bytes (empty if iccData is empty).
+**Returns**: Encoded APP2 marker Bytes (empty if iccData is empty).
 
 ### `jpegBuildXmpApp1`
 
 ```up
-func jpegBuildXmpApp1(xmpXml: str) -> List<int>
+func jpegBuildXmpApp1(xmpXml: str) -> Bytes
 ```
 
-Build a JPEG APP1 XMP segment list wrapping an XMP XML packet string.
+Build a JPEG APP1 XMP segment wrapping an XMP XML packet string.
 
 **Parameters**
 
 - `xmpXml`: Raw XMP XML packet string.
 
-**Returns**: Encoded APP1 XMP marker bytes (empty if xmpXml is empty).
+**Returns**: Encoded APP1 XMP marker Bytes (empty if xmpXml is empty).
 
 ### `jpegExtractIccProfile`
 
@@ -15431,18 +15455,18 @@ Extract an embedded XMP XML metadata packet from a JPEG APP1 segment.
 
 **Returns**: Extracted XMP XML string (empty when absent).
 
-### `jpegInsertMarkerAfterSoi`
+### `jpegInsertMarkerBytesAfterSoi`
 
 ```up
-func jpegInsertMarkerAfterSoi(jpegBytes: Bytes, marker: List<int>) -> Bytes
+func jpegInsertMarkerBytesAfterSoi(jpegBytes: Bytes, marker: Bytes) -> Bytes
 ```
 
-Insert a raw marker byte list immediately after the JPEG SOI (0xFFD8) marker.
+Internal helper inserting a Bytes marker segment immediately after JPEG SOI (0xFF 0xD8).
 
 **Parameters**
 
 - `jpegBytes`: Valid JPEG Bytes.
-- `marker`: List<int> of marker bytes to insert.
+- `marker`: Marker segment Bytes to insert.
 
 **Returns**: New JPEG Bytes containing the inserted marker segment.
 

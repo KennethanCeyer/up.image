@@ -140,8 +140,7 @@ class Image {
         buf = listFill(n, 0)
         if px.len() >= n * 4 {
             for i in range(n) {
-                off = i * 4
-                buf[i] = px.get(off) | (px.get(off + 1) << 8) | (px.get(off + 2) << 16) | (px.get(off + 3) << 24)
+                buf[i] = px.readU32Le(i * 4)
             }
         }
         this.data = buf
@@ -643,7 +642,7 @@ class Image {
     func rotateAngle(deg: float, bg: Color) -> Image {
         w = this.width; h = this.height
         dst = listFill(w * h, packRgba(bg.r, bg.g, bg.b, bg.a))
-        rad = -deg * math.pi() / 180.0
+        rad = math.degToRad(-deg)
         cs = math.cos(rad); sn = math.sin(rad)
         cx = float(w - 1) * 0.5; cy = float(h - 1) * 0.5
         maxX = float(w - 1); maxY = float(h - 1)

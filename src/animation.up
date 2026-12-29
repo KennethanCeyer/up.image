@@ -95,7 +95,7 @@ func evalEasing(kind: int, t: float) -> float {
 ## @param t Interpolation factor.
 ## @return Interpolated float.
 func lerpFloat(a: float, b: float, t: float) -> float {
-    return a + (b - a) * t
+    return math.lerp(a, b, t)
 }
 
 ## Linearly interpolate between two RGBA8 Colors at factor t in [0.0, 1.0].
@@ -529,7 +529,7 @@ func gifEncodeAdaptive(anim: Animation, dither: bool = true) -> Bytes {
         while pos < ln {
             blk = min(255, ln - pos)
             _ = out.pushU8(blk)
-            for k in range(blk) { _ = out.pushU8(lzw.get(pos + k)) }
+            _ = out.pushBytesRange(lzw, pos, blk)
             pos += blk
         }
         _ = out.pushU8(0)

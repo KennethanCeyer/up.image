@@ -519,7 +519,7 @@ func webpDecode(data: Bytes) -> Image {
     alphPos = -1; alphLen = 0
     while pos + 8 <= n {
         c0 = data.get(pos); c1 = data.get(pos + 1); c2 = data.get(pos + 2); c3 = data.get(pos + 3)
-        chunkSz = data.get(pos + 4) | (data.get(pos + 5) << 8) | (data.get(pos + 6) << 16) | (data.get(pos + 7) << 24)
+        chunkSz = data.readU32Le(pos + 4)
         if chunkSz < 0 || chunkSz > n - pos - 8 { throw Error("webpDecode: truncated RIFF chunk") }
         pStart = pos + 8
         if c0 == 0x56 && c1 == 0x50 && c2 == 0x38 && c3 == 0x4C {
@@ -532,7 +532,7 @@ func webpDecode(data: Bytes) -> Image {
             subEnd = pStart + chunkSz
             while subPos + 8 <= subEnd {
                 s0 = data.get(subPos); s1 = data.get(subPos + 1); s2 = data.get(subPos + 2); s3 = data.get(subPos + 3)
-                sSz = data.get(subPos + 4) | (data.get(subPos + 5) << 8) | (data.get(subPos + 6) << 16) | (data.get(subPos + 7) << 24)
+                sSz = data.readU32Le(subPos + 4)
                 if sSz < 0 || sSz > subEnd - subPos - 8 { throw Error("webpDecode: truncated ANMF sub-chunk") }
                 if s0 == 0x56 && s1 == 0x50 && s2 == 0x38 && s3 == 0x4C { vp8lPos = subPos + 8; vp8lLen = sSz; break }
                 else if s0 == 0x41 && s1 == 0x4C && s2 == 0x50 && s3 == 0x48 { alphPos = subPos + 8; alphLen = sSz }
@@ -605,15 +605,9 @@ func icoEncodeMulti(imgs: List<Image>) -> Bytes {
         out.set(ent + 3, 0) # reserved
         out.set(ent + 4, 1); out.set(ent + 5, 0)   # color planes
         out.set(ent + 6, 32); out.set(ent + 7, 0)  # bits per pixel
-        out.set(ent + 8, psz & 255)
-        out.set(ent + 9, (psz >> 8) & 255)
-        out.set(ent + 10, (psz >> 16) & 255)
-        out.set(ent + 11, (psz >> 24) & 255)
-        out.set(ent + 12, offset & 255)
-        out.set(ent + 13, (offset >> 8) & 255)
-        out.set(ent + 14, (offset >> 16) & 255)
-        out.set(ent + 15, (offset >> 24) & 255)
-        for k in range(psz) { out.set(offset + k, pb.get(k)) }
+        _ = out.writeU32Le(ent + 8, psz)
+        _ = out.writeU32Le(ent + 12, offset)
+        _ = out.copyFrom(offset, pb, 0, psz)
         offset += psz
     }
     return out
@@ -644,25 +638,23 @@ func icoDecodeAll(data: Bytes) -> List<Image> {
     if n < 6 || data.get(0) != 0 || data.get(1) != 0 || data.get(2) != 1 || data.get(3) != 0 {
         throw Error("icoDecodeAll: invalid ICO header")
     }
-    cnt = data.get(4) | (data.get(5) << 8)
+    cnt = data.readU16Le(4)
     if cnt <= 0 || cnt > 256 { throw Error("icoDecodeAll: invalid icon directory count") }
     out = List<Image>()
     for i in range(cnt) {
         ent = 6 + i * 16
         if ent + 16 > n { break }
-        sz = data.get(ent + 8) | (data.get(ent + 9) << 8) | (data.get(ent + 10) << 16) | (data.get(ent + 11) << 24)
-        off = data.get(ent + 12) | (data.get(ent + 13) << 8) | (data.get(ent + 14) << 16) | (data.get(ent + 15) << 24)
+        sz = data.readU32Le(ent + 8)
+        off = data.readU32Le(ent + 12)
         if off < 6 || sz < 8 || off > n || sz > n - off { continue }
         # Check PNG magic signature (89 50 4E 47)
         if data.get(off) == 0x89 && data.get(off + 1) == 0x50 && data.get(off + 2) == 0x4E && data.get(off + 3) == 0x47 {
-            sub = bytes.alloc(sz)
-            for k in range(sz) { sub.set(k, data.get(off + k)) }
-            out.push(pngDecode(sub))
+            out.push(pngDecode(data.slice(off, off + sz)))
         } else {
             # 32 bit uncompressed BMP/DIB fallback
             w = data.get(ent); if w == 0 { w = 256 }
             h = data.get(ent + 1); if h == 0 { h = 256 }
-            hdrSz = data.get(off) | (data.get(off + 1) << 8) | (data.get(off + 2) << 16) | (data.get(off + 3) << 24)
+            hdrSz = data.readU32Le(off)
             pxOff = off + hdrSz
             buf = listFill(w * h, 0)
             for y in range(h) {

@@ -192,7 +192,7 @@ func linearGradStrip(dp: Ptr, lutPtr: Ptr, w: int, h: int, dx: float, dy: float,
 func genLinearGradient(w: int, h: int, angleDeg: float, stops: List<GradientStop>, linearLight: bool = true) -> Image {
     lut = buildGradientLut(stops, linearLight)
     dst = listFill(w * h, 0)
-    rad = angleDeg * math.pi() / 180.0
+    rad = math.degToRad(angleDeg)
     ca = math.cos(rad)
     sa = math.sin(rad)
     hw = float(max(1, w - 1)) * 0.5
@@ -269,7 +269,7 @@ func genConicGradient(w: int, h: int, cx: float, cy: float, startAngleDeg: float
     dst = listFill(w * h, 0)
     twoPi = 2.0 * math.pi()
     invTwoPi = 1.0 / twoPi
-    startRad = startAngleDeg * math.pi() / 180.0
+    startRad = math.degToRad(startAngleDeg)
     for y in range(h) {
         dy = float(y) - cy
         row = y * w

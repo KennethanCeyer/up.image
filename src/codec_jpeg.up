@@ -6,49 +6,69 @@ import math
 import clampByte from color
 import Image, imgFromData, validateImageDimensions from image
 
+## Precompute the 8x8 baseline DCT cosine basis table used by JPEG encode/decode.
+func buildJpegCosTable() -> List<float> {
+    pi = math.pi()
+    tbl = listFill(64, 0.0)
+    invSqrt2 = 0.7071067811865475244
+    for u in range(8) {
+        cu = 1.0
+        if u == 0 { cu = invSqrt2 }
+        for x in range(8) {
+            tbl[u * 8 + x] = cu * 0.5 * math.cos(float(2 * x + 1) * float(u) * pi / 16.0)
+        }
+    }
+    return tbl
+}
+
+var jpegBaseLumaQuantCache: List<int> = [
+    16, 11, 10, 16, 24, 40, 51, 61,
+    12, 12, 14, 19, 26, 58, 60, 55,
+    14, 13, 16, 24, 40, 57, 69, 56,
+    14, 17, 22, 29, 51, 87, 80, 62,
+    18, 22, 37, 56, 68, 109, 103, 77,
+    24, 35, 55, 64, 81, 104, 113, 92,
+    49, 64, 78, 87, 103, 121, 120, 101,
+    72, 92, 95, 98, 112, 100, 103, 99
+]
+var jpegBaseChromaQuantCache: List<int> = [
+    17, 18, 24, 47, 99, 99, 99, 99,
+    18, 21, 26, 66, 99, 99, 99, 99,
+    24, 26, 56, 99, 99, 99, 99, 99,
+    47, 66, 99, 99, 99, 99, 99, 99,
+    99, 99, 99, 99, 99, 99, 99, 99,
+    99, 99, 99, 99, 99, 99, 99, 99,
+    99, 99, 99, 99, 99, 99, 99, 99,
+    99, 99, 99, 99, 99, 99, 99, 99
+]
+var jpegZigZagOrderCache: List<int> = [
+    0, 1, 8, 16, 9, 2, 3, 10,
+    17, 24, 32, 25, 18, 11, 4, 5,
+    12, 19, 26, 33, 40, 48, 41, 34,
+    27, 20, 13, 6, 7, 14, 21, 28,
+    35, 42, 49, 56, 57, 50, 43, 36,
+    29, 22, 15, 23, 30, 37, 44, 51,
+    58, 59, 52, 45, 38, 31, 39, 46,
+    53, 60, 61, 54, 47, 55, 62, 63
+]
+var jpegCosTableCache: List<float> = buildJpegCosTable()
+
 ## Standard ITU-T T.81 Annex K luminance quantization matrix (quality = 50 base).
 ## @return 64 entry luminance quantization table in natural row-major order.
 func jpegBaseLumaQuant() -> List<int> {
-    return [
-        16, 11, 10, 16, 24, 40, 51, 61,
-        12, 12, 14, 19, 26, 58, 60, 55,
-        14, 13, 16, 24, 40, 57, 69, 56,
-        14, 17, 22, 29, 51, 87, 80, 62,
-        18, 22, 37, 56, 68, 109, 103, 77,
-        24, 35, 55, 64, 81, 104, 113, 92,
-        49, 64, 78, 87, 103, 121, 120, 101,
-        72, 92, 95, 98, 112, 100, 103, 99
-    ]
+    return jpegBaseLumaQuantCache
 }
 
 ## Standard ITU-T T.81 Annex K chrominance quantization matrix (quality = 50 base).
 ## @return 64 entry chrominance quantization table in natural row-major order.
 func jpegBaseChromaQuant() -> List<int> {
-    return [
-        17, 18, 24, 47, 99, 99, 99, 99,
-        18, 21, 26, 66, 99, 99, 99, 99,
-        24, 26, 56, 99, 99, 99, 99, 99,
-        47, 66, 99, 99, 99, 99, 99, 99,
-        99, 99, 99, 99, 99, 99, 99, 99,
-        99, 99, 99, 99, 99, 99, 99, 99,
-        99, 99, 99, 99, 99, 99, 99, 99,
-        99, 99, 99, 99, 99, 99, 99, 99
-    ]
+    return jpegBaseChromaQuantCache
 }
 
 ## ZigZag scan index mapping from ZigZag position 0..63 to natural 8x8 index.
 ## @return 64 entry ZigZag index table.
 func jpegZigZagOrder() -> List<int> {
-    return [
-        0, 1, 8, 16, 9, 2, 3, 10,
-        17, 24, 32, 25, 18, 11, 4, 5,
-        12, 19, 26, 33, 40, 48, 41, 34,
-        27, 20, 13, 6, 7, 14, 21, 28,
-        35, 42, 49, 56, 57, 50, 43, 36,
-        29, 22, 15, 23, 30, 37, 44, 51,
-        58, 59, 52, 45, 38, 31, 39, 46,
-        53, 60, 61, 54, 47, 55, 62, 63
-    ]
+    return jpegZigZagOrderCache
 }
 
 ## Scale a 64 entry JPEG quantization table for a quality setting in [1, 100].
@@ -75,17 +95,7 @@ func jpegScaleQuant(base: List<int>, quality: int) -> List<int> {
 ## Build an 8x8 DCT cosine lookup table cos((2*x + 1) * u * pi / 16) with orthonormal scaling.
 ## @return 64 entry float table indexed by u * 8 + x.
 func jpegCosTable() -> List<float> {
-    pi = math.pi()
-    tbl = listFill(64, 0.0)
-    invSqrt2 = 0.7071067811865475244
-    for u in range(8) {
-        cu = 1.0
-        if u == 0 { cu = invSqrt2 }
-        for x in range(8) {
-            tbl[u * 8 + x] = cu * 0.5 * math.cos(float(2 * x + 1) * float(u) * pi / 16.0)
-        }
-    }
-    return tbl
+    return jpegCosTableCache
 }
 
 ## Compute the separable 2D 8x8 Forward DCT on an input block of 64 level-shifted floats.
@@ -288,13 +298,13 @@ func jpegEncodeBlock(qBlk: List<int>, prevDc: int, dcEnc: List<int>, acEnc: List
 
 ## Build a minimal standard EXIF APP1 segment encoding an Orientation tag (1..8).
 ## @param orientation EXIF Orientation tag value in [1, 8].
-## @return List of bytes for the full 0xFFE1 APP1 marker segment.
-func jpegBuildExifApp1(orientation: int) -> List<int> {
+## @return Encoded Bytes for the full 0xFFE1 APP1 marker segment.
+func jpegBuildExifApp1(orientation: int) -> Bytes {
     o = orientation
     if o < 1 || o > 8 { o = 1 }
     # APP1 marker (FF E1), length = 34 (0x0022), "Exif\0\0", Big-Endian TIFF "MM", 0x002A, offset 8,
     # 1 IFD entry: tag 0x0112 (Orientation), type 3 (SHORT), count 1, value o (2 bytes + 2 pad), next IFD 0.
-    return [
+    raw = [
         0xFF, 0xE1, 0x00, 0x22,
         0x45, 0x78, 0x69, 0x66, 0x00, 0x00,
         0x4D, 0x4D, 0x00, 0x2A, 0x00, 0x00, 0x00, 0x08,
@@ -302,6 +312,7 @@ func jpegBuildExifApp1(orientation: int) -> List<int> {
         0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, o, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00
     ]
+    return bytes.fromList(raw)
 }
 
 ## Encode an Image into Baseline DCT JPEG bytes (YCbCr 4:4:4) with optional EXIF Orientation preservation.
@@ -339,8 +350,7 @@ func jpegEncode(img: Image, quality: int = 85) -> Bytes {
     for i in range(len(app0)) { _ = out.pushU8(app0[i]) }
     # EXIF APP1 when orientation != 1
     if img.exifOrientation >= 1 && img.exifOrientation <= 8 && img.exifOrientation != 1 {
-        app1 = jpegBuildExifApp1(img.exifOrientation)
-        for i in range(len(app1)) { _ = out.pushU8(app1[i]) }
+        _ = out.pushBytes(jpegBuildExifApp1(img.exifOrientation))
     }
     # DQT (Y=0, C=1)
     _ = out.pushU8(0xFF); _ = out.pushU8(0xDB); _ = out.pushU8(0x00); _ = out.pushU8(67); _ = out.pushU8(0)
@@ -441,33 +451,22 @@ func jpegParseExifOrientation(data: Bytes) -> int {
         i += 1
         if mk == 0xD9 || mk == 0xDA { break }
         if i + 2 > n { break }
-        segLen = (data.get(i) << 8) | data.get(i + 1)
+        segLen = data.readU16Be(i)
         if mk == 0xE1 && segLen >= 16 && i + segLen <= n {
             # Check "Exif\0\0"
             if data.get(i + 2) == 0x45 && data.get(i + 3) == 0x78 && data.get(i + 4) == 0x69 && data.get(i + 5) == 0x66 {
                 tiff = i + 8
                 bigEnd = data.get(tiff) == 0x4D && data.get(tiff + 1) == 0x4D
-                ifdOff = 8
-                if bigEnd {
-                    ifdOff = (data.get(tiff + 4) << 24) | (data.get(tiff + 5) << 16) | (data.get(tiff + 6) << 8) | data.get(tiff + 7)
-                } else {
-                    ifdOff = data.get(tiff + 4) | (data.get(tiff + 5) << 8) | (data.get(tiff + 6) << 16) | (data.get(tiff + 7) << 24)
-                }
+                ifdOff = bigEnd ? data.readU32Be(tiff + 4) : data.readU32Le(tiff + 4)
                 pos = tiff + ifdOff
                 if pos + 2 <= i + segLen {
-                    cnt = 0
-                    if bigEnd { cnt = (data.get(pos) << 8) | data.get(pos + 1) }
-                    else { cnt = data.get(pos) | (data.get(pos + 1) << 8) }
+                    cnt = bigEnd ? data.readU16Be(pos) : data.readU16Le(pos)
                     pos += 2
                     for _ in range(cnt) {
                         if pos + 12 > i + segLen { break }
-                        tag = 0
-                        if bigEnd { tag = (data.get(pos) << 8) | data.get(pos + 1) }
-                        else { tag = data.get(pos) | (data.get(pos + 1) << 8) }
+                        tag = bigEnd ? data.readU16Be(pos) : data.readU16Le(pos)
                         if tag == 0x0112 {
-                            val = 1
-                            if bigEnd { val = (data.get(pos + 8) << 8) | data.get(pos + 9) }
-                            else { val = data.get(pos + 8) | (data.get(pos + 9) << 8) }
+                            val = bigEnd ? data.readU16Be(pos + 8) : data.readU16Le(pos + 8)
                             if val >= 1 && val <= 8 { return val }
                         }
                         pos += 12
@@ -575,7 +574,7 @@ func jpegParseDqtSegment(data: Bytes, start: int, segEnd: int, qTables: List<Lis
         for k in range(64) {
             val = 1
             if prec == 0 { val = data.get(p); p += 1 }
-            else { val = (data.get(p) << 8) | data.get(p + 1); p += 2 }
+            else { val = data.readU16Be(p); p += 2 }
             if val <= 0 { val = 1 }
             if tid >= 0 && tid < 4 { qTables[tid][k] = val }
         }
@@ -700,14 +699,14 @@ func jpegDecodeBaseline(data: Bytes) -> Image {
         if mk == 0xD9 { break }
         if mk == 0xD8 || (mk >= 0xD0 && mk <= 0xD7) { continue }
         if i + 2 > n { throw Error("jpegDecode: truncated segment length") }
-        segLen = (data.get(i) << 8) | data.get(i + 1)
+        segLen = data.readU16Be(i)
         if segLen < 2 || i + segLen > n { throw Error("jpegDecode: truncated JPEG segment") }
         segEnd = i + segLen
         if mk == 0xDB { jpegParseDqtSegment(data, i + 2, segEnd, qTables) }
         else if mk == 0xC0 || mk == 0xC1 {
             if i + 8 > segEnd { throw Error("jpegDecode: truncated SOF0 header") }
-            h = (data.get(i + 3) << 8) | data.get(i + 4)
-            w = (data.get(i + 5) << 8) | data.get(i + 6)
+            h = data.readU16Be(i + 3)
+            w = data.readU16Be(i + 5)
             nComp = data.get(i + 7)
             if nComp < 1 || nComp > 4 || i + 8 + nComp * 3 > segEnd { throw Error("jpegDecode: invalid SOF0 components") }
             validateImageDimensions(w, h, "jpegDecode")

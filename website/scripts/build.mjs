@@ -2,31 +2,37 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-const rootDir = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const distDir = path.join(rootDir, "dist");
 const ssrDir = path.join(rootDir, ".ssr");
 const cacheDir = path.join(rootDir, ".cache");
 const SITE_URL = "https://image.uplang.dev";
 const UPTRANS_URL =
   process.env.UPTRANS_DOWNLOAD_URL ||
-  "https://github.com/KennethanCeyer/uptrans/releases/download/v0.3.11/uptrans-linux-x86_64";
+  "https://github.com/KennethanCeyer/uptrans/releases/download/v0.3.14/uptrans-linux-x86_64";
 
 function isExecutable(p) {
-  try { fs.accessSync(p, fs.constants.X_OK); return true; } catch { return false; }
+  try { fs.accessSync(p, process.platform === "win32" ? fs.constants.F_OK : fs.constants.X_OK); return true; } catch { return false; }
 }
 
 async function resolveBundler() {
+  const isWin = process.platform === "win32";
+  const binName = isWin ? "uptrans.exe" : "uptrans";
   for (const c of [
     process.env.UPTRANS_BIN,
-    process.env.UPX_BIN,
-    path.join(os.homedir(), ".local/bin/uptrans"),
-    path.join(cacheDir, "uptrans"),
-    "/usr/local/bin/uptrans",
+    path.join(os.homedir(), ".local", "bin", binName),
+    isWin && process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "up", "bin", binName) : null,
+    path.join(cacheDir, binName),
+    isWin ? null : "/usr/local/bin/uptrans",
   ].filter(Boolean)) {
     if (isExecutable(c)) return c;
   }
+  try {
+    const found = execFileSync(isWin ? "where" : "which", [binName], { encoding: "utf8" }).split(/\r?\n/)[0].trim();
+    if (found && isExecutable(found)) return found;
+  } catch {}
   fs.mkdirSync(cacheDir, { recursive: true });
   const target = path.join(cacheDir, "uptrans");
   const resp = await fetch(UPTRANS_URL, { redirect: "follow" });

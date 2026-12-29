@@ -117,22 +117,29 @@ func resampleSupportRadius(filter: int) -> float {
     return 1.0
 }
 
-## Build a 256-entry sRGB byte to linear float [0, 1] lookup table.
+var gSrgbToLinearLut: List<float> = List<float>()
+var gLinearToSrgbLut: List<int> = List<int>()
+
+## Build a 256-entry sRGB byte to linear float [0, 1] lookup table (cached).
 ## @return 256 entry float LUT.
 func buildSrgbToLinearLut() -> List<float> {
+    if len(gSrgbToLinearLut) == 256 { return gSrgbToLinearLut }
     lut = listFill(256, 0.0)
     for i in range(256) { lut[i] = srgbToLinear(float(i) / 255.0) }
-    return lut
+    gSrgbToLinearLut = lut
+    return gSrgbToLinearLut
 }
 
-## Build a 4096-entry linear float [0, 1] to sRGB byte lookup table for fast gamma encoding.
+## Build a 4096-entry linear float [0, 1] to sRGB byte lookup table for fast gamma encoding (cached).
 ## @return 4096 entry int LUT.
 func buildLinearToSrgbLut() -> List<int> {
+    if len(gLinearToSrgbLut) == 4096 { return gLinearToSrgbLut }
     lut = listFill(4096, 0)
     for i in range(4096) {
         lut[i] = clampByte(int(round(linearToSrgb(float(i) / 4095.0) * 255.0)))
     }
-    return lut
+    gLinearToSrgbLut = lut
+    return gLinearToSrgbLut
 }
 
 ## Precompute 1D separable tap bounds and normalized weights for resampling from srcLen to dstLen.

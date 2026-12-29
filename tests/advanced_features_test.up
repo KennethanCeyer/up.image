@@ -427,7 +427,7 @@ test "animation: easing, transitions, procedural render, sprite sheets, adaptive
     assertEq(pp.frameCount(), 6)
     resz = anim.resize(16, 12)
     assertEq(resz.frameAt(0).width, 16)
-    mapped = anim.mapFrames((im: Image, _i: int) -> Image => im.invert())
+    mapped = anim.mapFrames((im: Image, idx: int) -> Image => im.invert())
     assertEq(mapped.frameAt(0).getPixel(0, 0).r, 255 - anim.frameAt(0).getPixel(0, 0).r)
 
     # All 8 TransitionKinds

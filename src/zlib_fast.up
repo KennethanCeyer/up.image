@@ -948,17 +948,7 @@ func fastZlibDecompressBytes(data: Bytes, outHint: int = 0) -> Bytes {
     got = fastZlibDecompressInto(data.ptr(), 0, n, bufMem.ptr(), cap)
     if got >= 0 {
         out = bytes.alloc(got)
-        op = out.ptr()
-        bp = bufMem.ptr()
-        k = 0
-        while k + 8 <= got {
-            op.writeI64(k, bp.readI64(k))
-            k += 8
-        }
-        while k < got {
-            op.writeI8(k, bp.readU8(k))
-            k += 1
-        }
+        _ = out.copyFrom(0, bufMem, 0, got)
         return out
     }
     fbCap = max(cap + 65536, max(67108864, n * 64))

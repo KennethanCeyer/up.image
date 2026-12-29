@@ -86,7 +86,7 @@ func tiffPackBitsEncode(src: Bytes) -> Bytes {
                 i += 1; litLen += 1
             }
             _ = out.pushU8((litLen - 1) & 255)
-            for k in range(litLen) { _ = out.pushU8(src.get(litStart + k)) }
+            _ = out.pushBytesRange(src, litStart, litLen)
         }
     }
     return out.toBytes()
@@ -107,10 +107,11 @@ func tiffPackBitsDecode(src: Bytes, start: int, length: int, expectedLen: int) -
         if hdr <= 127 {
             cnt = hdr + 1
             if pos + cnt > end { throw Error("tiffDecode: truncated PackBits literal run") }
-            for _ in range(cnt) {
-                if dst >= expectedLen { break }
-                _ = out.set(dst, src.get(pos)); dst += 1; pos += 1
-            }
+            take = cnt
+            if dst + take > expectedLen { take = expectedLen - dst }
+            if take > 0 { _ = out.copyFrom(dst, src, pos, take) }
+            dst += take
+            pos += take
         } else if hdr >= 129 {
             cnt = 257 - hdr
             if pos >= end { throw Error("tiffDecode: truncated PackBits repeat byte") }
