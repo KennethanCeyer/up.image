@@ -25,7 +25,7 @@
 
 ## Installation
 
-Requires **`up v0.5.14`** or newer from [uplang.dev](https://uplang.dev). Install `up.image` with [upkg](https://upkg.uplang.dev):
+Requires **`up v0.5.16`** or newer from [uplang.dev](https://uplang.dev). Install `up.image` with [upkg](https://upkg.uplang.dev):
 
 ```bash
 up pkg add up.image
@@ -38,7 +38,7 @@ Or declare it in `upkg.toml` and run `up pkg install`:
 "up.image" = "0.1.0"
 
 [toolchain]
-up = "0.5.14"
+up = "0.5.16"
 ```
 
 ## Quick Start
@@ -154,7 +154,7 @@ Browse all 10 runnable examples at [image.uplang.dev/examples](https://image.upl
 | Guide | What it covers |
 | --- | --- |
 | [User Guide](./docs/GUIDE.md) | Pixel buffers, geometry/warps/UV/Camera3D, typography/glyphs, color curves/blends, filters, lazy fused pipelines, parallel/reactive engines, and all 11 codecs |
-| [1:1 Parity Matrix](./docs/image_parity.md) | Side-by-side API parity against Pillow, OpenCV, Sharp, and Skia plus lazy/parallel benchmarks and `up 0.4.2` compiler notes |
+| [1:1 Parity Matrix](./docs/image_parity.md) | Side-by-side API parity against Pillow, OpenCV, Sharp, and Skia plus lazy/parallel benchmarks and `up 0.5.16` compiler notes |
 | [API Reference](./docs/REFERENCE.md) | 100% documented public signatures across all 26 `up.image` modules (884 symbols) |
 | [Examples Gallery](./examples/README.md) | 10 runnable programs producing PNG and SVG visual outputs |
 | [Interactive Website](https://image.uplang.dev) | Live filter playground, library benchmarks, parity matrix, and docs at [image.uplang.dev](https://image.uplang.dev) |

@@ -1,6 +1,6 @@
 # up.image 1:1 Parity Matrix (Pillow, OpenCV, Sharp, Skia)
 
-This document tracks 1:1 API parity between `up.image` (18 pure `up` modules, 0 external C dependencies) and Pillow (`PIL`), OpenCV (`cv2.imgproc`), Sharp, and Skia 2D graphics, alongside the 5 `up` native architectural pillars and verified `up 0.5.14` compiler notes.
+This document tracks 1:1 API parity between `up.image` (18 pure `up` modules, 0 external C dependencies) and Pillow (`PIL`), OpenCV (`cv2.imgproc`), Sharp, and Skia 2D graphics, alongside the 5 `up` native architectural pillars and verified `up 0.5.16` compiler notes.
 
 ## 5 `up` Native Architectural Pillars
 
@@ -92,9 +92,9 @@ Measured with `up build -O3` on `benchmarks/bench_lazy_and_parallel.up` (5 runs 
 | 3x3 homography `perspectiveWarp` (512x512) | 43 ms (1 worker) | **32 ms** (4 `upflow` workers) | **1.34x faster** |
 | Separable Lanczos3 resize (512->256) | 684 ms (2D non-separable) | **32 ms** (1T) / **50 ms** (4T under host contention) | **10x+ faster** via separable precomputed weight tables |
 
-## 8. Documented `up 0.5.14` Compiler Edge Cases & Idiomatic Solutions
+## 8. Documented `up 0.5.16` Compiler Edge Cases & Idiomatic Solutions
 
-Verified through `up 0.5.14`, `up.image` documents and handles these compiler/runtime patterns so the library compiles with 0 warnings, passes >= 95% coverage, and passes strict 0 byte leak checks (`UP_LEAK_STRICT=1`):
+Verified through `up 0.5.16`, `up.image` documents and handles these compiler/runtime patterns so the library compiles with 0 warnings, passes >= 95% coverage, and passes strict 0 byte leak checks (`UP_LEAK_STRICT=1`):
 
 1. **Built-in `Bytes` receiver extension compatibility**: `up.image` exports both `bytes.decodeImage()` / `bytes.detectImageFormat()` / `bytes.extractExif()` and typed `decodeImage(bytes)` / `gifDecodeAnimated(bytes)` / `parseExifFromBytes(bytes)` so callers can chain typed `Image` methods cleanly across compiler versions.
 2. **Methods on `Bytes` inside `func Bytes.method()`**: Inside a `Bytes` extension method, using instance methods `this.len()`, `this.get(i)`, `this.toStr()` or delegating to a free function keeps IR emission clean.

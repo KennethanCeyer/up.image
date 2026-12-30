@@ -5,15 +5,8 @@ import { BorderMode, Color, Image, imgFromData } from mod
 
 func medianMs(times: List<int>) -> int {
     arr = times.clone()
-    n = len(arr)
-    for i in range(n) {
-        for j in range(i + 1, n) {
-            if arr[j] < arr[i] {
-                t = arr[i]; arr[i] = arr[j]; arr[j] = t
-            }
-        }
-    }
-    return arr[n / 2]
+    arr.sort()
+    return arr[len(arr) / 2]
 }
 
 func makeScene(w: int, h: int) -> Image {

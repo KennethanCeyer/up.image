@@ -1,4 +1,4 @@
-# Strict IEEE-754 -O0 vs -O3 parity verifier for up.image under up v0.5.14+
+# Strict IEEE-754 -O0 vs -O3 parity verifier for up.image under up v0.5.16+
 # Verifies bit-exact / pixel-exact floating-point determinism across color spaces,
 # procedural synthesis, separable/bilateral/Canny filters, Bicubic/Lanczos3 resampling,
 # 3D camera projection, homography warps, cubic spline tone curves, SDF Canvas,
