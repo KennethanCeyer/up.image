@@ -76,18 +76,13 @@ func jpegZigZagOrder() -> List<int> {
 ## @param quality Target JPEG quality in [1, 100].
 ## @return Scaled 64 entry quantization table in ZigZag order.
 func jpegScaleQuant(base: List<int>, quality: int) -> List<int> {
-    q = quality
-    if q < 1 { q = 1 }
-    if q > 100 { q = 100 }
+    q = clamp(quality, 1, 100)
     scale = 5000 / q
     if q >= 50 { scale = 200 - q * 2 }
     zz = jpegZigZagOrder()
     out = listFill(64, 1)
     for i in range(64) {
-        v = (base[zz[i]] * scale + 50) / 100
-        if v < 1 { v = 1 }
-        if v > 255 { v = 255 }
-        out[i] = v
+        out[i] = clamp((base[zz[i]] * scale + 50) / 100, 1, 255)
     }
     return out
 }

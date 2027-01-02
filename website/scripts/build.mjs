@@ -11,7 +11,7 @@ const cacheDir = path.join(rootDir, ".cache");
 const SITE_URL = "https://image.uplang.dev";
 const UPTRANS_URL =
   process.env.UPTRANS_DOWNLOAD_URL ||
-  `https://github.com/KennethanCeyer/uptrans/releases/download/v0.3.18/${uptransAssetName()}`;
+  `https://github.com/KennethanCeyer/uptrans/releases/download/v0.3.19/${uptransAssetName()}`;
 
 function uptransAssetName() {
   if (process.platform === "win32") return "uptrans-windows-x86_64.exe";

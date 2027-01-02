@@ -110,8 +110,7 @@ class ImageFlowPool {
     ## @param workers Number of concurrent upflow workers (default 4).
     func init(workers: int = 4) {
         w = workers
-        if w < 1 { w = 1 }
-        if w > 8 { w = 8 }
+        w = clamp(w, 1, 8)
         this.workers = w
     }
 
@@ -224,8 +223,7 @@ class ImageBatch {
     ## @return This ImageBatch for chaining.
     func parallel(workers: int = 4) -> ImageBatch {
         w = workers
-        if w < 1 { w = 1 }
-        if w > 8 { w = 8 }
+        w = clamp(w, 1, 8)
         this.workers = w
         return this
     }
